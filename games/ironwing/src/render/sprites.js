@@ -1,0 +1,358 @@
+// Every ship, enemy, bullet and pickup, drawn in code once per screen size into its own small canvas, then
+// stamped with drawImage. The look aims at small rendered 3D models seen from straight above: metal lit from
+// the top left, a dark outline, panel lines, a glass canopy, and a soft shadow on the ground for anything
+// that flies. (Milestone M2 replaces these with sprite sheets rendered in Blender; the names stay.)
+//
+// Air enemies are drawn nose down (+y), the player's ship nose up. Sizes are in field units.
+
+const TAU = Math.PI * 2;
+
+export class Sprites {
+  constructor() { this.map = new Map(); this.scale = 0; }
+
+  /** Build everything at `scale` device pixels per field unit. */
+  build(scale) {
+    if (scale === this.scale) return;
+    this.scale = scale;
+    this.map.clear();
+    for (const [name, w, h, fn, shadow] of DEFS) this.make(name, w, h, fn, shadow);
+    for (let b = -2; b <= 2; b++) this.make("ship" + b, 40, 40, (c) => drawShip(c, b / 2), true);
+  }
+  make(name, w, h, fn, shadow) {
+    const s = this.scale, cv = document.createElement("canvas");
+    cv.width = Math.max(1, Math.ceil(w * s)); cv.height = Math.max(1, Math.ceil(h * s));
+    const c = cv.getContext("2d");
+    c.setTransform(s, 0, 0, s, (w * s) / 2, (h * s) / 2);
+    c.lineJoin = "round"; c.lineCap = "round";
+    fn(c);
+    const spr = { cv, w, h, shadow: null };
+    if (shadow) spr.shadow = silhouette(cv, w, h, s);
+    this.map.set(name, spr);
+  }
+  get(name) { return this.map.get(name); }
+}
+
+/** A dark, soft copy of a sprite, for its shadow on the ground. */
+function silhouette(src, w, h, s) {
+  const cv = document.createElement("canvas");
+  const pad = Math.ceil(3 * s);
+  cv.width = src.width + pad * 2; cv.height = src.height + pad * 2;
+  const c = cv.getContext("2d");
+  try { c.filter = `blur(${Math.max(1, 1.4 * s)}px)`; } catch (e) { /* no filter: a sharp shadow */ }
+  c.drawImage(src, pad, pad);
+  c.filter = "none";
+  c.globalCompositeOperation = "source-in";
+  c.fillStyle = "rgba(20, 12, 4, 0.42)";
+  c.fillRect(0, 0, cv.width, cv.height);
+  return { cv, w: w + (pad * 2) / s, h: h + (pad * 2) / s };
+}
+
+// ---- Drawing helpers --------------------------------------------------------------------------------------
+function poly(c, pts) {
+  c.beginPath();
+  c.moveTo(pts[0], pts[1]);
+  for (let i = 2; i < pts.length; i += 2) c.lineTo(pts[i], pts[i + 1]);
+  c.closePath();
+}
+function mirror(pts) { // a half outline (x ≥ 0, top to bottom) → the whole closed outline
+  const out = pts.slice();
+  for (let i = pts.length - 2; i >= 0; i -= 2) out.push(-pts[i], pts[i + 1]);
+  return out;
+}
+/** Metal lit from the top left: a light, a middle and a dark tone across the shape's box. */
+function metal(c, r, [hi, mid, lo], outline = "#120c0a", lw = 0.9) {
+  const g = c.createLinearGradient(-r, -r, r * 0.9, r * 1.1);
+  g.addColorStop(0, hi); g.addColorStop(0.45, mid); g.addColorStop(1, lo);
+  c.fillStyle = g; c.fill();
+  c.strokeStyle = outline; c.lineWidth = lw; c.stroke();
+}
+function circle(c, x, y, r) { c.beginPath(); c.arc(x, y, r, 0, TAU); }
+/** Draw with the origin moved to (x, y), so a part's light comes from its own top left. */
+function at(c, x, y, fn) { c.save(); c.translate(x, y); fn(); c.restore(); }
+function glass(c, x, y, rx, ry, col = "#7fe8ff") {
+  c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, TAU);
+  const g = c.createRadialGradient(x - rx * 0.4, y - ry * 0.5, 0, x, y, Math.max(rx, ry) * 1.2);
+  g.addColorStop(0, "#ffffff"); g.addColorStop(0.25, col); g.addColorStop(1, "#0b2433");
+  c.fillStyle = g; c.fill();
+  c.strokeStyle = "rgba(0,0,0,.6)"; c.lineWidth = 0.6; c.stroke();
+}
+function lines(c, segs, col = "rgba(0,0,0,.35)", lw = 0.5) {
+  c.beginPath();
+  for (let i = 0; i < segs.length; i += 4) { c.moveTo(segs[i], segs[i + 1]); c.lineTo(segs[i + 2], segs[i + 3]); }
+  c.strokeStyle = col; c.lineWidth = lw; c.stroke();
+}
+function rivets(c, pts, col = "rgba(255,255,255,.35)") {
+  c.fillStyle = col;
+  for (let i = 0; i < pts.length; i += 2) { circle(c, pts[i], pts[i + 1], 0.55); c.fill(); }
+}
+function glow(c, x, y, r, inner, outer = "rgba(0,0,0,0)") {
+  const g = c.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, inner); g.addColorStop(1, outer);
+  c.fillStyle = g; circle(c, x, y, r); c.fill();
+}
+
+// ---- The player's ship: steel and a cyan canopy, banking from -1 (left) to 1 (right) --------------------------
+const STEEL = ["#eef3fb", "#8d9bb3", "#2b3345"];
+function drawShip(c, bank) {
+  const span = 1 - Math.abs(bank) * 0.22;
+  for (const side of [-1, 1]) {
+    const lift = side * bank; // > 0: this wing is raised, catches the light
+    const tone = lift > 0 ? ["#ffffff", "#aab6cb", "#3b4459"] : lift < 0 ? ["#c9d2e2", "#6f7c94", "#1f2533"] : STEEL;
+    c.save(); c.scale(side * span, 1);
+    poly(c, [2.5, -4, 16, 7, 16.5, 11, 13, 12.5, 3.5, 9]);
+    metal(c, 16, tone);
+    poly(c, [12.5, 8.6, 16.3, 9.6, 16.4, 11, 13, 12.2]); c.fillStyle = "#e0662e"; c.fill(); // wing tip
+    lines(c, [5, 2, 14, 9.5, 6, 6.5, 12, 10.5]);
+    c.restore();
+  }
+  // Engines
+  for (const x of [-4, 4]) at(c, x, 11.5, () => { c.beginPath(); c.roundRect(-2.2, -4.5, 4.4, 9, 1.4); metal(c, 5, ["#c5cfdf", "#5d6a80", "#1a1f2b"]); });
+  // Fuselage
+  poly(c, mirror([0, -18, 2.6, -12, 4.6, -4, 5.2, 6, 3.6, 13.5]));
+  metal(c, 14, STEEL);
+  poly(c, mirror([0, -18, 1.3, -14.5])); c.fillStyle = "#e0662e"; c.fill();
+  lines(c, [0, -11, 0, 12, -4.2, 2, 4.2, 2], "rgba(0,0,0,.3)");
+  glass(c, bank * 0.8, -5.5, 2.4, 4.8);
+  rivets(c, [-3, 5, 3, 5, -3, 9, 3, 9]);
+}
+
+// ---- Enemies (nose down) --------------------------------------------------------------------------------------
+const RUST = ["#ffc49a", "#c0533a", "#3e140d"];
+const OLIVE = ["#efe08c", "#9a8a2c", "#2b260c"];
+const GREY = ["#e4e4e8", "#888b96", "#26282f"];
+const MAROON = ["#e2a3bd", "#7a2b4b", "#220c16"];
+const CONCRETE = ["#e1d9c6", "#9a917f", "#3d382f"];
+const SAND = ["#f0dca4", "#a88d55", "#3e321b"];
+const TEAL = ["#bff0e3", "#3f8f80", "#0f2b27"];
+
+function dart(c) {
+  poly(c, [0, 10, 10.5, -7, 6, -8.5, 3, -5, 0, -9, -3, -5, -6, -8.5, -10.5, -7]);
+  metal(c, 11, RUST);
+  lines(c, [0, 8, 0, -7, -6, -5, 6, -5]);
+  glass(c, 0, 2, 1.6, 2.6, "#ffd36b");
+}
+function wasp(c) {
+  for (const s of [-1, 1]) {
+    c.save(); c.scale(s, 1);
+    at(c, 8.5, -3.5, () => { poly(c, [-5.5, -0.5, 4.5, -5.5, 5.5, 0.5, -4.5, 5.5]); metal(c, 7, OLIVE); });
+    at(c, 7, 6, () => { poly(c, [-4, -3, 4, -1, 3, 3, -4, 1]); metal(c, 5, OLIVE); });
+    c.restore();
+  }
+  c.beginPath(); c.ellipse(0, 0, 4.5, 10, 0, 0, TAU); metal(c, 10, OLIVE);
+  c.fillStyle = "rgba(20,16,4,.75)";
+  for (const y of [-5, -1, 3]) c.fillRect(-4, y, 8, 1.6);
+  glass(c, 0, 6.5, 1.8, 2.2, "#ff9b5e");
+}
+function drone(c) {
+  circle(c, 0, 0, 7.5); metal(c, 8, GREY);
+  c.beginPath(); c.arc(0, 0, 5, 0, TAU); c.strokeStyle = "rgba(0,0,0,.45)"; c.lineWidth = 0.7; c.stroke();
+  for (let i = 0; i < 4; i++) { const a = (i / 4) * TAU + 0.4; circle(c, Math.cos(a) * 6.2, Math.sin(a) * 6.2, 1); c.fillStyle = "#3a3d47"; c.fill(); }
+  glow(c, 0, 0, 3.4, "#ff6a5c", "rgba(120,0,0,.2)");
+  circle(c, -0.8, -0.8, 0.9); c.fillStyle = "#fff"; c.fill();
+}
+function diver(c) {
+  poly(c, mirror([0, 12, 2.8, 6, 3.4, -2, 9, -6, 9, -10, 3, -8, 2, -12]));
+  metal(c, 12, TEAL);
+  lines(c, [0, 9, 0, -10, -8, -7.5, 8, -7.5]);
+  glass(c, 0, 4, 1.5, 2.8, "#c8ff6b");
+  c.fillStyle = "#e0662e"; c.fillRect(-1.2, -12, 2.4, 2);
+}
+function brute(c) {
+  for (const x of [-15, -7, 7, 15]) at(c, x, -14.5, () => { c.beginPath(); c.roundRect(-3, -4.5, 6, 9, 1.5); metal(c, 5, ["#b9a2ad", "#58404c", "#1a1015"]); });
+  poly(c, mirror([0, 20, 9, 17, 21, 6, 22, -4, 17, -12, 6, -15, 0, -14]));
+  metal(c, 22, MAROON);
+  poly(c, mirror([0, 15, 6, 11, 8, 0, 5, -8, 0, -9])); metal(c, 10, ["#f0c3d4", "#8d3c5c", "#2c1020"], "rgba(0,0,0,.6)", 0.6);
+  lines(c, [-21, 0, -9, 0, 9, 0, 21, 0, -14, -10, -14, 10, 14, -10, 14, 10]);
+  rivets(c, [-18, 4, 18, 4, -18, -4, 18, -4, 0, -11]);
+  glow(c, 0, 4, 4, "#ffd36b", "rgba(255,120,0,0)");
+}
+function warden(c) {
+  circle(c, 0, 0, 29); metal(c, 30, GREY, "#120c0a", 1.1);
+  circle(c, 0, 0, 21); metal(c, 22, MAROON, "rgba(0,0,0,.6)", 0.8);
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * TAU;
+    c.save(); c.translate(Math.cos(a) * 25, Math.sin(a) * 25);
+    c.beginPath(); c.roundRect(-3, -4, 6, 8, 1.5); metal(c, 5, ["#ffe0a0", "#a0683a", "#2c1a0c"]);
+    c.restore();
+  }
+  circle(c, 0, 0, 10); metal(c, 10, ["#ffd6b8", "#c0533a", "#3e140d"]);
+  glow(c, 0, 0, 7, "#fff2b0", "rgba(255,90,0,0)");
+}
+function groundBase(c, r, tone = CONCRETE) {
+  const pts = [];
+  for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU + TAU / 16; pts.push(Math.cos(a) * r, Math.sin(a) * r); }
+  poly(c, pts); metal(c, r, tone);
+  lines(c, pts.slice(0, 4).concat(pts.slice(8, 12)), "rgba(0,0,0,.18)");
+}
+function turret(c) {
+  groundBase(c, 13);
+  circle(c, 0, 0, 8); metal(c, 8, ["#d6c4b4", "#7b6656", "#2a1f18"]);
+  rivets(c, [-10, 0, 10, 0, 0, -10, 0, 10], "rgba(0,0,0,.4)");
+}
+function barrel(c) { // points along +x
+  c.beginPath(); c.roundRect(-2, -2.4, 16, 4.8, 1.2); metal(c, 8, ["#d0d4dc", "#5f6470", "#1a1c22"]);
+  c.fillStyle = "#14161b"; c.fillRect(13, -1.4, 2, 2.8);
+}
+function tank(c) { // drives along +x
+  for (const y of [-9, 9]) {
+    c.beginPath(); c.roundRect(-13, y - 3.2, 26, 6.4, 1.6); c.fillStyle = "#2a2620"; c.fill();
+    c.strokeStyle = "rgba(255,255,255,.12)"; c.lineWidth = 0.5;
+    c.beginPath(); for (let x = -12; x <= 12; x += 2.4) { c.moveTo(x, y - 3); c.lineTo(x, y + 3); } c.stroke();
+  }
+  c.beginPath(); c.roundRect(-11, -7, 22, 14, 2.5); metal(c, 12, SAND);
+  lines(c, [-11, -3, 11, -3, -11, 3, 11, 3]);
+  circle(c, -1, 0, 5.5); metal(c, 6, ["#fff0c0", "#b49660", "#3e321b"]);
+}
+function bunker(c) {
+  c.beginPath(); c.roundRect(-17, -17, 34, 34, 3); metal(c, 18, CONCRETE);
+  c.beginPath(); c.roundRect(-12, -12, 24, 24, 2); metal(c, 13, ["#cfc6b2", "#857c6b", "#2f2b24"], "rgba(0,0,0,.5)", 0.6);
+  c.fillStyle = "#1a1612";
+  for (const [x, y, w, h] of [[-9, 13, 6, 2], [3, 13, 6, 2], [-15, -4, 2, 8], [13, -4, 2, 8]]) c.fillRect(x, y, w, h);
+  circle(c, 0, 0, 7); metal(c, 7, ["#e8e0d0", "#8a8170", "#2c2822"]);
+  rivets(c, [-14, -14, 14, -14, -14, 14, 14, 14], "rgba(0,0,0,.4)");
+}
+
+// ---- Bosses -------------------------------------------------------------------------------------------------
+function sentry(c) {
+  poly(c, mirror([0, 48, 30, 46, 62, 34, 84, 10, 84, -18, 66, -38, 34, -46, 0, -44]));
+  metal(c, 80, ["#e9c2a6", "#8e4b3a", "#2a120d"], "#0d0705", 1.4);
+  poly(c, mirror([0, 40, 26, 36, 46, 18, 48, -10, 32, -30, 0, -32])); metal(c, 50, ["#f2d6c2", "#a3624d", "#33170f"], "rgba(0,0,0,.6)", 0.8);
+  lines(c, [-82, -4, -48, -4, 48, -4, 82, -4, -64, -34, -64, 30, 64, -34, 64, 30, -30, -40, 30, -40], "rgba(0,0,0,.35)", 0.8);
+  for (const x of [-72, 72]) at(c, x, -36, () => { c.beginPath(); c.roundRect(-7, -8, 14, 16, 3); metal(c, 9, ["#c0c6d0", "#555a66", "#15171c"]); });
+  rivets(c, [-76, 0, 76, 0, -40, -24, 40, -24, -40, 26, 40, 26, 0, -38]);
+}
+function hive(c) {
+  c.beginPath(); c.ellipse(0, 0, 104, 58, 0, 0, TAU); metal(c, 100, ["#efe3a0", "#9a7c2c", "#2b200a"], "#0d0904", 1.4);
+  c.beginPath(); c.ellipse(0, 4, 72, 40, 0, 0, TAU); metal(c, 72, ["#ffe9a8", "#b08832", "#3a2a0c"], "rgba(0,0,0,.6)", 0.8);
+  c.strokeStyle = "rgba(40,26,4,.45)"; c.lineWidth = 0.7;
+  for (let y = -30; y <= 40; y += 10) for (let x = -64 + ((y / 10) % 2 ? 5 : 0); x <= 64; x += 10) {
+    if ((x / 72) ** 2 + ((y - 4) / 40) ** 2 > 0.85) continue;
+    c.beginPath();
+    for (let k = 0; k < 6; k++) { const a = (k / 6) * TAU; c.lineTo(x + Math.cos(a) * 4.6, y + Math.sin(a) * 4.6); }
+    c.closePath(); c.stroke();
+  }
+  for (const s of [-1, 1]) at(c, s * 92, -30, () => { c.beginPath(); c.ellipse(0, 0, 16, 12, s * 0.5, 0, TAU); metal(c, 16, OLIVE); });
+}
+function crawler(c) {
+  for (const s of [-1, 1]) for (const y of [-50, -10, 30]) {
+    c.save(); c.translate(s * 108, y); c.rotate(s * 0.25);
+    c.beginPath(); c.roundRect(-22, -6, 44, 12, 4); metal(c, 16, ["#c8c0b0", "#5a5248", "#16130f"]);
+    c.restore();
+  }
+  poly(c, mirror([0, 74, 40, 70, 90, 50, 118, 14, 118, -34, 92, -66, 40, -74, 0, -72]));
+  metal(c, 120, ["#e6c38f", "#8c5a2a", "#22140a"], "#0b0704", 1.6);
+  poly(c, mirror([0, 62, 34, 56, 64, 34, 70, -8, 54, -44, 0, -50])); metal(c, 70, ["#f4d9a8", "#a8713a", "#2e1a0c"], "rgba(0,0,0,.6)", 0.8);
+  lines(c, [-116, -10, -70, -10, 70, -10, 116, -10, -90, -60, -90, 46, 90, -60, 90, 46, -40, -70, 40, -70], "rgba(0,0,0,.35)", 0.9);
+  for (const x of [-36, 0, 36]) at(c, x, -61, () => { c.beginPath(); c.roundRect(-6, -9, 12, 18, 3); metal(c, 9, ["#c0c6d0", "#555a66", "#15171c"]); });
+  rivets(c, [-104, 0, 104, 0, -60, -40, 60, -40, -60, 40, 60, 40, 0, -60, -20, 66, 20, 66]);
+}
+function bturret(c) {
+  circle(c, 0, 0, 15); metal(c, 15, ["#d8dde6", "#6a707c", "#1b1d23"]);
+  circle(c, 0, 0, 9); metal(c, 9, ["#f0c0a0", "#9a4a32", "#2e120a"], "rgba(0,0,0,.6)", 0.7);
+  rivets(c, [-12, 0, 12, 0, 0, -12, 0, 12, -8.5, -8.5, 8.5, 8.5, -8.5, 8.5, 8.5, -8.5]);
+}
+function plate(c) {
+  const pts = [];
+  for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + TAU / 12; pts.push(Math.cos(a) * 18, Math.sin(a) * 18); }
+  poly(c, pts); metal(c, 18, ["#e6e9ee", "#8890a0", "#24272f"], "#0b0c10", 1.1);
+  const inner = pts.map((v) => v * 0.62);
+  poly(c, inner); metal(c, 12, ["#cfd4dc", "#6c7484", "#1c1f26"], "rgba(0,0,0,.5)", 0.6);
+  rivets(c, pts.map((v) => v * 0.82));
+}
+function core(c) {
+  circle(c, 0, 0, 22); metal(c, 22, ["#c8ccd6", "#4a4e5a", "#121318"], "#08090c", 1.1);
+  circle(c, 0, 0, 15); c.fillStyle = "#2a0a06"; c.fill();
+}
+
+// ---- Pods ---------------------------------------------------------------------------------------------------
+function podgun(c) {
+  c.beginPath(); c.roundRect(-3.5, -7, 7, 14, 3); metal(c, 7, STEEL);
+  c.fillStyle = "#1a1f2b"; c.fillRect(-1, -8, 2, 3);
+  c.fillStyle = "#e0662e"; c.fillRect(-3.5, 3, 7, 1.6);
+}
+function hunter(c) {
+  c.beginPath(); c.roundRect(-4, -6, 8, 13, 3); metal(c, 7, STEEL);
+  glow(c, 0, -2, 2.6, "#7dffb0", "rgba(0,255,120,0)");
+  lines(c, [0, -6, 0, -10], "#c8d0e0", 0.8);
+}
+function guard(c) {
+  circle(c, 0, 0, 5); metal(c, 6, STEEL);
+  glass(c, 0, 0, 2.6, 2.6);
+}
+
+// ---- Bullets and shots ----------------------------------------------------------------------------------------
+// Enemy bullets: hot pink, magenta and violet with a dark rim and a white core, never a colour of the ground.
+// The ship's own shots are cyan and pale, and drawn a little see-through.
+function orb(c) {
+  circle(c, 0, 0, 5.2); c.fillStyle = "#2a0614"; c.fill();
+  const g = c.createRadialGradient(-0.8, -0.8, 0, 0, 0, 4.2);
+  g.addColorStop(0, "#ffffff"); g.addColorStop(0.35, "#ffb3d0"); g.addColorStop(0.7, "#ff2e7e"); g.addColorStop(1, "#c0105a");
+  circle(c, 0, 0, 4.2); c.fillStyle = g; c.fill();
+}
+function edart(c) { // along +x
+  c.beginPath(); c.ellipse(0, 0, 6.6, 3.4, 0, 0, TAU); c.fillStyle = "#26061f"; c.fill();
+  c.beginPath(); c.ellipse(0.4, 0, 5.4, 2.3, 0, 0, TAU);
+  const g = c.createLinearGradient(-5, 0, 6, 0); g.addColorStop(0, "#b0108a"); g.addColorStop(0.6, "#ff5ad9"); g.addColorStop(1, "#ffffff");
+  c.fillStyle = g; c.fill();
+}
+function big(c) {
+  circle(c, 0, 0, 8.6); c.fillStyle = "#1a0630"; c.fill();
+  const g = c.createRadialGradient(-1.2, -1.2, 0, 0, 0, 7.4);
+  g.addColorStop(0, "#ffffff"); g.addColorStop(0.3, "#e3c2ff"); g.addColorStop(0.7, "#a24dff"); g.addColorStop(1, "#6a1fd0");
+  circle(c, 0, 0, 7.4); c.fillStyle = g; c.fill();
+}
+function streak(col, w, h) {
+  return (c) => {
+    c.beginPath(); c.roundRect(-w / 2, -h / 2, w, h, w / 2);
+    const g = c.createLinearGradient(0, -h / 2, 0, h / 2);
+    g.addColorStop(0, "#ffffff"); g.addColorStop(0.35, col); g.addColorStop(1, "rgba(0,0,0,0)");
+    c.fillStyle = g; c.fill();
+  };
+}
+function pellet(col, r) {
+  return (c) => { glow(c, 0, 0, r * 1.8, col); circle(c, 0, 0, r * 0.6); c.fillStyle = "#ffffff"; c.fill(); };
+}
+function missile(tail) {
+  return (c) => { // nose up
+    c.beginPath(); c.moveTo(0, 6); c.lineTo(0, 11); c.strokeStyle = tail; c.lineWidth = 2.6; c.stroke();
+    c.beginPath(); c.roundRect(-1.6, -6, 3.2, 11, 1.6); metal(c, 4, ["#ffffff", "#a8b0c0", "#3a404c"], "#10131a", 0.5);
+    c.fillStyle = "#e0662e"; c.fillRect(-1.6, -6, 3.2, 2);
+  };
+}
+
+// ---- Pickups ------------------------------------------------------------------------------------------------
+function coin(r, tone) {
+  return (c) => {
+    const pts = [];
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; pts.push(Math.cos(a) * r, Math.sin(a) * r); }
+    poly(c, pts); metal(c, r, tone, "#2a1a02", 0.8);
+    poly(c, [0, -r * 0.5, r * 0.42, 0, 0, r * 0.5, -r * 0.42, 0]); c.fillStyle = "rgba(255,255,255,.75)"; c.fill();
+  };
+}
+function capsule(col, mark) {
+  return (c) => {
+    glow(c, 0, 0, 11, col.replace(")", ",.45)").replace("rgb", "rgba"));
+    c.beginPath(); c.roundRect(-7, -7, 14, 14, 4); metal(c, 7, ["#ffffff", col, "#0c1a24"], "#05090c", 0.8);
+    c.fillStyle = "#ffffff"; c.strokeStyle = "#ffffff"; c.lineWidth = 2.2;
+    if (mark === "P") { c.font = "900 10px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("P", 0, 0.6); }
+    else if (mark === "+") { c.beginPath(); c.moveTo(-3.6, 0); c.lineTo(3.6, 0); c.moveTo(0, -3.6); c.lineTo(0, 3.6); c.stroke(); }
+    else { c.beginPath(); c.arc(0, 0.5, 3.6, Math.PI * 1.1, Math.PI * 1.9); c.stroke(); c.beginPath(); c.moveTo(0, -2.6); c.lineTo(0, 3.6); c.stroke(); }
+  };
+}
+
+// name, width, height (field units), draw, with a shadow
+const DEFS = [
+  ["dart", 24, 22, dart, true], ["wasp", 30, 24, wasp, true], ["drone", 18, 18, drone, true], ["diver", 20, 26, diver, true],
+  ["brute", 48, 44, brute, true], ["warden", 64, 64, warden, true],
+  ["turret", 30, 30, turret], ["barrel", 34, 8, barrel], ["tank", 28, 26, tank], ["bunker", 38, 38, bunker],
+  ["sentry", 172, 100, sentry, true], ["hive", 214, 124, hive, true], ["crawler", 264, 154, crawler, true],
+  ["bturret", 32, 32, bturret], ["plate", 38, 38, plate], ["core", 46, 46, core], ["bbarrel", 40, 10, (c) => { c.scale(1.2, 1.3); barrel(c); }],
+  ["podgun", 10, 16, podgun, true], ["hunter", 10, 22, hunter, true], ["guard", 12, 12, guard, true],
+  ["orb", 12, 12, orb], ["dartb", 14, 8, edart], ["big", 18, 18, big],
+  ["needle", 4, 16, streak("#6fe9ff", 3, 15)], ["fan", 10, 10, pellet("rgba(150,240,255,.9)", 2.8)], ["lance", 12, 36, streak("#bfe6ff", 7, 34)],
+  ["missile", 6, 24, missile("#ffb347")], ["swarm", 6, 24, missile("#6fe9ff")], ["tail", 4, 12, streak("#8ff0ff", 3, 11)],
+  ["sweep", 4, 12, streak("#8ff0ff", 3, 11)], ["flak", 10, 10, pellet("rgba(255,244,190,.95)", 3)], ["pod", 3, 12, streak("#a8f4ff", 2.2, 11)],
+  ["hunterShot", 8, 8, pellet("rgba(125,255,190,.95)", 2.4)],
+  ["credit", 12, 12, coin(5, ["#fff6c0", "#e8b52c", "#6a4806"])], ["creditBig", 16, 16, coin(7, ["#ffffff", "#ffd23f", "#8a5a00"])],
+  ["power", 24, 24, capsule("rgb(40,180,255)", "P")], ["shield", 24, 24, capsule("rgb(60,140,255)", "S")], ["hull", 24, 24, capsule("rgb(60,190,110)", "+")],
+];

@@ -1,0 +1,183 @@
+// Ironwing: every number in one place. The field, the ship, every part you can buy (with its ten levels),
+// enemies, bullet patterns, bosses and difficulty. The rules (engine.js, weapons.js, shop.js) read only
+// from here, and tests/ironwing/rules.test.mjs checks the balance (damage per energy, damage per credit).
+//
+// Units: the field is 360 × 640 units, time in seconds, speeds in units per second. Energy is made by the
+// generator, stored in its capacity, and every shot costs some. "Level" of a part means its upgrade level 1–10.
+
+export const W = 360, H = 640;
+
+/** The damage per second a front gun should do at level L when it has all the energy it wants. */
+export const CURVE = { base: 7, step: 1.22 };
+export const ref = (L) => CURVE.base * Math.pow(CURVE.step, L - 1);
+/** Damage per hit that puts a gun on `mult` × the curve, from its rate and number of streams per level. */
+function perHit(rate, n, mult) { return rate.map((r, i) => +((ref(i + 1) * mult) / (r * n[i])).toFixed(3)); }
+const lin = (a, b) => Array.from({ length: 10 }, (_, i) => +(a + ((b - a) * i) / 9).toFixed(3));
+
+export const CONFIG = {
+  W, H, hz: 60,
+  scroll: 36,              // the ground moves this fast while the level runs; it stops for the boss
+  flyIn: 2.2,              // seconds of the ship flying in with the level name
+  bossDelay: 2.0,          // seconds between the end of the map and the boss showing
+  bossEnter: 3.0,          // seconds the boss takes to fly into place
+  winDelay: 2.8,           // seconds between the boss exploding and the result
+  loseDelay: 1.6,
+  ship: {
+    hit: 3, assistHit: 2,  // the real hitbox: a dot in the middle of the ship
+    body: 11,              // for touching enemies (they hurt) and pickups
+    keySpeed: 290,         // keys and gamepad
+    follow: 1500,          // the most the ship moves per second towards your finger
+    startY: 560, margin: 12,
+    pickup: 26, magnet: 96, magnetSpeed: 420,
+    invuln: 0.12,          // a moment after a hit in which nothing else hurts
+  },
+  shieldFloor: 0.4,        // the shield only recharges while the energy store is above this fraction
+  shieldEnergy: 1.4,       // energy per shield point
+  contact: { player: 14, enemy: 10 },   // ramming an enemy: damage to you, damage to it
+  bullet: { orb: { r: 4, dmg: 5 }, dart: { r: 3.5, dmg: 5 }, big: { r: 7, dmg: 9 } },
+  powerMax: 10,            // a power-up raises the front gun by one level until the end of the level, up to this
+  repair: { shield: 12, hull: 8 },
+  credit: { small: 5, big: 25 },
+  specialStart: 0.5,       // the special starts each level half charged
+  cell: 48,                // the hit grid's cell size
+  pools: { shots: 420, bullets: 700, enemies: 96, pickups: 120, fx: 500, arcs: 24 },
+  difficulty: {
+    easy:   { speed: 0.82, count: 0.65, every: 1.3 },
+    normal: { speed: 1,    count: 1,    every: 1 },
+    hard:   { speed: 1.18, count: 1.35, every: 0.82 },
+  },
+  assist: { speed: 0.82 },
+  stars: [0.5, 0.75, 0.92], // share of enemies destroyed for 1, 2 and 3 stars
+};
+
+// ---- Parts --------------------------------------------------------------------------------------------------
+// Every part: slot, price (credits), up (an upgrade from level L to L+1 costs up × L), and its numbers per level.
+// Selling gives back everything spent on that part, so a choice is never permanent.
+// Guns: rate = volleys per second, n = streams (or missiles, or jumps), dmg = damage per hit, eff = energy per
+// point of damage. `mult` is where the gun sits against CURVE (single target, with all the energy it wants);
+// spread and seeking guns sit lower because they hit more often or more targets. focus: the share of a volley
+// that hits one big target (the fan's outer streams miss); the arc gun's n is its jumps, each to a new enemy
+// and each `falloff` × the one before, so its single-target damage is rate × dmg. Energy per volley is
+// eff × dmg × n (streams), or eff × dmg × `hits` where a part sets it.
+const ONE = Array(10).fill(1);
+const needle = { rate: lin(7, 11.5), n: [1, 1, 2, 2, 2, 3, 3, 3, 4, 4] };
+const fan = { rate: lin(5, 7), n: [3, 3, 5, 5, 5, 7, 7, 7, 9, 9] };
+const lance = { rate: lin(2.2, 3.6), n: [1, 1, 1, 1, 2, 2, 2, 2, 3, 3] };
+const seek = { rate: lin(2.4, 3.4), n: [1, 1, 2, 2, 2, 3, 3, 4, 4, 4] };
+const arc = { rate: lin(4, 6), n: [2, 2, 3, 3, 4, 4, 5, 5, 6, 6] };
+const tail = { rate: lin(4, 6), n: [2, 2, 2, 2, 4, 4, 4, 4, 6, 6] };
+const sweep = { rate: lin(3.5, 5.5), n: [2, 2, 2, 4, 4, 4, 4, 6, 6, 6] };
+const flak = { rate: lin(1.1, 2), n: [1, 1, 1, 2, 2, 2, 2, 3, 3, 3] };
+const podgun = { rate: lin(5, 8), n: [1, 1, 1, 1, 2, 2, 2, 2, 2, 2] };
+const hunter = { rate: lin(2.6, 4.4), n: [1, 1, 1, 1, 1, 1, 2, 2, 2, 2] };
+
+export const PARTS = {
+  // Front guns
+  needle: { slot: "front", price: 0, up: 40, eff: 0.6, mult: 1, ...needle, dmg: perHit(needle.rate, needle.n, 1), speed: 900 },
+  fan: { slot: "front", price: 350, up: 55, eff: 0.62, mult: 0.85, ...fan, dmg: perHit(fan.rate, fan.n, 0.85 / 0.66), focus: 0.66, arc: lin(0.42, 0.9), speed: 720 },
+  lance: { slot: "front", price: 600, up: 70, eff: 0.55, mult: 1.2, ...lance, dmg: perHit(lance.rate, lance.n, 1.2), speed: 520, pierce: true },
+  seekers: { slot: "front", price: 800, up: 80, eff: 0.68, mult: 0.9, ...seek, dmg: perHit(seek.rate, seek.n, 0.9), speed: 260, accel: 700, turn: 6.5 },
+  arc: { slot: "front", price: 1000, up: 90, eff: 0.7, mult: 0.8, ...arc, dmg: perHit(arc.rate, ONE, 0.8), range: 240, jump: 120, falloff: 0.7, hits: 1.6 },
+  // Rear guns: about half a front gun, aimed where the front gun can't reach
+  tail: { slot: "rear", price: 250, up: 35, eff: 0.6, mult: 0.45, ...tail, dmg: perHit(tail.rate, tail.n, 0.45), speed: 640 },
+  sweep: { slot: "rear", price: 300, up: 40, eff: 0.6, mult: 0.45, ...sweep, dmg: perHit(sweep.rate, sweep.n, 0.45), speed: 560 },
+  flak: { slot: "rear", price: 500, up: 55, eff: 0.6, mult: 0.5, ...flak, dmg: perHit(flak.rate, flak.n, 0.5), speed: 300, fuse: 0.5, blast: lin(34, 56) },
+  // Side pods, one per side: about a third of a front gun each
+  podgun: { slot: "pod", price: 200, up: 30, eff: 0.6, mult: 0.3, ...podgun, dmg: perHit(podgun.rate, podgun.n, 0.3), speed: 820 },
+  hunter: { slot: "pod", price: 400, up: 45, eff: 0.62, mult: 0.32, ...hunter, dmg: perHit(hunter.rate, hunter.n, 0.32), speed: 600 },
+  guard: { slot: "pod", price: 300, up: 40, guard: lin(9, 15), cool: lin(1.4, 0.55) },  // blocks a bullet, then cools down
+  // Generators: energy per second and how much they store
+  cell: { slot: "gen", price: 0, up: 40, rate: lin(7, 25), cap: lin(24, 50) },
+  reactor: { slot: "gen", price: 700, up: 70, rate: lin(12, 42), cap: lin(40, 80) },
+  sun: { slot: "gen", price: 1600, up: 110, rate: lin(18, 62), cap: lin(60, 120) },
+  // Shields: points, points back per second (paid in energy), seconds after a hit before it recharges
+  film: { slot: "shield", price: 0, up: 35, cap: lin(10, 32), regen: lin(3, 7), delay: 2 },
+  lattice: { slot: "shield", price: 500, up: 60, cap: lin(18, 54), regen: lin(5, 11), delay: 1.6 },
+  bastion: { slot: "shield", price: 1200, up: 90, cap: lin(32, 90), regen: lin(4, 9), delay: 2.2 },
+  // The hull: the ship's real health, repaired for free in the hangar
+  frame: { slot: "hull", price: 0, up: 50, hull: lin(40, 112) },
+  // Specials: one button, a charge time
+  pulse: { slot: "special", price: 0, up: 50, charge: lin(24, 14), dmg: lin(30, 110) },
+  beam: { slot: "special", price: 500, up: 60, charge: lin(22, 13), dps: lin(55, 150), dur: 1.8, width: 26 },
+  swarm: { slot: "special", price: 650, up: 65, charge: lin(22, 13), n: [8, 8, 9, 10, 10, 11, 12, 13, 14, 16], dmg: lin(9, 22), speed: 240, accel: 600, turn: 7 },
+};
+
+export const SLOTS = ["front", "rear", "podL", "podR", "gen", "shield", "hull", "special"];
+/** Which parts fit which slot (both pod slots take pods). */
+export const slotKind = (slot) => (slot === "podL" || slot === "podR" ? "pod" : slot);
+export const partsFor = (slot) => Object.keys(PARTS).filter((id) => PARTS[id].slot === slotKind(slot));
+/** The ship you start with. Empty slots are null. */
+export const START_SHIP = {
+  front: { id: "needle", lv: 1 }, rear: null, podL: null, podR: null,
+  gen: { id: "cell", lv: 1 }, shield: { id: "film", lv: 1 }, hull: { id: "frame", lv: 1 }, special: { id: "pulse", lv: 1 },
+};
+export const START_CREDITS = 150;
+
+// ---- Enemies ------------------------------------------------------------------------------------------------
+// hp is multiplied by the level's `hp`; credit is what it drops. ground: sits on the map and moves with it.
+export const ENEMIES = {
+  dart:   { hp: 3,   r: 11, credit: 5,  fire: "aimed",  shape: "dart" },
+  wasp:   { hp: 6,   r: 12, credit: 8,  fire: "aimed3", shape: "wasp" },
+  drone:  { hp: 1.5, r: 8,  credit: 2,  fire: null,     shape: "drone" },
+  diver:  { hp: 5,   r: 11, credit: 10, fire: null,     shape: "diver", behind: true },
+  brute:  { hp: 45,  r: 22, credit: 40, fire: "ring10", shape: "brute" },
+  turret: { hp: 12,  r: 13, credit: 15, fire: "burst3", shape: "turret", ground: true },
+  tank:   { hp: 16,  r: 13, credit: 18, fire: "aimed",  shape: "tank", ground: true, speed: 20 },
+  bunker: { hp: 34,  r: 18, credit: 30, fire: "fan5",   shape: "bunker", ground: true },
+  warden: { hp: 240, r: 30, credit: 160, fire: ["spiral3", "aimed3"], shape: "warden", mini: true },
+};
+
+// ---- Enemy bullet patterns ------------------------------------------------------------------------------------
+// type: how it fires (patterns.js); every: seconds between volleys; n: bullets (scaled by difficulty);
+// speed (scaled by difficulty and assist); kind: the bullet's look and damage (CONFIG.bullet).
+export const PATTERNS = {
+  aimed:   { type: "aimed", every: 1.25, n: 1, speed: 200, kind: "orb" },
+  aimed3:  { type: "aimed", every: 1.5, n: 3, spread: 0.2, speed: 190, kind: "orb" },
+  burst3:  { type: "burst", every: 1.6, n: 3, gap: 0.12, speed: 225, kind: "dart" },
+  fan5:    { type: "fan", every: 1.8, n: 5, arc: 0.9, speed: 170, kind: "dart" },
+  ring10:  { type: "ring", every: 1.7, n: 10, speed: 145, kind: "orb" },
+  ring16:  { type: "ring", every: 2.1, n: 16, speed: 130, kind: "big" },
+  spiral3: { type: "spiral", every: 0.12, n: 3, turn: 0.29, speed: 150, kind: "orb", run: 3, rest: 1.1 },
+  wall:    { type: "wall", every: 3.0, n: 15, gaps: 3, speed: 120, kind: "big" },
+};
+
+// ---- Bosses -------------------------------------------------------------------------------------------------
+// Parts sit at (x, y) from the boss's middle. Armour parts protect the core: it takes no damage while one is
+// left. The core's phases change its fire as its health drops (`at` = core health fraction at or below which
+// the phase starts). The boss dies with its core. hp is multiplied by the level's `hp` as well.
+export const BOSSES = {
+  sentry: {
+    y: 150, sway: [70, 7], credit: 260, w: 170, h: 96, shape: "sentry",
+    parts: [
+      { id: "gunL", x: -56, y: 16, r: 15, hp: 36, fire: "aimed3", shape: "bturret" },
+      { id: "gunR", x: 56, y: 16, r: 15, hp: 36, fire: "aimed3", shape: "bturret" },
+      { id: "plate", x: 0, y: 30, r: 18, hp: 50, armor: true, shape: "plate" },
+      { id: "core", x: 0, y: 0, r: 20, hp: 150, core: true, shape: "core" },
+    ],
+    phases: [{ at: 1, fire: ["ring10"] }, { at: 0.5, fire: ["spiral3"] }],
+  },
+  hive: {
+    y: 160, sway: [60, 8], credit: 420, w: 210, h: 120, shape: "hive",
+    parts: [
+      { id: "gunL", x: -78, y: 6, r: 15, hp: 50, fire: "burst3", shape: "bturret" },
+      { id: "gunR", x: 78, y: 6, r: 15, hp: 50, fire: "burst3", shape: "bturret" },
+      { id: "podL", x: -36, y: 36, r: 16, hp: 60, armor: true, fire: "fan5", shape: "plate" },
+      { id: "podR", x: 36, y: 36, r: 16, hp: 60, armor: true, fire: "fan5", shape: "plate" },
+      { id: "core", x: 0, y: 4, r: 22, hp: 260, core: true, shape: "core" },
+    ],
+    phases: [{ at: 1, fire: ["ring16"] }, { at: 0.6, fire: ["spiral3"] }, { at: 0.3, fire: ["spiral3", "aimed3"] }],
+  },
+  crawler: {
+    y: 170, sway: [50, 9], credit: 700, w: 260, h: 150, shape: "crawler",
+    parts: [
+      { id: "gunL", x: -104, y: -10, r: 16, hp: 70, fire: "aimed3", shape: "bturret" },
+      { id: "gunR", x: 104, y: -10, r: 16, hp: 70, fire: "aimed3", shape: "bturret" },
+      { id: "gunL2", x: -70, y: 40, r: 15, hp: 60, fire: "burst3", shape: "bturret" },
+      { id: "gunR2", x: 70, y: 40, r: 15, hp: 60, fire: "burst3", shape: "bturret" },
+      { id: "plateL", x: -24, y: 50, r: 17, hp: 80, armor: true, shape: "plate" },
+      { id: "plateR", x: 24, y: 50, r: 17, hp: 80, armor: true, shape: "plate" },
+      { id: "core", x: 0, y: 10, r: 26, hp: 420, core: true, shape: "core" },
+    ],
+    phases: [{ at: 1, fire: ["wall", "aimed"] }, { at: 0.65, fire: ["ring16", "aimed3"] }, { at: 0.35, fire: ["spiral3", "wall"] }],
+  },
+};

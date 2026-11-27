@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#11151d">
+<title>Ironwing</title>
+<link rel="stylesheet" href="../../shared/css/gamenav.css">
+<link rel="stylesheet" href="../../shared/css/gamelobby.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="state-menu">
+
+<canvas id="cv" role="img" data-i18n-attr="aria-label:scene"></canvas>
+
+<!-- While flying: hull, shield and energy, the credits picked up, the front gun's level -->
+<header id="hud">
+  <div class="hud-mid">
+    <div class="bars">
+      <div class="bar hull"><i id="barHull"></i><small data-i18n="hud.hull"></small></div>
+      <div class="bar shield"><i id="barShield"></i><small data-i18n="hud.shield"></small></div>
+      <div class="bar energy"><i id="barEnergy"></i><small data-i18n="hud.energy"></small></div>
+    </div>
+    <div class="hud-side">
+      <span class="chip credits"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8.7 5v10L12 22l-8.7-5V7z" fill="currentColor"/><path d="M12 7l4 5-4 5-4-5z" fill="rgba(0,0,0,.35)"/></svg><b id="hudCredits">0</b></span>
+      <span class="chip lv" id="hudLv">Lv 1</span>
+    </div>
+  </div>
+</header>
+<button type="button" id="special" data-i18n-attr="aria-label:special"><span class="ring" id="specialRing"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.3 6.2 6.6.3-5.2 4.1 1.8 6.4L12 15.8l-5.5 3.7 1.8-6.4-5.2-4.1 6.6-.3z" fill="currentColor"/></svg></button>
+<div id="hold" hidden><span data-i18n="touchToFly"></span></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<pre id="perf" hidden></pre>
+
+<!-- The game's own menu -->
+<section id="menu" class="overlay" aria-label="Ironwing">
+  <div class="card">
+    <div class="top-row"><span id="wallet"></span></div>
+    <h1 class="logo"><span class="wing" aria-hidden="true"></span><span>Iron<span class="hi">wing</span></span></h1>
+    <p class="lead" data-i18n="lead"></p>
+    <div class="lobby" id="lobby"></div>
+  </div>
+</section>
+
+<!-- The hangar between levels -->
+<section id="hangar" class="overlay" aria-labelledby="hangarTitle" hidden>
+  <div class="card wide" id="hangarCard"></div>
+</section>
+
+<!-- Result -->
+<section id="result" class="overlay" aria-labelledby="resultTitle" hidden>
+  <div class="card narrow">
+    <span id="resultEyebrow" class="eyebrow"></span>
+    <div id="resultStars" class="stars" aria-hidden="true"></div>
+    <h2 id="resultTitle"></h2>
+    <p id="resultText"></p>
+    <p id="resultCredits" class="big"></p>
+    <p id="resultNote" class="note"></p>
+    <button type="button" class="primary" id="resultMain"></button>
+    <button type="button" class="secondary" id="resultAlt"></button>
+    <button type="button" class="ghost" id="resultMenu"></button>
+  </div>
+</section>
+
+<script src="../../shared/js/platform.js"></script>
+<script src="../../shared/js/i18n.js"></script>
+<script src="../../shared/js/gamenav.js"></script>
+<script src="../../shared/js/gamelobby.js"></script>
+<script src="strings.js"></script>
+<script type="module" src="game.js"></script>
+</body>
+</html>

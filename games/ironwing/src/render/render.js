@@ -1,0 +1,407 @@
+// Draws a World onto the canvas. The field is 360 × 640 units, scaled to fit the space below the HUD and
+// centred; on wider or taller screens the rest is the hangar frame, never more playfield, so everyone sees
+// the same field. Order, bottom to top: ground, ground enemies, shadows, the boss, air enemies, pickups, the
+// ship's shots, the ship, clouds, sparks, enemy bullets (always on top, always readable), the hit dot.
+import { W, H, PARTS } from "../config.js";
+import { Sprites } from "./sprites.js";
+import { Terrain } from "./background.js";
+
+const TAU = Math.PI * 2;
+const SPARK = ["255,236,170", "120,110,100", "", "140,235,255", "255,120,190", "210,210,215"];
+
+export class Renderer {
+  constructor(canvas) {
+    this.cv = canvas;
+    this.ctx = canvas.getContext("2d");
+    this.sprites = new Sprites();
+    this.terrain = null; this.level = null;
+    this.top = 0; this.bottom = 0;           // css px kept free above and below the field
+    this.field = { x: 0, y: 0, w: 0, h: 0, s: 1 };
+    this.dpr = 1;
+    this.frame = null;
+    this.reduceMotion = false;
+    this.shake = 0; this.flash = 0; this.warn = []; this.banner = null;
+    this.clouds = Array.from({ length: 7 }, (_, i) => ({ x: (i * 137) % W, y: (i * 251) % (H + 300) - 150, r: 50 + ((i * 53) % 60), a: 0.12 + ((i * 7) % 5) * 0.03 }));
+    this.cloudCv = null;
+  }
+
+  resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const cw = window.innerWidth, ch = window.innerHeight;
+    this.dpr = dpr;
+    this.cv.width = Math.round(cw * dpr); this.cv.height = Math.round(ch * dpr);
+    const availH = Math.max(100, ch - this.top - this.bottom);
+    const s = Math.min(cw / W, availH / H);
+    const fw = W * s, fh = H * s;
+    this.field = { x: Math.round((cw - fw) / 2), y: Math.round(this.top + (availH - fh) / 2), w: fw, h: fh, s };
+    const px = Math.round(s * dpr * 4) / 4; // sprites are rebuilt only when this changes
+    this.sprites.build(px);
+    if (this.terrain) this.terrain.setScale(px);
+    this.buildFrame();
+    this.buildCloud(px);
+  }
+  setLevel(level) {
+    if (this.level === level && this.terrain) return;
+    this.level = level;
+    this.terrain = new Terrain(level);
+    this.terrain.setScale(this.sprites.scale);
+  }
+  /** A page point → field units. */
+  toField(cx, cy) { const f = this.field; return { x: (cx - f.x) / f.s, y: (cy - f.y) / f.s }; }
+  toPage(x, y) { const f = this.field; return { x: f.x + x * f.s, y: f.y + y * f.s }; }
+
+  /** The hangar frame around the field, drawn once per size. */
+  buildFrame() {
+    const cv = this.frame || document.createElement("canvas");
+    this.frame = cv;
+    cv.width = this.cv.width; cv.height = this.cv.height;
+    const c = cv.getContext("2d"), d = this.dpr, f = this.field;
+    const g = c.createLinearGradient(0, 0, cv.width, cv.height);
+    g.addColorStop(0, "#2a3140"); g.addColorStop(1, "#11151d");
+    c.fillStyle = g; c.fillRect(0, 0, cv.width, cv.height);
+    // Panels and rivets
+    c.strokeStyle = "rgba(255,255,255,.05)"; c.lineWidth = d;
+    for (let x = 0; x < cv.width; x += 64 * d) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, cv.height); c.stroke(); }
+    for (let y = 0; y < cv.height; y += 96 * d) { c.beginPath(); c.moveTo(0, y); c.lineTo(cv.width, y); c.stroke(); }
+    c.fillStyle = "rgba(255,255,255,.08)";
+    for (let x = 8 * d; x < cv.width; x += 64 * d) for (let y = 8 * d; y < cv.height; y += 96 * d) { c.beginPath(); c.arc(x, y, 1.6 * d, 0, TAU); c.fill(); }
+    // The window onto the field: a bevelled edge, then cut out.
+    const fx = f.x * d, fy = f.y * d, fw = f.w * d, fh = f.h * d;
+    c.fillStyle = "#0b0e14"; c.fillRect(fx - 4 * d, fy - 4 * d, fw + 8 * d, fh + 8 * d);
+    c.fillStyle = "#e2b83a";
+    if (f.x > 8) for (let y = fy; y < fy + fh; y += 24 * d) { c.fillRect(fx - 4 * d, y, 2 * d, 12 * d); c.fillRect(fx + fw + 2 * d, y, 2 * d, 12 * d); }
+    c.clearRect(fx, fy, fw, fh);
+  }
+  buildCloud(px) {
+    const r = 64, cv = this.cloudCv || document.createElement("canvas");
+    this.cloudCv = cv;
+    cv.width = cv.height = Math.ceil(r * 2 * px);
+    const c = cv.getContext("2d");
+    c.setTransform(px, 0, 0, px, r * px, r * px);
+    for (const [x, y, rr] of [[0, 0, 40], [-26, 8, 28], [24, 10, 30], [8, -18, 26], [-12, -12, 24]]) {
+      const g = c.createRadialGradient(x, y, 0, x, y, rr);
+      g.addColorStop(0, "rgba(255,255,255,.9)"); g.addColorStop(0.6, "rgba(255,255,255,.45)"); g.addColorStop(1, "rgba(255,255,255,0)");
+      c.fillStyle = g; c.beginPath(); c.arc(x, y, rr, 0, TAU); c.fill();
+    }
+  }
+
+  /** Things the world told us about this step. */
+  onEvents(events) {
+    for (const e of events) {
+      if (e.type === "boom") this.shake = Math.max(this.shake, Math.min(10, e.size / 5));
+      else if (e.type === "bossDown") { this.shake = 14; this.flash = 0.6; }
+      else if (e.type === "lost") this.shake = 10;
+      else if (e.type === "special") this.flash = Math.max(this.flash, 0.25);
+      else if (e.type === "warn") this.warn.push({ x: e.x, t: 1.3 });
+    }
+  }
+  /** A banner across the field (level name, warning): { title, sub, t, dur }. */
+  showBanner(title, sub, dur = 2.4, kind = "") { this.banner = { title, sub, t: dur, dur, kind }; }
+
+  draw(w, dt, opts = {}) {
+    const c = this.ctx, d = this.dpr, f = this.field, S = this.sprites, P = f.s * d; // exact; sprites may be a little sharper or softer
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    // Shake (off with reduce motion)
+    let sx = 0, sy = 0;
+    if (this.shake > 0) {
+      if (!this.reduceMotion) { sx = (Math.random() - 0.5) * this.shake; sy = (Math.random() - 0.5) * this.shake; }
+      this.shake = Math.max(0, this.shake - dt * 30);
+    }
+    c.save();
+    c.beginPath(); c.rect(f.x * d, f.y * d, f.w * d, f.h * d); c.clip();
+    c.setTransform(P, 0, 0, P, (f.x + sx) * d, (f.y + sy) * d);
+    if (!w) { // behind the menus: the ground of the first level, and its clouds
+      if (this.terrain) this.terrain.draw(c, opts.scroll || 900); else { c.fillStyle = "#c9a86a"; c.fillRect(-10, -10, W + 20, H + 20); }
+      c.fillStyle = "rgba(8,10,16,.35)"; c.fillRect(-10, -10, W + 20, H + 20);
+      c.restore(); this.drawFrame(); return;
+    }
+    const t = w.t;
+
+    this.terrain.draw(c, w.scroll);
+
+    // Ground enemies
+    const E = w.enemies;
+    for (let i = 0; i < E.n; i++) {
+      const e = E.items[i];
+      if (!e.ground) continue;
+      if (e.type === "tank") { this.stamp("tank", e.x, e.y, e.ang); this.stamp("barrel", e.x - 1 + Math.cos(e.gun) * 6, e.y + Math.sin(e.gun) * 6, e.gun, 0.6); }
+      else {
+        this.stamp(e.type, e.x, e.y, 0);
+        if (e.type === "turret") this.stamp("barrel", e.x + Math.cos(e.gun) * 7, e.y + Math.sin(e.gun) * 7, e.gun, 0.8);
+        else this.stamp("barrel", e.x + Math.cos(e.gun) * 9, e.y + Math.sin(e.gun) * 9, e.gun, 0.6);
+      }
+      if (e.flash > 0) this.flashAt(e.x, e.y, e.r);
+    }
+    // Shadows of everything in the air
+    const B = w.boss;
+    if (B && !B.dead) this.shadow(B.def.shape, B.x + 18, B.y + 26, 0);
+    for (let i = 0; i < E.n; i++) { const e = E.items[i]; if (!e.ground) this.shadow(e.def.shape, e.x + 9, e.y + 13, e.ang - Math.PI / 2); }
+    const s = w.ship;
+    if (s.alive) this.shadow("ship" + Math.round(s.bank * 2), s.x + 11, s.y + 16, 0);
+
+    // The boss
+    if (B && !B.dead) {
+      this.stamp(B.def.shape, B.x, B.y, 0);
+      for (const p of B.parts) {
+        if (!p.alive) { this.scorch(p.x, p.y, p.r); continue; }
+        if (p.core) {
+          const open = B.armorLeft === 0, pulse = 0.5 + 0.5 * Math.sin(t * (open ? 9 : 3));
+          this.stamp("core", p.x, p.y, 0);
+          c.globalCompositeOperation = "lighter";
+          const g = c.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * (open ? 1.2 : 0.8));
+          g.addColorStop(0, open ? "rgba(255,240,180,1)" : "rgba(255,140,80,.6)");
+          g.addColorStop(0.5, open ? `rgba(255,90,40,${0.6 + pulse * 0.4})` : "rgba(160,40,20,.4)");
+          g.addColorStop(1, "rgba(0,0,0,0)");
+          c.fillStyle = g; c.beginPath(); c.arc(p.x, p.y, p.r * 1.2, 0, TAU); c.fill();
+          c.globalCompositeOperation = "source-over";
+        } else {
+          this.stamp(p.shape, p.x, p.y, 0);
+          if (p.guns.length) this.stamp("bbarrel", p.x + Math.cos(p.ang) * 10, p.y + Math.sin(p.ang) * 10, p.ang);
+        }
+        if (p.flash > 0) this.flashAt(p.x, p.y, p.r);
+      }
+    }
+    // Air enemies
+    for (let i = 0; i < E.n; i++) {
+      const e = E.items[i];
+      if (e.ground) continue;
+      const rot = e.type === "drone" || e.type === "warden" ? t * (e.type === "drone" ? 3 : 0.6) : e.ang - Math.PI / 2;
+      this.stamp(e.def.shape, e.x, e.y, rot);
+      if (e.flash > 0) this.flashAt(e.x, e.y, e.r);
+      if (e.def.mini || e.type === "brute") this.healthBar(e.x, e.y - e.r - 6, e.r * 1.4, e.hp / e.max);
+    }
+    // Pickups
+    const Pk = w.pickups;
+    for (let i = 0; i < Pk.n; i++) {
+      const p = Pk.items[i];
+      const name = p.kind === "credit" ? (p.value > 5 ? "creditBig" : "credit") : p.kind;
+      const bob = p.kind === "credit" ? Math.sin(t * 8 + i) * 0.25 : 0;
+      this.stamp(name, p.x, p.y, bob, 1);
+    }
+    // The ship's shots
+    c.globalCompositeOperation = "lighter";
+    c.globalAlpha = 0.85;
+    const Sh = w.shots;
+    for (let i = 0; i < Sh.n; i++) {
+      const o = Sh.items[i];
+      const name = o.kind === "hunter" ? "hunterShot" : o.kind;
+      const rot = o.kind === "fan" || o.kind === "flak" || o.kind === "hunter" ? 0 : Math.atan2(o.vy, o.vx) + Math.PI / 2;
+      this.stamp(name, o.x, o.y, rot);
+    }
+    c.globalAlpha = 1;
+    c.globalCompositeOperation = "source-over";
+
+    // The ship, its pods and engine flames
+    if (s.alive) this.drawShip(w, s, t);
+
+    // Clouds, a bit faster than the ground
+    if (this.cloudCv) {
+      for (const cl of this.clouds) {
+        const y = ((cl.y + w.scroll * 1.6) % (H + 300)) - 150;
+        c.globalAlpha = cl.a;
+        c.drawImage(this.cloudCv, cl.x - cl.r, y - cl.r, cl.r * 2, cl.r * 2);
+      }
+      c.globalAlpha = 1;
+    }
+    this.drawFx(w, t);
+    // Enemy bullets, on top of everything
+    const Bl = w.bullets;
+    const orb = S.get("orb"), big = S.get("big"), dart = S.get("dartb");
+    for (let i = 0; i < Bl.n; i++) {
+      const b = Bl.items[i];
+      if (b.kind === "dart") { c.save(); c.translate(b.x, b.y); c.rotate(Math.atan2(b.vy, b.vx)); c.drawImage(dart.cv, -dart.w / 2, -dart.h / 2, dart.w, dart.h); c.restore(); }
+      else { const sp = b.kind === "big" ? big : orb; c.drawImage(sp.cv, b.x - sp.w / 2, b.y - sp.h / 2, sp.w, sp.h); }
+    }
+    // The hit dot: where you really are
+    if (s.alive) {
+      c.beginPath(); c.arc(s.x, s.y, s.hit + 1.3, 0, TAU); c.fillStyle = "rgba(10,14,24,.9)"; c.fill();
+      c.beginPath(); c.arc(s.x, s.y, s.hit, 0, TAU); c.fillStyle = "#ffffff"; c.fill();
+    }
+    this.drawOverlays(w, dt, t, opts);
+    c.restore();
+    if (this.flash > 0) {
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.fillStyle = `rgba(255,250,235,${Math.min(0.7, this.flash) * (this.reduceMotion ? 0.3 : 1)})`;
+      c.fillRect(f.x * d, f.y * d, f.w * d, f.h * d);
+      this.flash = Math.max(0, this.flash - dt * 2);
+    }
+    this.drawFrame();
+  }
+  drawFrame() {
+    const c = this.ctx;
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    if (this.frame) c.drawImage(this.frame, 0, 0);
+  }
+
+  stamp(name, x, y, rot, scale = 1) {
+    const sp = this.sprites.get(name);
+    if (!sp) return;
+    const c = this.ctx, w = sp.w * scale, h = sp.h * scale;
+    if (!rot) { c.drawImage(sp.cv, x - w / 2, y - h / 2, w, h); return; }
+    c.save(); c.translate(x, y); c.rotate(rot); c.drawImage(sp.cv, -w / 2, -h / 2, w, h); c.restore();
+  }
+  shadow(name, x, y, rot) {
+    const sp = this.sprites.get(name);
+    if (!sp || !sp.shadow) return;
+    const c = this.ctx, sh = sp.shadow;
+    c.save(); c.translate(x, y); if (rot) c.rotate(rot); c.scale(0.82, 0.82);
+    c.drawImage(sh.cv, -sh.w / 2, -sh.h / 2, sh.w, sh.h);
+    c.restore();
+  }
+  flashAt(x, y, r) {
+    const c = this.ctx;
+    c.globalCompositeOperation = "lighter";
+    c.fillStyle = "rgba(255,255,255,.55)";
+    c.beginPath(); c.arc(x, y, r * 0.9, 0, TAU); c.fill();
+    c.globalCompositeOperation = "source-over";
+  }
+  scorch(x, y, r) {
+    const c = this.ctx;
+    c.fillStyle = "rgba(20,12,8,.55)";
+    c.beginPath(); c.arc(x, y, r * 0.8, 0, TAU); c.fill();
+  }
+  healthBar(x, y, w, f) {
+    const c = this.ctx;
+    c.fillStyle = "rgba(10,10,14,.7)"; c.fillRect(x - w / 2 - 1, y - 1, w + 2, 4);
+    c.fillStyle = f > 0.5 ? "#ffd23f" : "#ff6a3c"; c.fillRect(x - w / 2, y, w * Math.max(0, f), 2);
+  }
+
+  drawShip(w, s, t) {
+    const c = this.ctx;
+    // Engine flames, flickering
+    c.globalCompositeOperation = "lighter";
+    for (const x of [-4, 4]) {
+      const len = 7 + Math.sin(t * 40 + x) * 1.8 + (s.y > 500 ? 0 : 1);
+      const g = c.createLinearGradient(0, s.y + 15, 0, s.y + 15 + len);
+      g.addColorStop(0, "rgba(255,255,255,.95)"); g.addColorStop(0.3, "rgba(120,220,255,.9)"); g.addColorStop(1, "rgba(40,80,255,0)");
+      c.fillStyle = g;
+      c.beginPath(); c.moveTo(s.x + x - 1.8, s.y + 15); c.lineTo(s.x + x + 1.8, s.y + 15); c.lineTo(s.x + x, s.y + 15 + len); c.closePath(); c.fill();
+    }
+    c.globalCompositeOperation = "source-over";
+    // Pods
+    const st = w.stats;
+    for (const [slot, pod] of [["podL", s.podL], ["podR", s.podR]]) {
+      const p = st[slot];
+      if (!p) continue;
+      if (p.id === "guard") {
+        const ready = pod.cool <= 0, r = PARTS.guard.guard[p.lv - 1];
+        c.beginPath(); c.arc(pod.x, pod.y, r, 0, TAU);
+        c.strokeStyle = ready ? "rgba(120,230,255,.75)" : "rgba(120,230,255,.2)"; c.lineWidth = 1.4; c.stroke();
+        c.globalAlpha = ready ? 1 : 0.5;
+        this.stamp("guard", pod.x, pod.y, t * 2);
+        c.globalAlpha = 1;
+      } else this.stamp(p.id, pod.x, pod.y, 0);
+    }
+    const blink = s.invuln > 0 && Math.floor(t * 30) % 2;
+    if (!blink) this.stamp("ship" + Math.round(s.bank * 2), s.x, s.y + 1, 0);
+    // A hit: the shield lights up around the ship, or the hull flashes red.
+    if (s.hurtT > 0) {
+      const k = s.hurtT / 0.25;
+      if (s.shield > 0.5) {
+        c.beginPath(); c.arc(s.x, s.y, 20, 0, TAU);
+        c.strokeStyle = `rgba(120,220,255,${0.8 * k})`; c.lineWidth = 2; c.stroke();
+        c.fillStyle = `rgba(120,220,255,${0.18 * k})`; c.fill();
+      } else {
+        c.globalCompositeOperation = "lighter";
+        c.fillStyle = `rgba(255,70,40,${0.5 * k})`; c.beginPath(); c.arc(s.x, s.y, 16, 0, TAU); c.fill();
+        c.globalCompositeOperation = "source-over";
+      }
+    }
+    // The beam special
+    if (w.beam) {
+      const bm = w.beam, k = Math.min(1, bm.t / 0.25, (bm.dur - bm.t) / 0.1 + 0.3), half = (bm.width / 2) * (0.85 + Math.sin(t * 50) * 0.15);
+      c.globalCompositeOperation = "lighter";
+      const g = c.createLinearGradient(s.x - half, 0, s.x + half, 0);
+      g.addColorStop(0, "rgba(80,160,255,0)"); g.addColorStop(0.3, `rgba(120,220,255,${0.7 * k})`); g.addColorStop(0.5, `rgba(255,255,255,${k})`);
+      g.addColorStop(0.7, `rgba(120,220,255,${0.7 * k})`); g.addColorStop(1, "rgba(80,160,255,0)");
+      c.fillStyle = g; c.fillRect(s.x - half, -10, half * 2, s.y - 4);
+      c.globalCompositeOperation = "source-over";
+    }
+  }
+
+  drawFx(w, t) {
+    const c = this.ctx, F = w.fx;
+    c.globalCompositeOperation = "lighter";
+    for (let i = 0; i < F.n; i++) {
+      const p = F.items[i], k = p.life / p.max;
+      if (p.kind === 2) { // a ring
+        c.beginPath(); c.arc(p.x, p.y, p.size * (1 - k) + 2, 0, TAU);
+        c.strokeStyle = p.c === 3 ? `rgba(140,235,255,${k * 0.8})` : p.c === 1 ? `rgba(255,220,150,${k * 0.7})` : `rgba(255,230,160,${k * 0.9})`;
+        c.lineWidth = 1 + 3 * k; c.stroke();
+        if (p.c === 0) { c.fillStyle = `rgba(255,200,120,${k * k * 0.5})`; c.fill(); }
+      } else if (p.c === 1) { // smoke: not additive
+        c.globalCompositeOperation = "source-over";
+        c.fillStyle = `rgba(60,52,46,${k * 0.45})`;
+        c.beginPath(); c.arc(p.x, p.y, p.size * (1.6 - k * 0.6), 0, TAU); c.fill();
+        c.globalCompositeOperation = "lighter";
+      } else {
+        c.fillStyle = `rgba(${SPARK[p.c] || SPARK[0]},${k})`;
+        c.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+      }
+    }
+    // The arc gun's bolts
+    const A = w.arcs;
+    for (let i = 0; i < A.n; i++) {
+      const a = A.items[i];
+      for (const [col, lw] of [["rgba(120,200,255,.5)", 4], ["rgba(240,250,255,.95)", 1.4]]) {
+        c.beginPath();
+        c.moveTo(a.pts[0], a.pts[1]);
+        for (let k = 1; k < a.n; k++) {
+          const x0 = a.pts[k * 2 - 2], y0 = a.pts[k * 2 - 1], x1 = a.pts[k * 2], y1 = a.pts[k * 2 + 1];
+          for (let j = 1; j <= 4; j++) {
+            const f = j / 4, jit = j < 4 ? (Math.sin(t * 90 + k * 7 + j * 3) * 6) : 0;
+            c.lineTo(x0 + (x1 - x0) * f + jit, y0 + (y1 - y0) * f - jit * 0.5);
+          }
+        }
+        c.strokeStyle = col; c.lineWidth = lw; c.stroke();
+      }
+    }
+    c.globalCompositeOperation = "source-over";
+  }
+
+  drawOverlays(w, dt, t, opts) {
+    const c = this.ctx;
+    // Warnings at the bottom: something is coming from behind.
+    for (let i = this.warn.length - 1; i >= 0; i--) {
+      const wn = this.warn[i];
+      wn.t -= dt;
+      if (wn.t <= 0) { this.warn.splice(i, 1); continue; }
+      const a = Math.floor(wn.t * 6) % 2 ? 1 : 0.4;
+      c.fillStyle = `rgba(255,80,120,${a})`;
+      c.beginPath(); c.moveTo(wn.x, H - 26); c.lineTo(wn.x - 11, H - 8); c.lineTo(wn.x + 11, H - 8); c.closePath(); c.fill();
+      c.strokeStyle = "rgba(20,4,10,.9)"; c.lineWidth = 1.5; c.stroke();
+    }
+    // The boss's health
+    const B = w.boss;
+    if (B && !B.dead && B.t > 0.5) {
+      const f = w.bossHealth, x = 40, y = 14, bw = W - 80;
+      c.fillStyle = "rgba(8,10,16,.75)"; c.fillRect(x - 2, y - 2, bw + 4, 9);
+      const g = c.createLinearGradient(x, 0, x + bw, 0);
+      g.addColorStop(0, "#ff3d6e"); g.addColorStop(1, "#ffb347");
+      c.fillStyle = g; c.fillRect(x, y, bw * f, 5);
+      if (opts.bossName) {
+        c.font = "800 9px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "top";
+        c.fillStyle = "rgba(255,240,230,.9)"; c.fillText(opts.bossName, W / 2, y + 9);
+      }
+    }
+    // Banner: the level's name, a warning
+    const bn = this.banner;
+    if (bn) {
+      bn.t -= dt;
+      if (bn.t <= 0) this.banner = null;
+      else {
+        const k = Math.min(1, (bn.dur - bn.t) / 0.3, bn.t / 0.4);
+        c.globalAlpha = k;
+        c.fillStyle = bn.kind === "warn" ? "rgba(90,0,20,.55)" : "rgba(8,10,20,.5)";
+        c.fillRect(0, H * 0.36, W, 66);
+        c.fillStyle = bn.kind === "warn" ? "#ff5d7e" : "#e2b83a";
+        c.fillRect(0, H * 0.36, W, 2); c.fillRect(0, H * 0.36 + 64, W, 2);
+        c.textAlign = "center"; c.textBaseline = "middle";
+        c.font = "italic 900 26px system-ui, sans-serif";
+        c.fillStyle = "#ffffff"; c.fillText(bn.title, W / 2, H * 0.36 + 26);
+        if (bn.sub) { c.font = "700 11px system-ui, sans-serif"; c.fillStyle = "rgba(255,255,255,.8)"; c.fillText(bn.sub, W / 2, H * 0.36 + 50); }
+        c.globalAlpha = 1;
+      }
+    }
+  }
+}

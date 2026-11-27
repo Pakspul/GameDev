@@ -1,0 +1,652 @@
+// The world of one level, stepped at a fixed 60 Hz: the ship and its energy, shield and guns, the scrolling
+// map's wave script, enemies in the air and on the ground, enemy bullets, pickups, the boss, and the sparks
+// the renderer draws. No DOM and no clock: the shell (game.js) calls step() and reads the pools; the tests
+// and the autopilot (bot.js) run it in Node.
+//
+// Every moving thing lives in a fixed-size pool (no new objects per frame). Hits are circles against circles;
+// the ship's shots look up enemies in a uniform grid, the enemy bullets only check the ship's hit dot.
+import { CONFIG, W, H, ENEMIES, BOSSES, PARTS } from "./config.js";
+import { compile, at } from "./paths.js";
+import { newGun, tickGun } from "./patterns.js";
+import { fireGun, fireSpecial, volleyEnergy } from "./weapons.js";
+import { shipStats } from "./shop.js";
+import { rng } from "./rng.js";
+
+export const DT = 1 / CONFIG.hz;
+const C = CONFIG;
+
+/** A dense pool: items[0..n) are alive. kill(i) swaps the last one in, so loop backwards when killing. */
+class Pool {
+  constructor(cap, make) { this.items = Array.from({ length: cap }, make); this.n = 0; }
+  add() { return this.n < this.items.length ? this.items[this.n++] : null; }
+  kill(i) { const it = this.items, t = it[i]; it[i] = it[this.n - 1]; it[this.n - 1] = t; this.n--; }
+  clear() { this.n = 0; }
+}
+
+export class World {
+  /** level: a level file's data; ship: { front: {id, lv}, ... } (config.js START_SHIP). */
+  constructor({ level, ship, difficulty = "normal", assist = false, seed = 1 }) {
+    this.level = level;
+    this.stats = shipStats(ship);
+    this.diff = C.difficulty[difficulty] || C.difficulty.normal;
+    this.assist = !!assist;
+    this.bspeed = this.diff.speed * (assist ? C.assist.speed : 1);
+    this.fireRate = level.fire || 1;
+    this.rand = rng(seed);
+    const S = this.stats;
+    this.ship = {
+      x: W / 2, y: H + 40, px: W / 2, vx: 0, bank: 0, alive: true,
+      hull: S.hull, hullMax: S.hull, shield: S.shieldCap, shieldMax: S.shieldCap,
+      energy: S.genCap, energyMax: S.genCap, wait: 0, invuln: 0, hurtT: 0,
+      hit: assist ? C.ship.assistHit : C.ship.hit, charge: C.specialStart,
+      podL: { x: W / 2 - 22, y: H + 44, cool: 0 }, podR: { x: W / 2 + 22, y: H + 44, cool: 0 },
+    };
+    // The guns, in the order they get energy: front first, then the pods, then the rear.
+    this.mounts = [];
+    for (const slot of ["front", "podL", "podR", "rear"]) {
+      const p = S[slot];
+      if (p && PARTS[p.id].rate) this.mounts.push({ slot, id: p.id, base: p.lv, cd: 0.2 + this.mounts.length * 0.05 });
+    }
+    this.guard = { L: S.podL && S.podL.id === "guard" ? S.podL.lv : 0, R: S.podR && S.podR.id === "guard" ? S.podR.lv : 0 };
+
+    const P = C.pools;
+    this.shots = new Pool(P.shots, () => ({ kind: "", x: 0, y: 0, vx: 0, vy: 0, dmg: 0, r: 0, pierce: false, hits: new Int32Array(8), hn: 0, home: 0, accel: 0, vmax: 0, tid: 0, tref: null, fuse: 0, blast: 0 }));
+    this.bullets = new Pool(P.bullets, () => ({ x: 0, y: 0, vx: 0, vy: 0, r: 0, dmg: 0, kind: "", t: 0 }));
+    this.enemies = new Pool(P.enemies, () => ({ id: 0, type: "", def: null, x: 0, y: 0, hp: 0, max: 0, r: 0, ground: false, path: null, pt: 0, vx: 0, ang: 0, guns: [], form: null, credit: 0, drop: null, flash: 0, alive: false, behind: false, t: 0, gun: 0 }));
+    this.pickups = new Pool(P.pickups, () => ({ x: 0, y: 0, vx: 0, vy: 0, kind: "", value: 0, mag: false, t: 0 }));
+    this.fx = new Pool(P.fx, () => ({ x: 0, y: 0, vx: 0, vy: 0, life: 0, max: 0, size: 0, c: 0, kind: 0 }));
+    this.arcs = new Pool(P.arcs, () => ({ pts: new Float32Array(16), n: 0, life: 0 }));
+    // The hit grid: one cell of margin on every side, for things just off the screen.
+    this.gc = Math.ceil(W / C.cell) + 2; this.gr = Math.ceil(H / C.cell) + 2;
+    this.cells = Array.from({ length: this.gc * this.gr }, () => []);
+    this._ids = new Int32Array(8);
+    this._pos = { x: 0, y: 0 };
+
+    this.t = 0; this.scroll = 0; this.status = "flyin"; this.next = 0; this.forms = [];
+    this.credits = 0; this.kills = 0; this.spawned = 0; this.power = 0;
+    this.boss = null; this.beam = null; this.events = []; this.endT = 0; this.over = false; this.mapEnd = -1;
+    this.uid = 1; this.firedFront = false; this.hitCount = 0; this.seekFlip = false;
+    this.script = level.script;
+  }
+
+  // ---- Spawning -------------------------------------------------------------------------------------------
+  addShot(kind, x, y, vx, vy, dmg, r) {
+    const s = this.shots.add();
+    if (!s) return null;
+    s.kind = kind; s.x = x; s.y = y; s.vx = vx; s.vy = vy; s.dmg = dmg; s.r = r;
+    s.pierce = false; s.hn = 0; s.home = 0; s.accel = 0; s.vmax = 0; s.tid = 0; s.tref = null; s.fuse = 0; s.blast = 0;
+    return s;
+  }
+  addBullet(x, y, vx, vy, kind) {
+    const b = this.bullets.add();
+    if (!b) return null;
+    const K = C.bullet[kind];
+    b.x = x; b.y = y; b.vx = vx; b.vy = vy; b.kind = kind; b.r = K.r; b.dmg = K.dmg; b.t = 0;
+    return b;
+  }
+  addFx(x, y, vx, vy, life, size, c, kind = 0) {
+    const f = this.fx.add();
+    if (!f) return;
+    f.x = x; f.y = y; f.vx = vx; f.vy = vy; f.life = f.max = life; f.size = size; f.c = c; f.kind = kind;
+  }
+  sparks(x, y, n, c, speed, life = 0.35, size = 2) {
+    for (let i = 0; i < n; i++) {
+      const a = this.rand() * Math.PI * 2, v = speed * (0.3 + this.rand() * 0.7);
+      this.addFx(x, y, Math.cos(a) * v, Math.sin(a) * v, life * (0.6 + this.rand() * 0.6), size * (0.7 + this.rand() * 0.6), c);
+    }
+  }
+  explode(x, y, size) {
+    this.addFx(x, y, 0, 0, 0.32 + size * 0.006, size * 1.5, 0, 2);         // the flash ring
+    this.sparks(x, y, Math.min(18, 5 + size / 2), 0, 60 + size * 4, 0.45, 2.2);
+    this.sparks(x, y, Math.min(8, 2 + size / 5), 1, 25 + size, 0.9, size * 0.35);  // smoke
+    this.events.push({ type: "boom", x, y, size });
+  }
+
+  spawnEnemy(type, x, y, ev, form) {
+    const D = ENEMIES[type], e = this.enemies.add();
+    if (!e) return null;
+    e.id = this.uid++; e.type = type; e.def = D; e.x = x; e.y = y; e.r = D.r;
+    e.max = e.hp = D.hp * (ev.hp || 1) * (this.level.hp || 1);
+    e.ground = !!D.ground; e.behind = !!D.behind; e.path = null; e.pt = 0; e.vx = 0; e.ang = Math.PI / 2;
+    e.form = form; e.credit = Math.round(D.credit * (this.level.pay || 1)); e.gun = Math.PI / 2; e.drop = ev.drop && !form ? ev.drop : null; e.flash = 0; e.alive = true; e.t = 0;
+    const fire = ev.fire !== undefined ? ev.fire : D.fire;
+    e.guns.length = 0;
+    if (fire) for (const f of Array.isArray(fire) ? fire : [fire]) e.guns.push(newGun(f, 0.3 + this.rand() * 0.7));
+    this.spawned++;
+    return e;
+  }
+
+  runScript() {
+    while (this.next < this.script.length && this.script[this.next].at <= this.scroll) {
+      const ev = this.script[this.next++];
+      if (ev.say) this.events.push({ type: "say", key: ev.say });
+      else if (ev.ground) {
+        const D = ENEMIES[ev.ground];
+        const e = this.spawnEnemy(ev.ground, ev.x, -D.r - 6, ev, null);
+        if (e && D.speed) e.vx = (ev.dir || (ev.x < W / 2 ? 1 : -1)) * D.speed;
+      } else if (ev.wave) {
+        this.forms.push({ ev, n: ev.n || 1, k: 0, t: 0, gone: 0, killed: 0, lx: 0, ly: 0 });
+        if (ENEMIES[ev.wave].behind) this.events.push({ type: "warn", x: ev.x == null ? W / 2 : ev.x });
+      }
+    }
+    // Formations come in one member at a time.
+    for (const f of this.forms) {
+      if (f.k >= f.n) continue;
+      f.t -= DT;
+      while (f.t <= 0 && f.k < f.n) {
+        const ev = f.ev, x0 = (ev.x == null ? W / 2 : ev.x) + f.k * (ev.dx || 0);
+        const e = this.spawnEnemy(ev.wave, x0, -40, ev, f);
+        if (e) {
+          e.path = compile(ev.path, x0, !!ev.flip);
+          if (e.behind) e.pt = -0.9; // a moment of warning before it comes up from behind
+          at(e.path, 0, e);
+        } else f.gone++; // the pool is full: count it as gone so the formation still finishes
+        f.k++;
+        f.t += ev.gap || 0.3;
+      }
+    }
+  }
+
+  spawnBoss(name) {
+    const D = BOSSES[name], hp = this.level.hp || 1;
+    const parts = D.parts.map((p) => ({
+      part: true, pid: p.id, rx: p.x, ry: p.y, r: p.r, id: this.uid++, x: W / 2, y: -D.h, max: p.hp * hp, hp: p.hp * hp,
+      alive: true, armor: !!p.armor, core: !!p.core, shape: p.shape, flash: 0, ang: Math.PI / 2,
+      guns: p.fire ? [newGun(p.fire, 1.4 + this.rand())] : [],
+    }));
+    this.boss = { name, def: D, x: W / 2, y: -D.h, t: 0, parts, core: parts.find((p) => p.core), armorLeft: parts.filter((p) => p.armor).length, phase: -1, guns: [], dead: false };
+    this.spawned++;
+    this.status = "boss";
+    this.events.push({ type: "bossIn", name });
+  }
+
+  // ---- Damage ---------------------------------------------------------------------------------------------
+  /** Damage an enemy or a boss part. Returns false if it can't be hurt (an armoured core). */
+  damage(t, dmg) {
+    if (!t.alive) return false;
+    if (t.part) {
+      if (t.core && this.boss.armorLeft > 0) return false;
+      t.hp -= dmg; t.flash = 0.06;
+      if (t.hp <= 0) this.partDown(t);
+      return true;
+    }
+    t.hp -= dmg; t.flash = 0.06;
+    if (t.hp <= 0) this.killEnemy(t);
+    return true;
+  }
+  killEnemy(e) {
+    e.alive = false;
+    this.kills++;
+    this.explode(e.x, e.y, e.r * (e.def.mini ? 2.4 : 1));
+    this.coins(e.x, e.y, e.credit);
+    if (e.drop) this.addPickup(e.x, e.y, e.drop, 0);
+    else if (!e.form && e.ground && this.rand() < 0.08) this.addPickup(e.x, e.y, "shield", 0);
+    const f = e.form;
+    if (f) { f.killed++; f.lx = e.x; f.ly = e.y; this.formGone(f); }
+  }
+  escape(e) { e.alive = false; if (e.form) this.formGone(e.form); }
+  formGone(f) {
+    f.gone++;
+    if (f.gone < f.n || f.killed < f.n) return;
+    // A whole formation shot down: its reward.
+    if (f.ev.drop) this.addPickup(f.lx, f.ly, f.ev.drop, 0);
+    else if (f.n >= 4) this.addPickup(f.lx, f.ly, "credit", C.credit.big);
+    this.events.push({ type: "formation", x: f.lx, y: f.ly });
+  }
+  partDown(p) {
+    p.alive = false;
+    const B = this.boss;
+    if (p.armor) B.armorLeft--;
+    this.explode(p.x, p.y, p.r * 1.6);
+    if (!p.core) { this.coins(p.x, p.y, 20); this.events.push({ type: "bossPart", x: p.x, y: p.y }); return; }
+    // The core: the boss goes down with every part left.
+    B.dead = true;
+    for (const q of B.parts) if (q.alive) { q.alive = false; this.explode(q.x, q.y, q.r * 1.4); }
+    for (let i = 0; i < 6; i++) this.explode(B.x + (this.rand() - 0.5) * B.def.w * 0.8, B.y + (this.rand() - 0.5) * B.def.h * 0.7, 26);
+    this.coins(B.x, B.y, Math.round(B.def.credit * (this.level.pay || 1)));
+    this.kills++;
+    this.clearBullets();
+    this.events.push({ type: "bossDown", x: B.x, y: B.y });
+    this.status = "won"; this.endT = C.winDelay;
+  }
+  coins(x, y, value) {
+    let big = Math.floor(value / C.credit.big), small = Math.round((value - big * C.credit.big) / C.credit.small);
+    let bigVal = C.credit.big;
+    if (big > 10) { bigVal = Math.round(value / 10); big = 10; small = 0; }
+    for (let i = 0; i < big; i++) this.addPickup(x, y, "credit", bigVal);
+    for (let i = 0; i < small; i++) this.addPickup(x, y, "credit", C.credit.small);
+  }
+  addPickup(x, y, kind, value) {
+    const p = this.pickups.add();
+    if (!p) { if (kind === "credit") this.credits += value; return; } // full: count it anyway
+    const a = this.rand() * Math.PI * 2, v = kind === "credit" ? 30 + this.rand() * 60 : 10;
+    p.x = x; p.y = y; p.vx = Math.cos(a) * v; p.vy = Math.sin(a) * v - 20; p.kind = kind; p.value = value; p.mag = false; p.t = 0;
+  }
+  clearBullets() {
+    const B = this.bullets;
+    for (let i = 0; i < B.n; i += 3) this.addFx(B.items[i].x, B.items[i].y, 0, 0, 0.25, 3, 4);
+    B.clear();
+  }
+  hurt(dmg) {
+    const s = this.ship;
+    if (s.invuln > 0 || !s.alive || this.status === "won") return;
+    s.invuln = C.ship.invuln; s.wait = this.stats.shieldDelay; s.hurtT = 0.25;
+    const onShield = Math.min(s.shield, dmg);
+    s.shield -= onShield;
+    s.hull -= dmg - onShield;
+    this.events.push({ type: "hurt", shield: dmg - onShield <= 0 });
+    this.sparks(s.x, s.y, 6, onShield > 0 ? 3 : 0, 90);
+    if (s.hull <= 0) {
+      s.hull = 0; s.alive = false;
+      this.explode(s.x, s.y, 30);
+      this.events.push({ type: "lost" });
+      this.status = "lost"; this.endT = C.loseDelay;
+    }
+  }
+
+  // ---- What the guns aim at --------------------------------------------------------------------------------
+  targets(fn) {
+    const E = this.enemies;
+    for (let i = 0; i < E.n; i++) { const e = E.items[i]; if (e.alive && e.y > -12 && e.y < H + 12) fn(e); }
+    const B = this.boss;
+    if (B && !B.dead) for (const p of B.parts) if (p.alive && !(p.core && B.armorLeft > 0)) fn(p);
+  }
+  /** The closest target within range; `ahead`: only things above (y less than) y + 60. */
+  nearest(x, y, range, ahead = false, skip = null, nskip = 0) {
+    let best = null, bd = range * range;
+    this.targets((e) => {
+      if (ahead && e.y > y + 60) return;
+      for (let k = 0; k < nskip; k++) if (skip[k] === e.id) return;
+      const d = (e.x - x) ** 2 + (e.y - y) ** 2;
+      if (d < bd) { bd = d; best = e; }
+    });
+    return best;
+  }
+  /** The arc gun: a bolt that jumps from enemy to enemy. */
+  arc(x, y, n, dmg, range, jump, falloff) {
+    let t = this.nearest(x, y, range, true);
+    if (!t) return false;
+    const a = this.arcs.add(), ids = this._ids;
+    let k = 0, f = 1, px = x, py = y;
+    if (a) { a.pts[0] = x; a.pts[1] = y; a.n = 1; a.life = 0.1; }
+    while (t && k < n && k < 7) {
+      ids[k++] = t.id;
+      const tx = t.x, ty = t.y;
+      if (a) { a.pts[a.n * 2] = tx; a.pts[a.n * 2 + 1] = ty; a.n++; }
+      this.damage(t, dmg * f);
+      this.addFx(tx, ty, 0, 0, 0.12, 6, 3, 2);
+      f *= falloff; px = tx; py = ty;
+      t = this.nearest(px, py, jump, false, ids, k);
+    }
+    this.hitCount++;
+    return true;
+  }
+  /** The pulse special: clears the enemy bullets and hurts everything on the screen. */
+  pulse(dmg) {
+    this.clearBullets();
+    this.addFx(this.ship.x, this.ship.y, 0, 0, 0.6, 420, 3, 2);
+    this.targets((e) => this.damage(e, e.part ? dmg * 0.5 : dmg));
+  }
+
+  // ---- The step ------------------------------------------------------------------------------------------
+  /** One 1/60 s step. input: { tx, ty } (where the finger wants the ship, or null), { dx, dy } (keys, -1..1),
+   *  special (true once; the world clears it). */
+  step(input) {
+    const s = this.ship, dt = DT;
+    this.t += dt;
+    this.firedFront = false; this.hitCount = 0;
+    const live = this.status === "play" || this.status === "boss";
+
+    // Status
+    if (this.status === "flyin") {
+      const k = Math.min(1, this.t / C.flyIn), e = 1 - (1 - k) ** 3;
+      s.y = H + 40 + (C.ship.startY - H - 40) * e;
+      if (k >= 1) this.status = "play";
+    } else if (this.status === "won" || this.status === "lost") {
+      this.endT -= dt;
+      if (this.endT <= 0) this.over = true;
+    }
+    if (this.status === "play" || this.status === "flyin") {
+      this.scroll += C.scroll * dt;
+      this.runScript();
+      if (this.scroll >= this.level.length && this.status === "play") {
+        if (this.mapEnd < 0) this.mapEnd = this.t;
+        let air = 0;
+        for (let i = 0; i < this.enemies.n; i++) if (!this.enemies.items[i].ground) air++;
+        const waited = this.t - this.mapEnd;
+        if ((air === 0 && waited > C.bossDelay) || waited > 12) {
+          if (this.level.boss) this.spawnBoss(this.level.boss);
+          else { this.status = "won"; this.endT = C.winDelay; this.events.push({ type: "won" }); }
+        }
+      }
+    }
+
+    // The ship
+    s.px = s.x;
+    if (s.alive && this.status !== "flyin") {
+      if (input.tx != null) {
+        const dx = input.tx - s.x, dy = input.ty - s.y, d = Math.hypot(dx, dy), m = C.ship.follow * dt;
+        if (d > m) { s.x += (dx / d) * m; s.y += (dy / d) * m; } else { s.x = input.tx; s.y = input.ty; }
+      } else if (input.dx || input.dy) {
+        const d = Math.hypot(input.dx, input.dy), m = (C.ship.keySpeed * dt) / Math.max(1, d);
+        s.x += input.dx * m; s.y += input.dy * m;
+      }
+      s.x = Math.max(C.ship.margin, Math.min(W - C.ship.margin, s.x));
+      s.y = Math.max(48, Math.min(H - 22, s.y));
+    }
+    s.vx = (s.x - s.px) / dt;
+    s.bank += (Math.max(-1, Math.min(1, s.vx / 260)) - s.bank) * Math.min(1, dt * 10);
+    for (const [p, side] of [[s.podL, -1], [s.podR, 1]]) {
+      p.x += (s.x + side * 22 - p.x) * Math.min(1, dt * 14);
+      p.y += (s.y + 6 - p.y) * Math.min(1, dt * 14);
+      if (p.cool > 0) p.cool -= dt;
+    }
+    if (s.invuln > 0) s.invuln -= dt;
+    if (s.hurtT > 0) s.hurtT -= dt;
+
+    // Energy: the generator fills the store, the guns take from it first, the shield gets what's left.
+    s.energy = Math.min(s.energyMax, s.energy + this.stats.genRate * dt);
+    if (s.alive && live) {
+      for (const m of this.mounts) {
+        m.cd -= dt;
+        if (m.cd > 0) continue;
+        const lv = m.slot === "front" ? Math.min(C.powerMax, m.base + this.power) : m.base;
+        const P = PARTS[m.id], cost = volleyEnergy(m.id, lv);
+        if (s.energy < cost) { m.cd = Math.max(m.cd, -0.5 / P.rate[lv - 1]); continue; } // waits for energy
+        const o = m.slot === "podL" ? s.podL : m.slot === "podR" ? s.podR : s;
+        if (fireGun(this, m.id, lv, o.x, o.y, m.slot === "podL" ? -1 : 1)) {
+          s.energy -= cost; m.cd += 1 / P.rate[lv - 1];
+          if (m.slot === "front") this.firedFront = m.id;
+        } else m.cd = 0.06;
+      }
+    }
+    if (s.wait > 0) s.wait -= dt;
+    else if (s.shield < s.shieldMax) {
+      const floor = C.shieldFloor * s.energyMax;
+      if (s.energy > floor) {
+        const add = Math.min(this.stats.shieldRegen * dt, s.shieldMax - s.shield, (s.energy - floor) / C.shieldEnergy);
+        s.shield += add; s.energy -= add * C.shieldEnergy;
+      }
+    }
+    // The special
+    const sp = this.stats.special;
+    if (sp) {
+      s.charge = Math.min(1, s.charge + dt / PARTS[sp.id].charge[sp.lv - 1]);
+      if (input.special && s.charge >= 1 && s.alive && live) {
+        s.charge = 0;
+        fireSpecial(this, sp.id, sp.lv);
+        this.events.push({ type: "special", id: sp.id });
+      }
+    }
+    input.special = false;
+
+    this.moveShots(dt);
+    this.moveEnemies(dt, live);
+    if (this.boss) this.moveBoss(dt);
+    this.collideShots();
+    this.moveBullets(dt);
+    this.contact();
+    this.movePickups(dt);
+    if (this.beam) this.runBeam(dt);
+    this.moveFx(dt);
+  }
+
+  moveShots(dt) {
+    const S = this.shots;
+    for (let i = S.n - 1; i >= 0; i--) {
+      const o = S.items[i];
+      if (o.home) {
+        if (!o.tref || o.tref.id !== o.tid || !o.tref.alive) {
+          o.tref = this.nearest(o.x, o.y, 520, o.kind !== "swarm");
+          o.tid = o.tref ? o.tref.id : 0;
+        }
+        let a = Math.atan2(o.vy, o.vx), v = Math.hypot(o.vx, o.vy);
+        if (o.tref) {
+          const want = Math.atan2(o.tref.y - o.y, o.tref.x - o.x);
+          let d = want - a;
+          d = Math.atan2(Math.sin(d), Math.cos(d));
+          a += Math.max(-o.home * dt, Math.min(o.home * dt, d));
+        }
+        v = Math.min(o.vmax, v + o.accel * dt);
+        o.vx = Math.cos(a) * v; o.vy = Math.sin(a) * v;
+      }
+      o.x += o.vx * dt; o.y += o.vy * dt;
+      if (o.fuse) {
+        o.fuse -= dt;
+        if (o.fuse <= 0) { this.flakBurst(o); S.kill(i); continue; }
+      }
+      if (o.y < -30 || o.y > H + 30 || o.x < -30 || o.x > W + 30) S.kill(i);
+    }
+  }
+  flakBurst(o) {
+    const r = o.blast;
+    this.addFx(o.x, o.y, 0, 0, 0.25, r, 1, 2);
+    this.sparks(o.x, o.y, 5, 0, 80, 0.25);
+    this.targets((e) => { if ((e.x - o.x) ** 2 + (e.y - o.y) ** 2 < (r + e.r) ** 2) this.damage(e, o.dmg); });
+    this.events.push({ type: "flak" });
+  }
+
+  moveEnemies(dt, live) {
+    const E = this.enemies, s = this.ship, scroll = this.status === "play" || this.status === "flyin" ? C.scroll * dt : 0;
+    const pos = this._pos;
+    for (let i = E.n - 1; i >= 0; i--) {
+      const e = E.items[i];
+      if (!e.alive) { E.kill(i); continue; }
+      e.t += dt;
+      if (e.flash > 0) e.flash -= dt;
+      if (e.ground) {
+        e.y += scroll;
+        e.x += e.vx * dt;
+        if (e.vx) e.ang = e.vx > 0 ? 0 : Math.PI;
+        if (e.y > H + 30 || e.x < -40 || e.x > W + 40) { this.escape(e); E.kill(i); continue; }
+      } else {
+        e.pt += dt;
+        const px = e.x, py = e.y;
+        const going = at(e.path, Math.max(0, e.pt), pos);
+        e.x = pos.x; e.y = pos.y;
+        if (e.x !== px || e.y !== py) e.ang = Math.atan2(e.y - py, e.x - px);
+        if (!going) { this.escape(e); E.kill(i); continue; }
+      }
+      // Fire while on the screen and in front of the ship (never from behind it).
+      if (live && s.alive && e.guns.length && e.y > 4 && e.y < H * 0.86 && e.x > 4 && e.x < W - 4 && e.y < s.y - 30) {
+        for (const g of e.guns) tickGun(this, g, e.x, e.y, dt);
+      }
+      if (e.def.fire && (e.ground || e.type === "brute")) e.gun = Math.atan2(s.y - e.y, s.x - e.x);
+    }
+  }
+
+  moveBoss(dt) {
+    const B = this.boss, D = B.def;
+    if (B.dead) return;
+    B.t += dt;
+    const enter = C.bossEnter;
+    if (B.t < enter) {
+      const k = B.t / enter, e = 1 - (1 - k) ** 3;
+      B.y = -D.h + (D.y + D.h) * e;
+    } else B.x = W / 2 + Math.sin(((B.t - enter) / D.sway[1]) * Math.PI * 2) * D.sway[0];
+    const s = this.ship;
+    for (const p of B.parts) {
+      p.x = B.x + p.rx; p.y = B.y + p.ry;
+      if (p.flash > 0) p.flash -= dt;
+      if (!p.alive) continue;
+      p.ang = Math.atan2(s.y - p.y, s.x - p.x);
+      if (B.t > enter && s.alive) for (const g of p.guns) tickGun(this, g, p.x, p.y, dt);
+    }
+    const core = B.core, frac = core.hp / core.max;
+    let ph = 0;
+    D.phases.forEach((q, i) => { if (frac <= q.at) ph = i; });
+    if (ph !== B.phase) {
+      B.phase = ph;
+      B.guns = D.phases[ph].fire.map((n, i) => newGun(n, 0.8 + i * 0.6));
+      if (ph > 0) this.events.push({ type: "phase" });
+    }
+    if (B.t > enter && s.alive && core.alive) for (const g of B.guns) tickGun(this, g, core.x, core.y + core.r * 0.5, dt);
+  }
+
+  collideShots() {
+    // Fill the grid with the enemies.
+    const E = this.enemies, cells = this.cells, cs = C.cell, gc = this.gc, gr = this.gr;
+    for (const c of cells) c.length = 0;
+    for (let i = 0; i < E.n; i++) {
+      const e = E.items[i];
+      if (!e.alive) continue;
+      const pad = e.r + 6;
+      const x0 = Math.max(0, Math.floor((e.x - pad) / cs) + 1), x1 = Math.min(gc - 1, Math.floor((e.x + pad) / cs) + 1);
+      const y0 = Math.max(0, Math.floor((e.y - pad) / cs) + 1), y1 = Math.min(gr - 1, Math.floor((e.y + pad) / cs) + 1);
+      for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) cells[cy * gc + cx].push(e);
+    }
+    const S = this.shots, B = this.boss && !this.boss.dead ? this.boss : null;
+    for (let i = S.n - 1; i >= 0; i--) {
+      const o = S.items[i];
+      const cx = Math.floor(o.x / cs) + 1, cy = Math.floor(o.y / cs) + 1;
+      let gone = false;
+      if (cx >= 0 && cx < gc && cy >= 0 && cy < gr) {
+        const list = cells[cy * gc + cx];
+        for (let k = 0; k < list.length && !gone; k++) {
+          const e = list[k];
+          if (!e.alive || !this.touch(o, e)) continue;
+          gone = this.hitWith(o, e);
+        }
+      }
+      if (!gone && B && Math.abs(o.x - B.x) < B.def.w / 2 + 20 && Math.abs(o.y - B.y) < B.def.h / 2 + 30) {
+        for (const p of B.parts) {
+          if (gone) break;
+          if (!p.alive || !this.touch(o, p)) continue;
+          gone = this.hitWith(o, p);
+        }
+      }
+      if (gone) S.kill(i);
+    }
+  }
+  touch(o, e) {
+    const r = o.r + e.r;
+    return (o.x - e.x) ** 2 + (o.y - e.y) ** 2 < r * r;
+  }
+  /** A shot touches a target. Returns true if the shot is used up. */
+  hitWith(o, e) {
+    if (o.pierce) {
+      for (let k = 0; k < o.hn; k++) if (o.hits[k] === e.id) return false;
+      if (o.hn < 8) o.hits[o.hn++] = e.id;
+    }
+    if (o.fuse) { this.flakBurst(o); return true; }
+    const hurt = this.damage(e, o.dmg);
+    this.hitCount++;
+    this.addFx(o.x, o.y - 4, (this.rand() - 0.5) * 60, -40 - this.rand() * 40, 0.14, 2, hurt ? 0 : 5);
+    return !o.pierce || !hurt;
+  }
+
+  moveBullets(dt) {
+    const Bl = this.bullets, s = this.ship, hr = s.hit;
+    const gL = this.guard.L, gR = this.guard.R, GP = PARTS.guard;
+    for (let i = Bl.n - 1; i >= 0; i--) {
+      const b = Bl.items[i];
+      b.x += b.vx * dt; b.y += b.vy * dt; b.t += dt;
+      if (b.y < -20 || b.y > H + 20 || b.x < -20 || b.x > W + 20) { Bl.kill(i); continue; }
+      if (!s.alive) continue;
+      if (gL && s.podL.cool <= 0 && (b.x - s.podL.x) ** 2 + (b.y - s.podL.y) ** 2 < (GP.guard[gL - 1] + b.r) ** 2) {
+        s.podL.cool = GP.cool[gL - 1]; this.sparks(b.x, b.y, 4, 3, 70, 0.2); Bl.kill(i); this.events.push({ type: "block" }); continue;
+      }
+      if (gR && s.podR.cool <= 0 && (b.x - s.podR.x) ** 2 + (b.y - s.podR.y) ** 2 < (GP.guard[gR - 1] + b.r) ** 2) {
+        s.podR.cool = GP.cool[gR - 1]; this.sparks(b.x, b.y, 4, 3, 70, 0.2); Bl.kill(i); this.events.push({ type: "block" }); continue;
+      }
+      const r = b.r + hr;
+      if ((b.x - s.x) ** 2 + (b.y - s.y) ** 2 < r * r) {
+        const dmg = b.dmg;
+        Bl.kill(i);
+        this.hurt(dmg);
+      }
+    }
+  }
+  contact() {
+    const s = this.ship;
+    if (!s.alive) return;
+    const E = this.enemies;
+    for (let i = 0; i < E.n; i++) {
+      const e = E.items[i];
+      if (!e.alive || e.ground) continue;
+      const r = e.r * 0.8 + C.ship.body;
+      if ((e.x - s.x) ** 2 + (e.y - s.y) ** 2 < r * r) {
+        this.hurt(C.contact.player);
+        this.damage(e, C.contact.enemy);
+      }
+    }
+  }
+  movePickups(dt) {
+    const P = this.pickups, s = this.ship, all = this.status === "won";
+    for (let i = P.n - 1; i >= 0; i--) {
+      const p = P.items[i];
+      p.t += dt;
+      const dx = s.x - p.x, dy = s.y - p.y, d = Math.hypot(dx, dy);
+      if (s.alive && (all || d < C.ship.magnet || p.mag) && p.t > 0.25) {
+        p.mag = true;
+        const v = C.ship.magnetSpeed * (all ? 1.4 : 1);
+        p.vx += ((dx / (d || 1)) * v - p.vx) * Math.min(1, dt * 8);
+        p.vy += ((dy / (d || 1)) * v - p.vy) * Math.min(1, dt * 8);
+      } else {
+        p.vx *= 1 - dt * 2;
+        p.vy += (46 - p.vy) * Math.min(1, dt * 2);
+      }
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      if (s.alive && d < C.ship.pickup) { this.collect(p); P.kill(i); continue; }
+      if (p.y > H + 20) P.kill(i);
+    }
+  }
+  collect(p) {
+    const s = this.ship;
+    switch (p.kind) {
+      case "credit": this.credits += p.value; break;
+      case "power": {
+        const m = this.mounts.find((q) => q.slot === "front");
+        if (m && m.base + this.power < C.powerMax) this.power++;
+        else this.credits += C.credit.big;
+        break;
+      }
+      case "shield": {
+        const add = C.repair.shield, room = s.shieldMax - s.shield;
+        s.shield += Math.min(add, room);
+        if (add > room) s.hull = Math.min(s.hullMax, s.hull + (add - room) / 2);
+        break;
+      }
+      case "hull": s.hull = Math.min(s.hullMax, s.hull + C.repair.hull); break;
+    }
+    this.events.push({ type: "pick", kind: p.kind, value: p.value });
+  }
+  runBeam(dt) {
+    const bm = this.beam, s = this.ship;
+    bm.t -= dt;
+    if (bm.t <= 0 || !s.alive) { this.beam = null; return; }
+    const half = bm.width / 2;
+    this.targets((e) => { if (Math.abs(e.x - s.x) < half + e.r && e.y < s.y) this.damage(e, bm.dps * dt); });
+    const Bl = this.bullets;
+    for (let i = Bl.n - 1; i >= 0; i--) {
+      const b = Bl.items[i];
+      if (Math.abs(b.x - s.x) < half + b.r && b.y < s.y) { this.addFx(b.x, b.y, 0, -60, 0.2, 2.5, 3); Bl.kill(i); }
+    }
+  }
+  moveFx(dt) {
+    const F = this.fx;
+    for (let i = F.n - 1; i >= 0; i--) {
+      const f = F.items[i];
+      f.life -= dt;
+      if (f.life <= 0) { F.kill(i); continue; }
+      f.x += f.vx * dt; f.y += f.vy * dt;
+      f.vx *= 1 - dt * 3; f.vy *= 1 - dt * 3;
+    }
+    const A = this.arcs;
+    for (let i = A.n - 1; i >= 0; i--) { A.items[i].life -= dt; if (A.items[i].life <= 0) A.kill(i); }
+  }
+
+  // ---- For the shell --------------------------------------------------------------------------------------
+  /** Share of enemies destroyed, 0..1. */
+  get destroyed() { return this.spawned ? this.kills / this.spawned : 0; }
+  get stars() { const d = this.destroyed; return C.stars.filter((s) => d >= s).length; }
+  get frontLevel() { const m = this.mounts.find((q) => q.slot === "front"); return m ? Math.min(C.powerMax, m.base + this.power) : 0; }
+  get progress() { return Math.min(1, this.scroll / this.level.length); }
+  get bossHealth() {
+    const B = this.boss;
+    if (!B) return 0;
+    let hp = 0, max = 0;
+    for (const p of B.parts) { max += p.max; hp += p.alive ? Math.max(0, p.hp) : 0; }
+    return hp / max;
+  }
+}

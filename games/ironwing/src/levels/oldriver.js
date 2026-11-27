@@ -1,0 +1,35 @@
+// Sector 1, level 4, the easy way: Old River. Along a dry riverbed with fewer guns on the ground, for
+// less pay.
+export default {
+  id: "oldriver", sector: 1, length: 5000, hp: 1.7, pay: 1.2, fire: 1.35, seed: 1405, boss: "hive",
+  map: { features: [
+    { type: "river", from: 200, to: 4600, x: 120, w: 120, dry: true },
+    { type: "base", from: 2100, to: 2500, x: 250, w: 100 },
+  ] },
+  script: [
+    { at: 160, wave: "dart", path: "swoopL", n: 6, gap: 0.3 },
+    { at: 340, wave: "dart", path: "swoopR", n: 6, gap: 0.3, drop: "power" },
+    { at: 600, wave: "wasp", path: "sweepL", n: 4, gap: 0.55 },
+    { at: 800, ground: "tank", x: 340, dir: -1 },
+    { at: 900, wave: "drone", path: "dive", x: 120, n: 8, gap: 0.16 },
+    { at: 950, wave: "drone", path: "dive", x: 240, n: 8, gap: 0.16 },
+    { at: 1200, wave: "diver", path: "rise", x: 180, n: 3, gap: 0.5 },
+    { at: 1400, wave: "brute", path: "slow", x: 180, drop: "shield" },
+    { at: 1700, wave: "dart", path: "zigzag", x: 180, n: 7, gap: 0.28, drop: "power" },
+    { at: 2000, wave: "wasp", path: "hold", x: 110 },
+    { at: 2030, wave: "wasp", path: "hold", x: 250 },
+    { at: 2200, ground: "turret", x: 280 },
+    { at: 2260, ground: "turret", x: 320 },
+    { at: 2500, wave: "warden", path: "holdLong", x: 180 },
+    { at: 2900, wave: "dart", path: "crossL", n: 6, gap: 0.3 },
+    { at: 3000, wave: "dart", path: "crossR", n: 6, gap: 0.3 },
+    { at: 3200, wave: "diver", path: "riseL", n: 3, gap: 0.45 },
+    { at: 3400, ground: "bunker", x: 60 },
+    { at: 3600, wave: "wasp", path: "uturn", x: 80, n: 3, gap: 0.5 },
+    { at: 3650, wave: "wasp", path: "uturn", x: 280, n: 3, gap: 0.5, flip: true },
+    { at: 3900, wave: "dart", path: "loopL", n: 7, gap: 0.26, drop: "power" },
+    { at: 4200, wave: "brute", path: "slow", x: 120 },
+    { at: 4300, wave: "brute", path: "slow", x: 240 },
+    { at: 4700, wave: "drone", path: "swoopL", n: 10, gap: 0.15 },
+  ],
+};

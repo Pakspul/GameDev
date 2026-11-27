@@ -31,6 +31,12 @@ The ideas below are sorted into a pick-list of ten puzzle games plus a chaotic s
 
 **Planned: Emberholm**, a single-player open-world RPG for phones in landscape (quests, levels, loot, crafting, survival in a Nordic world). Plan and milestones in [EMBERHOLM.md](EMBERHOLM.md).
 
+**Idea stored: Pileup**, a crash-junction game in landscape: a short run-up, a boost into busy traffic, then steering the wreck in slow motion for chain reactions. three.js r186 + Rapier, cars from Blender with breakable parts. Nothing built yet; plan in [PILEUP.md](PILEUP.md).
+
+**In progress: Ironwing**, a vertical scrolling shooter in portrait with a ship shop between levels (front and rear guns, side pods, a generator that powers them, a shield). Plain 2D canvas. Milestones M0 and M1 are built: sector 1 with six levels, the hangar, energy and shields, all drawn in code; experimental for now. Sprites from Blender are next. Plan and status in [IRONWING.md](IRONWING.md).
+
+**Idea stored: Scrap Circuit**, a top-down combat racer in landscape: four cars with guns and mines, prize money, a garage and a ranking of rivals over a season. three.js r186 with its own 2D car physics. Nothing built yet; plan in [SCRAP-CIRCUIT.md](SCRAP-CIRCUIT.md).
+
 **Done: Graphite** (the logic grid collection): Sudoku, Nonogram, Star Battle, Calcudoku and Takuzu share one board, input, hint, undo, timer and daily engine. A new grid puzzle type is now mostly a generator in `games/graphite/levels/` plus a draw function. Candidates for the next types, all with free-to-use rules and generatable with exactly one solution:
 
 | Puzzle | Note |
