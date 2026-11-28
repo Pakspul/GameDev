@@ -13,6 +13,7 @@ import { shipStats } from "./shop.js";
 import { rng } from "./rng.js";
 
 export const DT = 1 / CONFIG.hz;
+const NOEV = {}; // a spawn with no level event (a launched missile)
 const C = CONFIG;
 
 /** A dense pool: items[0..n) are alive. kill(i) swaps the last one in, so loop backwards when killing. */
@@ -54,10 +55,16 @@ export class World {
     const P = C.pools;
     this.shots = new Pool(P.shots, () => ({ kind: "", x: 0, y: 0, vx: 0, vy: 0, dmg: 0, r: 0, pierce: false, hits: new Int32Array(8), hn: 0, home: 0, accel: 0, vmax: 0, tid: 0, tref: null, fuse: 0, blast: 0 }));
     this.bullets = new Pool(P.bullets, () => ({ x: 0, y: 0, vx: 0, vy: 0, r: 0, dmg: 0, kind: "", t: 0 }));
-    this.enemies = new Pool(P.enemies, () => ({ id: 0, type: "", def: null, x: 0, y: 0, hp: 0, max: 0, r: 0, ground: false, path: null, pt: 0, vx: 0, ang: 0, guns: [], form: null, credit: 0, drop: null, flash: 0, alive: false, behind: false, t: 0, gun: 0 }));
+    this.enemies = new Pool(P.enemies, () => ({ id: 0, type: "", def: null, x: 0, y: 0, hp: 0, max: 0, r: 0, ground: false, path: null, pt: 0, vx: 0, ang: 0, guns: [], form: null, credit: 0, drop: null, flash: 0, alive: false, behind: false, t: 0, gun: 0, vy: 0, fuel: 0, puff: 0, lt: 0, warn: false, fired: 9 }));
     this.pickups = new Pool(P.pickups, () => ({ x: 0, y: 0, vx: 0, vy: 0, kind: "", value: 0, mag: false, t: 0 }));
     this.fx = new Pool(P.fx, () => ({ x: 0, y: 0, vx: 0, vy: 0, life: 0, max: 0, size: 0, c: 0, kind: 0 }));
     this.arcs = new Pool(P.arcs, () => ({ pts: new Float32Array(16), n: 0, life: 0 }));
+    // Missile smoke and launch dust (dust: true), drawn between the ground and the air. Their own pool, so a
+    // smoky sky never takes sparks from explosions.
+    this.smoke = new Pool(P.smoke, () => ({ x: 0, y: 0, vx: 0, vy: 0, life: 0, max: 0, size: 0, grow: 0, dust: false }));
+    // What destroyed ground enemies leave behind, for the rest of the level: { x, m (map position), r, kind,
+    // ang, seed }. Only ever grows (a few dozen per level); the renderer paints them into the ground.
+    this.decals = [];
     // The hit grid: one cell of margin on every side, for things just off the screen.
     this.gc = Math.ceil(W / C.cell) + 2; this.gr = Math.ceil(H / C.cell) + 2;
     this.cells = Array.from({ length: this.gc * this.gr }, () => []);
@@ -91,6 +98,11 @@ export class World {
     if (!f) return;
     f.x = x; f.y = y; f.vx = vx; f.vy = vy; f.life = f.max = life; f.size = size; f.c = c; f.kind = kind;
   }
+  addSmoke(x, y, vx, vy, life, size, grow, dust = false) {
+    const p = this.smoke.add();
+    if (!p) return;
+    p.x = x; p.y = y; p.vx = vx; p.vy = vy; p.life = p.max = life; p.size = size; p.grow = grow; p.dust = dust;
+  }
   sparks(x, y, n, c, speed, life = 0.35, size = 2) {
     for (let i = 0; i < n; i++) {
       const a = this.rand() * Math.PI * 2, v = speed * (0.3 + this.rand() * 0.7);
@@ -108,13 +120,15 @@ export class World {
     const D = ENEMIES[type], e = this.enemies.add();
     if (!e) return null;
     e.id = this.uid++; e.type = type; e.def = D; e.x = x; e.y = y; e.r = D.r;
-    e.max = e.hp = D.hp * (ev.hp || 1) * (this.level.hp || 1);
+    e.max = e.hp = D.missile ? D.hp : D.hp * (ev.hp || 1) * (this.level.hp || 1);
     e.ground = !!D.ground; e.behind = !!D.behind; e.path = null; e.pt = 0; e.vx = 0; e.ang = Math.PI / 2;
     e.form = form; e.credit = Math.round(D.credit * (this.level.pay || 1)); e.gun = Math.PI / 2; e.drop = ev.drop && !form ? ev.drop : null; e.flash = 0; e.alive = true; e.t = 0;
+    e.vy = 0; e.fuel = 0; e.puff = 0; e.warn = false; e.fired = 9;
+    e.lt = D.launcher ? D.launcher.first + this.rand() * 0.6 : 0;
     const fire = ev.fire !== undefined ? ev.fire : D.fire;
     e.guns.length = 0;
     if (fire) for (const f of Array.isArray(fire) ? fire : [fire]) e.guns.push(newGun(f, 0.3 + this.rand() * 0.7));
-    this.spawned++;
+    if (!D.missile) this.spawned++;
     return e;
   }
 
@@ -178,7 +192,8 @@ export class World {
   }
   killEnemy(e) {
     e.alive = false;
-    this.kills++;
+    if (!e.def.missile) this.kills++;
+    if (e.ground) this.decals.push({ x: e.x, m: this.scroll + (H - e.y), r: e.r, kind: e.type, ang: e.ang, seed: e.id });
     this.explode(e.x, e.y, e.r * (e.def.mini ? 2.4 : 1));
     this.coins(e.x, e.y, e.credit);
     if (e.drop) this.addPickup(e.x, e.y, e.drop, 0);
@@ -187,6 +202,72 @@ export class World {
     if (f) { f.killed++; f.lx = e.x; f.ly = e.y; this.formGone(f); }
   }
   escape(e) { e.alive = false; if (e.form) this.formGone(e.form); }
+
+  // ---- SAM sites and their missiles ---------------------------------------------------------------------------
+  /** A SAM site's launcher: counts down while the site is on the screen and in front of the ship; for the last
+   *  `warn` seconds it warns (aimed at the ship, a light blinking), then fires. */
+  runLauncher(e, dt, live) {
+    const L = e.def.launcher, s = this.ship;
+    e.fired += dt;
+    const can = live && s.alive && e.y > 10 && e.y < H * 0.8 && e.x > 4 && e.x < W - 4 && e.y < s.y - 40;
+    if (!can) { if (e.warn) e.lt = Math.max(e.lt, L.warn); e.warn = false; return; }
+    e.lt -= dt;
+    if (!e.warn && e.lt <= L.warn) { e.warn = true; this.events.push({ type: "lock", x: e.x, y: e.y }); }
+    if (e.lt > 0) return;
+    for (let k = 0; k < L.n; k++) {
+      const side = L.n > 1 ? (k ? 1 : -1) : 0;
+      const nx = -Math.sin(e.gun), ny = Math.cos(e.gun);
+      this.launch(e.x + Math.cos(e.gun) * 10 + nx * side * 5, e.y + Math.sin(e.gun) * 10 + ny * side * 5, e.gun + side * 0.35);
+    }
+    // The launch: a flash, and dust kicked up around the base.
+    this.addFx(e.x, e.y, 0, 0, 0.3, 16, 1, 2);
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2 + this.rand() * 0.4, v = 26 + this.rand() * 26;
+      this.addSmoke(e.x + Math.cos(a) * 8, e.y + Math.sin(a) * 8, Math.cos(a) * v, Math.sin(a) * v, 0.9 + this.rand() * 0.5, 3.5 + this.rand() * 2, 9, true);
+    }
+    this.events.push({ type: "launch", x: e.x, y: e.y, n: L.n });
+    e.lt = L.every * this.diff.every; e.warn = false; e.fired = 0;
+  }
+  /** A missile leaves a launcher at (x, y) heading `ang`. */
+  launch(x, y, ang) {
+    const M = C.missile, e = this.spawnEnemy("missile", x, y, NOEV, null);
+    if (!e) return null;
+    const v = M.speed * this.bspeed;
+    e.vx = Math.cos(ang) * v; e.vy = Math.sin(ang) * v; e.ang = ang;
+    e.fuel = M.fuel; e.puff = 0;
+    return e;
+  }
+  /** Steer, speed up, smoke, burn fuel. Returns false when the missile is gone (popped or off the field). */
+  moveMissile(e, dt) {
+    const M = C.missile, s = this.ship, k = this.bspeed;
+    let a = Math.atan2(e.vy, e.vx);
+    if (s.alive) {
+      let d = Math.atan2(s.y - e.y, s.x - e.x) - a;
+      d = Math.atan2(Math.sin(d), Math.cos(d));
+      const turn = M.turn * k * dt;
+      a += Math.max(-turn, Math.min(turn, d));
+    }
+    const v = Math.min(M.vmax * k, Math.hypot(e.vx, e.vy) + M.accel * k * dt);
+    e.vx = Math.cos(a) * v; e.vy = Math.sin(a) * v; e.ang = a;
+    e.x += e.vx * dt; e.y += e.vy * dt;
+    e.puff -= dt;
+    if (e.puff <= 0) {
+      e.puff += M.puff;
+      const tx = e.x - Math.cos(a) * 8, ty = e.y - Math.sin(a) * 8;
+      this.addSmoke(tx + (this.rand() - 0.5) * 2, ty + (this.rand() - 0.5) * 2, (this.rand() - 0.5) * 10, (this.rand() - 0.5) * 10, 0.8 + this.rand() * 0.4, 2.2, 7);
+    }
+    e.fuel -= dt;
+    if (e.fuel <= 0) { this.pop(e); return false; }
+    return !(e.y < -60 || e.y > H + 40 || e.x < -50 || e.x > W + 50);
+  }
+  /** A missile out of fuel, or one that hit the ship: a small burst, no credit. */
+  pop(e) {
+    e.alive = false;
+    this.addFx(e.x, e.y, 0, 0, 0.22, 10, 1, 2);
+    this.sparks(e.x, e.y, 6, 0, 70, 0.3);
+    this.sparks(e.x, e.y, 3, 1, 20, 0.7, 3);
+    this.events.push({ type: "pop", x: e.x, y: e.y });
+  }
   formGone(f) {
     f.gone++;
     if (f.gone < f.n || f.killed < f.n) return;
@@ -441,6 +522,9 @@ export class World {
         e.x += e.vx * dt;
         if (e.vx) e.ang = e.vx > 0 ? 0 : Math.PI;
         if (e.y > H + 30 || e.x < -40 || e.x > W + 40) { this.escape(e); E.kill(i); continue; }
+        if (e.def.launcher) this.runLauncher(e, dt, live);
+      } else if (e.def.missile) {
+        if (!this.moveMissile(e, dt)) { if (e.alive) this.escape(e); E.kill(i); continue; }
       } else {
         e.pt += dt;
         const px = e.x, py = e.y;
@@ -453,7 +537,7 @@ export class World {
       if (live && s.alive && e.guns.length && e.y > 4 && e.y < H * 0.86 && e.x > 4 && e.x < W - 4 && e.y < s.y - 30) {
         for (const g of e.guns) tickGun(this, g, e.x, e.y, dt);
       }
-      if (e.def.fire && (e.ground || e.type === "brute")) e.gun = Math.atan2(s.y - e.y, s.x - e.x);
+      if ((e.def.fire || e.def.launcher) && (e.ground || e.type === "brute")) e.gun = Math.atan2(s.y - e.y, s.x - e.x);
     }
   }
 
@@ -568,6 +652,7 @@ export class World {
       if (!e.alive || e.ground) continue;
       const r = e.r * 0.8 + C.ship.body;
       if ((e.x - s.x) ** 2 + (e.y - s.y) ** 2 < r * r) {
+        if (e.def.missile) { this.hurt(C.missile.dmg); this.pop(e); continue; }
         this.hurt(C.contact.player);
         this.damage(e, C.contact.enemy);
       }
@@ -636,6 +721,16 @@ export class World {
     }
     const A = this.arcs;
     for (let i = A.n - 1; i >= 0; i--) { A.items[i].life -= dt; if (A.items[i].life <= 0) A.kill(i); }
+    // Smoke drifts and spreads; dust sits on the ground and moves with it.
+    const Sm = this.smoke, scroll = this.status === "play" || this.status === "flyin" ? C.scroll : 0;
+    for (let i = Sm.n - 1; i >= 0; i--) {
+      const p = Sm.items[i];
+      p.life -= dt;
+      if (p.life <= 0) { Sm.kill(i); continue; }
+      p.x += p.vx * dt; p.y += (p.vy + (p.dust ? scroll : scroll * 0.5)) * dt;
+      p.vx *= 1 - dt * 2.5; p.vy *= 1 - dt * 2.5;
+      p.size += p.grow * dt;
+    }
   }
 
   // ---- For the shell --------------------------------------------------------------------------------------

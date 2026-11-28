@@ -150,6 +150,8 @@ I18n.add({
     "keys.how": "Arrows or WASD to fly, space for the special, Esc to pause. A gamepad works too.",
     "reset": "Start over",
     "reset.confirm": "Delete your ship, credits and progress?",
+    // W5
+    "tip.sam": "A SAM site blinks red before it fires. Its missiles turn slowly: a sharp turn shakes them off. Shoot them down for credits.",
   },
   nl: {
     "scene": "Het speelveld",
@@ -301,5 +303,7 @@ I18n.add({
     "keys.how": "Pijltjes of WASD om te vliegen, spatie voor het speciale wapen, Esc voor pauze. Een gamepad werkt ook.",
     "reset": "Opnieuw beginnen",
     "reset.confirm": "Je schip, credits en voortgang wissen?",
+    // W5
+    "tip.sam": "Een raketstelling knippert rood voordat hij vuurt. De raketten draaien langzaam: met een scherpe bocht ben je ze kwijt. Schiet ze neer voor credits.",
   },
 });

@@ -5,6 +5,7 @@
 // while they're on the screen.
 import { W, H } from "../config.js";
 import { groundPainter } from "./regions/index.js";
+import { paintDecals, decalReach } from "./decals.js";
 
 export const STRIP = 256;
 const KEEP = 5;
@@ -15,6 +16,7 @@ export class Terrain {
     this.seed = level.seed || 1;
     this.features = (level.map && level.map.features) || [];
     this.ground = groundPainter(level.region, this.seed, this.features);
+    this.decals = []; // wrecks and craters (render/decals.js), painted over the ground
     this.strips = new Map();
     this.pool = [];
     this.scale = 0;
@@ -47,7 +49,27 @@ export class Terrain {
     // In the strip: x in field units, y = (k+1)·STRIP − m.
     c.setTransform(s, 0, 0, s, 0, 0);
     this.ground.paint(c, k * STRIP, (k + 1) * STRIP);
+    paintDecals(c, this.decals, k * STRIP, (k + 1) * STRIP);
     this.strips.set(k, cv);
     return cv;
+  }
+
+  /** A wreck or crater: painted into the strips already drawn, and remembered for strips drawn later. */
+  addDecal(d) {
+    this.decals.push(d);
+    const R = decalReach(d);
+    for (const [k, cv] of this.strips) {
+      if (d.m + R < k * STRIP || d.m - R > (k + 1) * STRIP) continue;
+      const c = cv.getContext("2d");
+      c.setTransform(this.scale, 0, 0, this.scale, 0, 0);
+      paintDecals(c, [d], k * STRIP, (k + 1) * STRIP);
+    }
+  }
+  /** A new world on the same level: forget the decals (and the strips they were painted into). */
+  clearDecals() {
+    if (!this.decals.length) return;
+    this.decals = [];
+    for (const cv of this.strips.values()) this.pool.push(cv);
+    this.strips.clear();
   }
 }

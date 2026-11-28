@@ -1,6 +1,7 @@
 // Draws a World onto the canvas. The field is 360 × 640 units, scaled to fit the space below the HUD and
 // centred; on wider or taller screens the rest is the hangar frame, never more playfield, so everyone sees
-// the same field. Order, bottom to top: ground, ground enemies, shadows, the boss, air enemies, pickups, the
+// the same field. Order, bottom to top: ground (with wrecks and craters painted in), ground enemies, missile
+// smoke and launch dust, shadows, the boss, air enemies, pickups, the
 // ship's shots, the ship, clouds, sparks, enemy bullets (always on top, always readable), the hit dot.
 import { W, H, PARTS } from "../config.js";
 import { Sprites } from "./sprites.js";
@@ -8,6 +9,8 @@ import { Terrain } from "./background.js";
 
 const TAU = Math.PI * 2;
 const SPARK = ["255,236,170", "120,110,100", "", "140,235,255", "255,120,190", "210,210,215"];
+/** The dust a SAM launch kicks up, in the colour of the region's ground. */
+const DUST = { sahara: "236,212,160", europe: "152,122,90", mountains: "176,170,162", northpole: "238,242,248" };
 
 export class Renderer {
   constructor(canvas) {
@@ -23,6 +26,7 @@ export class Renderer {
     this.shake = 0; this.flash = 0; this.warn = []; this.banner = null;
     this.clouds = Array.from({ length: 7 }, (_, i) => ({ x: (i * 137) % W, y: (i * 251) % (H + 300) - 150, r: 50 + ((i * 53) % 60), a: 0.12 + ((i * 7) % 5) * 0.03 }));
     this.cloudCv = null;
+    this.puffs = new Map(); this.puffPx = 0; // soft round puffs for smoke and dust, one per colour
   }
 
   resize() {
@@ -93,6 +97,7 @@ export class Renderer {
       else if (e.type === "lost") this.shake = 10;
       else if (e.type === "special") this.flash = Math.max(this.flash, 0.25);
       else if (e.type === "warn") this.warn.push({ x: e.x, t: 1.3 });
+      else if (e.type === "launch") this.shake = Math.max(this.shake, 1.5);
     }
   }
   /** A banner across the field (level name, warning): { title, sub, t, dur }. */
@@ -117,6 +122,9 @@ export class Renderer {
     }
     const t = w.t;
 
+    // What destroyed ground enemies left behind, painted into the ground once.
+    if (this.decalWorld !== w) { this.decalWorld = w; this.decalN = 0; this.terrain.clearDecals(); }
+    while (this.decalN < w.decals.length) this.terrain.addDecal(w.decals[this.decalN++]);
     this.terrain.draw(c, w.scroll);
 
     // Ground enemies
@@ -124,7 +132,8 @@ export class Renderer {
     for (let i = 0; i < E.n; i++) {
       const e = E.items[i];
       if (!e.ground) continue;
-      if (e.type === "tank") { this.stamp("tank", e.x, e.y, e.ang); this.stamp("barrel", e.x - 1 + Math.cos(e.gun) * 6, e.y + Math.sin(e.gun) * 6, e.gun, 0.6); }
+      if (e.def.launcher) this.drawSam(e, t);
+      else if (e.type === "tank") { this.stamp("tank", e.x, e.y, e.ang); this.stamp("barrel", e.x - 1 + Math.cos(e.gun) * 6, e.y + Math.sin(e.gun) * 6, e.gun, 0.6); }
       else {
         this.stamp(e.type, e.x, e.y, 0);
         if (e.type === "turret") this.stamp("barrel", e.x + Math.cos(e.gun) * 7, e.y + Math.sin(e.gun) * 7, e.gun, 0.8);
@@ -132,6 +141,7 @@ export class Renderer {
       }
       if (e.flash > 0) this.flashAt(e.x, e.y, e.r);
     }
+    this.drawSmoke(w);
     // Shadows of everything in the air
     const B = w.boss;
     if (B && !B.dead) this.shadow(B.def.shape, B.x + 18, B.y + 26, 0);
@@ -166,6 +176,7 @@ export class Renderer {
       const e = E.items[i];
       if (e.ground) continue;
       const rot = e.type === "drone" || e.type === "warden" ? t * (e.type === "drone" ? 3 : 0.6) : e.ang - Math.PI / 2;
+      if (e.def.missile) this.flame(e, t);
       this.stamp(e.def.shape, e.x, e.y, rot);
       if (e.flash > 0) this.flashAt(e.x, e.y, e.r);
       if (e.def.mini || e.type === "brute") this.healthBar(e.x, e.y - e.r - 6, e.r * 1.4, e.hp / e.max);
@@ -247,6 +258,64 @@ export class Renderer {
     c.save(); c.translate(x, y); if (rot) c.rotate(rot); c.scale(0.82, 0.82);
     c.drawImage(sh.cv, -sh.w / 2, -sh.h / 2, sh.w, sh.h);
     c.restore();
+  }
+  /** A SAM site: its pad (or truck), the rack turned towards the ship, and while it warns a blinking red light
+   *  and a ring around it, so a launch never comes out of nowhere. */
+  drawSam(e, t) {
+    const c = this.ctx, two = e.def.launcher.n > 1;
+    this.stamp(e.type, e.x, e.y, e.type === "samtruck" ? e.ang : 0);
+    this.stamp((two ? "samrack2" : "samrack") + (e.fired > 1.3 ? "" : "E"), e.x + Math.cos(e.gun) * 3, e.y + Math.sin(e.gun) * 3, e.gun);
+    if (!e.warn) return;
+    const on = Math.floor(t * 9) % 2 === 0, lx = e.x - Math.cos(e.gun) * 7, ly = e.y - Math.sin(e.gun) * 7;
+    c.beginPath(); c.arc(e.x, e.y, e.r + 5 + (on ? 1.5 : 0), 0, TAU);
+    c.strokeStyle = on ? "rgba(255,50,70,.95)" : "rgba(255,50,70,.45)"; c.lineWidth = 1.6; c.stroke();
+    if (on) {
+      c.globalCompositeOperation = "lighter";
+      const g = c.createRadialGradient(lx, ly, 0, lx, ly, 6);
+      g.addColorStop(0, "rgba(255,240,240,1)"); g.addColorStop(0.35, "rgba(255,40,60,.9)"); g.addColorStop(1, "rgba(255,0,30,0)");
+      c.fillStyle = g; c.beginPath(); c.arc(lx, ly, 6, 0, TAU); c.fill();
+      c.globalCompositeOperation = "source-over";
+    }
+  }
+  /** A missile's flame, behind it. */
+  flame(e, t) {
+    const c = this.ctx, a = e.ang, len = 6 + Math.sin(t * 50 + e.id) * 1.6;
+    const tx = e.x - Math.cos(a) * 9, ty = e.y - Math.sin(a) * 9;
+    c.globalCompositeOperation = "lighter";
+    c.save(); c.translate(tx, ty); c.rotate(a);
+    const g = c.createLinearGradient(0, 0, -len, 0);
+    g.addColorStop(0, "rgba(255,255,230,1)"); g.addColorStop(0.35, "rgba(255,190,70,.9)"); g.addColorStop(1, "rgba(255,80,20,0)");
+    c.fillStyle = g; c.beginPath(); c.moveTo(1, -2); c.lineTo(1, 2); c.lineTo(-len, 0); c.closePath(); c.fill();
+    c.restore();
+    c.globalCompositeOperation = "source-over";
+  }
+  /** Missile smoke (soft grey, white when fresh) and launch dust (the ground's colour), below everything in the
+   *  air and far softer than any bullet. */
+  drawSmoke(w) {
+    const Sm = w.smoke;
+    if (!Sm.n) return;
+    const c = this.ctx, dust = this.puff(DUST[w.level.region] || DUST.sahara), smoke = this.puff("226,226,230");
+    for (let i = 0; i < Sm.n; i++) {
+      const p = Sm.items[i], k = p.life / p.max, r = p.size * 1.7;
+      c.globalAlpha = p.dust ? k * 0.75 : k * 0.6;
+      c.drawImage(p.dust ? dust : smoke, p.x - r, p.y - r, r * 2, r * 2);
+    }
+    c.globalAlpha = 1;
+  }
+  /** A soft round puff in one colour (an "r,g,b" string), made once per screen size. */
+  puff(rgb) {
+    const px = this.sprites.scale;
+    if (px !== this.puffPx) { this.puffs.clear(); this.puffPx = px; }
+    let cv = this.puffs.get(rgb);
+    if (cv) return cv;
+    cv = document.createElement("canvas");
+    const n = Math.max(8, Math.ceil(24 * px));
+    cv.width = cv.height = n;
+    const c = cv.getContext("2d"), g = c.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2);
+    g.addColorStop(0, `rgba(${rgb},1)`); g.addColorStop(0.45, `rgba(${rgb},.7)`); g.addColorStop(1, `rgba(${rgb},0)`);
+    c.fillStyle = g; c.fillRect(0, 0, n, n);
+    this.puffs.set(rgb, cv);
+    return cv;
   }
   flashAt(x, y, r) {
     const c = this.ctx;

@@ -1,0 +1,91 @@
+// What destroyed ground enemies leave on the ground for the rest of the level: a scorch mark, a crater with
+// a lit rim and rubble, or a burnt-out wreck for anything with tracks or wheels. Painted once into the cached
+// ground strips (background.js: Terrain.addDecal), so they cost nothing per frame. Dark and dull on purpose:
+// they must never be mistaken for a bullet, a pickup or anything still alive.
+//
+// A decal: { x, m (map position: distance flown, growing upwards), r (the enemy's radius), kind (its type),
+// ang (its heading), seed (for the small differences) }.
+import { hashUnit } from "../rng.js";
+
+const TAU = Math.PI * 2;
+const WRECKS = { tank: 1, samtruck: 1 };
+
+/** How far a decal reaches from its centre (for finding the strips it touches). */
+export const decalReach = (d) => d.r * 1.9 + 4;
+
+/** Paint the decals that touch the map range [m0, m1) into a strip whose top is at m1 (y = m1 − m). */
+export function paintDecals(c, decals, m0, m1) {
+  for (const d of decals) {
+    const R = decalReach(d);
+    if (d.m + R < m0 || d.m - R > m1) continue;
+    c.save();
+    c.translate(d.x, m1 - d.m);
+    scorch(c, d, R);
+    if (WRECKS[d.kind]) wreck(c, d); else { crater(c, d); rubble(c, d); }
+    c.restore();
+  }
+}
+
+const h = (d, i) => hashUnit(d.seed, 77, i);
+
+function scorch(c, d, R) {
+  const g = c.createRadialGradient(0, 0, 0, 0, 0, R);
+  g.addColorStop(0, "rgba(26,18,12,.55)"); g.addColorStop(0.55, "rgba(30,22,14,.3)"); g.addColorStop(1, "rgba(30,22,14,0)");
+  c.fillStyle = g; c.beginPath(); c.arc(0, 0, R, 0, TAU); c.fill();
+  // Uneven edges: soft blots of soot scattered around, none of them in a pattern.
+  for (let i = 0; i < 7; i++) {
+    const a = h(d, i) * TAU, r = R * (0.3 + h(d, i + 10) * 0.5), s = R * (0.12 + h(d, i + 20) * 0.16);
+    const x = Math.cos(a) * r, y = Math.sin(a) * r, b = c.createRadialGradient(x, y, 0, x, y, s);
+    b.addColorStop(0, "rgba(24,16,10,.22)"); b.addColorStop(1, "rgba(24,16,10,0)");
+    c.fillStyle = b; c.beginPath(); c.arc(x, y, s, 0, TAU); c.fill();
+  }
+}
+
+function crater(c, d) {
+  const r = d.r * (0.62 + h(d, 30) * 0.15);
+  c.beginPath(); c.ellipse(0, 0, r, r * 0.88, h(d, 31) * TAU, 0, TAU);
+  const g = c.createRadialGradient(-r * 0.25, -r * 0.25, 0, 0, 0, r);
+  g.addColorStop(0, "rgba(22,15,10,.85)"); g.addColorStop(0.7, "rgba(48,34,22,.7)"); g.addColorStop(1, "rgba(70,52,34,.45)");
+  c.fillStyle = g; c.fill();
+  // The rim: lit on the lower right (light from the top left), in shade on the upper left.
+  c.lineWidth = 1.4;
+  c.strokeStyle = "rgba(255,236,200,.28)"; c.beginPath(); c.arc(0, 0, r + 0.8, -0.2, Math.PI * 0.85); c.stroke();
+  c.strokeStyle = "rgba(20,12,6,.4)"; c.beginPath(); c.arc(0, 0, r + 0.8, Math.PI * 0.95, Math.PI * 1.75); c.stroke();
+}
+
+function rubble(c, d) {
+  const n = d.kind === "bunker" ? 10 : 7, concrete = d.kind === "bunker" || d.kind === "sam" || d.kind === "sam2";
+  for (let i = 0; i < n; i++) {
+    const a = h(d, 40 + i) * TAU, r = d.r * (0.35 + h(d, 50 + i) * 0.9), s = 1.2 + h(d, 60 + i) * (concrete ? 2.8 : 2);
+    c.save(); c.translate(Math.cos(a) * r, Math.sin(a) * r); c.rotate(h(d, 70 + i) * TAU);
+    c.fillStyle = concrete && i % 2 ? "rgba(150,142,126,.85)" : "rgba(58,54,50,.85)";
+    c.fillRect(-s / 2, -s / 2, s, s * 0.7);
+    c.restore();
+  }
+  // A launcher's rails, bent and thrown aside.
+  if (d.kind === "sam" || d.kind === "sam2") {
+    c.save(); c.rotate(h(d, 80) * TAU);
+    c.strokeStyle = "rgba(40,42,48,.9)"; c.lineWidth = 1.6;
+    c.beginPath(); c.moveTo(-d.r * 0.2, 2); c.lineTo(d.r * 0.5, 0); c.lineTo(d.r * 0.95, -4); c.stroke();
+    c.beginPath(); c.moveTo(-d.r * 0.1, -3); c.lineTo(d.r * 0.6, -5); c.stroke();
+    c.restore();
+  }
+}
+
+function wreck(c, d) {
+  c.save(); c.rotate(d.ang + (h(d, 90) - 0.5) * 0.5);
+  // Tracks or wheels, thrown off, and the burnt hull.
+  c.fillStyle = "rgba(20,18,16,.9)";
+  c.fillRect(-12, -10, 23, 5); c.fillRect(-11 + h(d, 91) * 3, 5.5, 22, 5);
+  c.beginPath(); c.roundRect(-10.5, -6.5, 21, 13, 2.2);
+  const g = c.createLinearGradient(-10, -6, 10, 6);
+  g.addColorStop(0, "#5a4c3e"); g.addColorStop(0.5, "#2e2620"); g.addColorStop(1, "#15110e");
+  c.fillStyle = g; c.fill();
+  c.strokeStyle = "rgba(10,8,6,.9)"; c.lineWidth = 0.8; c.stroke();
+  // Rust and the turret ring, its hatch open.
+  c.fillStyle = "rgba(150,70,30,.55)";
+  for (let i = 0; i < 4; i++) c.fillRect(-8 + h(d, 92 + i) * 15, -5 + h(d, 96 + i) * 9, 2, 1.4);
+  c.beginPath(); c.arc(-1, 0, 4.2, 0, TAU); c.fillStyle = "#1a1512"; c.fill();
+  c.strokeStyle = "rgba(120,100,80,.6)"; c.lineWidth = 0.7; c.stroke();
+  c.restore();
+}
