@@ -1,7 +1,7 @@
-// Sector 1, level 1: Dustline. Teaches the basics: formations from both sides, a whole formation shot
+// Earth · Sahara, level 1: Dustline. Teaches the basics: formations from both sides, a whole formation shot
 // down drops a power-up, turrets on the ground, a gunship that takes a while, and divers from behind.
 export default {
-  id: "dustline", sector: 1, length: 4400, hp: 1, pay: 1, fire: 1, seed: 1101, boss: "sentry",
+  id: "dustline", world: "earth", region: "sahara", length: 4400, hp: 1, pay: 1, fire: 1, seed: 1101, boss: "sentry",
   map: { features: [
     { type: "road", from: 500, to: 2300, x: 150 },
     { type: "base", from: 640, to: 980, x: 40, w: 290 },

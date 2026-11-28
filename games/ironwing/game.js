@@ -1,18 +1,20 @@
-// Ironwing: the app shell. Screens (the lobby with the sector map, the hangar, a level, the result), the
-// fixed-step loop, the HUD, sound and saving. The rules live in src/engine.js (one level's world), src/shop.js
+// Ironwing: the app shell. Screens (the lobby with the Sahara's map, the hangar, a level, the result, the
+// level selector), the fixed-step loop, the HUD, sound and saving. The rules live in src/engine.js (one level's world), src/shop.js
 // (the hangar) and src/config.js (every number); src/render/ draws; src/ui/ takes input and shows the hangar.
 //
 // Saves under "ironwing.v1" in localStorage: credits, the ship (parts and levels), finished levels with their
 // best result, the difficulty and the settings. Saved at the start of every level and in the hangar.
+// Test flights from the level selector (or a link like ?level=dustline&ship=max&god=1&enemies=off&speed=2,
+// or ?ground=sahara) save nothing: no credits, no results. Only the selector's own choices are kept.
 // Nothing runs in the menus, while paused or in the background: the frame loop only runs while flying.
 import { CONFIG, START_SHIP, START_CREDITS } from "./src/config.js";
 import { World, DT } from "./src/engine.js";
-import { LEVELS, CAMPAIGN, FIRST, openLevels, nextLevel } from "./src/levels/index.js";
+import { LEVELS, CAMPAIGN, FIRST, WORLDS, REGIONS, openLevels, nextLevel, groundLevel } from "./src/levels/index.js";
 import { Renderer } from "./src/render/render.js";
 import { Sound } from "./src/audio.js";
 import { Controls } from "./src/ui/controls.js";
 import { Hangar } from "./src/ui/hangar.js";
-import { cleanShip, cloneShip } from "./src/shop.js";
+import { cleanShip, cloneShip, fullShip } from "./src/shop.js";
 import { botInput } from "./src/bot.js";
 
 const _t = I18n.t;
@@ -22,13 +24,28 @@ const CR = '<svg viewBox="0 0 24 24" class="cr" aria-hidden="true"><path d="M12 
 const STAR = '<svg viewBox="0 0 24 24" class="{c}"><path fill="currentColor" d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3-4.6-4.4 6.3-.9z"/></svg>';
 const DIFFS = ["easy", "normal", "hard"];
 const SENS = [0.75, 1, 1.35];
+const SPEEDS = [1, 2, 4];
+/** The level selector's choices: which region it shows, and how a test flight flies. */
+const TEST = () => ({ world: "earth", region: "sahara", ship: "own", god: false, enemies: true, speed: 1 });
+function cleanTest(raw) {
+  const t = TEST();
+  if (raw && typeof raw === "object") {
+    if (REGIONS[raw.region]) t.region = raw.region;
+    t.world = WORLDS.some((w) => w.id === raw.world) ? raw.world : REGIONS[t.region].world;
+    if (raw.ship === "max") t.ship = "max";
+    t.god = raw.god === true;
+    t.enemies = raw.enemies !== false;
+    if (SPEEDS.includes(raw.speed)) t.speed = raw.speed;
+  }
+  return t;
+}
 
 // ---- Saving -------------------------------------------------------------------------------------------------
 const SAVE_KEY = "ironwing.v1";
 function loadSave() {
   const fresh = {
     credits: START_CREDITS, ship: cloneShip(START_SHIP), done: {}, diff: "normal",
-    sound: true, haptics: true, liftPause: true, sens: 1, assist: false, reduceMotion: false, perf: false, tips: {},
+    sound: true, haptics: true, liftPause: true, sens: 1, assist: false, reduceMotion: false, perf: false, tips: {}, test: TEST(),
   };
   try {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY));
@@ -39,6 +56,7 @@ function loadSave() {
       if (!DIFFS.includes(fresh.diff)) fresh.diff = "normal";
       if (!fresh.done || typeof fresh.done !== "object") fresh.done = {};
       for (const k of Object.keys(fresh.done)) if (!LEVELS[k]) delete fresh.done[k];
+      fresh.test = cleanTest(fresh.test);
     }
   } catch (e) { /* storage blocked or broken: start fresh */ }
   return fresh;
@@ -49,6 +67,7 @@ function writeSave() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)
 // ---- State --------------------------------------------------------------------------------------------------
 let state = "menu";            // menu | hangar | play | pause | hold | over
 let world = null, levelId = FIRST;
+let flight = null;             // a test flight's options ({ ship, god, enemies, speed }), or null in the campaign
 let raf = 0, last = 0, acc = 0, toastTimer = 0;
 let autopilot = false, speed = 1;
 let perf = { frames: 0, t: 0, sim: 0, fps: 0, ms: 0 };
@@ -65,27 +84,41 @@ const controls = new Controls($("cv"), {
 controls.sens = save.sens;
 const hangar = new Hangar($("hangarCard"), { onChange: () => writeSave(), sound });
 function haptic(ms) { if (save.haptics) Platform.haptic(ms); }
-const levelName = (id) => _t("level." + id);
-const labelOf = (id) => CAMPAIGN.find((c) => c.id === id).label;
+const levelName = (id) => (id.startsWith("ground-") ? _t("ground") : _t("level." + id));
+const labelOf = (id) => { const c = CAMPAIGN.find((e) => e.id === id); return c ? c.label : ""; };
+const regionName = (id) => _t("world." + REGIONS[id].world) + " · " + _t("region." + id);
+/** Can `id` be flown as a test flight: a level, or a ready region's ground ("ground-sahara")? */
+const flyable = (id) => !!id && (!!LEVELS[id] || (id.startsWith("ground-") && !!REGIONS[id.slice(7)] && REGIONS[id.slice(7)].ready));
+/** The level a test flight flies: without enemies, there's no script and no boss. */
+function testLevel(id, t) {
+  const level = id.startsWith("ground-") ? groundLevel(id.slice(7)) : LEVELS[id];
+  return t.enemies ? level : { ...level, script: [], boss: null };
+}
 
 // ---- A level ------------------------------------------------------------------------------------------------
-function start(id) {
+/** Fly a level: from the campaign, or as a test flight with the selector's options `test`. */
+function start(id, test = null) {
   sound.unlock();
-  levelId = id;
-  const level = LEVELS[id];
-  world = new World({ level, ship: save.ship, difficulty: save.diff, assist: save.assist, seed: (Math.random() * 4294967296) >>> 0 });
-  writeSave(); // the ship as it is at the start of this level
+  if (flight && !test) speed = 1;
+  levelId = id; flight = test ? { ...test } : null;
+  const level = flight ? testLevel(id, flight) : LEVELS[id];
+  const ship = flight && flight.ship === "max" ? fullShip(save.ship) : save.ship;
+  world = new World({ level, ship, difficulty: save.diff, assist: save.assist, god: !!(flight && flight.god), seed: (Math.random() * 4294967296) >>> 0 });
+  if (flight) speed = flight.speed;
+  else writeSave(); // the ship as it is at the start of this level
+  $("speedChip").hidden = !flight;
+  $("speedChip").textContent = "×" + speed;
   R.setLevel(level);
   controls.reset();
   controls.attach(world.ship);
   hudCache = {};
   setState("play");
   layout();
-  R.showBanner(levelName(id), _t("sector", { n: level.sector }) + " · " + _t("level.n", { n: labelOf(id) }), 2.8);
+  R.showBanner(levelName(id), regionName(level.region) + " · " + (flight ? _t("test.flight") : _t("level.n", { n: labelOf(id) })), 2.8);
   acc = 0; last = performance.now() / 1000;
   kick();
 }
-function restart() { start(levelId); }
+function restart() { start(levelId, flight); }
 
 /** Everything the world said in the last step. */
 function drain() {
@@ -199,6 +232,7 @@ function setState(s) {
   $("menu").hidden = s !== "menu";
   $("hangar").hidden = s !== "hangar";
   $("result").hidden = s !== "over";
+  $("select").hidden = s !== "select";
   $("hold").hidden = s !== "hold";
   $("perf").hidden = !save.perf || !(s === "play" || s === "hold" || s === "pause");
   controls.enabled = s === "play" || s === "hold";
@@ -209,15 +243,15 @@ function setState(s) {
 }
 function layout() {
   const hud = $("hud").getBoundingClientRect();
-  R.top = state === "menu" || state === "hangar" ? 0 : Math.round(hud.bottom + 4);
+  R.top = state === "menu" || state === "hangar" || state === "select" ? 0 : Math.round(hud.bottom + 4);
   R.bottom = 0;
   R.resize();
   hudCache = {};
 }
 
 function bank() {
-  // Every credit picked up is kept, won or lost (and when you leave a level early).
-  if (!world) return;
+  // Every credit picked up is kept, won or lost (and when you leave a level early). Test flights keep nothing.
+  if (!world || flight) return;
   const add = world.credits - (world.banked || 0); // only what's new since the last time
   if (add <= 0) return;
   world.banked = world.credits;
@@ -229,16 +263,20 @@ function finish() {
   const won = world.status === "won", id = levelId;
   const main = $("resultMain"), alt = $("resultAlt"), menu = $("resultMenu");
   const pct = Math.round(world.destroyed * 100), stars = won ? world.stars : 0;
-  $("resultEyebrow").textContent = _t("level.n", { n: labelOf(id) }) + " · " + levelName(id);
+  $("resultEyebrow").textContent = (flight ? _t("test.flight") : _t("level.n", { n: labelOf(id) })) + " · " + levelName(id);
   $("resultTitle").textContent = won ? _t("res.won") : _t("res.lost");
   $("resultStars").innerHTML = won ? [0, 1, 2].map((i) => STAR.replace("{c}", i < stars ? "on" : "")).join("") : "";
   $("resultText").textContent = _t("res.destroyed", { n: pct });
   $("resultCredits").innerHTML = `<small>${_t("res.credits")}</small><span>${CR}+${fmt(world.credits)}</span>`;
   let note = won ? "" : _t("res.keep") + " " + _t("res.retryNote");
-  if (won) {
+  if (flight) {
+    note = _t("test.nothing");
+    main.textContent = _t("test.again"); main.onclick = restart;
+    alt.textContent = _t("select"); alt.onclick = showSelect;
+  } else if (won) {
     const prev = save.done[id];
     if (!prev || pct > prev.pct) { if (prev) note = _t("res.newStars"); save.done[id] = { stars: Math.max(stars, prev ? prev.stars : 0), pct: Math.max(pct, prev ? prev.pct : 0), diff: save.diff }; }
-    if (id === "furnace") note = _t("res.sectorDone");
+    if (id === "furnace") note = _t("res.regionDone");
     writeSave();
     main.textContent = _t("hangar"); main.onclick = showHangar;
     alt.textContent = _t("retry"); alt.onclick = restart;
@@ -263,9 +301,14 @@ function showHangar() {
   const h = $("hangarCard").querySelector("h2");
   if (h) h.id = "hangarTitle";
 }
-function toMenu() {
+/** Leave the level (if any): bank its credits, forget a test flight. */
+function leave() {
   bank();
   world = null;
+  if (flight) { flight = null; speed = 1; }
+}
+function toMenu() {
+  leave();
   refreshMenu();
   setState("menu");
   layout();
@@ -289,14 +332,14 @@ function refreshMenu() {
   const stats = [[doneN, _t("st.done")], [stars, _t("st.stars")], [fmt(save.credits), _t("st.credits")]];
   if (routeOpen) {
     items.push(GameLobby.play({
-      eyebrow: _t("sector", { n: 1 }) + " · " + _t("sector.1"), title: _t("route"), text: _t("level.redmesa.what") + " " + _t("level.oldriver.what"),
+      eyebrow: regionName("sahara"), title: _t("route"), text: _t("level.redmesa.what") + " " + _t("level.oldriver.what"),
       action: { label: "4A · " + levelName("redmesa"), sub: _t("route.hard"), onClick: () => start("redmesa") },
       more: [{ label: "4B · " + levelName("oldriver"), sub: _t("route.easy"), onClick: () => start("oldriver") }, { label: _t("hangar"), onClick: showHangar }],
       stats,
     }));
   } else {
     items.push(GameLobby.play({
-      eyebrow: _t("sector", { n: 1 }) + " · " + _t("sector.1"), title: _t("level.n", { n: labelOf(next) }) + " · " + levelName(next),
+      eyebrow: regionName("sahara"), title: _t("level.n", { n: labelOf(next) }) + " · " + levelName(next),
       text: doneAll ? _t("play.again") : _t("level." + next + ".what"),
       action: { label: _t("play"), onClick: () => start(next) },
       more: [{ label: _t("hangar"), onClick: showHangar }],
@@ -305,7 +348,7 @@ function refreshMenu() {
   }
   const idx = (n) => CAMPAIGN[n - 1].id;
   items.push(GameLobby.levels({
-    title: _t("sector", { n: 1 }) + " · " + _t("sector.1"), count: CAMPAIGN.length, last: CAMPAIGN.length,
+    title: regionName("sahara"), count: CAMPAIGN.length, last: CAMPAIGN.length,
     next: CAMPAIGN.findIndex((c) => c.id === next) + 1,
     stars: (n) => (save.done[idx(n)] ? save.done[idx(n)].stars : 0),
     locked: (n) => !open.has(idx(n)),
@@ -328,6 +371,8 @@ const nav = GameNav.create({
       inGame && { icon: "play", label: _t("resume"), onSelect() {} },
       inGame && { icon: "restart", label: _t("restart"), onSelect() { bank(); restart(); } },
       inGame && save.perf && { icon: "dots", label: _t("stress"), onSelect() { stress(500); } },
+      inGame && flight && { icon: "levels", label: _t("select"), onSelect() { showSelect(); } },
+      state === "menu" && { icon: "levels", label: _t("select"), onSelect() { showSelect(); } },
       { icon: "sound", label: _t("sound"), checked: save.sound, onToggle(on) { save.sound = sound.on = on; writeSave(); } },
       { icon: "tap", label: _t("haptics"), checked: save.haptics, onToggle(on) { save.haptics = on; writeSave(); } },
       { icon: "timer", label: _t("liftPause"), checked: save.liftPause, onToggle(on) { save.liftPause = on; writeSave(); } },
@@ -347,9 +392,77 @@ const navBar = GameNav.bar(nav);
 document.body.append(navBar);
 function placeNav() {
   if (state === "menu") { navBar.append(nav.back, nav.menu); nav.setBack(); }
-  else if (state === "hangar" || state === "over") { navBar.append(nav.back, nav.menu); nav.setBack(toMenu, _t("backToMenu")); }
+  else if (state === "hangar" || state === "over" || state === "select") { navBar.append(nav.back, nav.menu); nav.setBack(toMenu, _t("backToMenu")); }
   else { $("hud").prepend(nav.back); $("hud").append(nav.menu); nav.setBack(toMenu, _t("backToMenu")); }
 }
+
+// ---- The level selector ------------------------------------------------------------------------------------
+// Any world, region and level, or a region's "just the ground", as a test flight with its own ship, damage,
+// enemies and scroll speed. A region whose ground isn't built yet shows, but can't be flown.
+function h(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function showSelect() {
+  leave();
+  drawSelect();
+  setState("select");
+  layout();
+  redraw();
+  $("select").scrollTop = 0;
+}
+function drawSelect() {
+  const T = save.test, set = (k, v) => { T[k] = v; writeSave(); drawSelect(); };
+  const W0 = WORLDS.find((w) => w.id === T.world) || WORLDS[0];
+  const head = h("div", "sel-head");
+  const title = h("h2", "", _t("select")); title.id = "selectTitle";
+  head.append(title, h("p", "note", _t("select.note")));
+  const out = [head];
+  const row = (label, el) => { const box = h("div", "sel-row"); box.append(h("span", "sel-label", label), el); out.push(box); };
+  row(_t("select.world"), GameLobby.tabs({
+    label: _t("select.world"), value: W0.id,
+    options: WORLDS.map((w) => ({ value: w.id, label: _t("world." + w.id), note: w.regions.length ? null : _t("select.later") })),
+    onChoose: (v) => { const w = WORLDS.find((x) => x.id === v); T.world = v; if (w.regions.length && REGIONS[T.region].world !== v) T.region = w.regions[0].id; writeSave(); drawSelect(); },
+  }));
+  const region = W0.regions.find((r) => r.id === T.region);
+  if (!W0.regions.length) out.push(h("p", "note sel-empty", _t("select.laterWhat")));
+  else {
+    row(_t("select.region"), GameLobby.tabs({
+      label: _t("select.region"), value: region ? region.id : null,
+      options: W0.regions.map((r) => ({ value: r.id, label: _t("region." + r.id), note: !r.ready ? _t("select.soon") : r.levels.length ? _t("select.levels", { n: r.levels.length }) : _t("select.groundOnly") })),
+      onChoose: (v) => set("region", v),
+    }));
+  }
+  if (region && !region.ready) out.push(h("p", "note sel-empty", _t("select.notBuilt")));
+  else if (region) {
+    const opts = () => ({ ship: T.ship, god: T.god, enemies: T.enemies, speed: T.speed });
+    const ground = h("button", "sel-ground");
+    ground.type = "button";
+    ground.append(h("b", "", _t("ground")), h("small", "", _t("ground.what")));
+    ground.onclick = () => start("ground-" + region.id, opts());
+    out.push(ground);
+    const L = region.levels;
+    if (L.length) out.push(GameLobby.levels({
+      title: _t("region." + region.id), count: L.length, last: L.length, next: L.length + 1,
+      stars: (n) => (save.done[L[n - 1].id] ? save.done[L[n - 1].id].stars : 0),
+      label: (n) => L[n - 1].label,
+      aria: (n) => `${_t("level.n", { n: L[n - 1].label })} · ${levelName(L[n - 1].id)}`,
+      onPick: (n) => start(L[n - 1].id, opts()),
+    }));
+    const tabs = (key, label, options) => row(label, GameLobby.tabs({ label, value: T[key], options, onChoose: (v) => set(key, v) }));
+    tabs("ship", _t("opt.ship"), [{ value: "own", label: _t("opt.ship.own") }, { value: "max", label: _t("opt.ship.max") }]);
+    tabs("god", _t("opt.hits"), [{ value: false, label: _t("opt.hits.on") }, { value: true, label: _t("opt.hits.off") }]);
+    tabs("enemies", _t("opt.enemies"), [{ value: true, label: _t("opt.on") }, { value: false, label: _t("opt.off") }]);
+    tabs("speed", _t("opt.speed"), SPEEDS.map((v) => ({ value: v, label: "×" + v })));
+  }
+  $("selectCard").replaceChildren(...out);
+}
+// In a test flight, the chip under the credits steps the scroll speed: ×1 → ×2 → ×4 → ×1.
+$("speedChip").addEventListener("pointerdown", (e) => {
+  e.stopPropagation();
+  if (!flight) return;
+  speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length];
+  flight.speed = save.test.speed = speed;
+  writeSave();
+  $("speedChip").textContent = "×" + speed;
+});
 
 /** Debug: fill the screen with bullets, to see the frame rate hold. */
 function stress(n) {
@@ -377,9 +490,20 @@ setState("menu");
 layout();
 redraw();
 
+// A link straight into a test flight: ?level=<id> or ?ground=<region>, with ship=max, god=1, enemies=off, speed=2|4.
+{
+  const q = new URLSearchParams(location.search);
+  const id = q.get("level") || (q.get("ground") ? "ground-" + q.get("ground") : null);
+  if (flyable(id)) {
+    const sp = Number(q.get("speed"));
+    start(id, { ship: q.get("ship") === "max" ? "max" : "own", god: q.get("god") === "1", enemies: q.get("enemies") !== "off", speed: SPEEDS.includes(sp) ? sp : 1 });
+  }
+}
+
 window.Ironwing = {
   get state() { return state; }, get world() { return world; }, get level() { return levelId; }, get save() { return save; },
-  start, restart, toMenu, showHangar, stress,
+  start, restart, toMenu, showHangar, showSelect, stress,
+  get flight() { return flight; }, get speed() { return speed; },
   /** Tests: let the autopilot fly, n× as fast. */
   autopilot(on = true, n = 1) { autopilot = on; speed = n; },
   toPage: (x, y) => R.toPage(x, y),

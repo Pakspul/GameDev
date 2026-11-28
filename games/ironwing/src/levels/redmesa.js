@@ -1,7 +1,7 @@
-// Sector 1, level 4, the hard way: Red Mesa. Dense fire from the mesas and two mini-bosses, for half as
+// Earth · Sahara, level 4, the hard way: Red Mesa. Dense fire from the mesas and two mini-bosses, for half as
 // much pay again.
 export default {
-  id: "redmesa", sector: 1, length: 5400, hp: 2.1, pay: 1.8, fire: 1.6, seed: 1404, boss: "hive", hard: true,
+  id: "redmesa", world: "earth", region: "sahara", length: 5400, hp: 2.1, pay: 1.8, fire: 1.6, seed: 1404, boss: "hive", hard: true,
   map: { features: [
     { type: "mesa", from: 300, to: 1800 },
     { type: "base", from: 1900, to: 2300, x: 20, w: 320 },

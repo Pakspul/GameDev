@@ -197,3 +197,18 @@ button:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
 .hg-foot .launch small { font: 600 12px/1 var(--font); opacity: .75; }
 
 .how { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
+
+/* ---------- Level selector ---------- */
+#select { padding-top: calc(env(safe-area-inset-top, 0px) + 56px); }
+.sel-head { display: flex; flex-direction: column; gap: 6px; }
+.sel-head h2 { font: italic 900 2rem/1 var(--display); }
+.sel-row { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.sel-label { font: 700 11px/1 var(--font); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.sel-empty { padding: 12px; border-radius: 10px; background: rgba(27, 33, 48, .9); border: 1px dashed var(--edge); }
+.sel-ground { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-height: 56px; padding: 10px 14px; border-radius: 12px; text-align: left;
+  background: rgba(27, 33, 48, .94); border: 1.5px solid rgba(226, 184, 58, .55); }
+.sel-ground b { font: italic 800 1.1rem/1.1 var(--display); color: var(--amber); }
+.sel-ground small { color: var(--muted); font-size: 13px; }
+.hud-row { display: flex; align-items: center; gap: 6px; }
+.chip.speed { min-width: 34px; min-height: 22px; justify-content: center; padding: 0 6px; border-radius: 6px; border: 1px solid rgba(95, 225, 255, .45); background: rgba(14, 18, 26, .6); color: var(--cyan); font-size: 12px; touch-action: none; }
+.chip.speed[hidden] { display: none; }

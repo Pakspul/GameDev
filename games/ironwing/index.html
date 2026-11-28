@@ -23,7 +23,7 @@
     </div>
     <div class="hud-side">
       <span class="chip credits"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8.7 5v10L12 22l-8.7-5V7z" fill="currentColor"/><path d="M12 7l4 5-4 5-4-5z" fill="rgba(0,0,0,.35)"/></svg><b id="hudCredits">0</b></span>
-      <span class="chip lv" id="hudLv">Lv 1</span>
+      <span class="hud-row"><button type="button" class="chip speed" id="speedChip" data-i18n-attr="aria-label:speed" hidden>×1</button><span class="chip lv" id="hudLv">Lv 1</span></span>
     </div>
   </div>
 </header>
@@ -45,6 +45,11 @@
 <!-- The hangar between levels -->
 <section id="hangar" class="overlay" aria-labelledby="hangarTitle" hidden>
   <div class="card wide" id="hangarCard"></div>
+</section>
+
+<!-- The level selector: any region and level as a test flight (nothing is saved) -->
+<section id="select" class="overlay" aria-labelledby="selectTitle" hidden>
+  <div class="card wide" id="selectCard"></div>
 </section>
 
 <!-- Result -->

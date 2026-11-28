@@ -30,7 +30,18 @@ export function cleanShip(raw) {
   }
   return s;
 }
-export const shipValue = (ship) => SLOTS.reduce((sum, k) => sum + (ship[k] ? spent(ship[k].id, ship[k].lv) : 0), 0);
+/** The best parts for slots the "full ship" fills itself (generator and shield always; the rest when empty). */
+const BEST = { rear: "flak", podL: "hunter", podR: "hunter", gen: "sun", shield: "bastion" };
+/** The level selector's "full ship": every slot filled and at the top level, keeping your own guns. */
+export function fullShip(ship) {
+  const s = cloneShip(ship);
+  for (const k of SLOTS) {
+    const id = k === "gen" || k === "shield" || !s[k] ? BEST[k] : s[k].id;
+    s[k] = { id, lv: MAX_LV };
+  }
+  return s;
+}
+export const shipValue =(ship) => SLOTS.reduce((sum, k) => sum + (ship[k] ? spent(ship[k].id, ship[k].lv) : 0), 0);
 
 /** What buying `id` into `slot` would cost after the old part's refund (negative: you get credits back). */
 export function swapCost(ship, slot, id) {

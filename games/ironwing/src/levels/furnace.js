@@ -1,7 +1,7 @@
-// Sector 1, level 5: The Furnace. An industrial plant in the desert: everything the sector has, and the
+// Earth · Sahara, level 5: The Furnace. An industrial plant in the desert: everything the desert has, and the
 // crawler at the end.
 export default {
-  id: "furnace", sector: 1, length: 5800, hp: 2.3, pay: 1.6, fire: 1.5, seed: 1506, boss: "crawler",
+  id: "furnace", world: "earth", region: "sahara", length: 5800, hp: 2.3, pay: 1.6, fire: 1.5, seed: 1506, boss: "crawler",
   map: { features: [
     { type: "base", from: 300, to: 900, x: 20, w: 320 },
     { type: "road", from: 900, to: 5600, x: 160 },

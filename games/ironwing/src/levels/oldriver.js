@@ -1,7 +1,7 @@
-// Sector 1, level 4, the easy way: Old River. Along a dry riverbed with fewer guns on the ground, for
+// Earth · Sahara, level 4, the easy way: Old River. Along a dry riverbed with fewer guns on the ground, for
 // less pay.
 export default {
-  id: "oldriver", sector: 1, length: 5000, hp: 1.7, pay: 1.2, fire: 1.35, seed: 1405, boss: "hive",
+  id: "oldriver", world: "earth", region: "sahara", length: 5000, hp: 1.7, pay: 1.2, fire: 1.35, seed: 1405, boss: "hive",
   map: { features: [
     { type: "river", from: 200, to: 4600, x: 120, w: 120, dry: true },
     { type: "base", from: 2100, to: 2500, x: 250, w: 100 },

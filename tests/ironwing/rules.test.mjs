@@ -8,7 +8,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { CONFIG, W, H, PARTS, ENEMIES, PATTERNS, BOSSES, SLOTS, START_SHIP, START_CREDITS, ref, partsFor } from "../../games/ironwing/src/config.js";
 import { PATHS } from "../../games/ironwing/src/paths.js";
-import { LEVELS, CAMPAIGN, FIRST, openLevels, nextLevel } from "../../games/ironwing/src/levels/index.js";
+import { LEVELS, CAMPAIGN, FIRST, WORLDS, REGIONS, openLevels, nextLevel, groundLevel } from "../../games/ironwing/src/levels/index.js";
+import { GROUND_LENGTH } from "../../games/ironwing/src/levels/ground.js";
 import { dps, focusDps, energyPerSecond } from "../../games/ironwing/src/weapons.js";
 import * as Shop from "../../games/ironwing/src/shop.js";
 import { World } from "../../games/ironwing/src/engine.js";
@@ -19,7 +20,7 @@ const FRONT = GUNS.filter((id) => PARTS[id].slot === "front");
 const FEATURES = ["road", "river", "canyon", "base", "flats", "mesa"];
 const DROPS = ["power", "shield", "hull"];
 const ship = (over = {}) => ({ ...Shop.cloneShip(START_SHIP), ...over });
-const empty = (length = 100000) => ({ id: "test", sector: 1, length, hp: 1, seed: 1, boss: null, map: { features: [] }, script: [] });
+const empty = (length = 100000) => ({ id: "test", world: "earth", region: "sahara", length, hp: 1, seed: 1, boss: null, map: { features: [] }, script: [] });
 const idle = () => ({ tx: null, ty: null, dx: 0, dy: 0, special: false });
 function run(w, seconds, input = idle()) { for (let i = 0; i < seconds * 60 && !w.over; i++) { w.step(input); w.events.length = 0; } return w; }
 
@@ -77,6 +78,59 @@ test("the campaign: every level is on the map and can be reached; the route spli
 });
 
 // ---- Weapons --------------------------------------------------------------------------------------------------
+test("worlds and regions: every level belongs to a ready region, and every campaign entry to one region", () => {
+  assert.deepEqual(WORLDS.map((w) => w.id), ["earth", "space", "unknown"]);
+  for (const [key, L] of Object.entries(LEVELS)) {
+    const R = REGIONS[L.region];
+    assert.ok(R, `${key}: region ${L.region}`);
+    assert.equal(L.world, R.world, `${key}: world`);
+    assert.ok(R.ready, `${key}: its region's ground can be drawn`);
+  }
+  const listed = WORLDS.flatMap((w) => w.regions.flatMap((r) => r.levels.map((c) => c.id)));
+  assert.deepEqual(listed.sort(), CAMPAIGN.map((c) => c.id).sort());
+});
+
+test("just the ground: valid features from a region's seed, the same every time, and no enemies", () => {
+  const G = groundLevel("sahara");
+  assert.equal(G.id, "ground-sahara");
+  assert.equal(G.length, GROUND_LENGTH);
+  assert.equal(G.script.length, 0);
+  assert.equal(G.boss, null);
+  assert.deepEqual(groundLevel("sahara"), G, "the same ground every time");
+  assert.ok(G.map.features.length > 30, "plenty to see");
+  let last = -1;
+  for (const f of G.map.features) {
+    const what = `${f.type} @${f.from}`;
+    assert.ok(FEATURES.includes(f.type), what);
+    assert.ok(f.from >= last, `${what}: in order`);
+    assert.ok(f.from < f.to && f.from >= 0 && f.to <= G.length, `${what}: inside the level`);
+    if (f.type === "road") assert.ok(f.x >= 0 && f.x <= W, `${what}: x`);
+    if (f.w != null) assert.ok(f.x >= 0 && f.x + f.w <= W, `${what}: on the field`);
+    last = f.from;
+  }
+  for (const t of ["road", "flats", "mesa", "canyon", "base", "river"]) assert.ok(G.map.features.some((f) => f.type === t), `has a ${t}`);
+  assert.equal(groundLevel("europe"), null, "Europe's ground isn't built yet");
+  assert.ok(!REGIONS.europe.ready);
+  const w = run(new World({ level: G, ship: ship(), seed: 3 }), 90);
+  assert.equal(w.spawned, 0);
+  assert.equal(w.status, "play");
+});
+
+test("test flights: the full ship fills every slot at the top level; a ship that can't be hit isn't", () => {
+  const full = Shop.fullShip(ship({ front: { id: "fan", lv: 3 } }));
+  for (const k of SLOTS) assert.equal(full[k].lv, Shop.MAX_LV, k);
+  assert.equal(full.front.id, "fan", "keeps your own gun");
+  const w = new World({ level: empty(), ship: full, seed: 1, god: true });
+  run(w, 4);
+  const hull = w.ship.hull, shield = w.ship.shield;
+  w.hurt(500);
+  for (let i = 0; i < 200; i++) w.addBullet(w.ship.x, w.ship.y - 2, 0, 0, "big");
+  run(w, 1);
+  assert.equal(w.ship.hull, hull);
+  assert.ok(w.ship.shield >= shield);
+  assert.ok(w.ship.alive);
+});
+
 test("every gun sits on the damage curve for its kind, at every level", () => {
   for (const id of GUNS) {
     const P = PARTS[id];

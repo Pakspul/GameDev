@@ -1,7 +1,7 @@
-// Sector 1, level 2: Salt Flats. Wide open ground with tank columns, drone swarms and wasps that hold
+// Earth · Sahara, level 2: Salt Flats. Wide open ground with tank columns, drone swarms and wasps that hold
 // their place and fire. The rear gun starts to pay off.
 export default {
-  id: "saltflats", sector: 1, length: 4800, hp: 1.25, pay: 1.15, fire: 1.15, seed: 1202, boss: "sentry",
+  id: "saltflats", world: "earth", region: "sahara", length: 4800, hp: 1.25, pay: 1.15, fire: 1.15, seed: 1202, boss: "sentry",
   map: { features: [
     { type: "flats", from: 300, to: 2400 },
     { type: "road", from: 900, to: 3600, x: 60 },

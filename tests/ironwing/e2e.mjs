@@ -155,6 +155,52 @@ await check("progress, credits and the ship survive a reload", async () => {
   ok((await page.locator(".lob-lvl.locked").count()) === 4, "level 2 is open on the map");
 });
 
+await check("the level selector: Earth's regions, Europe not built yet, the Sahara's levels and its ground", async () => {
+  await page.locator(".gnav-menu").click();
+  await page.locator(".gnav-drawer button", { hasText: "Level select" }).click();
+  await page.waitForFunction(() => Ironwing.state === "select");
+  ok(await page.locator("#select .lob-tab", { hasText: "Earth" }).isVisible(), "Earth");
+  await page.locator("#select .lob-tab", { hasText: "Europe" }).click();
+  ok(await page.locator("#select .sel-empty").isVisible(), "Europe: not built yet");
+  ok((await page.locator("#select .sel-ground").count()) === 0, "and it can't be flown");
+  await page.locator("#select .lob-tab", { hasText: "Sahara" }).click();
+  ok((await page.locator("#select .lob-lvl").count()) === 6, "the Sahara's six levels");
+  ok((await page.locator("#select .lob-lvl.locked").count()) === 0, "all open in the selector");
+  await page.locator("#select .lob-tab", { hasText: "Off" }).click();
+  await page.screenshot({ path: join(OUT, "ironwing-select.png") });
+  await page.locator("#select .sel-ground").click();
+  const f = await iw(() => ({ state: Ironwing.state, level: Ironwing.level, flight: Ironwing.flight, n: Ironwing.world.level.script.length }));
+  ok(f.state === "play" && f.level === "ground-sahara", `flying ${f.level}`);
+  ok(f.flight && f.flight.enemies === false && f.n === 0, "with no enemies");
+  ok(await page.locator("#speedChip").isVisible(), "the speed chip");
+  await page.locator("#speedChip").dispatchEvent("pointerdown");
+  ok((await iw(() => Ironwing.speed)) === 2, "the chip steps the speed to ×2");
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: join(OUT, "ironwing-ground.png") });
+});
+
+await check("a test flight saves nothing: level 1 won by the autopilot, then back to the menu", async () => {
+  const before = await iw(() => JSON.stringify({ c: Ironwing.save.credits, d: Ironwing.save.done }));
+  await iw(() => Ironwing.start("dustline", { ship: "max", god: true, enemies: true, speed: 1 }));
+  await iw(() => Ironwing.autopilot(true, 8));
+  await page.waitForFunction(() => Ironwing.state === "over", null, { timeout: 90000 });
+  await iw(() => Ironwing.autopilot(false, 1));
+  ok((await iw(() => Ironwing.world.credits)) > 0, "credits were picked up");
+  ok((await page.locator("#resultNote").textContent()).includes("nothing is saved"), "the result says so");
+  await page.locator("#resultMenu").click();
+  const after = await iw(() => JSON.stringify({ c: Ironwing.save.credits, d: Ironwing.save.done }));
+  ok(before === after, `${before} vs ${after}`);
+  ok((await iw(() => Ironwing.speed)) === 1, "the speed is back to normal");
+});
+
+await check("a link flies straight into a test flight", async () => {
+  await page.goto(base + "?ground=sahara&ship=max&god=1&speed=4");
+  await page.waitForTimeout(400);
+  const f = await iw(() => ({ state: Ironwing.state, level: Ironwing.level, flight: Ironwing.flight, god: Ironwing.world.god, rear: Ironwing.world.stats.rear && Ironwing.world.stats.rear.lv }));
+  ok(f.state === "play" && f.level === "ground-sahara", "flying the Sahara's ground");
+  ok(f.god && f.flight.speed === 4 && f.rear === 10, "can't be hit, ×4, the full ship");
+});
+
 await check("no errors", async () => { ok(problems.length === 0, problems.join("\n    ")); });
 
 await browser.close();

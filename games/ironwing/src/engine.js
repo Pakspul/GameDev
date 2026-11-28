@@ -24,9 +24,11 @@ class Pool {
 }
 
 export class World {
-  /** level: a level file's data; ship: { front: {id, lv}, ... } (config.js START_SHIP). */
-  constructor({ level, ship, difficulty = "normal", assist = false, seed = 1 }) {
+  /** level: a level file's data; ship: { front: {id, lv}, ... } (config.js START_SHIP).
+   *  god: nothing hurts the ship (test flights from the level selector). */
+  constructor({ level, ship, difficulty = "normal", assist = false, seed = 1, god = false }) {
     this.level = level;
+    this.god = !!god;
     this.stats = shipStats(ship);
     this.diff = C.difficulty[difficulty] || C.difficulty.normal;
     this.assist = !!assist;
@@ -229,7 +231,7 @@ export class World {
   }
   hurt(dmg) {
     const s = this.ship;
-    if (s.invuln > 0 || !s.alive || this.status === "won") return;
+    if (s.invuln > 0 || !s.alive || this.status === "won" || this.god) return;
     s.invuln = C.ship.invuln; s.wait = this.stats.shieldDelay; s.hurtT = 0.25;
     const onShield = Math.min(s.shield, dmg);
     s.shield -= onShield;

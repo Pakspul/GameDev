@@ -1,7 +1,7 @@
-// Sector 1, level 3: Glass Canyon. A long canyon with gun nests on both rims, a mini-boss halfway,
+// Earth · Sahara, level 3: Glass Canyon. A long canyon with gun nests on both rims, a mini-boss halfway,
 // and the hive at the end.
 export default {
-  id: "glasscanyon", sector: 1, length: 5200, hp: 1.6, pay: 1.3, fire: 1.3, seed: 1303, boss: "hive",
+  id: "glasscanyon", world: "earth", region: "sahara", length: 5200, hp: 1.6, pay: 1.3, fire: 1.3, seed: 1303, boss: "hive",
   map: { features: [
     { type: "canyon", from: 400, to: 2200, x: 100, w: 160 },
     { type: "river", from: 2400, to: 2650 },
