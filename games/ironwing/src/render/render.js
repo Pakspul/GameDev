@@ -10,7 +10,7 @@ import { Terrain } from "./background.js";
 const TAU = Math.PI * 2;
 const SPARK = ["255,236,170", "120,110,100", "", "140,235,255", "255,120,190", "210,210,215"];
 /** The dust a SAM launch kicks up, in the colour of the region's ground. */
-const DUST = { sahara: "236,212,160", europe: "128,102,70", mountains: "176,170,162", northpole: "238,242,248" };
+const DUST = { sahara: "236,212,160", europe: "152,122,90", mountains: "176,170,162", northpole: "238,242,248" };
 
 export class Renderer {
   constructor(canvas) {
