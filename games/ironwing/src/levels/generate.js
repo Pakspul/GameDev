@@ -12,12 +12,13 @@
 //   4. the drops: a power-up from a whole formation about every 1,100 units, a shield repair from a ground
 //      enemy about every 2,000, and a hull repair from the finale
 // Threat sets hp, fire, dmg and pay (config.js THREAT) and the budget (BUDGET below).
-import { W, THREAT, ENEMIES, BOSSES, fireFor, dmgFor, payFor } from "../config.js";
+import { W, H, THREAT, ENEMIES, BOSSES, fireFor, dmgFor, payFor } from "../config.js";
 import { PATHS } from "../paths.js";
 import { rng, hash32 } from "../rng.js";
 import { GROUND } from "./ground.js";
 import { BLOCKS } from "./blocks.js";
 import { expandBases } from "./bases.js";
+import { waterX } from "./ice.js";
 
 /** How much danger a level holds: base × threat^exp, at most max. Threat already makes every enemy tougher,
  *  so the number of enemies grows only a little. */
@@ -60,6 +61,18 @@ function pickBlock(r, list, not, groups, m) {
   return from[r.int(from.length)];
 }
 
+/** Put every ship that sails on the open water of the level's map, or leave it out where there's none. */
+function sailOnWater(level) {
+  const script = level.script;
+  for (let i = script.length - 1; i >= 0; i--) {
+    const ev = script[i], D = ev.ground && ENEMIES[ev.ground];
+    if (!D || !D.water) continue;
+    const x = waterX(level.map.features, level.seed, ev.at + H + D.r + 6);
+    if (x == null) script.splice(i, 1); else ev.x = Math.round(x);
+  }
+  return level;
+}
+
 /** The level `n` of `region` ({ id, world }) at `threat`, or null if the region's ground can't be drawn. */
 export function generateLevel(region, n, threat) {
   const make = GROUND[region.id];
@@ -73,8 +86,10 @@ export function generateLevel(region, n, threat) {
     .map((f) => ({ ...f, to: Math.min(f.to, length - 50) })).filter((f) => f.to - f.from >= 100);
   const known = (b) => b.events.every((e) => e.base || ENEMIES[e.wave || e.ground]);
   const fits = (b) => (!b.regions || b.regions.includes(region.id)) && b.min <= threat && known(b);
-  const air = BLOCKS.filter((b) => b.kind === "air" && fits(b));
-  const ground = BLOCKS.filter((b) => b.kind === "ground" && fits(b));
+  // A region's own blocks come up twice as often as the ones every region shares.
+  const favour = (list) => list.concat(list.filter((b) => b.regions));
+  const air = favour(BLOCKS.filter((b) => b.kind === "air" && fits(b)));
+  const ground = favour(BLOCKS.filter((b) => b.kind === "ground" && fits(b)));
   const minis = BLOCKS.filter((b) => b.kind === "mini" && fits(b));
   const finales = BLOCKS.filter((b) => b.kind === "finale" && fits(b));
   const quiet = BLOCKS.find((b) => b.kind === "quiet");
@@ -117,10 +132,12 @@ export function generateLevel(region, n, threat) {
   const wm = script.find((e) => e.wave === "warden" && e.at < length - 300);
   if (wm) wm.drop = "power";
 
-  return expandBases({
+  // Army bases first (they take away the ground they lie on), then ships that sail (an icebreaker) go where
+  // the map still has open water, or not at all (levels/ice.js).
+  return sailOnWater(expandBases({
     id: genId(region.id, n), world: region.world, region: region.id, n, gen: true, threat: +threat.toFixed(3),
     length, hp: +threat.toFixed(3), pay: +payFor(threat).toFixed(3), fire: +fireFor(threat).toFixed(3), dmg: +dmgFor(threat).toFixed(3),
     seed: (seed % 1000000) + 1, boss: boss ? (() => { const t = bossTurn(region.id); return t[(n / THREAT.bossEvery - 1) % t.length]; })() : null,
     map: { features }, script,
-  });
+  }));
 }

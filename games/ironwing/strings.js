@@ -180,6 +180,13 @@ I18n.add({
     "tip.base": "An army base: its radar guides the SAM sites (the dashed lines), so shoot the radar first. Fuel tanks blow up what stands next to them. Hangars and parked planes are worth credits.",
     "toast.secret": "Secret found: {n} of {of}",
     "res.secrets": "{n} of {of} secrets found",
+    // W9
+    "boss.submarine": "Ice Breacher",
+    "mission.submarine": "Under the Ice",
+    "mission.submarine.what": "Something big is moving under the ice. Be ready when it comes up.",
+    "tip.ice": "Icebreakers sail the open water. Hovercraft slide across the ice and turn back at the edges.",
+    "part.frostcore": "Frost core", "part.frostcore.what": "A generator built for the cold: stores a lot, so a big volley never runs dry.",
+    "part.rime": "Rime shield", "part.rime.what": "Thin as frost, but back almost at once.",
   },
   nl: {
     "scene": "Het speelveld",
@@ -361,5 +368,12 @@ I18n.add({
     "tip.base": "Een legerbasis: de radar stuurt de raketstellingen (de stippellijnen), dus schiet eerst de radar kapot. Brandstoftanks blazen op wat ernaast staat. Hangars en geparkeerde vliegtuigen leveren credits op.",
     "toast.secret": "Geheim gevonden: {n} van {of}",
     "res.secrets": "{n} van {of} geheimen gevonden",
+    // W9
+    "boss.submarine": "IJsbreker uit de diepte",
+    "mission.submarine": "Onder het ijs",
+    "mission.submarine.what": "Er beweegt iets groots onder het ijs. Wees klaar als het bovenkomt.",
+    "tip.ice": "IJsbrekers varen door het open water. Hovercrafts glijden over het ijs en keren bij de randen om.",
+    "part.frostcore": "Vorstkern", "part.frostcore.what": "Een generator gebouwd voor de kou: slaat veel op, dus een groot salvo valt nooit droog.",
+    "part.rime": "Rijpschild", "part.rime.what": "Dun als rijp, maar bijna meteen weer terug.",
   },
 });

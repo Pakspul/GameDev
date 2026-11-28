@@ -94,6 +94,7 @@ export class Sound {
         this.noise(0.7, { gain: 0.1, freq: 500, to: 2600, q: 1.4, type: "bandpass" });
         this.tone(90, 0.35, { type: "triangle", gain: 0.06, to: 45 });
         break;
+      case "surface": this.noise(1.2, { gain: 0.22, freq: 3200, to: 200 }); this.tone(70, 1.4, { type: "sawtooth", gain: 0.08, to: 40 }); break;
       case "pop": if (this.ok("pop", 0.05)) { this.noise(0.14, { gain: 0.08, freq: 2400, to: 300 }); this.tone(520, 0.1, { type: "triangle", gain: 0.03, to: 160 }); } break;
       case "takeoff":
         if (!this.ok("takeoff", 0.3)) return;

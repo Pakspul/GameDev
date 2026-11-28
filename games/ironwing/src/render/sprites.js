@@ -331,6 +331,58 @@ function emissile(c) {
   poly(c, mirror([0, 3, 3.4, 4.8, 3.4, 6.6, 1.8, 5.4])); c.fillStyle = "#3a3f4a"; c.fill();
 }
 
+// ---- The North Pole -----------------------------------------------------------------------------------------
+// Arctic grey-blue with a red stripe: clearly a machine on the ice, never the pink or violet of a bullet.
+const ARCTIC = ["#f4f7fa", "#9aa8b8", "#2a323e"];
+function hover(c) { // slides along +x
+  c.beginPath(); c.ellipse(0, 0, 14, 10, 0, 0, TAU); c.fillStyle = "#1c1f24"; c.fill();                // the skirt
+  c.strokeStyle = "rgba(255,255,255,.12)"; c.lineWidth = 0.6; c.stroke();
+  c.beginPath(); c.roundRect(-10, -7, 19, 14, 4); metal(c, 11, ARCTIC);
+  c.fillStyle = "#c33a2c"; c.fillRect(-10, -1.2, 19, 2.4);                                           // the stripe
+  for (const y of [-4.2, 4.2]) at(c, -9.5, y, () => {                                                // two fans
+    circle(c, 0, 0, 3.6); metal(c, 4, ["#c9d0da", "#5a6270", "#171a20"]);
+    c.strokeStyle = "rgba(0,0,0,.5)"; c.lineWidth = 0.6; c.beginPath(); c.moveTo(-3, 0); c.lineTo(3, 0); c.moveTo(0, -3); c.lineTo(0, 3); c.stroke();
+  });
+  glass(c, 5.5, 0, 2.6, 4.2, "#9fd8ff");
+}
+function icebreaker(c) { // sails along +x
+  const hull = [34, 0, 24, -9, -26, -10, -33, -7, -33, 7, -26, 10, 24, 9];
+  poly(c, hull); metal(c, 34, ["#e98a72", "#a8372a", "#3a0f0a"], "#14080a", 1.1);
+  poly(c, [31, 0, 23, -6.5, -24, -7.2, -30, -5, -30, 5, -24, 7.2, 23, 6.5]); metal(c, 30, ["#5a6472", "#3a414c", "#1a1d22"], "rgba(0,0,0,.5)", 0.5); // the deck
+  c.beginPath(); c.roundRect(-14, -6, 18, 12, 2); metal(c, 12, ARCTIC);                              // the bridge
+  c.fillStyle = "#16323f"; c.fillRect(1.5, -4.5, 1.8, 9);                                            // its windows
+  c.beginPath(); c.roundRect(-21, -3, 5, 6, 1.4); metal(c, 4, ["#f0c070", "#b8862e", "#3a2a0c"]);       // the funnel
+  lines(c, [24, -6, 24, 6, -26, -6, -26, 6], "rgba(0,0,0,.35)", 0.6);
+  rivets(c, [18, -4, 18, 4, -28, -3, -28, 3]);
+}
+function hatch(c) { // a missile hatch on the submarine's deck
+  c.beginPath(); c.roundRect(-11, -11, 22, 22, 3); metal(c, 11, ["#b9c3cf", "#4e5866", "#14181e"]);
+  c.beginPath(); c.roundRect(-7, -7, 14, 14, 2); c.fillStyle = "#0e1116"; c.fill();
+  c.beginPath(); c.arc(0, 0, 3.2, 0, TAU); c.fillStyle = "#e3202c"; c.fill();
+  c.beginPath(); c.arc(-0.8, -0.8, 1.1, 0, TAU); c.fillStyle = "#ffd0d0"; c.fill();
+  rivets(c, [-9, -9, 9, -9, -9, 9, 9, 9], "rgba(255,255,255,.4)");
+}
+function submarine(c) { // bow down (+y)
+  // Stern planes and the rudder at the top, bow planes near the front.
+  for (const sgn of [-1, 1]) {
+    poly(c, [sgn * 8, -104, sgn * 30, -112, sgn * 30, -102, sgn * 8, -92]); metal(c, 20, ["#9aa4b2", "#4a5260", "#14171c"]);
+    poly(c, [sgn * 20, 70, sgn * 44, 64, sgn * 44, 74, sgn * 20, 82]); metal(c, 20, ["#9aa4b2", "#4a5260", "#14171c"]);
+  }
+  c.beginPath(); c.ellipse(0, 0, 34, 124, 0, 0, TAU); metal(c, 100, ["#aeb8c6", "#4d5664", "#12151a"], "#07090c", 1.4);
+  c.beginPath(); c.ellipse(0, 4, 24, 108, 0, 0, TAU); metal(c, 80, ["#c3ccd8", "#5e6876", "#1a1e25"], "rgba(0,0,0,.55)", 0.7);
+  lines(c, [-20, -70, 20, -70, -24, -20, 24, -20, -24, 60, 24, 60, 0, -112, 0, 118], "rgba(0,0,0,.3)", 0.7);
+  // Slabs of ice still on the deck, and snow along the hull.
+  for (const [x, y, w, h, a] of [[-10, -58, 14, 9, 0.3], [12, 6, 10, 7, -0.4], [-14, 74, 12, 8, 0.6], [8, -96, 9, 6, -0.2]]) {
+    c.save(); c.translate(x, y); c.rotate(a);
+    c.fillStyle = "rgba(20,30,40,.35)"; c.fillRect(-w / 2 + 1.2, -h / 2 + 1.5, w, h);
+    c.fillStyle = "#e6eef5"; c.fillRect(-w / 2, -h / 2, w, h);
+    c.restore();
+  }
+  // The sail (conning tower) around the core.
+  c.beginPath(); c.roundRect(-15, -52, 30, 50, 12); metal(c, 30, ["#c9d2de", "#5a6472", "#161a20"], "#07090c", 1);
+  rivets(c, [-24, -40, 24, -40, -24, 20, 24, 20, 0, 104, 0, -100]);
+}
+
 // ---- Bosses -------------------------------------------------------------------------------------------------
 function sentry(c) {
   poly(c, mirror([0, 48, 30, 46, 62, 34, 84, 10, 84, -18, 66, -38, 34, -46, 0, -44]));
@@ -469,6 +521,7 @@ const DEFS = [
   ["emissile", 10, 22, emissile, true],
   ["jet", 26, 30, jet, true], ["heli", 24, 36, heli, true], ["rotor", 34, 34, rotor], ["fueltank", 22, 22, fueltank],
   ["radar", 26, 26, radarBase], ["dish", 30, 14, dish], ["hangar", 38, 42, hangar],
+  ["hover", 32, 24, hover], ["icebreaker", 72, 26, icebreaker], ["hatch", 26, 26, hatch], ["submarine", 112, 254, submarine, true],
   ["sentry", 172, 100, sentry, true], ["hive", 214, 124, hive, true], ["crawler", 264, 154, crawler, true],
   ["bturret", 32, 32, bturret], ["plate", 38, 38, plate], ["core", 46, 46, core], ["bbarrel", 40, 10, (c) => { c.scale(1.2, 1.3); barrel(c); }],
   ["podgun", 10, 16, podgun, true], ["hunter", 10, 22, hunter, true], ["guard", 12, 12, guard, true],

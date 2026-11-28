@@ -8,7 +8,7 @@
 import { hashUnit } from "../rng.js";
 
 const TAU = Math.PI * 2;
-const WRECKS = { tank: 1, samtruck: 1 };
+const WRECKS = { tank: 1, samtruck: 1, hover: 1 };
 /** Aircraft shot on the ground, and hangars: their own wrecks (an army base, levels/bases.js). */
 const PLANES = { parked: 1, jet: 1, heli: 1 };
 
@@ -22,6 +22,8 @@ export function paintDecals(c, decals, m0, m1) {
     if (d.m + R < m0 || d.m - R > m1) continue;
     c.save();
     c.translate(d.x, m1 - d.m);
+    if (d.kind === "icehole") { iceHole(c, d); c.restore(); continue; }
+    if (d.kind === "icebreaker") { sunk(c, d); c.restore(); continue; }
     scorch(c, d, R);
     if (WRECKS[d.kind]) wreck(c, d);
     else if (PLANES[d.kind]) planeWreck(c, d);
@@ -118,4 +120,49 @@ function hangarWreck(c, d) {
   c.stroke();
   c.fillStyle = "rgba(90,86,76,.9)"; c.save(); c.translate(-6, 17); c.rotate(0.3 + h(d, 117) * 0.4); c.fillRect(0, -1.2, 12, 2.4); c.restore();
   c.restore();
+}
+// ---- The North Pole -----------------------------------------------------------------------------------------
+/** Where the submarine broke through: a hole of open water (d.w × d.h half-sizes) with a ragged lip of snow,
+ *  broken slabs tipped up around it and loose chips in the water. */
+function iceHole(c, d) {
+  const n = 28, pts = [];
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * TAU, k = 0.86 + h(d, i) * 0.2;
+    pts.push(Math.cos(a) * d.w * k, Math.sin(a) * d.h * k);
+  }
+  const shape = (s) => { c.beginPath(); for (let i = 0; i < pts.length; i += 2) c.lineTo(pts[i] * s, pts[i + 1] * s); c.closePath(); };
+  shape(1.08); c.fillStyle = "rgba(226,234,241,.9)"; c.fill();
+  shape(1.02); c.fillStyle = "#8fa6ba"; c.fill();
+  shape(1);
+  const g = c.createRadialGradient(0, 0, 0, 0, 0, Math.max(d.w, d.h));
+  g.addColorStop(0, "#14283a"); g.addColorStop(1, "#22405a");
+  c.fillStyle = g; c.fill();
+  // Slabs around the lip, tipped up: a lit face and a dark one.
+  for (let i = 0; i < 16; i++) {
+    const a = h(d, 100 + i) * TAU, k = 1.02 + h(d, 120 + i) * 0.16, x = Math.cos(a) * d.w * k, y = Math.sin(a) * d.h * k, s = 4 + h(d, 140 + i) * 6;
+    c.save(); c.translate(x, y); c.rotate(a + (h(d, 160 + i) - 0.5));
+    c.fillStyle = "rgba(60,84,110,.35)"; c.fillRect(-s / 2 + 1.5, -s * 0.35 + 2, s, s * 0.7);
+    c.fillStyle = "#e7eef4"; c.fillRect(-s / 2, -s * 0.35, s, s * 0.7);
+    c.fillStyle = "#9fb3c6"; c.fillRect(-s / 2, s * 0.05, s, s * 0.3);
+    c.restore();
+  }
+  c.fillStyle = "rgba(200,216,230,.6)";
+  for (let i = 0; i < 40; i++) {
+    const a = h(d, 200 + i) * TAU, k = 0.25 + h(d, 240 + i) * 0.7, s = 1 + h(d, 280 + i) * 2.4;
+    c.beginPath(); c.arc(Math.cos(a) * d.w * k, Math.sin(a) * d.h * k, s, 0, TAU); c.fill();
+  }
+}
+/** A sunk icebreaker: a dark slick on the water with debris and a few chips of ice. */
+function sunk(c, d) {
+  const R = d.r * 1.6;
+  const g = c.createRadialGradient(0, 0, 0, 0, 0, R);
+  g.addColorStop(0, "rgba(8,12,16,.7)"); g.addColorStop(0.6, "rgba(14,20,26,.45)"); g.addColorStop(1, "rgba(14,20,26,0)");
+  c.fillStyle = g; c.beginPath(); c.ellipse(0, 0, R * 0.7, R, 0, 0, TAU); c.fill();
+  for (let i = 0; i < 9; i++) {
+    const a = h(d, 300 + i) * TAU, r = R * (0.2 + h(d, 310 + i) * 0.6), s = 1.4 + h(d, 320 + i) * 2.6;
+    c.save(); c.translate(Math.cos(a) * r * 0.7, Math.sin(a) * r); c.rotate(h(d, 330 + i) * TAU);
+    c.fillStyle = i % 3 ? "rgba(70,40,30,.85)" : "rgba(160,70,50,.8)";
+    c.fillRect(-s / 2, -s / 3, s, s * 0.66);
+    c.restore();
+  }
 }
