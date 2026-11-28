@@ -20,6 +20,7 @@ const FEATURES = {
   sahara: ["road", "river", "canyon", "base", "flats", "mesa", "armybase"],
   europe: ["road", "river", "rail", "village", "wood", "coast", "base", "armybase"],
   northpole: ["lead", "crack", "ridge", "floes", "bergs", "track", "station", "base", "armybase"],
+  mountains: ["road", "tunnel", "cable", "peak", "lake", "dam", "base", "armybase"],
 };
 const READY = L.ORDER.filter((r) => L.REGIONS[r].ready);
 const DROPS = ["power", "shield", "hull"];

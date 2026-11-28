@@ -176,7 +176,131 @@ function northpole(r, length) {
   return fit(out, length);
 }
 
-export const GROUND = { sahara, europe, northpole };
+// ---- The Mountains ---------------------------------------------------------------------------------------------
+// Features (all plain data, so the generator and the tests can work with them in Node):
+//   road    { from, to, x, pts: [[m, x], …] }   a mountain road through the given points, with hairpin bends
+//   tunnel  { from, to, x0, x1 }                a road runs inside the rock from `from` to `to`; x0 is the lower
+//                                                mouth (where tanks drive out towards you), x1 the upper one
+//   cable   { from, to, m0, slope }             a cableway across the map: at x it hangs over m0 + slope · x
+//   peak    { from, to, cx, cm, r }             a summit (snow on top) at (cx, cm)
+//   lake    { from, to, x, w }                  a frozen lake
+//   dam     { from, to, x, w }                  a dam wall across a valley at `from`, its reservoir above it
+//   base    { from, to, x, w }                  a base, as in every region
+const MOUNTAIN_EDGE = 40;
+/** x of a mountain road (its pts) at m, or null where it doesn't run. */
+export function roadXAt(pts, m) {
+  if (!pts.length || m < pts[0][0] || m > pts[pts.length - 1][0]) return null;
+  for (let i = 1; i < pts.length; i++) {
+    const [ma, xa] = pts[i - 1], [mb, xb] = pts[i];
+    if (m <= mb) return mb === ma ? xb : xa + ((xb - xa) * (m - ma)) / (mb - ma);
+  }
+  return pts[pts.length - 1][1];
+}
+/** Where a cable hangs at x (its map position m). */
+export const cableM = (f, x) => f.m0 + f.slope * x;
+/** A cable's feature, given where it hangs at x = 0 and its slope. */
+export function cableFeature(m0, slope) {
+  const a = m0 + slope * -20, b = m0 + slope * (W + 20);
+  return { type: "cable", from: round(Math.min(a, b) - 40), to: round(Math.max(a, b) + 40), m0: round(m0), slope };
+}
+/** Every tunnel's lower mouth { m, x }: where tunnel tanks come out. */
+export const tunnelMouths = (features) => features.filter((f) => f.type === "tunnel").map((f) => ({ m: f.from, x: f.x0 }));
+
+/** A road from m upwards: straight stretches with a bend now and then, and sometimes a flight of hairpins up a
+ *  slope. Returns its points. */
+function mountainRoad(r, m, to) {
+  const pts = [];
+  let x = r.range(90, W - 90), k = m;
+  const clampX = (v) => Math.max(MOUNTAIN_EDGE + 20, Math.min(W - MOUNTAIN_EDGE - 20, v));
+  while (k < to) {
+    pts.push([round(k), round(x)]);
+    if (r() < 0.22 && k + 400 < to) {
+      // Hairpins: legs back and forth across a slope.
+      const legs = 3 + r.int(3), span = r.range(70, 120), mid = clampX(x);
+      for (let i = 0; i < legs; i++) {
+        k += r.range(42, 60);
+        x = clampX(mid + (i % 2 ? -span / 2 : span / 2));
+        pts.push([round(k), round(x)]);
+      }
+      k += r.range(60, 90);
+    } else {
+      k += r.range(110, 190);
+      x = clampX(x + r.range(-70, 70));
+    }
+  }
+  pts.push([round(to), round(x)]);
+  return pts;
+}
+/** A tunnel on a road: a stretch of at least `len` between two of its points that's long and straight enough
+ *  for tanks to drive out of the lower mouth. null if there's none. */
+function tunnelOn(r, road) {
+  const p = road.pts;
+  const ok = [];
+  for (let i = 2; i < p.length - 1; i++) if (p[i][0] - p[i - 1][0] >= 100 && p[i + 1][0] - p[i][0] >= 120) ok.push(i);
+  if (!ok.length) return null;
+  const i = ok[r.int(ok.length)], from = p[i][0], to = Math.min(p[i + 1][0], from + round(r.range(150, 260)));
+  return { type: "tunnel", from, to, x0: p[i][1], x1: round(roadXAt(p, to)) };
+}
+
+/** The Mountains: roads through the valleys with hairpins and tunnels, and on and around them one piece at a
+ *  time: summits, a frozen lake, a dam with its reservoir, a cableway, a base. r: a seeded rng. */
+function mountains(r, length) {
+  const out = [];
+  const roads = [];
+  for (let m = 150 + r.int(400); m < length - 700;) {
+    const to = Math.min(length - 100, m + r.range(1400, 3600));
+    const pts = mountainRoad(r, m, to);
+    const road = { type: "road", from: pts[0][0], to: pts[pts.length - 1][0], x: round(pts.reduce((a, q) => a + q[1], 0) / pts.length), pts };
+    out.push(road); roads.push(road);
+    if (r() < 0.6) { const t = tunnelOn(r, road); if (t) out.push(t); }
+    m = to + r.range(250, 1100);
+  }
+  // Is [a, b] on x in [x0, x1] clear of the roads (with room)?
+  const clearOfRoads = (a, b, x0, x1, pad) => !roads.some((rd) => {
+    for (let m = Math.max(a, rd.from); m <= Math.min(b, rd.to); m += 20) { const x = roadXAt(rd.pts, m); if (x != null && x > x0 - pad && x < x1 + pad) return true; }
+    return false;
+  });
+  const DECK = ["peak", "peak", "peak", "lake", "dam", "cable", "base", "peak"];
+  let deck = [];
+  for (let m = 350 + r.int(300); m < length - 600;) {
+    if (!deck.length) { deck = DECK.slice(); for (let i = deck.length - 1; i > 0; i--) { const j = r.int(i + 1); [deck[i], deck[j]] = [deck[j], deck[i]]; } }
+    const k = deck.pop();
+    let len = 200;
+    if (k === "peak") {
+      const rr = round(r.range(60, 110));
+      let placed = false;
+      for (let t = 0; t < 6 && !placed; t++) {
+        const cx = round(r() < 0.5 ? r.range(30, 120) : r.range(W - 120, W - 30));
+        if (clearOfRoads(m, m + 2 * rr, cx - rr * 0.6, cx + rr * 0.6, 10)) { out.push({ type: "peak", from: round(m), to: round(m + 2 * rr), cx, cm: round(m + rr), r: rr }); placed = true; }
+      }
+      len = rr * 1.2;
+    } else if (k === "lake" || k === "dam" || k === "base") {
+      len = k === "lake" ? r.range(160, 300) : k === "dam" ? r.range(280, 480) : r.range(300, 500);
+      // The widest stretch across the map that no road crosses over [m, m + len].
+      let lo = MOUNTAIN_EDGE, hi = W - MOUNTAIN_EDGE;
+      for (const rd of roads) {
+        let a = Infinity, b = -Infinity;
+        for (let q = Math.max(m, rd.from); q <= Math.min(m + len, rd.to); q += 15) { const x = roadXAt(rd.pts, q); if (x != null) { a = Math.min(a, x - 20); b = Math.max(b, x + 20); } }
+        if (a > b) continue;
+        if (a - lo >= hi - b) hi = Math.min(hi, a); else lo = Math.max(lo, b);
+      }
+      const room = hi - lo, want = k === "base" ? 140 : 100;
+      if (room >= want) {
+        const w = round(Math.min(room, k === "base" ? r.range(140, 240) : r.range(100, 200)));
+        const x = round(lo + r() * (room - w));
+        out.push({ type: k, from: round(m), to: round(m + len), x, w });
+      }
+    } else {
+      const slope = +(r.range(-0.16, 0.16)).toFixed(3);
+      out.push(cableFeature(m + 60, slope));
+      len = 180;
+    }
+    m += len + r.range(200, 700);
+  }
+  return fit(out, length);
+}
+
+export const GROUND = { sahara, europe, mountains, northpole };
 
 /** The ground-only level for a region ({ id, world }), or null if its ground can't be drawn yet. */
 export function groundLevel(region, seed = 1) {

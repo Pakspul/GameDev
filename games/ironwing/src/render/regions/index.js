@@ -12,9 +12,10 @@
 // a strip after the painter (wrecks, craters) are Terrain's business, not the painter's.
 import { SaharaGround } from "./sahara.js";
 import { EuropeGround } from "./europe.js";
+import { MountainsGround } from "./mountains.js";
 import { NorthPoleGround } from "./northpole.js";
 
-export const GROUNDS = { sahara: SaharaGround, europe: EuropeGround, northpole: NorthPoleGround };
+export const GROUNDS = { sahara: SaharaGround, europe: EuropeGround, mountains: MountainsGround, northpole: NorthPoleGround };
 
 /** What falls over the field in a region ("snow"), or null. */
 export const weatherOf = (region) => (GROUNDS[region] && GROUNDS[region].WEATHER) || null;

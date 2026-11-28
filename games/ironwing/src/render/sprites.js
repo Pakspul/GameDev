@@ -275,6 +275,40 @@ function hangar(c) {
   lines(c, [-7, 15.5, -7, 18.5, 0, 15.5, 0, 18.5, 7, 15.5, 7, 18.5], "rgba(255,255,255,.25)", 0.5);
   c.fillStyle = "rgba(226,184,58,.9)"; c.fillRect(-14, 18.2, 28, 0.9);                 // a yellow sill
 }
+// ---- The Mountains (W8) --------------------------------------------------------------------------------------
+const ALPINE = ["#dfe6d4", "#6f7f66", "#202a1e"];
+function ttank(c) { // a tunnel tank, drives along +x: grey-green, a dozer blade in front
+  for (const y of [-9, 9]) {
+    c.beginPath(); c.roundRect(-13, y - 3.2, 26, 6.4, 1.6); c.fillStyle = "#23251f"; c.fill();
+    c.strokeStyle = "rgba(255,255,255,.12)"; c.lineWidth = 0.5;
+    c.beginPath(); for (let x = -12; x <= 12; x += 2.4) { c.moveTo(x, y - 3); c.lineTo(x, y + 3); } c.stroke();
+  }
+  c.beginPath(); c.roundRect(-11, -7, 22, 14, 2.5); metal(c, 12, ALPINE);
+  c.beginPath(); c.roundRect(11, -10, 3.2, 20, 1.2); metal(c, 5, ["#f4e7a8", "#a28a2e", "#3a300c"]);  // the blade
+  lines(c, [-11, -3, 11, -3, -11, 3, 11, 3]);
+  circle(c, -1, 0, 5.5); metal(c, 6, ["#eef3e2", "#7d8c72", "#262e22"]);
+  glass(c, 8.5, -4.5, 0.9, 0.9, "#fff2a8"); glass(c, 8.5, 4.5, 0.9, 0.9, "#fff2a8");                // headlights
+}
+function radarpost(c) { // a radar post on a summit: a concrete pad with a mast; the dish turns (radardish)
+  groundBase(c, 13, ["#e9e6df", "#9b968b", "#3a3731"]);
+  circle(c, 0, 0, 6); metal(c, 6, GREY);
+  glow(c, 0, 0, 3, "#ff5a4a", "rgba(120,0,0,.1)");
+}
+function radardish(c) { // along +x: a curved dish on an arm
+  c.beginPath(); c.roundRect(-1, -1.5, 9, 3, 1); metal(c, 4, GREY);
+  c.beginPath(); c.ellipse(9, 0, 3.2, 11, 0, -Math.PI / 2, Math.PI / 2); c.lineTo(9, -11); c.closePath();
+  metal(c, 10, ["#ffffff", "#b8c0cc", "#3a414e"], "#12151a", 0.7);
+  c.beginPath(); c.moveTo(9, 0); c.lineTo(14, 0); c.strokeStyle = "#20242c"; c.lineWidth = 1; c.stroke();
+}
+function gondola(c) { // a cabin hanging from the cable, armed: a gun under its floor
+  c.beginPath(); c.moveTo(0, -11); c.lineTo(0, -6); c.strokeStyle = "#1c1e22"; c.lineWidth = 1.4; c.stroke();
+  circle(c, 0, -11, 2.2); metal(c, 2.5, GREY);
+  c.beginPath(); c.roundRect(-9, -6, 18, 14, 3); metal(c, 10, ["#ffd0b0", "#c0533a", "#3e140d"]);
+  c.fillStyle = "#3a4656";
+  for (const x of [-6.5, -1.5, 3.5]) c.fillRect(x, -3.5, 3.4, 4);
+  glass(c, -5, -1.5, 1, 1.4, "#bfe4ff");
+  c.beginPath(); c.roundRect(-3, 8, 6, 3, 1); metal(c, 3, GREY);
+}
 
 // ---- SAM sites ----------------------------------------------------------------------------------------------
 // A pad with sandbags around it; the launch rack (drawn apart, turned towards the ship) carries the missiles,
@@ -468,6 +502,39 @@ function crawler(c) {
   for (const x of [-36, 0, 36]) at(c, x, -61, () => { c.beginPath(); c.roundRect(-6, -9, 12, 18, 3); metal(c, 9, ["#c0c6d0", "#555a66", "#15171c"]); });
   rivets(c, [-104, 0, 104, 0, -60, -40, 60, -40, -60, 40, 60, 40, 0, -60, -20, 66, 20, 66]);
 }
+/** The dam: its reservoir at the top (fading into the valley above), the curved wall with a road along its
+ *  crown, the turbine hall in the middle, and spillways below with white water. Its parts sit on the wall. */
+function dam(c) {
+  const g = c.createLinearGradient(0, -85, 0, 20);
+  g.addColorStop(0, "rgba(61,92,106,0)"); g.addColorStop(0.3, "rgba(61,92,106,.85)"); g.addColorStop(1, "#365564");
+  c.beginPath(); c.moveTo(-180, -85); c.lineTo(180, -85); c.lineTo(180, 30); c.quadraticCurveTo(0, 4, -180, 30); c.closePath();
+  c.fillStyle = g; c.fill();
+  c.strokeStyle = "rgba(200,225,235,.22)"; c.lineWidth = 0.8;
+  for (const y of [-40, -22, -6]) { c.beginPath(); c.moveTo(-120, y); c.quadraticCurveTo(0, y - 4, 120, y); c.stroke(); }
+  // The spillways: white water down two chutes.
+  for (const x of [-62, 62]) {
+    c.fillStyle = "rgba(40,60,70,.8)"; c.fillRect(x - 11, 40, 22, 45);
+    const w = c.createLinearGradient(0, 40, 0, 85); w.addColorStop(0, "rgba(240,248,250,.95)"); w.addColorStop(1, "rgba(240,248,250,0)");
+    c.fillStyle = w; c.fillRect(x - 8, 40, 16, 45);
+  }
+  // The wall: a thick arch bowed towards the water, lit along its crown.
+  const arch = (dy, w) => { c.beginPath(); c.moveTo(-182, 40 + dy); c.quadraticCurveTo(0, 10 + dy, 182, 40 + dy); c.lineWidth = w; };
+  arch(6, 28); c.strokeStyle = "rgba(20,20,20,.35)"; c.stroke();
+  arch(0, 24); c.strokeStyle = "#9d998e"; c.stroke();
+  arch(-8, 6); c.strokeStyle = "#d6d2c6"; c.stroke();
+  arch(8, 3); c.strokeStyle = "#6e6a62"; c.stroke();
+  c.setLineDash([4, 5]); arch(-1, 0.8); c.strokeStyle = "rgba(255,255,255,.45)"; c.stroke(); c.setLineDash([]);
+  // The turbine hall on the wall.
+  c.beginPath(); c.roundRect(-30, 14, 60, 34, 4); metal(c, 34, ["#e4e0d6", "#8e897e", "#2e2b26"], "#121110", 1.1);
+  lines(c, [-30, 22, 30, 22, -10, 14, -10, 48, 10, 14, 10, 48], "rgba(0,0,0,.3)", 0.7);
+}
+function sluice(c) { // a sluice gate: a steel gate in a concrete frame, its hoist on top
+  c.beginPath(); c.roundRect(-17, -15, 34, 30, 3); metal(c, 18, ["#e2ddd2", "#8f8a80", "#2c2a26"], "#0d0c0b", 1);
+  c.beginPath(); c.roundRect(-12, -9, 24, 20, 2); metal(c, 12, ["#c9d2dc", "#5d6878", "#1a1f27"], "rgba(0,0,0,.6)", 0.7);
+  lines(c, [-12, -3, 12, -3, -12, 3, 12, 3, -12, 8, 12, 8], "rgba(0,0,0,.4)", 0.6);
+  c.fillStyle = "#e2b83a"; c.fillRect(-15, -14, 30, 3);
+  rivets(c, [-15, 12, 15, 12, -15, -10, 15, -10]);
+}
 function bturret(c) {
   circle(c, 0, 0, 15); metal(c, 15, ["#d8dde6", "#6a707c", "#1b1d23"]);
   circle(c, 0, 0, 9); metal(c, 9, ["#f0c0a0", "#9a4a32", "#2e120a"], "rgba(0,0,0,.6)", 0.7);
@@ -568,6 +635,8 @@ const DEFS = [
   ["brute", 48, 44, brute, true], ["warden", 64, 64, warden, true],
   ["turret", 30, 30, turret], ["barrel", 34, 8, barrel], ["tank", 28, 26, tank], ["bunker", 38, 38, bunker],
   ["sam", 30, 30, sam], ["sam2", 32, 32, sam2], ["samtruck", 30, 22, samtruck],
+  ["ttank", 32, 26, ttank], ["radarpost", 30, 30, radarpost], ["radardish", 30, 26, radardish], ["gondola", 22, 26, gondola, true],
+  ["dam", 368, 176, dam], ["sluice", 38, 34, sluice],
   ["samrack", 26, 10, rack(1, true)], ["samrackE", 26, 10, rack(1, false)], ["samrack2", 26, 16, rack(2, true)], ["samrack2E", 26, 16, rack(2, false)],
   ["emissile", 10, 22, emissile, true],
   ["jet", 26, 30, jet, true], ["heli", 24, 36, heli, true], ["rotor", 34, 34, rotor], ["fueltank", 22, 22, fueltank],

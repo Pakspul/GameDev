@@ -7,6 +7,7 @@
 //   export default { name: "harbour", region: "europe", n: 7, length, seed, boss, map: { features }, script }
 // Its texts are "mission.<name>" (the title) and "mission.<name>.what" (one line for the lobby), in strings.js.
 // Register it in MISSIONS below. The depth must not be a gate level (index.js gateOf) unless it has a boss.
+import dam from "./dam.js";
 
 import submarine from "./submarine.js";
 import harbour from "./harbour.js";
@@ -14,6 +15,7 @@ import harbour from "./harbour.js";
 export const MISSIONS = [
   harbour, // Europe 7
   submarine, // North Pole 5
+  dam,      // the Mountains 10: the dam, gate to the North Pole
 ];
 
 /** The mission at depth n of a region, or null. */

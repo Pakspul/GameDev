@@ -136,7 +136,8 @@ export class World {
     if (D.secret) this.secretTotal++;
     e.lead = null; e.lm = 0;
     e.m = 0; e.along = 0; e.rail = null; e.off = 0;
-    e.lt = D.launcher ? D.launcher.first + this.rand() * 0.6 : 0;
+    e.lt = D.launcher ? D.launcher.first + this.rand() * 0.6 : D.call ? D.call.first : 0;
+    e.calls = 0;
     const fire = ev.fire !== undefined ? ev.fire : D.fire;
     e.guns.length = 0;
     if (fire) for (const f of Array.isArray(fire) ? fire : [fire]) e.guns.push(newGun(f, 0.3 + this.rand() * 0.7));
@@ -152,12 +153,15 @@ export class World {
       else if (ev.ground && ENEMIES[ev.ground].sea) this.spawnBoat(ev);
       else if (ev.ground) {
         const D = ENEMIES[ev.ground];
-        // A ship sails a lead of open water (levels/ice.js): no lead here, no ship.
+        // A ship sails a lead of open water (levels/ice.js): no lead here, no ship. Anything else comes into view at
+        // the top, or where the level puts it (`y`: a tunnel mouth, a cable, a summit).
         const m = this.scroll + H + D.r + 6, lead = D.water ? leadAt(this.level.map.features, m) : null;
         if (D.water && !lead) continue;
-        const e = this.spawnEnemy(ev.ground, lead ? leadX(this.level.seed || 1, lead, m) : ev.x, -D.r - 6, ev, null);
+        const e = this.spawnEnemy(ev.ground, lead ? leadX(this.level.seed || 1, lead, m) : ev.x, ev.y != null ? ev.y : -D.r - 6, ev, null);
         if (e && lead) { e.lead = lead; e.lm = m; }
         if (e && D.speed) e.vx = (ev.dir || (ev.x < W / 2 ? 1 : -1)) * D.speed;
+        if (e && D.cable) { e.vx = (ev.dir || (ev.x < W / 2 ? 1 : -1)) * D.cable; e.vy = -(ev.slope || 0) * e.vx; }
+        if (e && D.drive) { e.vy = D.drive; this.dust(e.x, e.y + 6, 8); }
       } else if (ev.wave) {
         this.forms.push({ ev, n: ev.n || 1, k: 0, t: 0, gone: 0, killed: 0, lx: 0, ly: 0 });
         if (ENEMIES[ev.wave].behind) this.events.push({ type: "warn", x: ev.x == null ? W / 2 : ev.x });
@@ -227,9 +231,11 @@ export class World {
       guns: p.fire ? [newGun(p.fire, 1.4 + this.rand())] : [],
       launch: p.launch || 0, lt: (p.launch || 0) * 0.6 + this.rand(), warn: false,
     }));
-    // A boss that surfaces (the submarine) starts in place, under the ice, where it can't be hit.
-    const y = D.surface ? D.y : -D.h;
-    this.boss = { name, def: D, x: W / 2, y, t: 0, parts, core: parts.find((p) => p.core), armorLeft: parts.filter((p) => p.armor).length, phase: -1, guns: [], dead: false, under: !!D.surface };
+    // A boss that surfaces (the submarine) starts in place, under the ice, where it can't be hit; a boss on the
+    // ground (the dam) comes into view with the ground instead of flying in.
+    const y = D.surface ? D.y : D.ground ? -D.h / 2 : -D.h;
+    if (D.ground) for (const p of parts) p.y = y + p.ry;
+    this.boss = { name, def: D, x: W / 2, y, t: 0, parts, core: parts.find((p) => p.core), armorLeft: parts.filter((p) => p.armor).length, phase: -1, guns: [], dead: false, under: !!D.surface, landed: !D.ground };
     this.spawned++;
     this.status = "boss";
     this.events.push({ type: "bossIn", name });
@@ -375,6 +381,27 @@ export class World {
     // A standing radar on its base: the site fires sooner (the warning before each launch stays the same).
     e.lt = Math.max(L.warn + 0.4, L.every * this.diff.every * (guided ? C.base.radarEvery : 1)); e.warn = false; e.fired = 0;
   }
+  /** A puff of dust on the ground around (x, y) (a tank driving out of a tunnel). */
+  dust(x, y, n) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.PI * (0.1 + 0.8 * this.rand()), v = 14 + this.rand() * 22;
+      this.addSmoke(x + Math.cos(a) * 6, y + Math.sin(a) * 4, Math.cos(a) * v, Math.sin(a) * v, 0.8 + this.rand() * 0.5, 3 + this.rand() * 2, 8, true);
+    }
+  }
+  /** A radar post calls drones down on where the ship is: every `call.every` seconds while it's on the screen
+   *  and in front of the ship, at most `call.max` times. */
+  runCall(e, dt, live) {
+    const K = e.def.call, s = this.ship;
+    if (!live || !s.alive || e.calls >= K.max || e.y < 10 || e.y > H * 0.75 || e.y > s.y - 40) return;
+    e.lt -= dt;
+    if (e.lt > 0) return;
+    e.calls++; e.lt = K.every * this.diff.every;
+    const x = Math.max(30, Math.min(W - 30, s.x));
+    this.forms.push({ ev: { wave: K.wave, path: K.path, x, n: K.n, gap: K.gap }, n: K.n, k: 0, t: 0.6, gone: 0, killed: 0, lx: 0, ly: 0 });
+    this.addFx(e.x, e.y, 0, 0, 0.6, 30, 3, 2);
+    this.events.push({ type: "radarcall", x: e.x, y: e.y, tx: x });
+  }
+
   /** A missile leaves a launcher at (x, y) heading `ang`. */
   launch(x, y, ang) {
     const M = C.missile, e = this.spawnEnemy("missile", x, y, NOEV, null);
@@ -543,6 +570,7 @@ export class World {
       this.endT -= dt;
       if (this.endT <= 0) this.over = true;
     }
+    if (this.status === "boss" && !this.boss.landed) this.scroll += C.scroll * dt; // a boss on the ground comes with it
     if (this.status === "play" || this.status === "flyin") {
       this.scroll += C.scroll * dt;
       this.runScript();
@@ -665,7 +693,7 @@ export class World {
   }
 
   moveEnemies(dt, live) {
-    const E = this.enemies, s = this.ship, scroll = this.status === "play" || this.status === "flyin" ? C.scroll * dt : 0;
+    const E = this.enemies, s = this.ship, scroll = this.rolling ? C.scroll * dt : 0;
     const pos = this._pos;
     for (let i = E.n - 1; i >= 0; i--) {
       const e = E.items[i];
@@ -682,7 +710,7 @@ export class World {
         const dry = e.def.sea && seaWidth(this.level.seed || 1, e.rail, e.m) < e.off + 2;
         if (dry || e.y > H + 40 || e.x < -40 || e.x > W + 40) { this.escape(e); E.kill(i); continue; }
       } else if (e.ground) {
-        e.y += scroll;
+        e.y += scroll + e.vy * dt;
         if (e.lead) this.sail(e, dt);
         else {
           e.x += e.vx * dt;
@@ -691,6 +719,7 @@ export class World {
         }
         if (e.y > H + 30 || e.x < -40 || e.x > W + 40) { this.escape(e); E.kill(i); continue; }
         if (e.def.launcher) this.runLauncher(e, dt, live);
+        else if (e.def.call) this.runCall(e, dt, live);
       } else if (e.def.missile) {
         if (!this.moveMissile(e, dt)) { if (e.alive) this.escape(e); E.kill(i); continue; }
       } else {
@@ -714,7 +743,11 @@ export class World {
     if (B.dead) return;
     B.t += dt;
     const enter = C.bossEnter;
-    if (B.t < enter) {
+    if (!B.landed) {
+      // On the ground: it moves with the ground (which keeps scrolling, see rolling()) until it's in place.
+      B.y += C.scroll * dt; B.t = 0;
+      if (B.y >= D.y) { B.y = D.y; B.landed = true; B.t = enter; }
+    } else if (B.t < enter) {
       const k = B.t / enter, e = 1 - (1 - k) ** 3;
       if (!D.surface) B.y = -D.h + (D.y + D.h) * e;
       else if (B.under && k >= D.surface) this.breakIce(B);
@@ -921,7 +954,7 @@ export class World {
     const A = this.arcs;
     for (let i = A.n - 1; i >= 0; i--) { A.items[i].life -= dt; if (A.items[i].life <= 0) A.kill(i); }
     // Smoke drifts and spreads; dust sits on the ground and moves with it.
-    const Sm = this.smoke, scroll = this.status === "play" || this.status === "flyin" ? C.scroll : 0;
+    const Sm = this.smoke, scroll = this.rolling ? C.scroll : 0;
     for (let i = Sm.n - 1; i >= 0; i--) {
       const p = Sm.items[i];
       p.life -= dt;
@@ -937,6 +970,8 @@ export class World {
   get destroyed() { return this.spawned ? this.kills / this.spawned : 0; }
   get stars() { const d = this.destroyed; return C.stars.filter((s) => d >= s).length; }
   get frontLevel() { const m = this.mounts.find((q) => q.slot === "front"); return m ? Math.min(C.powerMax, m.base + this.power) : 0; }
+  /** Does the ground move: while the level runs, and while a boss on the ground comes into view. */
+  get rolling() { return this.status === "play" || this.status === "flyin" || (this.status === "boss" && !!this.boss && !this.boss.landed); }
   get progress() { return Math.min(1, this.scroll / this.level.length); }
   get bossHealth() {
     const B = this.boss;

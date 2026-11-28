@@ -149,6 +149,9 @@ export class Renderer {
         this.stamp(e.type, e.x, e.y, e.ang);
         if (e.guns.length) this.stamp("barrel", e.x + Math.cos(e.gun) * (e.type === "loco" ? 5 : 6), e.y + Math.sin(e.gun) * 6, e.gun, e.type === "gunboat" ? 0.5 : 0.65);
       }
+      else if (e.type === "radarpost") { this.stamp("radarpost", e.x, e.y, 0); this.stamp("radardish", e.x, e.y, t * 1.6 + e.id); }
+      else if (e.type === "gondola") { this.shadow("gondola", e.x + 12, e.y + 26, 0); this.stamp("gondola", e.x, e.y + 9, 0); this.stamp("barrel", e.x + Math.cos(e.gun) * 4, e.y + 18 + Math.sin(e.gun) * 4, e.gun, 0.45); } // hangs below the cable
+      else if (e.type === "tunneltank") { this.stamp("ttank", e.x, e.y, e.ang); this.stamp("barrel", e.x - 1 + Math.cos(e.gun) * 6, e.y + Math.sin(e.gun) * 6, e.gun, 0.6); }
       else if (e.type === "tank") { this.stamp("tank", e.x, e.y, e.ang); this.stamp("barrel", e.x - 1 + Math.cos(e.gun) * 6, e.y + Math.sin(e.gun) * 6, e.gun, 0.6); }
       else {
         this.stamp(e.type, e.x, e.y, 0);
@@ -161,7 +164,7 @@ export class Renderer {
     this.drawSmoke(w);
     // Shadows of everything in the air
     const B = w.boss;
-    if (B && !B.dead && !B.def.surface) this.shadow(B.def.shape, B.x + 18, B.y + 26, 0);
+    if (B && !B.dead && !B.def.surface && !B.def.ground) this.shadow(B.def.shape, B.x + 18, B.y + 26, 0);
     for (let i = 0; i < E.n; i++) {
       const e = E.items[i];
       if (e.ground) continue;
