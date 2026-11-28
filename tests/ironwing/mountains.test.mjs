@@ -19,7 +19,7 @@ import { cloneShip, fullShipFor, shipPower, MAX_LV } from "../../games/ironwing/
 import { World } from "../../games/ironwing/src/engine.js";
 import { autoplay } from "../../games/ironwing/src/bot.js";
 
-const MTN = ["tunneltank", "gondola", "radar"];
+const MTN = ["tunneltank", "gondola", "radarpost"];
 const idle = () => ({ tx: null, ty: null, dx: 0, dy: 0, special: false });
 const flat = (script = [], extra = {}) => ({ id: "test", world: "earth", region: "mountains", length: 100000, hp: 1, seed: 1, boss: null, map: { features: [] }, script, ...extra });
 function steps(w, n, input = idle()) { for (let i = 0; i < n && !w.over; i++) { w.step(input); w.events.length = 0; } return w; }
@@ -141,25 +141,25 @@ test("a tunnel tank drives out towards you, faster than the ground; a gondola ke
 
 test("a radar post calls drones down on where you are, at most three times; shot down, it stops", () => {
   const ship = cloneShip(START_SHIP);
-  const w = new World({ level: flat([{ at: 0, ground: "radar", x: 300, y: 200 }]), ship, seed: 4 });
+  const w = new World({ level: flat([{ at: 0, ground: "radarpost", x: 300, y: 200 }]), ship, seed: 4 });
   steps(w, 60 * 4);
   w.ship.x = 80;
-  const radar = alive(w, "radar")[0];
+  const radar = alive(w, "radarpost")[0];
   w.scroll = w.scroll; // keep it on the screen: the ground still moves, so check before it leaves
   let calls = 0;
   for (let i = 0; i < 60 * 9 && radar.alive; i++) {
     w.step(idle());
-    for (const e of w.events) if (e.type === "radar") { calls++; assert.ok(Math.abs(e.tx - w.ship.x) < 40, "on the ship's x"); }
+    for (const e of w.events) if (e.type === "radarcall") { calls++; assert.ok(Math.abs(e.tx - w.ship.x) < 40, "on the ship's x"); }
     w.events.length = 0;
     radar.y = 200; // hold it in view
   }
-  assert.ok(calls >= 2 && calls <= ENEMIES.radar.call.max, `${calls} calls`);
+  assert.ok(calls >= 2 && calls <= ENEMIES.radarpost.call.max, `${calls} calls`);
   assert.ok(alive(w, "drone").length + w.forms.reduce((a, f) => a + f.n, 0) > 0, "drones came");
-  const w2 = new World({ level: flat([{ at: 0, ground: "radar", x: 300, y: 200 }]), ship, seed: 4 });
+  const w2 = new World({ level: flat([{ at: 0, ground: "radarpost", x: 300, y: 200 }]), ship, seed: 4 });
   steps(w2, 30);
-  w2.damage(alive(w2, "radar")[0], 1e6);
+  w2.damage(alive(w2, "radarpost")[0], 1e6);
   let more = 0;
-  for (let i = 0; i < 60 * 8; i++) { w2.step(idle()); for (const e of w2.events) if (e.type === "radar") more++; w2.events.length = 0; }
+  for (let i = 0; i < 60 * 8; i++) { w2.step(idle()); for (const e of w2.events) if (e.type === "radarcall") more++; w2.events.length = 0; }
   assert.equal(more, 0, "a dead radar calls no one");
 });
 

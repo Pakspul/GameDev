@@ -47,7 +47,7 @@ export default {
     { at: 1770, ground: "turret", x: 300 },
     // A radar post on the summit at map 2500.
     { at: 1840, say: "tip.radar" },
-    { at: 1860, ground: "radar", x: 290, y: yAt(2500, 1860) },
+    { at: 1860, ground: "radarpost", x: 290, y: yAt(2500, 1860) },
     { at: 2000, wave: "wasp", path: "hold", x: 100 },
     { at: 2150, wave: "brute", path: "slow", x: 180 },
     // The second tunnel (mouth at map 2900).
@@ -61,10 +61,10 @@ export default {
     { at: 3400, wave: "dart", path: "loopL", n: 6, gap: 0.3, drop: "power" },
     // The second cableway (over map 4100, sloping the other way).
     { at: 3600, ground: "gondola", x: 358, dir: -1, slope: -0.12, y: Math.round(yAt(4100 - 0.12 * 358, 3600)) },
-    { at: 3660, ground: "radar", x: 60, y: yAt(4300, 3660) },
+    { at: 3660, ground: "radarpost", x: 60, y: yAt(4300, 3660) },
     { at: 3680, ground: "gondola", x: 2, dir: 1, slope: -0.12, y: Math.round(yAt(4100 - 0.12 * 2, 3680)) },
     { at: 3760, ground: "gondola", x: 358, dir: -1, slope: -0.12, y: Math.round(yAt(4100 - 0.12 * 358, 3760)) },
-    { at: 3960, ground: "radar", x: 300, y: yAt(4600, 3960) },
+    { at: 3960, ground: "radarpost", x: 300, y: yAt(4600, 3960) },
     { at: 4100, ground: "bunker", x: 260, drop: "shield" },
     { at: 4250, wave: "wasp", path: "sweepR", n: 5, gap: 0.5 },
     { at: 4450, wave: "drone", path: "dive", x: 90, n: 6, gap: 0.2 },

@@ -226,7 +226,7 @@ function ttank(c) { // a tunnel tank, drives along +x: grey-green, a dozer blade
   circle(c, -1, 0, 5.5); metal(c, 6, ["#eef3e2", "#7d8c72", "#262e22"]);
   glass(c, 8.5, -4.5, 0.9, 0.9, "#fff2a8"); glass(c, 8.5, 4.5, 0.9, 0.9, "#fff2a8");                // headlights
 }
-function radar(c) { // a radar post on a summit: a concrete pad with a mast; the dish turns (radardish)
+function radarpost(c) { // a radar post on a summit: a concrete pad with a mast; the dish turns (radardish)
   groundBase(c, 13, ["#e9e6df", "#9b968b", "#3a3731"]);
   circle(c, 0, 0, 6); metal(c, 6, GREY);
   glow(c, 0, 0, 3, "#ff5a4a", "rgba(120,0,0,.1)");
@@ -469,7 +469,7 @@ const DEFS = [
   ["brute", 48, 44, brute, true], ["warden", 64, 64, warden, true],
   ["turret", 30, 30, turret], ["barrel", 34, 8, barrel], ["tank", 28, 26, tank], ["bunker", 38, 38, bunker],
   ["sam", 30, 30, sam], ["sam2", 32, 32, sam2], ["samtruck", 30, 22, samtruck],
-  ["ttank", 32, 26, ttank], ["radar", 30, 30, radar], ["radardish", 30, 26, radardish], ["gondola", 22, 26, gondola, true],
+  ["ttank", 32, 26, ttank], ["radarpost", 30, 30, radarpost], ["radardish", 30, 26, radardish], ["gondola", 22, 26, gondola, true],
   ["dam", 368, 176, dam], ["sluice", 38, 34, sluice],
   ["samrack", 26, 10, rack(1, true)], ["samrackE", 26, 10, rack(1, false)], ["samrack2", 26, 16, rack(2, true)], ["samrack2E", 26, 16, rack(2, false)],
   ["emissile", 10, 22, emissile, true],

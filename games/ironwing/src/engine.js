@@ -254,7 +254,7 @@ export class World {
     const x = Math.max(30, Math.min(W - 30, s.x));
     this.forms.push({ ev: { wave: K.wave, path: K.path, x, n: K.n, gap: K.gap }, n: K.n, k: 0, t: 0.6, gone: 0, killed: 0, lx: 0, ly: 0 });
     this.addFx(e.x, e.y, 0, 0, 0.6, 30, 3, 2);
-    this.events.push({ type: "radar", x: e.x, y: e.y, tx: x });
+    this.events.push({ type: "radarcall", x: e.x, y: e.y, tx: x });
   }
 
   /** A missile leaves a launcher at (x, y) heading `ang`. */

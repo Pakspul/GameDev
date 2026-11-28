@@ -88,7 +88,7 @@ export function anchored(script, features) {
     const m = on(ev);
     if (ev.ground === "tunneltank") return features.some((f) => f.type === "tunnel" && Math.abs(f.from - (m + 8)) <= 1 && Math.abs(f.x0 - ev.x) <= 1);
     if (ev.ground === "gondola") return features.some((f) => f.type === "cable" && Math.abs(cableM(f, ev.x) - m) <= 1.5);
-    if (ev.ground === "radar") return features.some((f) => f.type === "peak" && Math.abs(f.cm - m) <= 1 && Math.abs(f.cx - ev.x) <= 1);
+    if (ev.ground === "radarpost") return features.some((f) => f.type === "peak" && Math.abs(f.cm - m) <= 1 && Math.abs(f.cx - ev.x) <= 1);
     return true;
   });
 }

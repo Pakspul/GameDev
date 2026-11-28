@@ -217,7 +217,7 @@ export const BLOCKS = [
   { id: "radar-peak", kind: "ground", cost: 3, len: 320, min: 1.2, regions: MTN, weight: 2, avoid: ["peak", "lake", "dam"],
     features: [{ type: "peak", from: 600, to: 760, cx: 70, cm: 680, r: 80 }],
     events: [
-      { at: 40, ground: "radar", x: 70, y: yAt(680, 40) },
+      { at: 40, ground: "radarpost", x: 70, y: yAt(680, 40) },
       { at: 110, ground: "turret", x: 150 },
     ] },
   { id: "radar-pair", kind: "ground", cost: 6, len: 420, min: 3, regions: MTN, weight: 1, avoid: ["peak", "lake", "dam"],
@@ -226,8 +226,8 @@ export const BLOCKS = [
       { type: "peak", from: 800, to: 960, cx: 300, cm: 880, r: 80 },
     ],
     events: [
-      { at: 20, ground: "radar", x: 60, y: yAt(660, 20) },
-      { at: 240, ground: "radar", x: 300, y: yAt(880, 240) },
+      { at: 20, ground: "radarpost", x: 60, y: yAt(660, 20) },
+      { at: 240, ground: "radarpost", x: 300, y: yAt(880, 240) },
       { at: 150, ground: "bunker", x: 180 },
     ] },
   // ---- A mini-boss halfway ----

@@ -157,7 +157,7 @@ export const ENEMIES = {
   // `call.max` times, so shooting it first pays. A gondola rides a cableway across the map at `cable` units a
   // second, along the cable's slope (its event's `slope`), and fires down at you.
   tunneltank: { hp: 22, r: 13, credit: 24, fire: "aimed", shape: "ttank", ground: true, drive: 26 },
-  radar:      { hp: 26, r: 14, credit: 32, fire: null, shape: "radar", ground: true, call: { every: 6.5, first: 2.2, max: 3, wave: "drone", path: "dive", n: 4, gap: 0.2 } },
+  radarpost:  { hp: 26, r: 14, credit: 32, fire: null, shape: "radarpost", ground: true, call: { every: 6.5, first: 2.2, max: 3, wave: "drone", path: "dive", n: 4, gap: 0.2 } },
   gondola:    { hp: 14, r: 11, credit: 20, fire: "aimed", shape: "gondola", ground: true, cable: 30 },
 };
 
