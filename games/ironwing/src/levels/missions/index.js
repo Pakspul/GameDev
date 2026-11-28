@@ -8,7 +8,10 @@
 // Its texts are "mission.<name>" (the title) and "mission.<name>.what" (one line for the lobby), in strings.js.
 // Register it in MISSIONS below. The depth must not be a gate level (index.js gateOf) unless it has a boss.
 
+import submarine from "./submarine.js";
+
 export const MISSIONS = [
+  submarine,
 ];
 
 /** The mission at depth n of a region, or null. */

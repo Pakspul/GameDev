@@ -11,6 +11,7 @@ import { newGun, tickGun } from "./patterns.js";
 import { fireGun, fireSpecial, volleyEnergy } from "./weapons.js";
 import { shipStats } from "./shop.js";
 import { rng } from "./rng.js";
+import { leadAt, leadX } from "./levels/ice.js";
 
 export const DT = 1 / CONFIG.hz;
 const NOEV = {}; // a spawn with no level event (a launched missile)
@@ -56,7 +57,7 @@ export class World {
     const P = C.pools;
     this.shots = new Pool(P.shots, () => ({ kind: "", x: 0, y: 0, vx: 0, vy: 0, dmg: 0, r: 0, pierce: false, hits: new Int32Array(8), hn: 0, home: 0, accel: 0, vmax: 0, tid: 0, tref: null, fuse: 0, blast: 0 }));
     this.bullets = new Pool(P.bullets, () => ({ x: 0, y: 0, vx: 0, vy: 0, r: 0, dmg: 0, kind: "", t: 0 }));
-    this.enemies = new Pool(P.enemies, () => ({ id: 0, type: "", def: null, x: 0, y: 0, hp: 0, max: 0, r: 0, ground: false, path: null, pt: 0, vx: 0, ang: 0, guns: [], form: null, credit: 0, drop: null, flash: 0, alive: false, behind: false, t: 0, gun: 0, vy: 0, fuel: 0, puff: 0, lt: 0, warn: false, fired: 9 }));
+    this.enemies = new Pool(P.enemies, () => ({ id: 0, type: "", def: null, x: 0, y: 0, hp: 0, max: 0, r: 0, ground: false, path: null, pt: 0, vx: 0, ang: 0, guns: [], form: null, credit: 0, drop: null, flash: 0, alive: false, behind: false, t: 0, gun: 0, vy: 0, fuel: 0, puff: 0, lt: 0, warn: false, fired: 9, lead: null, lm: 0 }));
     this.pickups = new Pool(P.pickups, () => ({ x: 0, y: 0, vx: 0, vy: 0, kind: "", value: 0, mag: false, t: 0 }));
     this.fx = new Pool(P.fx, () => ({ x: 0, y: 0, vx: 0, vy: 0, life: 0, max: 0, size: 0, c: 0, kind: 0 }));
     this.arcs = new Pool(P.arcs, () => ({ pts: new Float32Array(16), n: 0, life: 0 }));
@@ -124,7 +125,7 @@ export class World {
     e.max = e.hp = D.missile ? D.hp : D.hp * (ev.hp || 1) * (this.level.hp || 1);
     e.ground = !!D.ground; e.behind = !!D.behind; e.path = null; e.pt = 0; e.vx = 0; e.ang = Math.PI / 2;
     e.form = form; e.credit = Math.round(D.credit * (this.level.pay || 1)); e.gun = Math.PI / 2; e.drop = ev.drop && !form ? ev.drop : null; e.flash = 0; e.alive = true; e.t = 0;
-    e.vy = 0; e.fuel = 0; e.puff = 0; e.warn = false; e.fired = 9;
+    e.vy = 0; e.fuel = 0; e.puff = 0; e.warn = false; e.fired = 9; e.lead = null; e.lm = 0;
     e.lt = D.launcher ? D.launcher.first + this.rand() * 0.6 : 0;
     const fire = ev.fire !== undefined ? ev.fire : D.fire;
     e.guns.length = 0;
@@ -139,7 +140,11 @@ export class World {
       if (ev.say) this.events.push({ type: "say", key: ev.say });
       else if (ev.ground) {
         const D = ENEMIES[ev.ground];
-        const e = this.spawnEnemy(ev.ground, ev.x, -D.r - 6, ev, null);
+        // A ship sails a lead of open water (levels/ice.js): no lead here, no ship.
+        const m = this.scroll + H + D.r + 6, lead = D.water ? leadAt(this.level.map.features, m) : null;
+        if (D.water && !lead) continue;
+        const e = this.spawnEnemy(ev.ground, lead ? leadX(this.level.seed || 1, lead, m) : ev.x, -D.r - 6, ev, null);
+        if (e && lead) { e.lead = lead; e.lm = m; }
         if (e && D.speed) e.vx = (ev.dir || (ev.x < W / 2 ? 1 : -1)) * D.speed;
       } else if (ev.wave) {
         this.forms.push({ ev, n: ev.n || 1, k: 0, t: 0, gone: 0, killed: 0, lx: 0, ly: 0 });
@@ -170,8 +175,11 @@ export class World {
       part: true, pid: p.id, rx: p.x, ry: p.y, r: p.r, id: this.uid++, x: W / 2, y: -D.h, max: p.hp * hp, hp: p.hp * hp,
       alive: true, armor: !!p.armor, core: !!p.core, shape: p.shape, flash: 0, ang: Math.PI / 2,
       guns: p.fire ? [newGun(p.fire, 1.4 + this.rand())] : [],
+      launch: p.launch || 0, lt: (p.launch || 0) * 0.6 + this.rand(), warn: false,
     }));
-    this.boss = { name, def: D, x: W / 2, y: -D.h, t: 0, parts, core: parts.find((p) => p.core), armorLeft: parts.filter((p) => p.armor).length, phase: -1, guns: [], dead: false };
+    // A boss that surfaces (the submarine) starts in place, under the ice, where it can't be hit.
+    const y = D.surface ? D.y : -D.h;
+    this.boss = { name, def: D, x: W / 2, y, t: 0, parts, core: parts.find((p) => p.core), armorLeft: parts.filter((p) => p.armor).length, phase: -1, guns: [], dead: false, under: !!D.surface };
     this.spawned++;
     this.status = "boss";
     this.events.push({ type: "bossIn", name });
@@ -203,6 +211,32 @@ export class World {
     if (f) { f.killed++; f.lx = e.x; f.ly = e.y; this.formGone(f); }
   }
   escape(e) { e.alive = false; if (e.form) this.formGone(e.form); }
+
+  // ---- The North Pole: hovercraft and icebreakers ------------------------------------------------------------
+  /** A hovercraft slides across ice and water alike: it turns back at the field's edges instead of leaving,
+   *  drifts slowly up the map against the scroll, and throws up a spray of snow behind it. */
+  hover(e, dt) {
+    const D = e.def;
+    if ((e.x < 18 && e.vx < 0) || (e.x > W - 18 && e.vx > 0)) e.vx = -e.vx;
+    e.y -= D.drift * dt;
+    e.puff -= dt;
+    if (e.puff <= 0 && e.y > -10) {
+      e.puff = 0.07;
+      const back = e.vx > 0 ? -1 : 1;
+      this.addSmoke(e.x + back * 10, e.y + (this.rand() - 0.5) * 8, back * (20 + this.rand() * 20), (this.rand() - 0.5) * 16, 0.5 + this.rand() * 0.3, 2.4, 6, true);
+    }
+  }
+  /** An icebreaker sails up its lead (map position e.lm grows), so it drifts down the screen slower than the ice;
+   *  near the lead's end it's stuck and moves with the ice. Its x and heading follow the lead's middle. */
+  sail(e, dt) {
+    const f = e.lead, seed = this.level.seed || 1, end = f.to - 90;
+    e.lm = Math.min(end, e.lm + e.def.sail * dt);
+    e.y = H - (e.lm - this.scroll);
+    const nx = leadX(seed, f, e.lm), ahead = leadX(seed, f, e.lm + 20);
+    e.x = nx;
+    e.ang = Math.atan2(-20, ahead - nx); // up the map is up the screen (−y)
+    e.vx = 0;
+  }
 
   // ---- SAM sites and their missiles ---------------------------------------------------------------------------
   /** A SAM site's launcher: counts down while the site is on the screen and in front of the ship; for the last
@@ -340,7 +374,7 @@ export class World {
     const E = this.enemies;
     for (let i = 0; i < E.n; i++) { const e = E.items[i]; if (e.alive && e.y > -12 && e.y < H + 12) fn(e); }
     const B = this.boss;
-    if (B && !B.dead) for (const p of B.parts) if (p.alive && !(p.core && B.armorLeft > 0)) fn(p);
+    if (B && !B.dead && !B.under) for (const p of B.parts) if (p.alive && !(p.core && B.armorLeft > 0)) fn(p);
   }
   /** The closest target within range; `ahead`: only things above (y less than) y + 60. */
   nearest(x, y, range, ahead = false, skip = null, nskip = 0) {
@@ -527,8 +561,12 @@ export class World {
       if (e.flash > 0) e.flash -= dt;
       if (e.ground) {
         e.y += scroll;
-        e.x += e.vx * dt;
-        if (e.vx) e.ang = e.vx > 0 ? 0 : Math.PI;
+        if (e.lead) this.sail(e, dt);
+        else {
+          e.x += e.vx * dt;
+          if (e.vx) e.ang = e.vx > 0 ? 0 : Math.PI;
+          if (e.def.hover) this.hover(e, dt);
+        }
         if (e.y > H + 30 || e.x < -40 || e.x > W + 40) { this.escape(e); E.kill(i); continue; }
         if (e.def.launcher) this.runLauncher(e, dt, live);
       } else if (e.def.missile) {
@@ -556,7 +594,8 @@ export class World {
     const enter = C.bossEnter;
     if (B.t < enter) {
       const k = B.t / enter, e = 1 - (1 - k) ** 3;
-      B.y = -D.h + (D.y + D.h) * e;
+      if (!D.surface) B.y = -D.h + (D.y + D.h) * e;
+      else if (B.under && k >= D.surface) this.breakIce(B);
     } else B.x = W / 2 + Math.sin(((B.t - enter) / D.sway[1]) * Math.PI * 2) * D.sway[0];
     const s = this.ship;
     for (const p of B.parts) {
@@ -565,6 +604,7 @@ export class World {
       if (!p.alive) continue;
       p.ang = Math.atan2(s.y - p.y, s.x - p.x);
       if (B.t > enter && s.alive) for (const g of p.guns) tickGun(this, g, p.x, p.y, dt);
+      if (p.launch && B.t > enter && s.alive) this.hatch(p, dt);
     }
     const core = B.core, frac = core.hp / core.max;
     let ph = 0;
@@ -575,6 +615,35 @@ export class World {
       if (ph > 0) this.events.push({ type: "phase" });
     }
     if (B.t > enter && s.alive && core.alive) for (const g of B.guns) tickGun(this, g, core.x, core.y + core.r * 0.5, dt);
+  }
+
+  /** The submarine breaks up through the ice: shards and spray fly, a hole of open water stays around it. */
+  breakIce(B) {
+    const D = B.def;
+    B.under = false;
+    for (let i = 0; i < 26; i++) {
+      const a = this.rand() * Math.PI * 2, rx = Math.cos(a) * (D.w * 0.45 + this.rand() * 30), ry = Math.sin(a) * (D.h * 0.42 + this.rand() * 20);
+      this.addFx(B.x + rx, B.y + ry, Math.cos(a) * (60 + this.rand() * 90), Math.sin(a) * (60 + this.rand() * 90), 0.6 + this.rand() * 0.5, 2.2 + this.rand() * 2.4, 5);
+    }
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * Math.PI * 2, v = 30 + this.rand() * 30;
+      this.addSmoke(B.x + Math.cos(a) * D.w * 0.4, B.y + Math.sin(a) * D.h * 0.4, Math.cos(a) * v, Math.sin(a) * v, 1 + this.rand() * 0.6, 5 + this.rand() * 3, 10, true);
+    }
+    this.decals.push({ x: B.x, m: this.scroll + (H - B.y), r: ((D.h / 2 + 16) * 1.35) / 1.9, kind: "icehole", ang: 0, seed: B.core.id, w: D.w / 2 + D.sway[0] + 16, h: D.h / 2 + 16 });
+    this.events.push({ type: "surface", x: B.x, y: B.y });
+  }
+  /** A boss's missile hatch: like a SAM site, it warns for 0.8 s (a blinking ring), then fires one missile. */
+  hatch(p, dt) {
+    p.lt -= dt;
+    if (!p.warn && p.lt <= 0.8) { p.warn = true; this.events.push({ type: "lock", x: p.x, y: p.y }); }
+    if (p.lt > 0) return;
+    this.launch(p.x + Math.cos(p.ang) * 8, p.y + Math.sin(p.ang) * 8, p.ang);
+    for (let i = 0; i < 6; i++) {
+      const a = this.rand() * Math.PI * 2, v = 20 + this.rand() * 20;
+      this.addSmoke(p.x, p.y, Math.cos(a) * v, Math.sin(a) * v, 0.7 + this.rand() * 0.4, 3, 8, true);
+    }
+    this.events.push({ type: "launch", x: p.x, y: p.y, n: 1 });
+    p.lt = p.launch * this.diff.every; p.warn = false;
   }
 
   collideShots() {
@@ -589,7 +658,7 @@ export class World {
       const y0 = Math.max(0, Math.floor((e.y - pad) / cs) + 1), y1 = Math.min(gr - 1, Math.floor((e.y + pad) / cs) + 1);
       for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) cells[cy * gc + cx].push(e);
     }
-    const S = this.shots, B = this.boss && !this.boss.dead ? this.boss : null;
+    const S = this.shots, B = this.boss && !this.boss.dead && !this.boss.under ? this.boss : null;
     for (let i = S.n - 1; i >= 0; i--) {
       const o = S.items[i];
       const cx = Math.floor(o.x / cs) + 1, cy = Math.floor(o.y / cs) + 1;

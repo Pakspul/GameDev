@@ -118,7 +118,65 @@ function europe(r, length) {
   return fit(out, length);
 }
 
-export const GROUND = { sahara, europe };
+/** The North Pole: an ice sheet with leads of open water along the map most of the way (one at a time, now
+ *  and then a second beside it), cracks of open water across it, pressure ridges, and between the leads one
+ *  piece at a time (a field of floes, icebergs frozen in, a research station, a base), plus snowcat tracks that
+ *  keep off the water. Icebreakers sail the leads (levels/ice.js). r: a seeded rng. */
+function northpole(r, length) {
+  const out = [], leads = [];
+  // Leads: most of the map has one, so an icebreaker always has somewhere to sail.
+  for (let m = 200 + r.int(300); m < length - 700;) {
+    const len = r.range(1300, 3400), w = round(r.range(60, 104));
+    const x = round(r.range(30, W - w - 30));
+    leads.push({ type: "lead", from: round(m), to: round(m + len), x, w });
+    // Now and then a second, narrower lead on the other side.
+    const room = x > W / 2 ? x - 60 : W - (x + w) - 60;
+    if (room > 110 && r() < 0.3) {
+      const w2 = round(r.range(56, Math.min(80, room - 40))), x2 = x > W / 2 ? round(r.range(30, x - w2 - 30)) : round(r.range(x + w + 30, W - w2 - 30));
+      const off = r.range(0, 500);
+      leads.push({ type: "lead", from: round(m + off), to: round(m + off + r.range(900, 1800)), x: x2, w: w2 });
+    }
+    m += len + r.range(150, 700);
+  }
+  out.push(...leads);
+  const wet = (a, b, x0, x1) => leads.some((f) => f.from < b + 40 && f.to > a - 40 && f.x - 34 < x1 && f.x + f.w + 34 > x0);
+  // Cracks across and pressure ridges, now and then.
+  for (let m = 700 + r.int(900); m < length - 500;) {
+    if (r() < 0.5) out.push({ type: "crack", from: round(m), to: round(m + r.range(110, 170)) });
+    else out.push({ type: "ridge", from: round(m), to: round(m + r.range(70, 120)) });
+    m += r.range(900, 2200);
+  }
+  // One piece at a time beside the leads.
+  const DECK = ["floes", "bergs", "bergs", "station", "base", "floes"];
+  let deck = [];
+  for (let m = 500 + r.int(400); m < length - 700;) {
+    if (!deck.length) { deck = DECK.slice(); for (let i = deck.length - 1; i > 0; i--) { const j = r.int(i + 1); [deck[i], deck[j]] = [deck[j], deck[i]]; } }
+    const k = deck.pop();
+    const [wmin, wmax, lmin, lmax] = k === "floes" ? [110, 190, 500, 1100] : k === "bergs" ? [90, 170, 400, 900] : k === "station" ? [110, 160, 170, 260] : [140, 230, 300, 520];
+    const len = r.range(lmin, lmax);
+    for (let tries = 0; tries < 8; tries++) {
+      const w = round(r.range(wmin, wmax)), x = round(r.range(10, W - w - 10));
+      if (wet(m, m + len, x, x + w)) continue;
+      out.push({ type: k, from: round(m), to: round(m + len), x, w });
+      break;
+    }
+    m += len + r.range(200, 700);
+  }
+  // Snowcat tracks: two grooves winding along the map, never across a lead.
+  for (let m = 300 + r.int(600); m < length - 800;) {
+    const len = r.range(1200, 3000), to = Math.min(length - 100, m + len);
+    for (let tries = 0; tries < 8; tries++) {
+      const x = round(r.range(50, W - 74));
+      if (wet(m, to, x - 30, x + 54)) continue;
+      out.push({ type: "track", from: round(m), to: round(to), x, w: 24 });
+      break;
+    }
+    m += len + r.range(600, 2200);
+  }
+  return fit(out, length);
+}
+
+export const GROUND = { sahara, europe, northpole };
 
 /** The ground-only level for a region ({ id, world }), or null if its ground can't be drawn yet. */
 export function groundLevel(region, seed = 1) {

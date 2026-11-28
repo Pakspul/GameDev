@@ -156,6 +156,40 @@ export const BLOCKS = [
     { at: 0, ground: "samtruck", x: 20, dir: 1 },
     { at: 80, ground: "tank", x: 340, dir: -1 },
   ] },
+  // ---- The North Pole (W9): hovercraft that slide across the ice and turn back at the edges, and icebreakers
+  // that sail the leads of open water (the generator puts them on a lead, or leaves them out where there's none:
+  // their x here doesn't matter). ----
+  { id: "hovers", kind: "ground", regions: ["northpole"], cost: 2.5, len: 280, min: 0, events: [
+    { at: 0, ground: "hover", x: 20, dir: 1 },
+    { at: 70, ground: "hover", x: 340, dir: -1 },
+    { at: 140, ground: "hover", x: 20, dir: 1 },
+  ] },
+  { id: "hover-pack", kind: "ground", regions: ["northpole"], cost: 4, len: 300, min: 0, events: [
+    { at: 0, ground: "hover", x: 20, dir: 1 },
+    { at: 30, ground: "hover", x: 340, dir: -1 },
+    { at: 60, ground: "hover", x: 20, dir: 1 },
+    { at: 90, ground: "hover", x: 340, dir: -1 },
+    { at: 120, ground: "turret", x: 180 },
+  ] },
+  { id: "icebreaker", kind: "ground", regions: ["northpole"], cost: 4, len: 320, min: 0, events: [
+    { at: 0, ground: "icebreaker", x: 180 },
+    { at: 110, ground: "hover", x: 20, dir: 1 },
+  ] },
+  { id: "icebreakers", kind: "ground", regions: ["northpole"], cost: 6, len: 380, min: 0, events: [
+    { at: 0, ground: "icebreaker", x: 180 },
+    { at: 200, ground: "icebreaker", x: 180 },
+    { at: 90, ground: "hover", x: 340, dir: -1 },
+  ] },
+  { id: "station-guard", kind: "ground", regions: ["northpole"], cost: 4, len: 280, min: 0, events: [
+    { at: 0, ground: "hover", x: 20, dir: 1 },
+    { at: 20, ground: "bunker", x: 290 },
+    { at: 60, ground: "turret", x: 70 },
+  ] },
+  { id: "snow-wasps", kind: "air", regions: ["northpole"], cost: 3, len: 320, min: 0, events: [
+    { at: 0, wave: "wasp", path: "sweepL", n: 3, gap: 0.6 },
+    { at: 80, ground: "hover", x: 340, dir: -1 },
+    { at: 160, wave: "dart", path: "swoopR", n: 5, gap: 0.3 },
+  ] },
   // ---- A mini-boss halfway ----
   { id: "warden", kind: "mini", cost: 6, len: 460, min: 1.5, events: [
     { at: 0, wave: "warden", path: "holdLong", x: 180 },

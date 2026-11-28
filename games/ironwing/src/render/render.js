@@ -2,10 +2,12 @@
 // centred; on wider or taller screens the rest is the hangar frame, never more playfield, so everyone sees
 // the same field. Order, bottom to top: ground (with wrecks and craters painted in), ground enemies, missile
 // smoke and launch dust, shadows, the boss, air enemies, pickups, the
-// ship's shots, the ship, clouds, sparks, enemy bullets (always on top, always readable), the hit dot.
-import { W, H, PARTS } from "../config.js";
+// ship's shots, the ship, clouds, the region's weather (snow), sparks, enemy bullets (always on top, always
+// readable), the hit dot.
+import { W, H, PARTS, CONFIG } from "../config.js";
 import { Sprites } from "./sprites.js";
 import { Terrain } from "./background.js";
+import { weatherOf } from "./regions/index.js";
 
 const TAU = Math.PI * 2;
 const SPARK = ["255,236,170", "120,110,100", "", "140,235,255", "255,120,190", "210,210,215"];
@@ -27,6 +29,10 @@ export class Renderer {
     this.clouds = Array.from({ length: 7 }, (_, i) => ({ x: (i * 137) % W, y: (i * 251) % (H + 300) - 150, r: 50 + ((i * 53) % 60), a: 0.12 + ((i * 7) % 5) * 0.03 }));
     this.cloudCv = null;
     this.puffs = new Map(); this.puffPx = 0; // soft round puffs for smoke and dust, one per colour
+    // Snowflakes: fixed places, sizes and speeds; where they are is a function of the world's time.
+    this.flakes = Array.from({ length: 64 }, (_, i) => ({
+      x: (i * 97.3) % W, y: (i * 151.7) % H, v: 34 + ((i * 37) % 30), sway: 4 + ((i * 13) % 10), f: 0.6 + ((i * 7) % 9) * 0.12, r: 0.9 + ((i * 29) % 13) * 0.11, a: 0.45 + ((i * 17) % 7) * 0.05,
+    }));
   }
 
   resize() {
@@ -98,6 +104,7 @@ export class Renderer {
       else if (e.type === "special") this.flash = Math.max(this.flash, 0.25);
       else if (e.type === "warn") this.warn.push({ x: e.x, t: 1.3 });
       else if (e.type === "launch") this.shake = Math.max(this.shake, 1.5);
+      else if (e.type === "surface") this.shake = Math.max(this.shake, 9);
     }
   }
   /** A banner across the field (level name, warning): { title, sub, t, dur }. */
@@ -133,6 +140,8 @@ export class Renderer {
       const e = E.items[i];
       if (!e.ground) continue;
       if (e.def.launcher) this.drawSam(e, t);
+      else if (e.lead) this.drawBreaker(e, t);
+      else if (e.def.hover) { this.stamp("hover", e.x, e.y, e.ang); this.stamp("barrel", e.x + Math.cos(e.gun) * 4, e.y + Math.sin(e.gun) * 4, e.gun, 0.5); }
       else if (e.type === "tank") { this.stamp("tank", e.x, e.y, e.ang); this.stamp("barrel", e.x - 1 + Math.cos(e.gun) * 6, e.y + Math.sin(e.gun) * 6, e.gun, 0.6); }
       else {
         this.stamp(e.type, e.x, e.y, 0);
@@ -144,13 +153,16 @@ export class Renderer {
     this.drawSmoke(w);
     // Shadows of everything in the air
     const B = w.boss;
-    if (B && !B.dead) this.shadow(B.def.shape, B.x + 18, B.y + 26, 0);
+    if (B && !B.dead && !B.def.surface) this.shadow(B.def.shape, B.x + 18, B.y + 26, 0);
     for (let i = 0; i < E.n; i++) { const e = E.items[i]; if (!e.ground) this.shadow(e.def.shape, e.x + 9, e.y + 13, e.ang - Math.PI / 2); }
     const s = w.ship;
     if (s.alive) this.shadow("ship" + Math.round(s.bank * 2), s.x + 11, s.y + 16, 0);
 
-    // The boss
-    if (B && !B.dead) {
+    // The boss (one that surfaces shows first as a dark shape under the ice, then rises out of the water)
+    if (B && B.under) this.underIce(B, t);
+    else if (B && !B.dead) {
+      const rise = B.def.surface ? Math.min(1, (B.t / CONFIG.bossEnter - B.def.surface) / (1 - B.def.surface)) : 1;
+      if (rise < 1) c.globalAlpha = 0.55 + 0.45 * rise;
       this.stamp(B.def.shape, B.x, B.y, 0);
       for (const p of B.parts) {
         if (!p.alive) { this.scorch(p.x, p.y, p.r); continue; }
@@ -167,9 +179,11 @@ export class Renderer {
         } else {
           this.stamp(p.shape, p.x, p.y, 0);
           if (p.guns.length) this.stamp("bbarrel", p.x + Math.cos(p.ang) * 10, p.y + Math.sin(p.ang) * 10, p.ang);
+          if (p.warn) this.warnRing(p.x, p.y, p.r, t);
         }
         if (p.flash > 0) this.flashAt(p.x, p.y, p.r);
       }
+      c.globalAlpha = 1;
     }
     // Air enemies
     for (let i = 0; i < E.n; i++) {
@@ -214,6 +228,7 @@ export class Renderer {
       }
       c.globalAlpha = 1;
     }
+    if (weatherOf(w.level.region) === "snow") this.snow(w, t);
     this.drawFx(w, t);
     // Enemy bullets, on top of everything
     const Bl = w.bullets;
@@ -276,6 +291,55 @@ export class Renderer {
       c.fillStyle = g; c.beginPath(); c.arc(lx, ly, 6, 0, TAU); c.fill();
       c.globalCompositeOperation = "source-over";
     }
+  }
+  /** A boss's missile hatch about to fire: the same blinking red ring as a SAM site. */
+  warnRing(x, y, r, t) {
+    const c = this.ctx, on = Math.floor(t * 9) % 2 === 0;
+    c.beginPath(); c.arc(x, y, r + 5 + (on ? 1.5 : 0), 0, TAU);
+    c.strokeStyle = on ? "rgba(255,50,70,.95)" : "rgba(255,50,70,.45)"; c.lineWidth = 1.8; c.stroke();
+  }
+  /** An icebreaker: its wake in the lead behind it, the hull along its heading, two guns turned to the ship. */
+  drawBreaker(e, t) {
+    const c = this.ctx, a = e.ang, ca = Math.cos(a), sa = Math.sin(a);
+    c.strokeStyle = "rgba(225,238,246,.5)"; c.lineWidth = 1.2;
+    for (const s of [-1, 1]) {
+      c.beginPath(); c.moveTo(e.x - ca * 30 - sa * s * 6, e.y - sa * 30 + ca * s * 6);
+      c.lineTo(e.x - ca * 58 - sa * s * 15, e.y - sa * 58 + ca * s * 15); c.stroke();
+    }
+    this.stamp("icebreaker", e.x, e.y, a);
+    for (const d of [17, -6]) this.stamp("barrel", e.x + ca * d + Math.cos(e.gun) * 6, e.y + sa * d + Math.sin(e.gun) * 6, e.gun, 0.62);
+  }
+  /** A boss still under the ice: a dark shape growing clearer, and the ice cracking above it. */
+  underIce(B, t) {
+    const c = this.ctx, sp = this.sprites.get(B.def.shape);
+    if (!sp || !sp.shadow) return;
+    const k = Math.min(1, B.t / (CONFIG.bossEnter * B.def.surface)), sh = sp.shadow;
+    c.globalAlpha = 0.25 + 0.6 * k;
+    c.drawImage(sh.cv, B.x - sh.w / 2, B.y - sh.h / 2, sh.w, sh.h);
+    c.globalAlpha = 1;
+    c.strokeStyle = `rgba(40,62,86,${0.2 + 0.5 * k})`; c.lineWidth = 1;
+    c.beginPath();
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * TAU + 0.3, r0 = 10, r1 = 30 + k * (60 + (i % 3) * 30);
+      c.moveTo(B.x + Math.cos(a) * r0, B.y + Math.sin(a) * r0 * 1.6);
+      c.lineTo(B.x + Math.cos(a + 0.15) * r1 * 0.5, B.y + Math.sin(a + 0.15) * r1 * 0.8);
+      c.lineTo(B.x + Math.cos(a) * r1, B.y + Math.sin(a) * r1 * 1.4);
+    }
+    c.stroke();
+  }
+  /** Snow falling over the field: small soft flakes, drifting, a little faster than the ice moves. Fewer and
+   *  slower with reduce motion. Drawn below the sparks and the enemy bullets, so it never hides a bullet. */
+  snow(w, t) {
+    const c = this.ctx, img = this.puff("245,248,252"), slow = this.reduceMotion ? 0.4 : 1, n = this.reduceMotion ? 28 : this.flakes.length;
+    for (let i = 0; i < n; i++) {
+      const f = this.flakes[i];
+      const y = (((f.y + t * f.v * slow + w.scroll * 0.35) % (H + 20)) + H + 20) % (H + 20) - 10;
+      const x = (((f.x + Math.sin(t * f.f + i) * f.sway - t * 9 * slow) % (W + 20)) + W + 20) % (W + 20) - 10;
+      const r = f.r * 2.2;
+      c.globalAlpha = f.a;
+      c.drawImage(img, x - r, y - r, r * 2, r * 2);
+    }
+    c.globalAlpha = 1;
   }
   /** A missile's flame, behind it. */
   flame(e, t) {

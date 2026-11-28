@@ -270,6 +270,34 @@ await check("beating The Furnace opens Europe and the endless Sahara; the hangar
   await page.screenshot({ path: join(OUT, "ironwing-hangar-power.png") });
 });
 
+await check("the North Pole's ground: ice, leads of open water and falling snow, with bullets that still stand out", async () => {
+  await page.goto(base + "?ground=northpole&god=1");
+  await page.waitForTimeout(400);
+  const f = await iw(() => ({ state: Ironwing.state, level: Ironwing.level, region: Ironwing.world.level.region }));
+  ok(f.state === "play" && f.level === "ground-northpole" && f.region === "northpole", `flying ${f.level}`);
+  await page.waitForTimeout(2500);
+  await iw(() => Ironwing.stress(160));
+  await page.waitForTimeout(250);
+  await page.screenshot({ path: join(OUT, "ironwing-northpole.png") });
+});
+
+await check("Under the Ice: icebreakers on the leads, then the submarine breaks up through the ice", async () => {
+  await iw(() => { Ironwing.start("northpole-5", { ship: "max", god: true, enemies: true, speed: 1 }); Ironwing.autopilot(true, 8); });
+  ok((await iw(() => Ironwing.world.level.mission)) === "submarine", "the mission");
+  await page.waitForFunction(() => Ironwing.world.enemies.items.slice(0, Ironwing.world.enemies.n).some((e) => e.alive && e.type === "icebreaker" && e.y > 120), null, { timeout: 60000 });
+  await iw(() => Ironwing.autopilot(true, 1));
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: join(OUT, "ironwing-icebreaker.png") });
+  await iw(() => Ironwing.autopilot(true, 8));
+  await page.waitForFunction(() => Ironwing.world.boss && Ironwing.world.boss.under && Ironwing.world.boss.t > 1, null, { timeout: 120000 });
+  await iw(() => Ironwing.autopilot(true, 1));
+  await page.screenshot({ path: join(OUT, "ironwing-submarine-under.png") });
+  await page.waitForFunction(() => Ironwing.world.boss && !Ironwing.world.boss.under && Ironwing.world.boss.t > 4.2, null, { timeout: 20000 });
+  ok((await iw(() => Ironwing.world.decals.some((d) => d.kind === "icehole"))), "a hole in the ice");
+  await page.screenshot({ path: join(OUT, "ironwing-submarine.png") });
+  await iw(() => { Ironwing.autopilot(false, 1); Ironwing.toMenu(); });
+});
+
 await check("no errors", async () => { ok(problems.length === 0, problems.join("\n    ")); });
 
 await browser.close();

@@ -12,11 +12,12 @@
 //   4. the drops: a power-up from a whole formation about every 1,100 units, a shield repair from a ground
 //      enemy about every 2,000, and a hull repair from the finale
 // Threat sets hp, fire, dmg and pay (config.js THREAT) and the budget (BUDGET below).
-import { W, THREAT, ENEMIES, BOSSES, fireFor, dmgFor, payFor } from "../config.js";
+import { W, H, THREAT, ENEMIES, BOSSES, fireFor, dmgFor, payFor } from "../config.js";
 import { PATHS } from "../paths.js";
 import { rng, hash32 } from "../rng.js";
 import { GROUND } from "./ground.js";
 import { BLOCKS } from "./blocks.js";
+import { waterX } from "./ice.js";
 
 /** How much danger a level holds: base × threat^exp, at most max. Threat already makes every enemy tougher,
  *  so the number of enemies grows only a little. */
@@ -71,8 +72,10 @@ export function generateLevel(region, n, threat) {
     .map((f) => ({ ...f, to: Math.min(f.to, length - 50) })).filter((f) => f.to - f.from >= 100);
   const known = (b) => b.events.every((e) => ENEMIES[e.wave || e.ground]);
   const fits = (b) => (!b.regions || b.regions.includes(region.id)) && b.min <= threat && known(b);
-  const air = BLOCKS.filter((b) => b.kind === "air" && fits(b));
-  const ground = BLOCKS.filter((b) => b.kind === "ground" && fits(b));
+  // A region's own blocks come up twice as often as the ones every region shares.
+  const favour = (list) => list.concat(list.filter((b) => b.regions));
+  const air = favour(BLOCKS.filter((b) => b.kind === "air" && fits(b)));
+  const ground = favour(BLOCKS.filter((b) => b.kind === "ground" && fits(b)));
   const minis = BLOCKS.filter((b) => b.kind === "mini" && fits(b));
   const finales = BLOCKS.filter((b) => b.kind === "finale" && fits(b));
   const quiet = BLOCKS.find((b) => b.kind === "quiet");
@@ -101,6 +104,14 @@ export function generateLevel(region, n, threat) {
   }
   if (finale) script.push(...placeEvents(finale, length - 230, r() < 0.5).map((e) => ({ ...e, at: Math.min(e.at, length - 10) })));
   script.sort((a, b) => a.at - b.at);
+  // Ships that sail (an icebreaker) go where the map has open water, or not at all (levels/ice.js).
+  const lseed = (seed % 1000000) + 1;
+  for (let i = script.length - 1; i >= 0; i--) {
+    const ev = script[i], D = ev.ground && ENEMIES[ev.ground];
+    if (!D || !D.water) continue;
+    const x = waterX(features, lseed, ev.at + H + D.r + 6);
+    if (x == null) script.splice(i, 1); else ev.x = Math.round(x);
+  }
 
   // The drops.
   let nextPower = 300, nextShield = 900;

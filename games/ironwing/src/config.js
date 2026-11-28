@@ -109,6 +109,11 @@ export const PARTS = {
   film: { slot: "shield", price: 0, up: 35, cap: grow(lin(10, 32)), regen: grow(lin(3, 7)), delay: 2 },
   lattice: { slot: "shield", price: 500, up: 60, cap: grow(lin(18, 54)), regen: grow(lin(5, 11)), delay: 1.6 },
   bastion: { slot: "shield", price: 1200, up: 90, cap: grow(lin(32, 90)), regen: grow(lin(4, 9)), delay: 2.2 },
+  // Blueprint parts (`bp`: the region whose bosses hand out the blueprint; until you have it, it can't be bought).
+  // The North Pole: a generator built for the cold (stores a lot, so a big volley never runs dry) and a thin shield
+  // that's back almost at once.
+  frostcore: { slot: "gen", price: 1400, up: 100, bp: "northpole", rate: grow(lin(15, 54)), cap: grow(lin(90, 170)) },
+  rime: { slot: "shield", price: 1000, up: 80, bp: "northpole", cap: grow(lin(16, 46)), regen: grow(lin(8, 16)), delay: 0.9 },
   // The hull: the ship's real health, repaired for free in the hangar
   frame: { slot: "hull", price: 0, up: 50, hull: grow(lin(40, 112)) },
   // Specials: one button, a charge time
@@ -147,6 +152,11 @@ export const ENEMIES = {
   samtruck: { hp: 18, r: 13, credit: 26, fire: null, shape: "samtruck", ground: true, speed: 18, launcher: { every: 4, warn: 0.8, n: 1, first: 1.6 } },
   // A missile from a SAM site (numbers in CONFIG.missile). Not counted for stars: it's a shot, not a target.
   missile:  { hp: 2, r: 6, credit: 5, fire: null, shape: "emissile", missile: true },
+  // The North Pole. A hovercraft slides across ice and water at `speed`, turns back at the field's edges and
+  // drifts up the map at `drift`. An icebreaker sails a lead of open water (levels/ice.js) at `sail`; where
+  // there's no lead it isn't spawned.
+  hover:      { hp: 9,  r: 12, credit: 14, fire: "aimed", shape: "hover", ground: true, speed: 62, hover: true, drift: 14 },
+  icebreaker: { hp: 80, r: 24, credit: 70, fire: ["aimed3", "burst3"], shape: "icebreaker", ground: true, water: true, sail: 16 },
 };
 
 // ---- Enemy bullet patterns ------------------------------------------------------------------------------------
@@ -201,6 +211,20 @@ export const BOSSES = {
       { id: "core", x: 0, y: 10, r: 26, hp: 420, core: true, shape: "core" },
     ],
     phases: [{ at: 1, fire: ["wall", "aimed"] }, { at: 0.65, fire: ["ring16", "aimed3"] }, { at: 0.35, fire: ["spiral3", "wall"] }],
+  },
+  // The North Pole's own boss: a submarine that breaks up through the ice instead of flying in. `surface`: the
+  // share of CONFIG.bossEnter it stays under the ice (it can't be hit there), then it breaks through. Its two
+  // missile hatches (`launch`: seconds between missiles, with a SAM site's warning) are the armour over its core.
+  submarine: {
+    regions: ["northpole"], surface: 0.55, y: 196, sway: [34, 11], credit: 1000, w: 112, h: 254, shape: "submarine",
+    parts: [
+      { id: "gunF", x: 0, y: 92, r: 15, hp: 70, fire: "aimed3", shape: "bturret" },
+      { id: "gunA", x: 0, y: -90, r: 15, hp: 70, fire: "burst3", shape: "bturret" },
+      { id: "hatchL", x: -21, y: 36, r: 13, hp: 80, armor: true, launch: 4.6, shape: "hatch" },
+      { id: "hatchR", x: 21, y: 36, r: 13, hp: 80, armor: true, launch: 5.3, shape: "hatch" },
+      { id: "core", x: 0, y: -26, r: 22, hp: 480, core: true, shape: "core" },
+    ],
+    phases: [{ at: 1, fire: ["ring10"] }, { at: 0.6, fire: ["spiral3", "aimed"] }, { at: 0.3, fire: ["wall", "ring16"] }],
   },
 };
 

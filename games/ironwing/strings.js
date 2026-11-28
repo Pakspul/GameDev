@@ -175,6 +175,14 @@ I18n.add({
     "select.level": "Level",
     "select.less": "One level less",
     "select.more": "One level more",
+
+    // W9
+    "boss.submarine": "Ice Breacher",
+    "mission.submarine": "Under the Ice",
+    "mission.submarine.what": "Something big is moving under the ice. Be ready when it comes up.",
+    "tip.ice": "Icebreakers sail the open water. Hovercraft slide across the ice and turn back at the edges.",
+    "part.frostcore": "Frost core", "part.frostcore.what": "A generator built for the cold: stores a lot, so a big volley never runs dry.",
+    "part.rime": "Rime shield", "part.rime.what": "Thin as frost, but back almost at once.",
   },
   nl: {
     "scene": "Het speelveld",
@@ -351,5 +359,13 @@ I18n.add({
     "select.level": "Level",
     "select.less": "Een level minder",
     "select.more": "Een level meer",
+
+    // W9
+    "boss.submarine": "IJsbreker uit de diepte",
+    "mission.submarine": "Onder het ijs",
+    "mission.submarine.what": "Er beweegt iets groots onder het ijs. Wees klaar als het bovenkomt.",
+    "tip.ice": "IJsbrekers varen door het open water. Hovercrafts glijden over het ijs en keren bij de randen om.",
+    "part.frostcore": "Vorstkern", "part.frostcore.what": "Een generator gebouwd voor de kou: slaat veel op, dus een groot salvo valt nooit droog.",
+    "part.rime": "Rijpschild", "part.rime.what": "Dun als rijp, maar bijna meteen weer terug.",
   },
 });
