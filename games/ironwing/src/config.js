@@ -3,16 +3,26 @@
 // from here, and tests/ironwing/rules.test.mjs checks the balance (damage per energy, damage per credit).
 //
 // Units: the field is 360 × 640 units, time in seconds, speeds in units per second. Energy is made by the
-// generator, stored in its capacity, and every shot costs some. "Level" of a part means its upgrade level 1–10.
+// generator, stored in its capacity, and every shot costs some. "Level" of a part means its upgrade level 1–50:
+// levels 1–10 are tuned by hand, past 10 a part keeps its shape and its numbers grow along the curve.
 
 export const W = 360, H = 640;
 
 /** The damage per second a front gun should do at level L when it has all the energy it wants. */
 export const CURVE = { base: 7, step: 1.22 };
 export const ref = (L) => CURVE.base * Math.pow(CURVE.step, L - 1);
+/** The highest level of a part. Levels 1–10 are tuned by hand (`lin` and the tables below); past 10 a part
+ *  keeps its shape (`hold`: rate, streams, charge time) and its strength grows by CURVE.step a level (`grow`:
+ *  damage, energy, shield, hull), so every level past 10 is worth one curve step more than the one before. */
+export const MAX_LV = 50;
 /** Damage per hit that puts a gun on `mult` × the curve, from its rate and number of streams per level. */
 function perHit(rate, n, mult) { return rate.map((r, i) => +((ref(i + 1) * mult) / (r * n[i])).toFixed(3)); }
 const lin = (a, b) => Array.from({ length: 10 }, (_, i) => +(a + ((b - a) * i) / 9).toFixed(3));
+/** A ten-level table carried on to MAX_LV: the same as level 10 (hold), or one curve step more a level (grow). */
+const hold = (a) => a.concat(Array(MAX_LV - a.length).fill(a[a.length - 1]));
+const grow = (a, g = CURVE.step) => a.concat(Array.from({ length: MAX_LV - a.length }, (_, k) => +(a[a.length - 1] * g ** (k + 1)).toFixed(3)));
+/** What an upgrade costs past level 10, on top of `up` × level: × this for every level past 9. */
+export const PRICE_STEP = 1.3;
 
 export const CONFIG = {
   W, H, hz: 60,
@@ -59,47 +69,48 @@ export const CONFIG = {
 // that hits one big target (the fan's outer streams miss); the arc gun's n is its jumps, each to a new enemy
 // and each `falloff` × the one before, so its single-target damage is rate × dmg. Energy per volley is
 // eff × dmg × n (streams), or eff × dmg × `hits` where a part sets it.
-const ONE = Array(10).fill(1);
-const needle = { rate: lin(7, 11.5), n: [1, 1, 2, 2, 2, 3, 3, 3, 4, 4] };
-const fan = { rate: lin(5, 7), n: [3, 3, 5, 5, 5, 7, 7, 7, 9, 9] };
-const lance = { rate: lin(2.2, 3.6), n: [1, 1, 1, 1, 2, 2, 2, 2, 3, 3] };
-const seek = { rate: lin(2.4, 3.4), n: [1, 1, 2, 2, 2, 3, 3, 4, 4, 4] };
-const arc = { rate: lin(4, 6), n: [2, 2, 3, 3, 4, 4, 5, 5, 6, 6] };
-const tail = { rate: lin(4, 6), n: [2, 2, 2, 2, 4, 4, 4, 4, 6, 6] };
-const sweep = { rate: lin(3.5, 5.5), n: [2, 2, 2, 4, 4, 4, 4, 6, 6, 6] };
-const flak = { rate: lin(1.1, 2), n: [1, 1, 1, 2, 2, 2, 2, 3, 3, 3] };
-const podgun = { rate: lin(5, 8), n: [1, 1, 1, 1, 2, 2, 2, 2, 2, 2] };
-const hunter = { rate: lin(2.6, 4.4), n: [1, 1, 1, 1, 1, 1, 2, 2, 2, 2] };
+const ONE = Array(MAX_LV).fill(1);
+const gun = (rate, n) => ({ rate: hold(rate), n: hold(n) });
+const needle = gun(lin(7, 11.5), [1, 1, 2, 2, 2, 3, 3, 3, 4, 4]);
+const fan = gun(lin(5, 7), [3, 3, 5, 5, 5, 7, 7, 7, 9, 9]);
+const lance = gun(lin(2.2, 3.6), [1, 1, 1, 1, 2, 2, 2, 2, 3, 3]);
+const seek = gun(lin(2.4, 3.4), [1, 1, 2, 2, 2, 3, 3, 4, 4, 4]);
+const arc = gun(lin(4, 6), [2, 2, 3, 3, 4, 4, 5, 5, 6, 6]);
+const tail = gun(lin(4, 6), [2, 2, 2, 2, 4, 4, 4, 4, 6, 6]);
+const sweep = gun(lin(3.5, 5.5), [2, 2, 2, 4, 4, 4, 4, 6, 6, 6]);
+const flak = gun(lin(1.1, 2), [1, 1, 1, 2, 2, 2, 2, 3, 3, 3]);
+const podgun = gun(lin(5, 8), [1, 1, 1, 1, 2, 2, 2, 2, 2, 2]);
+const hunter = gun(lin(2.6, 4.4), [1, 1, 1, 1, 1, 1, 2, 2, 2, 2]);
 
 export const PARTS = {
   // Front guns
   needle: { slot: "front", price: 0, up: 40, eff: 0.6, mult: 1, ...needle, dmg: perHit(needle.rate, needle.n, 1), speed: 900 },
-  fan: { slot: "front", price: 350, up: 55, eff: 0.62, mult: 0.85, ...fan, dmg: perHit(fan.rate, fan.n, 0.85 / 0.66), focus: 0.66, arc: lin(0.42, 0.9), speed: 720 },
+  fan: { slot: "front", price: 350, up: 55, eff: 0.62, mult: 0.85, ...fan, dmg: perHit(fan.rate, fan.n, 0.85 / 0.66), focus: 0.66, arc: hold(lin(0.42, 0.9)), speed: 720 },
   lance: { slot: "front", price: 600, up: 70, eff: 0.55, mult: 1.2, ...lance, dmg: perHit(lance.rate, lance.n, 1.2), speed: 520, pierce: true },
   seekers: { slot: "front", price: 800, up: 80, eff: 0.68, mult: 0.9, ...seek, dmg: perHit(seek.rate, seek.n, 0.9), speed: 260, accel: 700, turn: 6.5 },
   arc: { slot: "front", price: 1000, up: 90, eff: 0.7, mult: 0.8, ...arc, dmg: perHit(arc.rate, ONE, 0.8), range: 240, jump: 120, falloff: 0.7, hits: 1.6 },
   // Rear guns: about half a front gun, aimed where the front gun can't reach
   tail: { slot: "rear", price: 250, up: 35, eff: 0.6, mult: 0.45, ...tail, dmg: perHit(tail.rate, tail.n, 0.45), speed: 640 },
   sweep: { slot: "rear", price: 300, up: 40, eff: 0.6, mult: 0.45, ...sweep, dmg: perHit(sweep.rate, sweep.n, 0.45), speed: 560 },
-  flak: { slot: "rear", price: 500, up: 55, eff: 0.6, mult: 0.5, ...flak, dmg: perHit(flak.rate, flak.n, 0.5), speed: 300, fuse: 0.5, blast: lin(34, 56) },
+  flak: { slot: "rear", price: 500, up: 55, eff: 0.6, mult: 0.5, ...flak, dmg: perHit(flak.rate, flak.n, 0.5), speed: 300, fuse: 0.5, blast: hold(lin(34, 56)) },
   // Side pods, one per side: about a third of a front gun each
   podgun: { slot: "pod", price: 200, up: 30, eff: 0.6, mult: 0.3, ...podgun, dmg: perHit(podgun.rate, podgun.n, 0.3), speed: 820 },
   hunter: { slot: "pod", price: 400, up: 45, eff: 0.62, mult: 0.32, ...hunter, dmg: perHit(hunter.rate, hunter.n, 0.32), speed: 600 },
-  guard: { slot: "pod", price: 300, up: 40, guard: lin(9, 15), cool: lin(1.4, 0.55) },  // blocks a bullet, then cools down
+  guard: { slot: "pod", price: 300, up: 40, guard: hold(lin(9, 15)), cool: hold(lin(1.4, 0.55)) },  // blocks a bullet, then cools down
   // Generators: energy per second and how much they store
-  cell: { slot: "gen", price: 0, up: 40, rate: lin(7, 25), cap: lin(24, 50) },
-  reactor: { slot: "gen", price: 700, up: 70, rate: lin(12, 42), cap: lin(40, 80) },
-  sun: { slot: "gen", price: 1600, up: 110, rate: lin(18, 62), cap: lin(60, 120) },
+  cell: { slot: "gen", price: 0, up: 40, rate: grow(lin(7, 25)), cap: grow(lin(24, 50)) },
+  reactor: { slot: "gen", price: 700, up: 70, rate: grow(lin(12, 42)), cap: grow(lin(40, 80)) },
+  sun: { slot: "gen", price: 1600, up: 110, rate: grow(lin(18, 62)), cap: grow(lin(60, 120)) },
   // Shields: points, points back per second (paid in energy), seconds after a hit before it recharges
-  film: { slot: "shield", price: 0, up: 35, cap: lin(10, 32), regen: lin(3, 7), delay: 2 },
-  lattice: { slot: "shield", price: 500, up: 60, cap: lin(18, 54), regen: lin(5, 11), delay: 1.6 },
-  bastion: { slot: "shield", price: 1200, up: 90, cap: lin(32, 90), regen: lin(4, 9), delay: 2.2 },
+  film: { slot: "shield", price: 0, up: 35, cap: grow(lin(10, 32)), regen: grow(lin(3, 7)), delay: 2 },
+  lattice: { slot: "shield", price: 500, up: 60, cap: grow(lin(18, 54)), regen: grow(lin(5, 11)), delay: 1.6 },
+  bastion: { slot: "shield", price: 1200, up: 90, cap: grow(lin(32, 90)), regen: grow(lin(4, 9)), delay: 2.2 },
   // The hull: the ship's real health, repaired for free in the hangar
-  frame: { slot: "hull", price: 0, up: 50, hull: lin(40, 112) },
+  frame: { slot: "hull", price: 0, up: 50, hull: grow(lin(40, 112)) },
   // Specials: one button, a charge time
-  pulse: { slot: "special", price: 0, up: 50, charge: lin(24, 14), dmg: lin(30, 110) },
-  beam: { slot: "special", price: 500, up: 60, charge: lin(22, 13), dps: lin(55, 150), dur: 1.8, width: 26 },
-  swarm: { slot: "special", price: 650, up: 65, charge: lin(22, 13), n: [8, 8, 9, 10, 10, 11, 12, 13, 14, 16], dmg: lin(9, 22), speed: 240, accel: 600, turn: 7 },
+  pulse: { slot: "special", price: 0, up: 50, charge: hold(lin(24, 14)), dmg: grow(lin(30, 110)) },
+  beam: { slot: "special", price: 500, up: 60, charge: hold(lin(22, 13)), dps: grow(lin(55, 150)), dur: 1.8, width: 26 },
+  swarm: { slot: "special", price: 650, up: 65, charge: hold(lin(22, 13)), n: hold([8, 8, 9, 10, 10, 11, 12, 13, 14, 16]), dmg: grow(lin(9, 22)), speed: 240, accel: 600, turn: 7 },
 };
 
 export const SLOTS = ["front", "rear", "podL", "podR", "gen", "shield", "hull", "special"];
@@ -181,3 +192,28 @@ export const BOSSES = {
     phases: [{ at: 1, fire: ["wall", "aimed"] }, { at: 0.65, fire: ["ring16", "aimed3"] }, { at: 0.35, fire: ["spiral3", "wall"] }],
   },
 };
+
+// ---- Threat ---------------------------------------------------------------------------------------------------
+// Every level has a threat number: how strong a ship it takes (docs/IRONWING.md, "Endless regions"). A ship's
+// power (shop.js shipPower) is in the same units: power P handles threat P, and the starting ship is power 1.
+// The Sahara's hand-made levels have threat = their hp (1 to 2.3). Past them threat grows by `growth` a level
+// (a share, so faster and faster deeper down). A region starts at `gateStep` × the threat of the gate boss that
+// opens it (The Furnace for Europe, level `gate` of the region before for the rest): a bit more than you
+// needed to get there.
+//
+// What threat does to a generated level:
+//   hp    = threat                                         enemies and bosses take longer to kill
+//   fire  = 1 + fireSlope × (threat − 1), at most fireCap   enemies fire more often, up to the bullet cap
+//   dmg   = threat ÷ the threat where fire hits its cap, at least 1   past the cap only the hits hurt more
+//   pay   = threat ^ payExp                                pay grows slower than threat, so deep down you fall
+//                                                          behind and a newer region pays better for the risk
+// The bullet cap keeps the screen readable and within the 500-bullet budget however deep you go.
+export const THREAT = {
+  growth: 1.08, gateStep: 1.25, gate: 10, bossEvery: 5,
+  fireSlope: 0.42, fireCap: 2, payExp: 0.7,
+};
+/** The threat at which `fire` reaches its cap. */
+export const FIRE_CAP_AT = 1 + (THREAT.fireCap - 1) / THREAT.fireSlope;
+export const fireFor = (t) => Math.min(THREAT.fireCap, 1 + THREAT.fireSlope * Math.max(0, t - 1));
+export const dmgFor = (t) => Math.max(1, t / FIRE_CAP_AT);
+export const payFor = (t) => Math.pow(t, THREAT.payExp);

@@ -34,6 +34,7 @@ export class World {
     this.assist = !!assist;
     this.bspeed = this.diff.speed * (assist ? C.assist.speed : 1);
     this.fireRate = level.fire || 1;
+    this.hitDmg = level.dmg || 1; // past the bullet cap, deep levels make every hit hurt more (config.js THREAT)
     this.rand = rng(seed);
     const S = this.stats;
     this.ship = {
@@ -66,7 +67,7 @@ export class World {
 
     this.t = 0; this.scroll = 0; this.status = "flyin"; this.next = 0; this.forms = [];
     this.credits = 0; this.kills = 0; this.spawned = 0; this.power = 0;
-    this.boss = null; this.beam = null; this.events = []; this.endT = 0; this.over = false; this.mapEnd = -1;
+    this.boss = null; this.beam = null; this.events = []; this.endT = 0; this.over = false; this.mapEnd = -1; this.short = false;
     this.uid = 1; this.firedFront = false; this.hitCount = 0; this.seekFlip = false;
     this.script = level.script;
   }
@@ -83,7 +84,7 @@ export class World {
     const b = this.bullets.add();
     if (!b) return null;
     const K = C.bullet[kind];
-    b.x = x; b.y = y; b.vx = vx; b.vy = vy; b.kind = kind; b.r = K.r; b.dmg = K.dmg; b.t = 0;
+    b.x = x; b.y = y; b.vx = vx; b.vy = vy; b.kind = kind; b.r = K.r; b.dmg = K.dmg * this.hitDmg; b.t = 0;
     return b;
   }
   addFx(x, y, vx, vy, life, size, c, kind = 0) {
@@ -209,7 +210,14 @@ export class World {
     this.kills++;
     this.clearBullets();
     this.events.push({ type: "bossDown", x: B.x, y: B.y });
-    this.status = "won"; this.endT = C.winDelay;
+    this.win();
+  }
+  /** The end of the level with the ship still flying. A generated level (an endless region) also needs one star,
+   *  half its enemies destroyed, to count as cleared: so only a ship strong enough for its threat goes deeper. */
+  win() {
+    this.endT = C.winDelay;
+    if (this.level.gen && this.destroyed < C.stars[0]) { this.status = "lost"; this.short = true; this.events.push({ type: "short" }); return; }
+    this.status = "won";
   }
   coins(x, y, value) {
     let big = Math.floor(value / C.credit.big), small = Math.round((value - big * C.credit.big) / C.credit.small);
@@ -318,7 +326,7 @@ export class World {
         const waited = this.t - this.mapEnd;
         if ((air === 0 && waited > C.bossDelay) || waited > 12) {
           if (this.level.boss) this.spawnBoss(this.level.boss);
-          else { this.status = "won"; this.endT = C.winDelay; this.events.push({ type: "won" }); }
+          else { this.win(); if (this.status === "won") this.events.push({ type: "won" }); }
         }
       }
     }
@@ -568,7 +576,7 @@ export class World {
       if (!e.alive || e.ground) continue;
       const r = e.r * 0.8 + C.ship.body;
       if ((e.x - s.x) ** 2 + (e.y - s.y) ** 2 < r * r) {
-        this.hurt(C.contact.player);
+        this.hurt(C.contact.player * this.hitDmg);
         this.damage(e, C.contact.enemy);
       }
     }

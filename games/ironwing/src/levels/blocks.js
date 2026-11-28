@@ -1,0 +1,182 @@
+// The building blocks of generated levels (generate.js): small pieces of a level made by hand, taken from
+// what the Sahara's hand-made levels do, so a generated level feels like one of them.
+//
+// A block: { id, kind, cost, len, min, regions?, events }
+//   kind     air | ground | mini (a warden mid-level, at most one) | finale (the fight at the end of a level
+//            without a boss) | quiet (a breather)
+//   cost     how much of the level's budget it uses (about: how much danger it brings)
+//   len      scroll units it takes (36 a second), the gap after it not included
+//   min      the lowest threat it may appear at
+//   regions  the regions it fits; left out: every region (the enemy army is the same everywhere)
+//   group    blocks of one group keep `spacing` scroll units apart (SAM sites: missiles aren't covered by the
+//            bullet cap, so they're kept rare)
+//   events   level-script events (see a level file) with `at` relative to the block's start. Drops are left
+//            out: the generator hands out power-ups, shield and hull repairs itself.
+// The generator may mirror a block left ↔ right (paths …L ↔ …R, x → W − x, dir and flip turned round).
+export const BLOCKS = [
+  // ---- In the air ----
+  { id: "swoops", kind: "air", cost: 2, len: 380, min: 0, events: [
+    { at: 0, wave: "dart", path: "swoopL", n: 5, gap: 0.35 },
+    { at: 200, wave: "dart", path: "swoopR", n: 5, gap: 0.35 },
+  ] },
+  { id: "swoops7", kind: "air", cost: 3, len: 360, min: 1.8, events: [
+    { at: 0, wave: "dart", path: "swoopL", n: 7, gap: 0.26 },
+    { at: 140, wave: "dart", path: "swoopR", n: 7, gap: 0.26 },
+  ] },
+  { id: "loop", kind: "air", cost: 2, len: 300, min: 0, events: [
+    { at: 0, wave: "dart", path: "loopL", n: 7, gap: 0.26 },
+  ] },
+  { id: "loops", kind: "air", cost: 3.5, len: 340, min: 2.2, events: [
+    { at: 0, wave: "dart", path: "loopL", n: 8, gap: 0.22 },
+    { at: 100, wave: "dart", path: "loopR", n: 8, gap: 0.22 },
+  ] },
+  { id: "cross", kind: "air", cost: 2.5, len: 330, min: 1.1, events: [
+    { at: 0, wave: "dart", path: "crossL", n: 6, gap: 0.3 },
+    { at: 110, wave: "dart", path: "crossR", n: 6, gap: 0.3 },
+  ] },
+  { id: "zigzag", kind: "air", cost: 2, len: 280, min: 0, events: [
+    { at: 0, wave: "dart", path: "zigzag", x: 180, n: 6, gap: 0.3 },
+  ] },
+  { id: "dives", kind: "air", cost: 2, len: 280, min: 0, events: [
+    { at: 0, wave: "dart", path: "dive", x: 100, n: 3, gap: 0.5 },
+    { at: 60, wave: "dart", path: "dive", x: 260, n: 3, gap: 0.5 },
+  ] },
+  { id: "dives3", kind: "air", cost: 3, len: 300, min: 1.2, events: [
+    { at: 0, wave: "dart", path: "dive", x: 60, n: 5, gap: 0.22 },
+    { at: 40, wave: "dart", path: "dive", x: 180, n: 5, gap: 0.22 },
+    { at: 80, wave: "dart", path: "dive", x: 300, n: 5, gap: 0.22 },
+  ] },
+  { id: "drone-zigzag", kind: "air", cost: 1.5, len: 300, min: 0, events: [
+    { at: 0, wave: "drone", path: "zigzag", x: 120, n: 8, gap: 0.18 },
+    { at: 100, wave: "drone", path: "zigzag", x: 240, n: 8, gap: 0.18, flip: true },
+  ] },
+  { id: "drone-swarm", kind: "air", cost: 2, len: 380, min: 0, events: [
+    { at: 0, wave: "drone", path: "swoopL", n: 10, gap: 0.15 },
+    { at: 200, wave: "drone", path: "swoopR", n: 10, gap: 0.15 },
+  ] },
+  { id: "drone-loops", kind: "air", cost: 2.5, len: 330, min: 1.3, events: [
+    { at: 0, wave: "drone", path: "loopL", n: 10, gap: 0.14 },
+    { at: 150, wave: "drone", path: "loopR", n: 10, gap: 0.14 },
+  ] },
+  { id: "drone-dive", kind: "air", cost: 1.5, len: 260, min: 0, events: [
+    { at: 0, wave: "drone", path: "dive", x: 90, n: 6, gap: 0.2 },
+    { at: 60, wave: "drone", path: "dive", x: 270, n: 6, gap: 0.2 },
+  ] },
+  { id: "wasp-sweep", kind: "air", cost: 3, len: 360, min: 0.9, events: [
+    { at: 0, wave: "wasp", path: "sweepL", n: 5, gap: 0.45 },
+    { at: 150, wave: "wasp", path: "sweepR", n: 5, gap: 0.45 },
+  ] },
+  { id: "wasp-hold", kind: "air", cost: 2.5, len: 300, min: 0, events: [
+    { at: 0, wave: "wasp", path: "hold", x: 90 },
+    { at: 30, wave: "wasp", path: "hold", x: 270 },
+  ] },
+  { id: "wasp-hold3", kind: "air", cost: 3.5, len: 320, min: 1.8, events: [
+    { at: 0, wave: "wasp", path: "hold", x: 80 },
+    { at: 20, wave: "wasp", path: "hold", x: 180 },
+    { at: 40, wave: "wasp", path: "hold", x: 280 },
+  ] },
+  { id: "wasp-zigzag", kind: "air", cost: 3, len: 330, min: 1.4, events: [
+    { at: 0, wave: "wasp", path: "zigzag", x: 110, n: 4, gap: 0.5 },
+    { at: 50, wave: "wasp", path: "zigzag", x: 250, n: 4, gap: 0.5, flip: true },
+  ] },
+  { id: "wasp-uturn", kind: "air", cost: 2.5, len: 300, min: 1.1, events: [
+    { at: 0, wave: "wasp", path: "uturn", x: 80, n: 3, gap: 0.5 },
+    { at: 50, wave: "wasp", path: "uturn", x: 280, n: 3, gap: 0.5, flip: true },
+  ] },
+  { id: "divers", kind: "air", cost: 2, len: 300, min: 0.9, events: [
+    { at: 0, wave: "diver", path: "riseL", n: 3, gap: 0.5 },
+    { at: 100, wave: "diver", path: "riseR", n: 3, gap: 0.5 },
+  ] },
+  { id: "divers-up", kind: "air", cost: 1.5, len: 280, min: 0, events: [
+    { at: 0, wave: "diver", path: "rise", x: 110, n: 2, gap: 0.7 },
+    { at: 120, wave: "diver", path: "rise", x: 250, n: 2, gap: 0.7 },
+  ] },
+  { id: "brute", kind: "air", cost: 3, len: 300, min: 0, events: [
+    { at: 0, wave: "brute", path: "slow", x: 180 },
+  ] },
+  { id: "brutes", kind: "air", cost: 4.5, len: 360, min: 1.5, events: [
+    { at: 0, wave: "brute", path: "slow", x: 110 },
+    { at: 150, wave: "brute", path: "slow", x: 250 },
+  ] },
+  // ---- On the ground ----
+  { id: "turrets", kind: "ground", cost: 2, len: 240, min: 0, events: [
+    { at: 0, ground: "turret", x: 90 },
+    { at: 60, ground: "turret", x: 270 },
+  ] },
+  { id: "turret-row", kind: "ground", cost: 3, len: 240, min: 1.2, events: [
+    { at: 0, ground: "turret", x: 70 },
+    { at: 30, ground: "turret", x: 180 },
+    { at: 60, ground: "turret", x: 290 },
+  ] },
+  { id: "turret-rims", kind: "ground", cost: 3.5, len: 300, min: 1.4, events: [
+    { at: 0, ground: "turret", x: 50 },
+    { at: 10, ground: "turret", x: 310 },
+    { at: 150, ground: "turret", x: 50 },
+    { at: 160, ground: "turret", x: 310 },
+  ] },
+  { id: "turret-line", kind: "ground", cost: 4, len: 240, min: 2, events: [
+    { at: 0, ground: "turret", x: 40 },
+    { at: 10, ground: "turret", x: 130 },
+    { at: 20, ground: "turret", x: 230 },
+    { at: 30, ground: "turret", x: 320 },
+  ] },
+  { id: "tanks", kind: "ground", cost: 2.5, len: 260, min: 0, events: [
+    { at: 0, ground: "tank", x: 20, dir: 1 },
+    { at: 60, ground: "tank", x: 20, dir: 1 },
+    { at: 120, ground: "tank", x: 340, dir: -1 },
+  ] },
+  { id: "bunker", kind: "ground", cost: 2, len: 240, min: 0, events: [
+    { at: 0, ground: "bunker", x: 180 },
+  ] },
+  { id: "bunkers", kind: "ground", cost: 3.5, len: 260, min: 1.5, events: [
+    { at: 0, ground: "bunker", x: 60 },
+    { at: 20, ground: "bunker", x: 300 },
+  ] },
+  { id: "nest", kind: "ground", cost: 5, len: 320, min: 2.2, events: [
+    { at: 0, ground: "turret", x: 60 },
+    { at: 10, ground: "turret", x: 300 },
+    { at: 120, ground: "bunker", x: 120 },
+    { at: 140, ground: "bunker", x: 240 },
+  ] },
+  // ---- SAM sites (from W5): a launcher warns, then fires a missile that turns slowly. Near the edges, so a site
+  // stays on the screen long enough to fire. The generator skips a block whose enemies don't exist. ----
+  { id: "sam", kind: "ground", group: "sam", spacing: 1400, cost: 3, len: 280, min: 1.6, events: [
+    { at: 0, ground: "sam", x: 40 },
+  ] },
+  { id: "sam-pair", kind: "ground", group: "sam", spacing: 1400, cost: 4.5, len: 300, min: 2.2, events: [
+    { at: 0, ground: "sam", x: 40 },
+    { at: 90, ground: "sam", x: 320 },
+  ] },
+  { id: "sam2-nest", kind: "ground", group: "sam", spacing: 1600, cost: 5, len: 320, min: 2.6, events: [
+    { at: 0, ground: "sam2", x: 310 },
+    { at: 40, ground: "turret", x: 60 },
+    { at: 70, ground: "turret", x: 190 },
+  ] },
+  { id: "samtruck", kind: "ground", group: "sam", spacing: 1400, cost: 3, len: 260, min: 2, events: [
+    { at: 0, ground: "samtruck", x: 20, dir: 1 },
+    { at: 80, ground: "tank", x: 340, dir: -1 },
+  ] },
+  // ---- A mini-boss halfway ----
+  { id: "warden", kind: "mini", cost: 6, len: 460, min: 1.5, events: [
+    { at: 0, wave: "warden", path: "holdLong", x: 180 },
+  ] },
+  // ---- The end of a level without a boss: placed just before the map ends ----
+  { id: "end-warden", kind: "finale", cost: 6, len: 300, min: 0, events: [
+    { at: 0, wave: "warden", path: "holdLong", x: 180 },
+  ] },
+  { id: "end-guarded", kind: "finale", cost: 8, len: 300, min: 2.5, events: [
+    { at: 0, wave: "warden", path: "holdLong", x: 180 },
+    { at: 80, wave: "wasp", path: "hold", x: 70 },
+    { at: 100, wave: "wasp", path: "hold", x: 290 },
+  ] },
+  { id: "end-brutes", kind: "finale", cost: 7, len: 300, min: 0, events: [
+    { at: 0, wave: "brute", path: "slow", x: 100 },
+    { at: 0, wave: "brute", path: "slow", x: 260 },
+    { at: 90, wave: "drone", path: "swoopL", n: 12, gap: 0.12 },
+  ] },
+  // ---- A breather ----
+  { id: "quiet", kind: "quiet", cost: 0, len: 220, min: 0, events: [] },
+];
+/** The enemy types SAM blocks use (they come with W5's enemies). */
+export const SAM_TYPES = ["sam", "sam2", "samtruck"];
+export const BLOCK = Object.fromEntries(BLOCKS.map((b) => [b.id, b]));

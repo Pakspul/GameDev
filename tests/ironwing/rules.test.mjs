@@ -116,9 +116,10 @@ test("just the ground: valid features from a region's seed, the same every time,
   assert.equal(w.status, "play");
 });
 
-test("test flights: the full ship fills every slot at the top level; a ship that can't be hit isn't", () => {
+test("test flights: the full ship fills every slot at level 10 (or more when asked); a ship that can't be hit isn't", () => {
   const full = Shop.fullShip(ship({ front: { id: "fan", lv: 3 } }));
-  for (const k of SLOTS) assert.equal(full[k].lv, Shop.MAX_LV, k);
+  for (const k of SLOTS) assert.equal(full[k].lv, 10, k);
+  for (const k of SLOTS) assert.equal(Shop.fullShip(full, 20)[k].lv, 20, k);
   assert.equal(full.front.id, "fan", "keeps your own gun");
   const w = new World({ level: empty(), ship: full, seed: 1, god: true });
   run(w, 4);
@@ -131,10 +132,10 @@ test("test flights: the full ship fills every slot at the top level; a ship that
   assert.ok(w.ship.alive);
 });
 
-test("every gun sits on the damage curve for its kind, at every level", () => {
+test("every gun sits on the damage curve for its kind, at every level (1 to 50)", () => {
   for (const id of GUNS) {
     const P = PARTS[id];
-    for (let lv = 1; lv <= 10; lv++) {
+    for (let lv = 1; lv <= Shop.MAX_LV; lv++) {
       const k = focusDps(id, lv) / (ref(lv) * P.mult);
       assert.ok(k > 0.97 && k < 1.03, `${id} L${lv}: ${k.toFixed(3)} of its curve`);
     }
@@ -144,14 +145,14 @@ test("every gun sits on the damage curve for its kind, at every level", () => {
 
 test("every upgrade is worth having, and no gun is free to fire", () => {
   for (const id of GUNS) {
-    for (let lv = 1; lv < 10; lv++) {
+    for (let lv = 1; lv < Shop.MAX_LV; lv++) {
       const g = focusDps(id, lv + 1) / focusDps(id, lv);
       assert.ok(g > 1.04 && g < 1.5, `${id} L${lv}→${lv + 1}: ×${g.toFixed(2)}`);
       assert.ok(dps(id, lv + 1) > dps(id, lv), `${id} L${lv}→${lv + 1}: more against groups too`);
     }
     // Against one target. Spread and chain guns get less here (the fan's outer streams miss, the arc gun
     // can't jump), and make it up against groups.
-    for (let lv = 1; lv <= 10; lv++) {
+    for (let lv = 1; lv <= Shop.MAX_LV; lv++) {
       const perEnergy = focusDps(id, lv) / energyPerSecond(id, lv);
       assert.ok(perEnergy > 0.85 && perEnergy < 2.2, `${id} L${lv}: ${perEnergy.toFixed(2)} damage per energy`);
     }
@@ -164,9 +165,9 @@ test("energy is the trade-off: the start ship fires freely, big guns need a bigg
   assert.ok(start.make > start.use, "the starting generator feeds the starting gun");
   const greedy = eps(ship({ front: { id: "fan", lv: 5 }, rear: { id: "tail", lv: 5 } }));
   assert.ok(greedy.use > greedy.make, "a cell can't feed a fan and a tail gun at level 5");
-  for (const f of FRONT) for (const r of partsFor("rear")) {
-    const b = eps(ship({ front: { id: f, lv: 10 }, rear: { id: r, lv: 10 }, gen: { id: "sun", lv: 10 } }));
-    assert.ok(b.make >= b.use, `a sun core at level 10 feeds ${f} + ${r} at level 10`);
+  for (const lv of [10, 20, Shop.MAX_LV]) for (const f of FRONT) for (const r of partsFor("rear")) {
+    const b = eps(ship({ front: { id: f, lv }, rear: { id: r, lv }, gen: { id: "sun", lv } }));
+    assert.ok(b.make >= b.use, `a sun core at level ${lv} feeds ${f} + ${r} at level ${lv}`);
   }
 });
 
@@ -226,7 +227,7 @@ test("any order of shop actions keeps credits plus the ship's worth the same", (
 test("a broken save becomes a valid ship", () => {
   assert.deepEqual(Shop.cleanShip(null), Shop.cloneShip(START_SHIP));
   const s = Shop.cleanShip({ front: { id: "fan", lv: 99 }, rear: { id: "needle", lv: 2 }, gen: null, podL: { id: "nope" } });
-  assert.deepEqual(s.front, { id: "fan", lv: 10 });
+  assert.deepEqual(s.front, { id: "fan", lv: Shop.MAX_LV });
   assert.equal(s.rear, null, "a front gun can't sit in the rear slot");
   assert.deepEqual(s.gen, { id: "cell", lv: 1 }, "the generator can't be empty");
   assert.ok(START_CREDITS > 0);
