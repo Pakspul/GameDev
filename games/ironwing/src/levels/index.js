@@ -16,7 +16,8 @@ import oldriver from "./oldriver.js";
 import furnace from "./furnace.js";
 import { THREAT } from "../config.js";
 import { GROUND, groundLevel as makeGround } from "./ground.js";
-import { generateLevel, genId, isBossLevel } from "./generate.js";
+import { generateLevel, missionLevel, genId, isBossLevel } from "./generate.js";
+import { missionAt } from "./missions/index.js";
 
 export const LEVELS = { dustline, saltflats, glasscanyon, redmesa, oldriver, furnace };
 
@@ -97,7 +98,9 @@ export function getLevel(id) {
   if (LEVELS[id]) return LEVELS[id];
   if (genCache.has(id)) return genCache.get(id);
   const p = parseId(id);
-  const L = p && REGIONS[p.region].ready ? generateLevel(REGIONS[p.region], p.n, threatAt(p.region, p.n)) : null;
+  const m = p && !p.hand && REGIONS[p.region].ready ? missionAt(p.region, p.n) : null;
+  const L = m ? missionLevel(m, REGIONS[p.region], p.n, threatAt(p.region, p.n))
+    : p && REGIONS[p.region].ready ? generateLevel(REGIONS[p.region], p.n, threatAt(p.region, p.n)) : null;
   if (L) { if (genCache.size > 64) genCache.clear(); genCache.set(id, L); }
   return L;
 }

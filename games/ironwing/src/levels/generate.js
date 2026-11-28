@@ -12,7 +12,7 @@
 //   4. the drops: a power-up from a whole formation about every 1,100 units, a shield repair from a ground
 //      enemy about every 2,000, and a hull repair from the finale
 // Threat sets hp, fire, dmg and pay (config.js THREAT) and the budget (BUDGET below).
-import { W, THREAT, ENEMIES, fireFor, dmgFor, payFor } from "../config.js";
+import { W, THREAT, ENEMIES, BOSSES, fireFor, dmgFor, payFor } from "../config.js";
 import { PATHS } from "../paths.js";
 import { rng, hash32 } from "../rng.js";
 import { GROUND } from "./ground.js";
@@ -24,8 +24,17 @@ export const BUDGET = { base: 36, exp: 0.3, max: 60 };
 /** The share of a block's length before the next one may start. */
 const OVERLAP = 0.7;
 export const budgetFor = (t) => Math.min(BUDGET.max, BUDGET.base * Math.pow(t, BUDGET.exp));
-/** The bosses of boss levels, in turn: level 5 (or 10 in the Sahara) the first, and so on. */
+/** The bosses of boss levels, in turn: level 5 (or 10 in the Sahara) the first, and so on. The bosses every
+ *  region shares, then the region's own (BOSSES entries with `regions: [...]`). */
 export const BOSS_TURN = ["sentry", "hive", "crawler"];
+export const bossTurn = (regionId) => [...BOSS_TURN, ...Object.keys(BOSSES).filter((k) => BOSSES[k].regions && BOSSES[k].regions.includes(regionId))];
+/** A hand-made mission (missions/) at depth n of a region, with the region's threat at that depth. */
+export function missionLevel(mission, region, n, threat) {
+  return {
+    ...mission, id: genId(region.id, n), world: region.world, region: region.id, n, gen: true, mission: mission.name, threat: +threat.toFixed(3),
+    hp: +threat.toFixed(3), pay: +payFor(threat).toFixed(3), fire: +fireFor(threat).toFixed(3), dmg: +dmgFor(threat).toFixed(3),
+  };
+}
 export const isBossLevel = (n) => n % THREAT.bossEvery === 0;
 export const genId = (regionId, n) => regionId + "-" + n;
 
@@ -106,7 +115,7 @@ export function generateLevel(region, n, threat) {
   return {
     id: genId(region.id, n), world: region.world, region: region.id, n, gen: true, threat: +threat.toFixed(3),
     length, hp: +threat.toFixed(3), pay: +payFor(threat).toFixed(3), fire: +fireFor(threat).toFixed(3), dmg: +dmgFor(threat).toFixed(3),
-    seed: (seed % 1000000) + 1, boss: boss ? BOSS_TURN[(n / THREAT.bossEvery - 1) % BOSS_TURN.length] : null,
+    seed: (seed % 1000000) + 1, boss: boss ? (() => { const t = bossTurn(region.id); return t[(n / THREAT.bossEvery - 1) % t.length]; })() : null,
     map: { features }, script,
   };
 }
