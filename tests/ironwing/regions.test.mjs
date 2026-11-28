@@ -14,8 +14,8 @@ import { rng } from "../../games/ironwing/src/rng.js";
 
 const ready = WORLDS.flatMap((w) => w.regions).filter((r) => r.ready);
 
-test("the Sahara and Europe can be flown; every ready region has a maker and a painter", () => {
-  assert.deepEqual(ready.map((r) => r.id), ["sahara", "europe"]);
+test("the Sahara, Europe and the Mountains can be flown; every ready region has a maker and a painter", () => {
+  assert.deepEqual(ready.map((r) => r.id), ["sahara", "europe", "mountains"]);
   for (const r of ready) {
     assert.equal(typeof GROUND[r.id], "function", `${r.id}: a ground maker`);
     assert.ok(GROUNDS[r.id], `${r.id}: a painter`);

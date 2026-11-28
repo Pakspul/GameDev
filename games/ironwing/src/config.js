@@ -109,6 +109,10 @@ export const PARTS = {
   film: { slot: "shield", price: 0, up: 35, cap: grow(lin(10, 32)), regen: grow(lin(3, 7)), delay: 2 },
   lattice: { slot: "shield", price: 500, up: 60, cap: grow(lin(18, 54)), regen: grow(lin(5, 11)), delay: 1.6 },
   bastion: { slot: "shield", price: 1200, up: 90, cap: grow(lin(32, 90)), regen: grow(lin(4, 9)), delay: 2.2 },
+  // Blueprints from the Mountains' bosses (bp: the region whose bosses drop it): a generator driven by meltwater
+  // and a shield that's thick and comes back quickly.
+  torrent: { slot: "gen", price: 2200, up: 125, rate: grow(lin(22, 74)), cap: grow(lin(70, 140)), bp: "mountains" },
+  glacier: { slot: "shield", price: 1800, up: 105, cap: grow(lin(40, 110)), regen: grow(lin(6, 13)), delay: 1.8, bp: "mountains" },
   // The hull: the ship's real health, repaired for free in the hangar
   frame: { slot: "hull", price: 0, up: 50, hull: grow(lin(40, 112)) },
   // Specials: one button, a charge time
@@ -147,6 +151,14 @@ export const ENEMIES = {
   samtruck: { hp: 18, r: 13, credit: 26, fire: null, shape: "samtruck", ground: true, speed: 18, launcher: { every: 4, warn: 0.8, n: 1, first: 1.6 } },
   // A missile from a SAM site (numbers in CONFIG.missile). Not counted for stars: it's a shot, not a target.
   missile:  { hp: 2, r: 6, credit: 5, fire: null, shape: "emissile", missile: true },
+  // The Mountains (W8). A tunnel tank waits in a tunnel's lower mouth and drives out towards you at `drive` (on
+  // top of the ground's own movement); the level puts it at the mouth (its event's `y`). A radar post on a
+  // summit calls drones down on where you are: every `call.every` seconds while it's on the screen, at most
+  // `call.max` times, so shooting it first pays. A gondola rides a cableway across the map at `cable` units a
+  // second, along the cable's slope (its event's `slope`), and fires down at you.
+  tunneltank: { hp: 22, r: 13, credit: 24, fire: "aimed", shape: "ttank", ground: true, drive: 26 },
+  radar:      { hp: 26, r: 14, credit: 32, fire: null, shape: "radar", ground: true, call: { every: 6.5, first: 2.2, max: 3, wave: "drone", path: "dive", n: 4, gap: 0.2 } },
+  gondola:    { hp: 14, r: 11, credit: 20, fire: "aimed", shape: "gondola", ground: true, cable: 30 },
 };
 
 // ---- Enemy bullet patterns ------------------------------------------------------------------------------------
@@ -161,6 +173,7 @@ export const PATTERNS = {
   ring16:  { type: "ring", every: 2.1, n: 16, speed: 130, kind: "big" },
   spiral3: { type: "spiral", every: 0.12, n: 3, turn: 0.29, speed: 150, kind: "orb", run: 3, rest: 1.1 },
   wall:    { type: "wall", every: 3.0, n: 15, gaps: 3, speed: 120, kind: "big" },
+  sluice:  { type: "wall", every: 2.6, n: 13, gaps: 2, speed: 100, kind: "big" },  // the dam's gates open
 };
 
 // ---- Bosses -------------------------------------------------------------------------------------------------
@@ -202,6 +215,21 @@ export const BOSSES = {
     ],
     phases: [{ at: 1, fire: ["wall", "aimed"] }, { at: 0.65, fire: ["ring16", "aimed3"] }, { at: 0.35, fire: ["spiral3", "wall"] }],
   },
+};
+
+// The Mountains' own boss (W8): a dam across the valley. It doesn't fly in: it sits on the ground and comes
+// into view with it (`ground`: the ground keeps scrolling until the dam is in place). Its two sluice gates are
+// its armour and open in walls of water; its guns sit on the ends of the wall, the turbine hall is the core.
+BOSSES.dam = {
+  regions: ["mountains"], ground: true, y: 128, sway: [0, 10], credit: 900, w: 360, h: 170, shape: "dam",
+  parts: [
+    { id: "gunL", x: -136, y: 34, r: 15, hp: 70, fire: "aimed3", shape: "bturret" },
+    { id: "gunR", x: 136, y: 34, r: 15, hp: 70, fire: "aimed3", shape: "bturret" },
+    { id: "gateL", x: -62, y: 40, r: 18, hp: 95, armor: true, fire: "burst3", shape: "sluice" },
+    { id: "gateR", x: 62, y: 40, r: 18, hp: 95, armor: true, fire: "burst3", shape: "sluice" },
+    { id: "core", x: 0, y: 30, r: 24, hp: 460, core: true, shape: "core" },
+  ],
+  phases: [{ at: 1, fire: ["sluice"] }, { at: 0.6, fire: ["sluice", "aimed3"] }, { at: 0.3, fire: ["spiral3", "sluice"] }],
 };
 
 // ---- Threat ---------------------------------------------------------------------------------------------------

@@ -12,7 +12,23 @@
 //            bullet cap, so they're kept rare)
 //   events   level-script events (see a level file) with `at` relative to the block's start. Drops are left
 //            out: the generator hands out power-ups, shield and hull repairs itself.
-// The generator may mirror a block left ↔ right (paths …L ↔ …R, x → W − x, dir and flip turned round).
+//   features map features the block brings along (a tunnel, a cableway, a summit; see levels/ground.js), with
+//            m relative to the block's start; the generator adds them to the level's map
+//   avoid    feature types that mustn't already be on the map near the block (its own features would clash)
+//   weight   how much more often than other blocks it's picked (default 1)
+// The generator may mirror a block left ↔ right (paths …L ↔ …R, x → W − x, dir, flip and slope turned round, and
+// its features with it).
+import { H } from "../config.js";
+
+// A block's map position m is at the bottom of the screen when the block starts (at 0), so a feature at m is at
+// screen y = H − (m − at) at time `at`. Enemies that must sit on a feature (a tunnel mouth, a cable, a summit) are
+// put there with an event `y`.
+const yAt = (m, at) => Math.round(H - (m - at));
+/** A tank driving out of a tunnel's lower mouth at m: it starts just inside the mouth. */
+const mouthY = (m, at) => yAt(m, at) + 8;
+/** A cable at x = 0 over m0 with `slope`: the screen y of its point at x at time `at`. */
+const onCable = (m0, slope, x, at) => yAt(m0 + slope * x, at);
+const MTN = ["mountains"];
 export const BLOCKS = [
   // ---- In the air ----
   { id: "swoops", kind: "air", cost: 2, len: 380, min: 0, events: [
@@ -156,6 +172,64 @@ export const BLOCKS = [
     { at: 0, ground: "samtruck", x: 20, dir: 1 },
     { at: 80, ground: "tank", x: 340, dir: -1 },
   ] },
+  // ---- The Mountains (W8): tunnels with tanks driving out of them, cableways with armed gondolas, summits with
+  // a radar post that calls drones down on you. Each brings its own piece of map. ----
+  { id: "tunnel-convoy", kind: "ground", cost: 4, len: 420, min: 0, regions: MTN, weight: 3, avoid: ["road", "tunnel", "lake", "dam", "base"],
+    features: [
+      { type: "road", from: 150, to: 1000, x: 140, pts: [[150, 110], [600, 110], [800, 150], [1000, 200]] },
+      { type: "tunnel", from: 600, to: 800, x0: 110, x1: 150 },
+    ],
+    events: [
+      { at: 40, ground: "turret", x: 270 },
+      { at: 70, ground: "tunneltank", x: 110, y: mouthY(600, 70) },
+      { at: 135, ground: "tunneltank", x: 110, y: mouthY(600, 135) },
+      { at: 200, ground: "tunneltank", x: 110, y: mouthY(600, 200) },
+    ] },
+  { id: "tunnel-column", kind: "ground", cost: 6.5, len: 520, min: 2.4, regions: MTN, weight: 2, avoid: ["road", "tunnel", "lake", "dam", "base"],
+    features: [
+      { type: "road", from: 100, to: 1050, x: 200, pts: [[100, 250], [180, 160], [240, 250], [300, 160], [400, 200], [660, 200], [820, 200], [1050, 150]] },
+      { type: "tunnel", from: 660, to: 820, x0: 200, x1: 200 },
+    ],
+    events: [
+      { at: 60, ground: "tunneltank", x: 200, y: mouthY(660, 60) },
+      { at: 120, ground: "tunneltank", x: 200, y: mouthY(660, 120) },
+      { at: 180, ground: "tunneltank", x: 200, y: mouthY(660, 180) },
+      { at: 240, ground: "tunneltank", x: 200, y: mouthY(660, 240) },
+      { at: 260, wave: "wasp", path: "sweepR", n: 3, gap: 0.5 },
+      { at: 300, ground: "tunneltank", x: 200, y: mouthY(660, 300) },
+    ] },
+  { id: "cableway", kind: "ground", cost: 3.5, len: 380, min: 0, regions: MTN, weight: 3, avoid: ["cable"],
+    features: [{ type: "cable", from: 500, to: 680, m0: 560, slope: 0.12 }],
+    events: [
+      { at: 80, ground: "gondola", x: 2, dir: 1, slope: 0.12, y: onCable(560, 0.12, 2, 80) },
+      { at: 150, ground: "gondola", x: 358, dir: -1, slope: 0.12, y: onCable(560, 0.12, 358, 150) },
+      { at: 230, ground: "gondola", x: 2, dir: 1, slope: 0.12, y: onCable(560, 0.12, 2, 230) },
+    ] },
+  { id: "cableway-busy", kind: "ground", cost: 5, len: 420, min: 2, regions: MTN, weight: 2, avoid: ["cable"],
+    features: [{ type: "cable", from: 480, to: 700, m0: 620, slope: -0.14 }],
+    events: [
+      { at: 70, ground: "gondola", x: 358, dir: -1, slope: -0.14, y: onCable(620, -0.14, 358, 70) },
+      { at: 120, ground: "gondola", x: 2, dir: 1, slope: -0.14, y: onCable(620, -0.14, 2, 120) },
+      { at: 170, ground: "gondola", x: 358, dir: -1, slope: -0.14, y: onCable(620, -0.14, 358, 170) },
+      { at: 220, ground: "gondola", x: 2, dir: 1, slope: -0.14, y: onCable(620, -0.14, 2, 220) },
+      { at: 200, wave: "dart", path: "swoopL", n: 5, gap: 0.3 },
+    ] },
+  { id: "radar-peak", kind: "ground", cost: 3, len: 320, min: 1.2, regions: MTN, weight: 2, avoid: ["peak", "lake", "dam"],
+    features: [{ type: "peak", from: 600, to: 760, cx: 70, cm: 680, r: 80 }],
+    events: [
+      { at: 40, ground: "radar", x: 70, y: yAt(680, 40) },
+      { at: 110, ground: "turret", x: 150 },
+    ] },
+  { id: "radar-pair", kind: "ground", cost: 6, len: 420, min: 3, regions: MTN, weight: 1, avoid: ["peak", "lake", "dam"],
+    features: [
+      { type: "peak", from: 580, to: 740, cx: 60, cm: 660, r: 80 },
+      { type: "peak", from: 800, to: 960, cx: 300, cm: 880, r: 80 },
+    ],
+    events: [
+      { at: 20, ground: "radar", x: 60, y: yAt(660, 20) },
+      { at: 240, ground: "radar", x: 300, y: yAt(880, 240) },
+      { at: 150, ground: "bunker", x: 180 },
+    ] },
   // ---- A mini-boss halfway ----
   { id: "warden", kind: "mini", cost: 6, len: 460, min: 1.5, events: [
     { at: 0, wave: "warden", path: "holdLong", x: 180 },

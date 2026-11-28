@@ -153,6 +153,14 @@ I18n.add({
     // W5
     "tip.sam": "A SAM site blinks red before it fires. Its missiles turn slowly: a sharp turn shakes them off. Shoot them down for credits.",
 
+    // W8
+    "part.torrent": "Torrent turbine", "part.torrent.what": "Meltwater power: the most energy of any generator. A blueprint from the Mountains.",
+    "part.glacier": "Glacier shield", "part.glacier.what": "Thick, and quick to come back. A blueprint from the Mountains.",
+    "boss.dam": "The Dam",
+    "mission.dam": "The Dam", "mission.dam.what": "Up the valley to the dam that powers their army. Its gates open in walls of water.",
+    "tip.radar": "A radar post calls drones down on you. Take it out first.",
+    "tip.tunnel": "Tanks come out of the tunnels. Watch the mouths.",
+
     // W3/W4
     "gen.name": "{region} {n}",
     "threat": "threat {n}",
@@ -328,6 +336,14 @@ I18n.add({
     "reset.confirm": "Je schip, credits en voortgang wissen?",
     // W5
     "tip.sam": "Een raketstelling knippert rood voordat hij vuurt. De raketten draaien langzaam: met een scherpe bocht ben je ze kwijt. Schiet ze neer voor credits.",
+
+    // W8
+    "part.torrent": "Smeltwaterturbine", "part.torrent.what": "Stroom uit smeltwater: de meeste energie van alle generatoren. Een bouwtekening uit de bergen.",
+    "part.glacier": "Gletsjerschild", "part.glacier.what": "Dik, en snel weer terug. Een bouwtekening uit de bergen.",
+    "boss.dam": "De stuwdam",
+    "mission.dam": "De stuwdam", "mission.dam.what": "Het dal in, naar de dam die hun leger van stroom voorziet. De sluizen openen in muren van water.",
+    "tip.radar": "Een radarpost roept drones op je af. Schiet hem eerst neer.",
+    "tip.tunnel": "Uit de tunnels komen tanks. Let op de ingangen.",
 
     // W3/W4
     "gen.name": "{region} {n}",

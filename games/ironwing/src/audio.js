@@ -89,6 +89,7 @@ export class Sound {
       case "warn": if (this.ok("warn", 0.4)) [880, 880].forEach((f, i) => this.tone(f, 0.08, { type: "square", gain: 0.04, delay: i * 0.14 })); break;
       case "block": if (this.ok("block", 0.06)) this.tone(2600, 0.06, { type: "triangle", gain: 0.04, to: 1800 }); break;
       case "lock": if (this.ok("lock", 0.3)) [1760, 1760].forEach((f, i) => this.tone(f, 0.05, { type: "square", gain: 0.025, delay: i * 0.1 })); break;
+      case "radar": if (this.ok("radar", 0.5)) [660, 990, 1320].forEach((f, i) => this.tone(f, 0.12, { type: "sine", gain: 0.04, delay: i * 0.09 })); break;
       case "launch":
         if (!this.ok("launch", 0.12)) return;
         this.noise(0.7, { gain: 0.1, freq: 500, to: 2600, q: 1.4, type: "bandpass" });

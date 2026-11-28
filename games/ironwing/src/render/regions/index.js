@@ -11,8 +11,9 @@
 // a strip after the painter (wrecks, craters) are Terrain's business, not the painter's.
 import { SaharaGround } from "./sahara.js";
 import { EuropeGround } from "./europe.js";
+import { MountainsGround } from "./mountains.js";
 
-export const GROUNDS = { sahara: SaharaGround, europe: EuropeGround };
+export const GROUNDS = { sahara: SaharaGround, europe: EuropeGround, mountains: MountainsGround };
 
 /** The painter for a region (the Sahara for a level without one). */
 export function groundPainter(region, seed, features) {

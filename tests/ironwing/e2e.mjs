@@ -162,14 +162,15 @@ await check("progress, credits and the ship survive a reload", async () => {
   ok(!(await page.locator(".lob-levels .lob-lvl").nth(1).getAttribute("class")).includes("locked"), "level 2 is open on the map");
 });
 
-await check("the level selector: Earth's regions, the Mountains not built yet, the Sahara's levels and its ground", async () => {
+await check("the level selector: Earth's regions, Space not built yet, the Sahara's levels and its ground", async () => {
   await page.locator(".gnav-menu").click();
   await page.locator(".gnav-drawer button", { hasText: "Level select" }).click();
   await page.waitForFunction(() => Ironwing.state === "select");
   ok(await page.locator("#select .lob-tab", { hasText: "Earth" }).isVisible(), "Earth");
-  await page.locator("#select .lob-tab", { hasText: "Mountains" }).click();
-  ok(await page.locator("#select .sel-empty").isVisible(), "Mountains: not built yet");
+  await page.locator("#select .lob-tab", { hasText: "Space" }).click();
+  ok(await page.locator("#select .sel-empty").isVisible(), "Low orbit: not built yet");
   ok((await page.locator("#select .sel-ground").count()) === 0, "and it can't be flown");
+  await page.locator("#select .lob-tab", { hasText: "Earth" }).click();
   await page.locator("#select .lob-tab", { hasText: "Sahara" }).click();
   ok((await page.locator("#select .lob-lvl").count()) === 6, "the Sahara's six levels");
   ok((await page.locator("#select .lob-lvl.locked").count()) === 0, "all open in the selector");
@@ -268,6 +269,32 @@ await check("beating The Furnace opens Europe and the endless Sahara; the hangar
   await iw(() => { Ironwing.save.ship.front.lv = 12; Ironwing.showHangar(); });
   ok((await page.locator(".hg-slot").first().locator(".pips em").textContent()) === "12", "level 12 shows as a number");
   await page.screenshot({ path: join(OUT, "ironwing-hangar-power.png") });
+});
+
+await check("the Mountains' ground: valleys, ridges and snow, with bullets that still stand out", async () => {
+  await page.goto(base + "?ground=mountains&god=1");
+  await page.waitForTimeout(400);
+  const f = await iw(() => ({ state: Ironwing.state, level: Ironwing.level, region: Ironwing.world.level.region }));
+  ok(f.state === "play" && f.level === "ground-mountains" && f.region === "mountains", `flying ${f.level}`);
+  await page.waitForTimeout(2500);
+  await iw(() => Ironwing.stress(160));
+  await page.waitForTimeout(250);
+  await page.screenshot({ path: join(OUT, "ironwing-mountains.png") });
+});
+
+await check("the dam mission: Mountains 10, and the dam coming into view with the ground", async () => {
+  await page.goto(base + "?level=mountains-10&ship=max&god=1");
+  await page.waitForTimeout(400);
+  const f = await iw(() => ({ level: Ironwing.level, mission: Ironwing.world.level.mission, boss: Ironwing.world.level.boss }));
+  ok(f.level === "mountains-10" && f.mission === "dam" && f.boss === "dam", JSON.stringify(f));
+  // Skip to the end of the map: the dam rolls in with the ground and stops in place.
+  await iw(() => { const w = Ironwing.world; w.scroll = w.level.length - 20; w.next = w.script.length; Ironwing.autopilot(false, 4); });
+  await page.waitForFunction(() => Ironwing.world.boss && Ironwing.world.boss.landed, null, { timeout: 30000 });
+  await iw(() => Ironwing.autopilot(false, 1));
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: join(OUT, "ironwing-dam.png") });
+  ok((await iw(() => Ironwing.world.boss.y)) === 128, "the dam is in place");
+  await iw(() => Ironwing.toMenu());
 });
 
 await check("no errors", async () => { ok(problems.length === 0, problems.join("\n    ")); });

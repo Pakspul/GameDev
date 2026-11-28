@@ -12,10 +12,10 @@
 //   4. the drops: a power-up from a whole formation about every 1,100 units, a shield repair from a ground
 //      enemy about every 2,000, and a hull repair from the finale
 // Threat sets hp, fire, dmg and pay (config.js THREAT) and the budget (BUDGET below).
-import { W, THREAT, ENEMIES, BOSSES, fireFor, dmgFor, payFor } from "../config.js";
+import { W, H, THREAT, ENEMIES, BOSSES, fireFor, dmgFor, payFor } from "../config.js";
 import { PATHS } from "../paths.js";
 import { rng, hash32 } from "../rng.js";
-import { GROUND } from "./ground.js";
+import { GROUND, cableM } from "./ground.js";
 import { BLOCKS } from "./blocks.js";
 
 /** How much danger a level holds: base × threat^exp, at most max. Threat already makes every enemy tougher,
@@ -45,8 +45,24 @@ function placeEvents(block, m, mirror) {
     if (!mirror) return e;
     if (e.path && /[LR]$/.test(e.path) && PATHS[e.path.slice(0, -1) + (e.path.endsWith("L") ? "R" : "L")]) e.path = e.path.slice(0, -1) + (e.path.endsWith("L") ? "R" : "L");
     else if (e.path && PATHS[e.path].rel) { if (e.x != null) e.x = W - e.x; if (e.n) e.flip = !e.flip; }
-    if (e.ground) { e.x = W - e.x; if (e.dir) e.dir = -e.dir; }
+    if (e.ground) { e.x = W - e.x; if (e.dir) e.dir = -e.dir; if (e.slope) e.slope = -e.slope; }
     return e;
+  });
+}
+/** A block's own map features (a tunnel, a cableway, a summit) moved to `m`, mirrored if asked. Features are
+ *  plain data (levels/ground.js): from/to, and x/w, x0/x1, cx/cm, pts or a cable's m0/slope. */
+function placeFeatures(block, m, mirror) {
+  return (block.features || []).map((f0) => {
+    const f = { ...f0, from: Math.round(m + f0.from), to: Math.round(m + f0.to) };
+    if (f.cm != null) f.cm = Math.round(m + f.cm);
+    if (f.pts) f.pts = f.pts.map(([pm, x]) => [Math.round(m + pm), mirror ? W - x : x]);
+    if (f.m0 != null) { f.m0 = Math.round(m + f.m0 + (mirror ? f.slope * W : 0)); if (mirror) f.slope = -f.slope; }
+    if (mirror) {
+      if (f.x != null) f.x = f.w != null ? W - f.x - f.w : W - f.x;
+      if (f.x0 != null) { f.x0 = W - f.x0; f.x1 = W - f.x1; }
+      if (f.cx != null) f.cx = W - f.cx;
+    }
+    return f;
   });
 }
 
@@ -55,7 +71,26 @@ function placeEvents(block, m, mirror) {
 function pickBlock(r, list, not, groups, m) {
   const ok = list.filter((b) => b !== not && !(b.group && groups[b.group] != null && m - groups[b.group] < b.spacing));
   const from = ok.length ? ok : list;
-  return from[r.int(from.length)];
+  if (!from.some((b) => b.weight)) return from[r.int(from.length)];
+  // Some blocks count more than once (a region's own pieces, so they show up often enough).
+  let t = r() * from.reduce((a, b) => a + (b.weight || 1), 0);
+  for (const b of from) { t -= b.weight || 1; if (t < 0) return b; }
+  return from[from.length - 1];
+}
+
+/** Enemies that sit on a piece of map (event `y`): a tunnel tank at a tunnel's lower mouth, a gondola on a
+ *  cable, a radar post on a summit. Something else on the map may have taken that piece away (an army base
+ *  clears the ground under it), so an enemy whose piece is gone is left out. Call it last, on the final map. */
+export function anchored(script, features) {
+  const on = (ev) => ev.at + H - ev.y; // where on the map the event puts its enemy
+  return script.filter((ev) => {
+    if (ev.y == null || !ev.ground) return true;
+    const m = on(ev);
+    if (ev.ground === "tunneltank") return features.some((f) => f.type === "tunnel" && Math.abs(f.from - (m + 8)) <= 1 && Math.abs(f.x0 - ev.x) <= 1);
+    if (ev.ground === "gondola") return features.some((f) => f.type === "cable" && Math.abs(cableM(f, ev.x) - m) <= 1.5);
+    if (ev.ground === "radar") return features.some((f) => f.type === "peak" && Math.abs(f.cm - m) <= 1 && Math.abs(f.cx - ev.x) <= 1);
+    return true;
+  });
 }
 
 /** The level `n` of `region` ({ id, world }) at `threat`, or null if the region's ground can't be drawn. */
@@ -87,10 +122,25 @@ export function generateLevel(region, n, threat) {
     let b;
     if (placed >= 3 && placed % 4 === 3 && r() < 0.6) b = quiet;
     else if (!mini && !boss && minis.length && m > length * 0.38 && m < length * 0.62 && threat >= 1.5) { b = minis[r.int(minis.length)]; mini = true; }
-    else if (airRun >= 2 || r() < 0.34) b = pickBlock(r, ground, last, groups, m);
+    else if (airRun >= 2 || r() < 0.34) {
+      // A block that brings its own map features keeps clear of another block's features of those kinds (`avoid`).
+      // Its features must also fit on the map before the level ends.
+      const here = ground.filter((g) => (!g.features || m + Math.max(...g.features.map((f) => f.to)) <= length - 50) &&
+        (!g.avoid || !features.some((f) => f.blk && g.avoid.includes(f.type) && f.from < m + g.len + 900 && f.to > m - 100)));
+      b = pickBlock(r, here.length ? here : ground.filter((g) => !g.features), last, groups, m);
+    }
     else b = pickBlock(r, air, last, groups, m);
     if (m + b.len > end) break;
-    script.push(...placeEvents(b, m, r() < 0.5));
+    const mirror = r() < 0.5;
+    script.push(...placeEvents(b, m, mirror));
+    if (b.features) {
+      // The ground's own features of the kinds the block avoids make way for it (a road with its tunnels goes).
+      const a = m - 100, z = m + b.len + 900;
+      const gone = features.filter((f) => !f.blk && b.avoid && b.avoid.includes(f.type) && f.from < z && f.to > a);
+      for (const g of gone) if (g.type === "road") for (const t of features) if (t.type === "tunnel" && !t.blk && t.from >= g.from && t.to <= g.to) gone.push(t);
+      for (const g of gone) { const i = features.indexOf(g); if (i >= 0) features.splice(i, 1); }
+      features.push(...placeFeatures(b, m, mirror).map((f) => ({ ...f, blk: true })));
+    }
     spent += b.cost; placed++;
     if (b.group) groups[b.group] = m;
     airRun = b.kind === "air" ? airRun + 1 : b.kind === "ground" ? 0 : airRun;
@@ -101,6 +151,8 @@ export function generateLevel(region, n, threat) {
   }
   if (finale) script.push(...placeEvents(finale, length - 230, r() < 0.5).map((e) => ({ ...e, at: Math.min(e.at, length - 10) })));
   script.sort((a, b) => a.at - b.at);
+  features.sort((a, b) => a.from - b.from);
+  for (const f of features) delete f.blk;
 
   // The drops.
   let nextPower = 300, nextShield = 900;
@@ -112,6 +164,8 @@ export function generateLevel(region, n, threat) {
   const wm = script.find((e) => e.wave === "warden" && e.at < length - 300);
   if (wm) wm.drop = "power";
 
+  const kept = anchored(script, features); // last, on the final map (see anchored)
+  script.length = 0; script.push(...kept);
   return {
     id: genId(region.id, n), world: region.world, region: region.id, n, gen: true, threat: +threat.toFixed(3),
     length, hp: +threat.toFixed(3), pay: +payFor(threat).toFixed(3), fire: +fireFor(threat).toFixed(3), dmg: +dmgFor(threat).toFixed(3),
