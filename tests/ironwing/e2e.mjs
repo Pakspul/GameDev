@@ -43,11 +43,18 @@ const touch = (type, x, y) => cdp.send("Input.dispatchTouchEvent", { type, touch
 await page.goto(base);
 await page.waitForTimeout(400);
 
-await check("the lobby shows the difficulty, the next level with Fly, and the sector map with level 1 open", async () => {
-  ok((await page.locator(".lob-tab").count()) === 3, "three difficulties");
+await check("the lobby shows the difficulty, the regions (Europe locked), the next level with its threat and Fly, and the Sahara's endless map with level 1 open", async () => {
+  ok((await page.locator("[aria-label='Difficulty'] .lob-tab").count()) === 3, "three difficulties");
+  ok(await page.locator("#lobby [aria-label='Region'] .lob-tab", { hasText: "Sahara" }).isVisible(), "the Sahara");
+  ok(await page.locator("#lobby [aria-label='Region'] .lob-tab", { hasText: "Europe" }).filter({ hasText: "Locked" }).isVisible(), "Europe, locked");
+  const text = await page.locator(".lob-play p").textContent();
+  ok(/Threat 1 · your ship 1/.test(text), `threat and power: ${text}`);
   ok(await page.locator(".lob-play .lob-go").isVisible(), "Fly");
-  ok((await page.locator(".lob-lvl").count()) === 6, "six levels on the map");
-  ok((await page.locator(".lob-lvl.locked").count()) === 5, "only level 1 open");
+  const tiles = await page.locator(".lob-levels .lob-lvl").count();
+  ok(tiles === 20, `a page of 20 levels: ${tiles}`);
+  ok((await page.locator(".lob-levels .lob-lvl.locked").count()) === 19, "only level 1 open");
+  ok((await page.locator(".lob-levels .lob-lvl").nth(6).textContent()).includes("6"), "after 1, 2, 3, 4A, 4B, 5 comes 6");
+  await page.screenshot({ path: join(OUT, "ironwing-lobby.png") });
   ok(await page.locator(".lob-wallet").isVisible(), "the credits chip");
 });
 
@@ -152,7 +159,7 @@ await check("progress, credits and the ship survive a reload", async () => {
   await page.waitForTimeout(400);
   const t = await iw(() => JSON.stringify({ c: Ironwing.save.credits, f: Ironwing.save.ship.front, d: Object.keys(Ironwing.save.done) }));
   ok(s === t, `${s} vs ${t}`);
-  ok((await page.locator(".lob-lvl.locked").count()) === 4, "level 2 is open on the map");
+  ok(!(await page.locator(".lob-levels .lob-lvl").nth(1).getAttribute("class")).includes("locked"), "level 2 is open on the map");
 });
 
 await check("the level selector: Earth's regions, Europe not built yet, the Sahara's levels and its ground", async () => {
@@ -199,6 +206,35 @@ await check("a link flies straight into a test flight", async () => {
   const f = await iw(() => ({ state: Ironwing.state, level: Ironwing.level, flight: Ironwing.flight, god: Ironwing.world.god, rear: Ironwing.world.stats.rear && Ironwing.world.stats.rear.lv }));
   ok(f.state === "play" && f.level === "ground-sahara", "flying the Sahara's ground");
   ok(f.god && f.flight.speed === 4 && f.rear === 10, "can't be hit, ×4, the full ship");
+});
+
+await check("the selector flies any generated level by its number", async () => {
+  await iw(() => Ironwing.showSelect());
+  await page.locator("#select .lob-tab", { hasText: "Earth" }).click();
+  await page.locator("#select .lob-tab", { hasText: "Sahara" }).click();
+  await page.locator("#select .sel-step", { hasText: "+10" }).click();
+  ok((await page.locator("#select .sel-n").textContent()).includes("16"), "Sahara 16");
+  await page.locator("#select .sel-fly").click();
+  const f = await iw(() => ({ level: Ironwing.level, gen: Ironwing.world.level.gen, threat: Ironwing.world.level.threat, boss: Ironwing.world.level.boss, flight: !!Ironwing.flight }));
+  ok(f.level === "sahara-16" && f.gen && f.flight, `flying ${f.level}`);
+  ok(f.threat > 4 && f.threat < 6, `threat ${f.threat}`);
+  await page.waitForFunction(() => Ironwing.world.status === "play");
+  await page.waitForTimeout(1200);
+  await page.screenshot({ path: join(OUT, "ironwing-generated.png") });
+});
+
+await check("beating The Furnace opens Europe and the endless Sahara; the hangar shows power and levels past 10", async () => {
+  await iw(() => { const d = Ironwing.save.done; for (const id of ["dustline", "saltflats", "glasscanyon", "oldriver", "furnace"]) d[id] = { stars: 2, pct: 80, diff: "normal" }; Ironwing.save.credits = 50000; Ironwing.toMenu(); });
+  ok(!(await page.locator("#lobby [aria-label='Region'] .lob-tab", { hasText: "Europe" }).textContent()).includes("Locked"), "Europe open");
+  const title = await page.locator(".lob-play h2").textContent();
+  ok(/Sahara 6/.test(title), `next: ${title}`);
+  await page.locator(".lob-play .lob-go").click();
+  ok((await iw(() => Ironwing.level)) === "sahara-6" && !(await iw(() => Ironwing.flight)), "a generated level in the campaign");
+  await iw(() => Ironwing.showHangar());
+  ok(/Power 1/.test(await page.locator(".hg-power").textContent()), "power in the hangar");
+  await iw(() => { Ironwing.save.ship.front.lv = 12; Ironwing.showHangar(); });
+  ok((await page.locator(".hg-slot").first().locator(".pips em").textContent()) === "12", "level 12 shows as a number");
+  await page.screenshot({ path: join(OUT, "ironwing-hangar-power.png") });
 });
 
 await check("no errors", async () => { ok(problems.length === 0, problems.join("\n    ")); });

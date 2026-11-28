@@ -212,3 +212,14 @@ button:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
 .hud-row { display: flex; align-items: center; gap: 6px; }
 .chip.speed { min-width: 34px; min-height: 22px; justify-content: center; padding: 0 6px; border-radius: 6px; border: 1px solid rgba(95, 225, 255, .45); background: rgba(14, 18, 26, .6); color: var(--cyan); font-size: 12px; touch-action: none; }
 .chip.speed[hidden] { display: none; }
+
+/* ---------- W3/W4: power, levels past 10, generated levels in the selector ---------- */
+.hg-power { margin: 0; font-size: 13px; }
+.hg-power strong { color: var(--cyan); font: italic 800 1rem/1 var(--display); }
+.hg-power small { color: var(--muted); font-size: 11.5px; }
+.pips { align-items: center; }
+.pips em { margin-left: 4px; font: italic 800 12px/1 var(--display); color: var(--cyan); font-style: normal; }
+.sel-gen { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.sel-step { min-width: 40px; min-height: 40px; padding: 0 8px; border-radius: 9px; border: 1px solid var(--edge); background: rgba(27, 33, 48, .94); font: italic 800 1rem/1 var(--display); }
+.sel-n { flex: 1; min-width: 96px; text-align: center; font: italic 800 1.05rem/1.1 var(--display); }
+.sel-fly { min-height: 40px; padding: 0 16px; border-radius: 9px; border: 0; background: var(--amber); color: var(--amber-ink); font: italic 800 1rem/1 var(--display); }

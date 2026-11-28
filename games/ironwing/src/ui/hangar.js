@@ -3,7 +3,7 @@
 // top, a picture of the ship and the energy budget: what the guns want against what the generator makes,
 // the main trade-off of the game. The rules are in shop.js; this file only shows them.
 import { PARTS, SLOTS, partsFor } from "../config.js";
-import { MAX_LV, upPrice, spent, swapCost, canBuy, buy, sell, canSell, canUpgrade, upgrade, downgrade, energyBudget } from "../shop.js";
+import { MAX_LV, upPrice, spent, swapCost, canBuy, buy, sell, canSell, canUpgrade, upgrade, downgrade, energyBudget, shipPower } from "../shop.js";
 import { dps, energyPerSecond } from "../weapons.js";
 import { Sprites } from "../render/sprites.js";
 
@@ -61,6 +61,7 @@ export class Hangar {
           <div class="hg-bar"><i class="use" style="width:${(B.use / max) * 100}%"></i><i class="make" style="left:${(B.make / max) * 100}%"></i></div>
           <p><b>${_t("hangar.use", { n: r1(B.use) })}</b> · ${_t("hangar.make", { n: r1(B.make) })}</p>
           <p class="hg-note">${short ? _t("hangar.short") : _t("hangar.ok")}</p>
+          <p class="hg-power"><strong>${_t("hangar.power", { n: r1(shipPower(ship)) })}</strong> <small>${_t("hangar.powerNote")}</small></p>
         </div>
       </div>
       <div class="hg-slots"></div>
@@ -78,7 +79,8 @@ export class Hangar {
     const st = this.st, cur = st.ship[slot], open = this.open === slot;
     const sec = document.createElement("section");
     sec.className = "hg-slot" + (open ? " open" : "") + (cur ? "" : " empty");
-    const pips = cur ? `<span class="pips" aria-label="${_t("hangar.lv", { n: cur.lv })}">${Array.from({ length: MAX_LV }, (_, i) => `<i class="${i < cur.lv ? "on" : ""}"></i>`).join("")}</span>` : "";
+    // Ten pips for the hand-tuned levels; past 10 they're all lit and the level shows as a number.
+    const pips = cur ? `<span class="pips${cur.lv > 10 ? " past" : ""}" aria-label="${_t("hangar.lv", { n: cur.lv })}">${Array.from({ length: 10 }, (_, i) => `<i class="${i < cur.lv ? "on" : ""}"></i>`).join("")}${cur.lv > 10 ? `<em>${cur.lv}</em>` : ""}</span>` : "";
     const row = button("hg-row", `<span class="hg-slotname">${_t("slot." + slot)}</span><b>${cur ? _t("part." + cur.id) : _t("hangar.empty")}</b>${pips}${CHEV}`, () => {
       this.open = open ? null : slot; this.sound.play({ type: "tap" }); this.render();
     });
