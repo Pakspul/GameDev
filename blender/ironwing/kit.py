@@ -40,6 +40,9 @@ PALETTE = {
     'red': '#b8402e',
     'amber': '#e89a1c',
     'white': '#e9e6da',
+    'sky': '#a9b5bf',          # the air-superiority grey-blue of the fifth-generation fighters
+    'sky_dark': '#62748a',
+    'radome': '#4a525c',
 }
 
 

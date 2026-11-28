@@ -18,7 +18,7 @@ The screen scrolls slowly over a planet surface: canyons, bases, rivers, a city.
 
 ## What's built
 
-Milestones M0 (grey box) and M1 (the ship) are done, with most of M2 (the Sahara's levels, sounds and saving) and steps W1–W9 of [Worlds and regions](#worlds-and-regions-plan): Earth is complete. Shapes are still drawn in code, except the jet fighter: the first unit made in Blender (step I3, started), with the style sheet the others will follow.
+Milestones M0 (grey box) and M1 (the ship) are done, with most of M2 (the Sahara's levels, sounds and saving) and steps W1–W9 of [Worlds and regions](#worlds-and-regions-plan): Earth is complete. Shapes are still drawn in code, except the jet fighter and the Su-57 (the Dart): the first units made in Blender (step I3, started), with the style sheet the others will follow. Earth's aircraft are becoming [real aircraft](#earths-aircraft-real-ones-plan), one at a time.
 
 | Part | Where | Notes |
 |---|---|---|
@@ -315,7 +315,7 @@ Each step is about one session and ends with something to see on the phone.
 |---|---|---|
 | **I1** | The Intel screen with the code drawings: chapters, pages, close up and real size, Watch it fly; `save.seen` recorded | built |
 | **I2** | The rules: chapters per region, units you haven't met as shapes. On when Ironwing leaves experimental | |
-| **I3** | The first Blender units (see [Units from Blender](#units-from-blender)): the style sheet, then the SAM site, the tank and the hangar | started: the style sheet, the PNG loading, the switch and the jet fighter are built |
+| **I3** | The first Blender units (see [Units from Blender](#units-from-blender)): the style sheet, then the SAM site, the tank and the hangar | started: the style sheet, the PNG loading, the switch, the jet fighter and the Su-57 (the Dart) are built |
 | **I4** | The other units in batches; then a bosses chapter, with their parts (armour, turrets, core) and how they break apart | |
 
 ## Look
@@ -345,6 +345,7 @@ The jet fighter came first (before the SAM site, the tank and the hangar), as th
 | `blender/ironwing/kit.py` | The style sheet as helpers: 1 Blender unit = 1 field unit; an orthographic camera straight above with the top of the picture at +Y (aircraft nose to -Y, down the screen); a sun from the top left and a soft sky; the enemy palette (`PALETTE`: khaki, olive, gunmetal, red, amber glass); `loft` (a body from cross sections), `slab` (a flat outline with a thickness: wings, tails), `cyl`, `ellipsoid`, `mirror_x`, `camo` (two-tone camouflage). `render_sprite` renders with Cycles on the CPU at `PX` = 20 pixels per field unit on a clear background, then adds the dark outline (`OUTLINE`, 0.8 units) in Python. `render_preview` renders a three-quarter view to look at the model itself |
 | `blender/ironwing/jet.py` | Builds the jet fighter, saves `jet.blend` and renders `games/ironwing/sprites/jet.png` (26 × 30 units, 520 × 600 pixels). Swept wings that run into the fuselage beside the cockpit, twin tails leaning outward with red tips, tailplanes, two nozzles, a red radome, an amber canopy, missiles on the wingtips and under the wings, red chevrons on the wings, khaki and olive camouflage. Within the hit radius of 12 |
 | `blender/ironwing/jet.blend` | The model as a Blender file, to shape by hand (desktop, Blender MCP). Once it's shaped by hand, the .blend is the source: render it, don't run `jet.py` again |
+| `blender/ironwing/su57.py`, `su57.blend` | The Dart as a Su-57 (see [Earth's aircraft](#earths-aircraft-real-ones-plan)); renders `sprites/dart.png`, 22 × 24 units |
 | `games/ironwing/sprites/<name>.png` | The rendered sprites the game loads |
 
 ```
@@ -356,7 +357,7 @@ A render takes about 8 seconds (the preview about 15 more).
 
 **In the game:** `ART` in `src/render/sprites.js` lists the units that have a PNG. `loadArt()` loads them before the first picture (game.js waits for it, at most 2.5 s); a PNG that doesn't load leaves the code drawing. `Sprites.make` draws the PNG into the sprite's box where there is one, so everything else (turning to the heading, the shadow from the shape, the dark shape for units not met, the list's small pictures) works unchanged. **Blender sprites** in the menu drawer (on by default, saved as `save.art`) switches back to the code drawings, to compare the two in Intel.
 
-**Adding the next unit:** write `blender/ironwing/<name>.py` with the kit, in the box of its `DEFS` entry in `sprites.js` and the same way up as the code drawing; add the name to `ART`; check it in Intel, close up and at real size on every region's ground. Moving parts stay separate sprites (`tank` + `barrel`).
+**Adding the next unit:** write a script in `blender/ironwing/` with the kit (named after the unit, or after the real aircraft it becomes: `su57.py` renders `dart.png`), in the box of its `DEFS` entry in `sprites.js` and the same way up as the code drawing; add the name to `ART`; check it in Intel, close up and at real size on every region's ground. Moving parts stay separate sprites (`tank` + `barrel`).
 
 **What the jet taught:** the camouflage needs big blobs (small ones turn to noise at the 2 to 3 pixels per unit of the game); at real size the outline must be about as thick as the code drawings' or the unit fades into the ground; white missiles read well at any size.
 
@@ -364,6 +365,26 @@ A render takes about 8 seconds (the preview about 15 more).
 - **M0 draws everything in code** (shapes on canvas), so the game can be tested before any art exists.
 - **Tiles** for the ground: drawn in code or rendered in Blender, in one atlas per sector.
 - **Effects:** explosions as sprite animations plus particles, a short flash when hit, screen shake for big explosions (off with "reduce motion").
+
+### Earth's aircraft: real ones (plan)
+
+*Planned 2026-11-28; the Su-57 is built.* Earth's units should look like units from Earth: real aircraft from above, made in Blender one at a time, each taking the place of a made-up shape. The enemy type keeps its id (`dart`, `wasp`, …), its numbers and how it fights, so levels, saves and tests don't change; what changes is the picture and the name in Intel. Everything wears the enemy army's markings (red chevrons and tail tips), never a real air force's insignia.
+
+| Unit (id) | Becomes | Why this one | |
+|---|---|---|---|
+| Dart (`dart`) | **Su-57** | the first, light formation fighter | built: `blender/ironwing/su57.py`, grey-blue camouflage |
+| Wasp (`wasp`) | **J-20** | a long, heavy canard fighter for the one that fires spreads | |
+| Diver (`diver`) | **F-22** | fast, comes from behind | |
+| Jet fighter (`jet`, `parked`) | **F-35A** | takes off from a runway (the A is the one that does) | now a made-up Blender jet |
+| Helicopter (`heli`) | **AH-64 Apache** | the base's gunship | |
+| new: a light helicopter | **AH-6 Little Bird** with rocket pods | small and fast, in pairs; a new unit with its own numbers | |
+| later regions, harder levels | **F-47** and **GCAP** (sixth generation) | the next step up: new units, or the stronger versions of the fighters above | |
+
+Not decided yet: the Drone, the Brute and the Warden (the mini-boss spins, so it can't simply become a plane), and the bosses (there's an idea for those). Open: whether the jet fighter should fly more (now it only takes off from army bases).
+
+How each one is made: the steps in [Units from Blender](#units-from-blender). A script per aircraft named after it (`su57.py`) renders the sprite of its unit (`dart.png`). Proportions from the real aircraft's length and span, scaled so its length is about twice the hit radius `r`. From above, a type is told apart by its outline, so that's what each model gets right first: the wings, the tails, the engines and the nose.
+
+**Before a store release:** real aircraft names and shapes can be protected by their makers (trademarks, and some license their aircraft to games). Check that before Ironwing leaves experimental, or keep the shapes and give them made-up names (only `intel.<id>` in `strings.js` changes).
 
 ## Sound and music
 
@@ -488,5 +509,6 @@ Under `ironwing.v1`: campaign progress, credits, the ship (parts and levels), ar
 | 2026-11-28 | W2–W5 built (by three builders in parallel, then merged): a ground painter per region and Europe's ground; levels generated from 37 hand-made blocks, the Sahara endless after The Furnace and Europe playable; threat ×1.08 a level, regions starting at 1.25 × their gate boss, a bullet cap at threat 3.4 with harder hits past it, pay at threat^0.7; ship power with the start ship at 1; parts up to level 50; a generated level needs one star to count as cleared; SAM sites and missiles; wrecks and craters that stay. |
 | 2026-11-28 | W6–W9 built (four builders in parallel, then merged): army bases, Europe's train, gunboats and the Bulwark, the Mountains with tunnels, cableways, radar posts and the dam, the North Pole with ice, snow, icebreakers and the submarine; missions take the place of one generated level and keep its id; a region's own bosses come first; blueprints, one per boss level beaten for the first time. Earth is complete. |
 | 2026-11-28 | W1 built: levels carry `world` and `region` instead of `sector`; the level selector and test flights (saving nothing), with "can't be hit" as its own option next to the full ship; links straight into a test flight. |
+| 2026-11-28 | Earth's aircraft become real aircraft, one at a time (see [the plan](#earths-aircraft-real-ones-plan)): fifth generation (Su-57, J-20, F-22, F-35A), sixth (F-47, GCAP) and two helicopters (AH-64 Apache, AH-6 Little Bird with rocket pods). The Dart is the first: now a Su-57, in grey-blue camouflage with the army's red chevrons. Bosses stay as they are for now. |
 | 2026-11-28 | The first Blender unit: the jet fighter, with the style sheet (`blender/ironwing/kit.py`) and the PNG loading in `sprites.js`. It came before the SAM site, the tank and the hangar. A switch in the menu drawer shows the code drawings again, for comparing in Intel. Markings are the army's own (red chevrons), no real national insignia. |
 | 2026-11-28 | Intel, a unit manual in the game (buttons, no URL parameters): chapters per region, a page per unit with a moving picture close up and at real size, and Watch it fly, a live flight with only that unit. It's for players, and it's where new Blender art gets checked. Rules (chapters open with their region, units you haven't met as shapes) come later; `save.seen` is recorded from the start. Blender art starts with units and buildings: a style sheet, then the SAM site, the tank and the hangar. |

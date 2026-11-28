@@ -12,7 +12,7 @@ const TAU = Math.PI * 2;
 // ---- Blender sprites ---------------------------------------------------------------------------------------
 /** The sprites rendered in Blender, by name (blender/ironwing/<name>.py renders sprites/<name>.png). Each PNG
  *  is the whole box of its DEFS entry (width × height field units), drawn the same way up as the code drawing. */
-export const ART = ["jet"];
+export const ART = ["jet", "dart"];
 const art = { on: true, img: new Map(), v: 0 };
 /** Load the Blender sprites (once, at the start). A PNG that doesn't load leaves its code drawing in place; after
  *  `wait` ms the game goes on without the ones still loading (they're used from the next build on). */
@@ -660,7 +660,7 @@ function capsule(col, mark) {
 
 // name, width, height (field units), draw, with a shadow
 const DEFS = [
-  ["dart", 24, 22, dart, true], ["wasp", 30, 24, wasp, true], ["drone", 18, 18, drone, true], ["diver", 20, 26, diver, true],
+  ["dart", 22, 24, dart, true], ["wasp", 30, 24, wasp, true], ["drone", 18, 18, drone, true], ["diver", 20, 26, diver, true],
   ["brute", 48, 44, brute, true], ["warden", 64, 64, warden, true],
   ["turret", 30, 30, turret], ["barrel", 34, 8, barrel], ["tank", 28, 26, tank], ["bunker", 38, 38, bunker],
   ["sam", 30, 30, sam], ["sam2", 32, 32, sam2], ["samtruck", 30, 22, samtruck],

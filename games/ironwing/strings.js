@@ -449,7 +449,7 @@ I18n.add({
     "intel.fire.radar": "guides its base's SAM sites", "intel.fire.behind": "comes at you from behind",
     "intel.fire.secret": "doesn't fight back", "intel.fire.none": "no guns", "intel.fire.ram": "flies into you",
 
-    "intel.dart": "Dart", "intel.dart.what": "A light fighter that comes in formations. Weak on its own: shoot down a whole formation for a power-up.",
+    "intel.dart": "Su-57", "intel.dart.what": "A stealth fighter that comes in formations. Weak on its own: shoot down a whole formation for a power-up.",
     "intel.wasp": "Wasp", "intel.wasp.what": "A heavier fighter that fires spreads of three. Get to the side of it rather than in front.",
     "intel.drone": "Drone", "intel.drone.what": "A small spinning drone in big swarms. It has no guns and flies straight into you. One hit brings it down.",
     "intel.diver": "Diver", "intel.diver.what": "Comes up from behind you: red arrows at the bottom of the screen show where. Rear guns deal with it best.",
@@ -504,7 +504,7 @@ I18n.add({
     "intel.fire.radar": "stuurt de raketstellingen van zijn basis", "intel.fire.behind": "komt van achteren",
     "intel.fire.secret": "vecht niet terug", "intel.fire.none": "geen kanonnen", "intel.fire.ram": "vliegt op je in",
 
-    "intel.dart": "Pijl", "intel.dart.what": "Een licht gevechtsvliegtuig dat in formaties komt. Alleen zwak: schiet een hele formatie neer voor een power-up.",
+    "intel.dart": "Su-57", "intel.dart.what": "Een stealthjager die in formaties komt. Alleen zwak: schiet een hele formatie neer voor een power-up.",
     "intel.wasp": "Wesp", "intel.wasp.what": "Een zwaarder gevechtsvliegtuig dat waaiers van drie schiet. Ga er schuin naast zitten in plaats van ervoor.",
     "intel.drone": "Drone", "intel.drone.what": "Een kleine draaiende drone in grote zwermen. Hij heeft geen kanonnen en vliegt recht op je in. Eén treffer is genoeg.",
     "intel.diver": "Duiker", "intel.diver.what": "Komt van achteren: rode pijlen onder in beeld laten zien waar. Achterkanonnen helpen het best.",
