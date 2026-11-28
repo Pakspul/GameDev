@@ -70,6 +70,14 @@ export function fireGun(w, id, lv, x, y, side = 0) {
       w.seekFlip = !w.seekFlip;
       return true;
     }
+    case "twin": { // barrels in pairs, aimed to meet 240 units ahead: everything lands on one big target
+      for (let k = 0; k < n; k++) {
+        const off = (k % 2 ? 1 : -1) * (6 + Math.floor(k / 2) * 7);
+        const a = Math.atan2(-240, -off);
+        w.addShot("twin", x + off, y - 8, Math.cos(a) * P.speed, Math.sin(a) * P.speed, d, 3.5);
+      }
+      return true;
+    }
     case "arc": return w.arc(x, y - 10, n, d, P.range, P.jump, P.falloff);
     case "tail": {
       for (let k = 0; k < n; k++) {

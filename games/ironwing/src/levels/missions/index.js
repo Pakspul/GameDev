@@ -9,9 +9,11 @@
 // Register it in MISSIONS below. The depth must not be a gate level (index.js gateOf) unless it has a boss.
 
 import submarine from "./submarine.js";
+import harbour from "./harbour.js";
 
 export const MISSIONS = [
-  submarine,
+  harbour, // Europe 7
+  submarine, // North Pole 5
 ];
 
 /** The mission at depth n of a region, or null. */

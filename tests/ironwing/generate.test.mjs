@@ -38,7 +38,7 @@ function checkLevel(Lv) {
     const at = `${what} @${ev.at}`;
     assert.ok(ev.at >= last && ev.at >= 0 && ev.at < Lv.length, `${at}: in order, inside`);
     last = ev.at;
-    if (ev.say) continue; // a tip (hand-made missions have them)
+    if (ev.say) { assert.match(ev.say, /^tip\./, at); continue; } // a mission's tip
     if (ev.drop) assert.ok(DROPS.includes(ev.drop), at);
     if (ev.ground) { assert.ok(ENEMIES[ev.ground] && ENEMIES[ev.ground].ground, `${at}: ${ev.ground}`); assert.ok(ev.x >= 0 && ev.x <= W, `${at}: x`); }
     else { assert.ok(ENEMIES[ev.wave] && !ENEMIES[ev.wave].ground, `${at}: ${ev.wave}`); assert.ok(PATHS[ev.path], `${at}: path ${ev.path}`); }

@@ -5,8 +5,9 @@
 //
 // Saves under "ironwing.v1" in localStorage: credits, the ship (parts and levels), finished levels with their
 // best result (hand-made ids and generated ones like "sahara-7"; how deep you are in a region and which regions
-// are open follow from these), the region last flown, the difficulty and the settings. Saved at the start of
-// every level and in the hangar. Saves from before the endless regions load as they are.
+// are open follow from these), the blueprints owned (`bp`: part ids; bosses in a region hand them out, and a save
+// from before them gets the ones its beaten bosses earned), the region last flown, the difficulty and the settings.
+// Saved at the start of every level and in the hangar. Saves from before the endless regions load as they are.
 // Test flights from the level selector (or a link like ?level=dustline&ship=max&god=1&enemies=off&speed=2,
 // or ?ground=sahara) save nothing: no credits, no results. Only the selector's own choices are kept.
 // Nothing runs in the menus, while paused or in the background: the frame loop only runs while flying.
@@ -14,13 +15,13 @@ import { CONFIG, START_SHIP, START_CREDITS } from "./src/config.js";
 import { World, DT } from "./src/engine.js";
 import {
   LEVELS, CAMPAIGN, FIRST, WORLDS, REGIONS, ORDER, openLevels, groundLevel, getLevel, parseId, threatOf, regionOpen,
-  playable, nextIn, after, opens, deepest, cleanDone, firstGen, idAt, gateOf, prevRegion, isBossLevel,
+  playable, nextIn, after, opens, deepest, cleanDone, firstGen, idAt, gateOf, prevRegion, isBossLevel, missionAt, earnedBlueprints,
 } from "./src/levels/index.js";
 import { Renderer } from "./src/render/render.js";
 import { Sound } from "./src/audio.js";
 import { Controls } from "./src/ui/controls.js";
 import { Hangar } from "./src/ui/hangar.js";
-import { cleanShip, cloneShip, fullShipFor, shipPower } from "./src/shop.js";
+import { cleanShip, cloneShip, cleanBp, fullShipFor, shipPower } from "./src/shop.js";
 import { botInput } from "./src/bot.js";
 
 const _t = I18n.t;
@@ -51,7 +52,7 @@ function cleanTest(raw) {
 const SAVE_KEY = "ironwing.v1";
 function loadSave() {
   const fresh = {
-    credits: START_CREDITS, ship: cloneShip(START_SHIP), done: {}, region: "sahara", diff: "normal",
+    credits: START_CREDITS, ship: cloneShip(START_SHIP), done: {}, bp: [], region: "sahara", diff: "normal",
     sound: true, haptics: true, liftPause: true, sens: 1, assist: false, reduceMotion: false, perf: false, tips: {}, test: TEST(),
   };
   try {
@@ -62,6 +63,7 @@ function loadSave() {
       fresh.credits = Math.max(0, Math.round(Number(fresh.credits) || 0));
       if (!DIFFS.includes(fresh.diff)) fresh.diff = "normal";
       fresh.done = cleanDone(fresh.done);
+      fresh.bp = cleanBp([...(Array.isArray(fresh.bp) ? fresh.bp : []), ...earnedBlueprints(fresh.done)], fresh.ship);
       if (!REGIONS[fresh.region] || !regionOpen(fresh.done, fresh.region)) fresh.region = "sahara";
       fresh.test = cleanTest(fresh.test);
     }
@@ -91,13 +93,15 @@ const controls = new Controls($("cv"), {
 controls.sens = save.sens;
 const hangar = new Hangar($("hangarCard"), { onChange: () => writeSave(), sound });
 function haptic(ms) { if (save.haptics) Platform.haptic(ms); }
-/** A level's name: its own for a hand-made one, "Sahara 7" for a generated one. */
+/** A level's name: its own for a hand-made level or a mission, "Sahara 7" for a generated one. */
 const levelName = (id) => {
   if (id.startsWith("ground-")) return _t("ground");
   if (LEVELS[id]) return _t("level." + id);
-  const p = parseId(id);
-  return p ? _t("gen.name", { region: _t("region." + p.region), n: p.n }) : id;
+  const p = parseId(id), m = p && missionAt(p.region, p.n);
+  return m ? _t("mission." + m.name) : p ? _t("gen.name", { region: _t("region." + p.region), n: p.n }) : id;
 };
+/** The blueprints beating level `id` for the first time would hand out (none in a test flight). */
+const blueprintsFor = (id) => (flight || save.done[id] ? [] : earnedBlueprints({ ...save.done, [id]: {} }).filter((b) => !save.bp.includes(b)));
 const labelOf = (id) => { const c = CAMPAIGN.find((e) => e.id === id); if (c) return c.label; const p = parseId(id); return p ? String(p.n) : ""; };
 const regionName = (id) => _t("world." + REGIONS[id].world) + " · " + _t("region." + id);
 const r1 = (n) => (n < 10 ? Math.round(n * 10) / 10 : Math.round(n)).toLocaleString(I18n.lang);
@@ -122,6 +126,7 @@ function start(id, test = null) {
   const ship = flight && flight.ship === "max" ? fullShipFor(save.ship, (level.threat || level.hp || 1) * 1.25) : save.ship;
   if (!flight) save.region = level.region;
   world = new World({ level, ship, difficulty: save.diff, assist: save.assist, god: !!(flight && flight.god), seed: (Math.random() * 4294967296) >>> 0 });
+  world.blueprint = blueprintsFor(id)[0] || null; // what its boss drops, the first time
   if (flight) speed = flight.speed;
   else writeSave(); // the ship as it is at the start of this level
   $("speedChip").hidden = !flight;
@@ -156,7 +161,10 @@ function drain() {
         break;
       case "hurt": haptic(e.shield ? 18 : 45); break;
       case "bossIn": R.showBanner(_t("warning"), _t("boss." + e.name), 2.6, "warn"); haptic(60); break;
-      case "bossDown": haptic(120); break;
+      case "bossDown":
+        haptic(120);
+        if (world.blueprint && world.status === "won") toast(_t("toast.bp", { part: _t("part." + world.blueprint) }), 3200);
+        break;
       case "secret": toast(_t("toast.secret", { n: e.n, of: e.of })); haptic(20); break;
       case "lost": haptic(150); break;
       case "boom": if (e.size > 25) haptic(25); break;
@@ -298,6 +306,9 @@ function finish() {
     if (!prev || pct > prev.pct) { if (prev) note = _t("res.newStars"); save.done[id] = { stars: Math.max(stars, prev ? prev.stars : 0), pct: Math.max(pct, prev ? prev.pct : 0), diff: save.diff }; }
     if (id === "furnace") note = _t("res.regionDone");
     else if (region && !wasOpen) note = _t("res.regionOpen", { region: _t("region." + region) });
+    // Blueprints the boss handed out (the first time a boss level here is beaten).
+    const got = earnedBlueprints(save.done).filter((b) => !save.bp.includes(b));
+    if (got.length) { save.bp.push(...got); note = [note, ...got.map((b) => _t("res.bp", { part: _t("part." + b) }))].filter(Boolean).join(" "); }
     writeSave();
     main.textContent = _t("hangar"); main.onclick = showHangar;
     const next = after(save.done, id);
@@ -381,7 +392,7 @@ function refreshMenu() {
   } else {
     const L = getLevel(next), t = threatOf(next), p = shipPower(save.ship);
     const hint = t > p * 1.5 ? _t("lobby.tough") : t < p * 0.6 ? _t("lobby.easy") : "";
-    const what = LEVELS[next] ? _t("level." + next + ".what") : L && L.boss ? _t("lobby.boss") : _t("lobby.gen");
+    const what = LEVELS[next] ? _t("level." + next + ".what") : L && L.mission ? _t("mission." + L.mission + ".what") : L && L.boss ? _t("lobby.boss") : _t("lobby.gen");
     items.push(GameLobby.play({
       eyebrow: regionName(region), title: LEVELS[next] ? _t("level.n", { n: labelOf(next) }) + " · " + levelName(next) : levelName(next),
       text: [what, threatLine(next) + ".", hint].filter(Boolean).join(" "),

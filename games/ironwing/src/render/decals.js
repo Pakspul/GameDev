@@ -8,7 +8,7 @@
 import { hashUnit } from "../rng.js";
 
 const TAU = Math.PI * 2;
-const WRECKS = { tank: 1, samtruck: 1, hover: 1 };
+const WRECKS = { tank: 1, samtruck: 1, hover: 1, loco: 1, gunwagon: 1, armorwagon: 1 };
 /** Aircraft shot on the ground, and hangars: their own wrecks (an army base, levels/bases.js). */
 const PLANES = { parked: 1, jet: 1, heli: 1 };
 

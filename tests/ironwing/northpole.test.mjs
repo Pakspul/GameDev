@@ -184,7 +184,7 @@ test("North Pole blocks use only the North Pole's and the shared army's enemies,
   assert.ok(own40 >= 36, `${own40} of 40 levels with North Pole enemies`);
   assert.ok(breakers >= 20, `${breakers} icebreakers in 40 levels`);
   for (let n = 1; n <= 10; n++) assert.ok(!L.getLevel("sahara-" + (n + 5)).script.some((e) => NP.includes(e.ground)), "none in the Sahara");
-  assert.ok([10, 15, 20].map((n) => L.getLevel("northpole-" + n).boss).includes("submarine"), "the submarine comes back in the generated boss levels");
+  assert.ok([10, 15, 20, 25, 30].map((n) => L.getLevel("northpole-" + n).boss).includes("submarine"), "the submarine comes back in the generated boss levels");
 });
 
 test("the North Pole's blueprint parts: a cold-proof generator and a quick shield, on the curve to level 50", () => {

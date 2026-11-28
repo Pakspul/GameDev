@@ -143,6 +143,12 @@ export class Renderer {
       else if (e.def.base) this.drawBasePart(e, t);
       else if (e.lead) this.drawBreaker(e, t);
       else if (e.def.hover) { this.stamp("hover", e.x, e.y, e.ang); this.stamp("barrel", e.x + Math.cos(e.gun) * 4, e.y + Math.sin(e.gun) * 4, e.gun, 0.5); }
+      else if (e.def.rail || e.def.sea) {
+        // A train car follows the line; a gunboat sails up the coast with its wake behind it.
+        if (e.def.sea) this.wake(e, t);
+        this.stamp(e.type, e.x, e.y, e.ang);
+        if (e.guns.length) this.stamp("barrel", e.x + Math.cos(e.gun) * (e.type === "loco" ? 5 : 6), e.y + Math.sin(e.gun) * 6, e.gun, e.type === "gunboat" ? 0.5 : 0.65);
+      }
       else if (e.type === "tank") { this.stamp("tank", e.x, e.y, e.ang); this.stamp("barrel", e.x - 1 + Math.cos(e.gun) * 6, e.y + Math.sin(e.gun) * 6, e.gun, 0.6); }
       else {
         this.stamp(e.type, e.x, e.y, 0);
@@ -378,6 +384,16 @@ export class Renderer {
       c.drawImage(img, x - r, y - r, r * 2, r * 2);
     }
     c.globalAlpha = 1;
+  }
+  /** A gunboat's wake: two pale lines spreading out behind it, and foam at its bow. */
+  wake(e, t) {
+    const c = this.ctx, a = e.ang, bx = Math.cos(a), by = Math.sin(a), nx = -by, ny = bx;
+    c.strokeStyle = "rgba(235,245,240,.5)"; c.lineWidth = 1.2;
+    c.beginPath();
+    for (const s of [-1, 1]) { c.moveTo(e.x - bx * 10 + nx * s * 4, e.y - by * 10 + ny * s * 4); c.lineTo(e.x - bx * 46 + nx * s * 15, e.y - by * 46 + ny * s * 15); }
+    c.stroke();
+    c.fillStyle = `rgba(235,245,240,${0.35 + 0.15 * Math.sin(t * 6 + e.id)})`;
+    c.beginPath(); c.arc(e.x + bx * 15, e.y + by * 15, 3, 0, TAU); c.fill();
   }
   /** A missile's flame, behind it. */
   flame(e, t) {

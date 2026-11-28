@@ -5,7 +5,8 @@
 //
 // Every moving thing lives in a fixed-size pool (no new objects per frame). Hits are circles against circles;
 // the ship's shots look up enemies in a uniform grid, the enemy bullets only check the ship's hit dot.
-import { CONFIG, W, H, ENEMIES, BOSSES, PARTS } from "./config.js";
+import { CONFIG, W, H, ENEMIES, BOSSES, PARTS, TRAIN, BOATS } from "./config.js";
+import { railAt, railX, coastAt, shoreX, seaWidth } from "./track.js";
 import { compile, at } from "./paths.js";
 import { newGun, tickGun } from "./patterns.js";
 import { fireGun, fireSpecial, volleyEnergy } from "./weapons.js";
@@ -134,6 +135,7 @@ export class World {
     if (D.radar && e.bid) this.radars[e.bid] = { e, id: e.id };
     if (D.secret) this.secretTotal++;
     e.lead = null; e.lm = 0;
+    e.m = 0; e.along = 0; e.rail = null; e.off = 0;
     e.lt = D.launcher ? D.launcher.first + this.rand() * 0.6 : 0;
     const fire = ev.fire !== undefined ? ev.fire : D.fire;
     e.guns.length = 0;
@@ -146,6 +148,8 @@ export class World {
     while (this.next < this.script.length && this.script[this.next].at <= this.scroll) {
       const ev = this.script[this.next++];
       if (ev.say) this.events.push({ type: "say", key: ev.say });
+      else if (ev.ground && ENEMIES[ev.ground].rail) this.spawnTrain(ev);
+      else if (ev.ground && ENEMIES[ev.ground].sea) this.spawnBoat(ev);
       else if (ev.ground) {
         const D = ENEMIES[ev.ground];
         // A ship sails a lead of open water (levels/ice.js): no lead here, no ship.
@@ -175,6 +179,44 @@ export class World {
         f.t += ev.gap || 0.3;
       }
     }
+  }
+
+  // ---- Europe: the armoured train and gunboats --------------------------------------------------------------
+  /** A train comes in at the top of the screen on the railway that runs there: the locomotive first, its cars
+   *  behind it (higher up the map), all driving down the line towards you. No railway there: no train. */
+  spawnTrain(ev) {
+    const top = this.scroll + H + 20, f = railAt(this.level.map.features, top);
+    if (!f) return;
+    const types = [ev.ground, ...TRAIN.cars.slice(0, ev.cars == null ? 3 : ev.cars)];
+    types.forEach((type, k) => {
+      const e = this.spawnEnemy(type, W / 2, -40, k ? NOEV : ev, null);
+      if (!e) return;
+      e.rail = f; e.m = top + k * TRAIN.gap; e.along = -TRAIN.speed * (ev.speed || 1);
+      this.placeOnRail(e);
+    });
+  }
+  placeOnRail(e) {
+    const seed = this.level.seed || 1, f = e.rail;
+    e.x = railX(seed, f, e.m); e.y = H - (e.m - this.scroll);
+    const slope = (railX(seed, f, e.m + 2) - railX(seed, f, e.m - 2)) / 4;
+    e.ang = e.along < 0 ? Math.atan2(1, -slope) : Math.atan2(-1, slope); // the way it drives, on the screen
+  }
+  /** A gunboat comes in at the top of the screen on the open sea of the coast there, `BOATS.shore` or more off
+   *  the shore. Not enough sea: no boat. */
+  spawnBoat(ev) {
+    const seed = this.level.seed || 1, top = this.scroll + H + 20, f = coastAt(seed, this.level.map.features, top);
+    const sea = f ? seaWidth(seed, f, top) : 0;
+    if (sea < 34) return;
+    const e = this.spawnEnemy(ev.ground, W / 2, -40, ev, null);
+    if (!e) return;
+    e.rail = f; e.m = top; e.along = BOATS.speed; e.off = Math.max(BOATS.shore, Math.min(sea - BOATS.shore, sea * 0.45));
+    this.placeAtSea(e);
+  }
+  placeAtSea(e) {
+    const seed = this.level.seed || 1, f = e.rail, side = f.side === "left" ? -1 : 1;
+    e.x = shoreX(seed, f, e.m) + side * e.off; e.y = H - (e.m - this.scroll);
+    const slope = (shoreX(seed, f, e.m + 2) - shoreX(seed, f, e.m - 2)) / 4;
+    e.ang = Math.atan2(-1, slope); // sailing up the coast
   }
 
   spawnBoss(name) {
@@ -214,7 +256,7 @@ export class World {
     if (D.secret) { this.secretsFound++; this.events.push({ type: "secret", x: e.x, y: e.y, n: this.secretsFound, of: this.secretTotal }); }
     if (D.blast) this.blasts.push({ x: e.x, y: e.y, t: D.blast.delay, r: D.blast.r, dmg: D.blast.dmg * (this.level.hp || 1) });
     if (D.radar) this.events.push({ type: "radarDown", x: e.x, y: e.y });
-    if (e.ground) this.decals.push({ x: e.x, m: this.scroll + (H - e.y), r: e.r, kind: e.type, ang: e.ang, seed: e.id });
+    if (e.ground && !D.sea) this.decals.push({ x: e.x, m: this.scroll + (H - e.y), r: e.r, kind: e.type, ang: e.ang, seed: e.id });
     this.explode(e.x, e.y, e.r * (e.def.mini ? 2.4 : 1));
     this.coins(e.x, e.y, e.credit);
     if (e.drop) this.addPickup(e.x, e.y, e.drop, 0);
@@ -632,6 +674,13 @@ export class World {
       if (e.flash > 0) e.flash -= dt;
       if (e.def.takeoff) {
         if (!this.moveFlyer(e, dt, live, scroll)) { this.escape(e); E.kill(i); continue; }
+      } else if (e.ground && e.rail) {
+        // On the railway (to its end, then it stands) or at sea along the coast.
+        if (e.def.rail) { if (e.m + e.along * dt > e.rail.from + 10) e.m += e.along * dt; this.placeOnRail(e); }
+        else { e.m += e.along * dt; this.placeAtSea(e); }
+        // Off the field, or a boat whose sea runs out (the coast ends): gone.
+        const dry = e.def.sea && seaWidth(this.level.seed || 1, e.rail, e.m) < e.off + 2;
+        if (dry || e.y > H + 40 || e.x < -40 || e.x > W + 40) { this.escape(e); E.kill(i); continue; }
       } else if (e.ground) {
         e.y += scroll;
         if (e.lead) this.sail(e, dt);

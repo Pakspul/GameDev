@@ -3,6 +3,10 @@
 //
 // Selling (or swapping a part for another) gives back everything spent on it: its price and every upgrade.
 // So a wrong choice is never permanent, and the credits always add up (tests/ironwing/rules.test.mjs).
+//
+// Blueprints: a part with `bp: "<region>"` (config.js) can only be bought once you own its blueprint
+// (st.bp: a list of part ids). Bosses in that region hand them out one by one, in the order the parts are listed
+// in PARTS (levels/index.js earnedBlueprints).
 import { PARTS, SLOTS, START_SHIP, MAX_LV, PRICE_STEP, slotKind, partsFor } from "./config.js";
 import { dps, energyPerSecond } from "./weapons.js";
 
@@ -60,9 +64,21 @@ export function swapCost(ship, slot, id) {
   const cur = ship[slot];
   return PARTS[id].price - (cur ? spent(cur.id, cur.lv) : 0);
 }
+/** A region's blueprint parts, in the order its bosses hand them out. */
+export const blueprintsOf = (region) => Object.keys(PARTS).filter((id) => PARTS[id].bp === region);
+/** Can `id` be bought: not a blueprint part, or its blueprint is owned. */
+export const owns = (st, id) => !PARTS[id].bp || (Array.isArray(st.bp) && st.bp.includes(id));
+/** A saved list of blueprints, checked: known blueprint parts only, each once; plus any blueprint part already
+ *  fitted to the ship (so a part on the ship is never locked). */
+export function cleanBp(raw, ship) {
+  const out = [];
+  for (const id of Array.isArray(raw) ? raw : []) if (PARTS[id] && PARTS[id].bp && !out.includes(id)) out.push(id);
+  if (ship) for (const k of SLOTS) if (ship[k] && PARTS[ship[k].id].bp && !out.includes(ship[k].id)) out.push(ship[k].id);
+  return out;
+}
 export function canBuy(st, slot, id) {
   const cur = st.ship[slot];
-  if (!PARTS[id] || slotKind(slot) !== PARTS[id].slot || (cur && cur.id === id)) return false;
+  if (!PARTS[id] || slotKind(slot) !== PARTS[id].slot || (cur && cur.id === id) || !owns(st, id)) return false;
   return st.credits >= swapCost(st.ship, slot, id);
 }
 /** Put `id` in `slot` at level 1; the old part is sold. */

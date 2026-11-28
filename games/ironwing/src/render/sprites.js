@@ -382,8 +382,59 @@ function submarine(c) { // bow down (+y)
   c.beginPath(); c.roundRect(-15, -52, 30, 50, 12); metal(c, 30, ["#c9d2de", "#5a6472", "#161a20"], "#07090c", 1);
   rivets(c, [-24, -40, 24, -40, -24, 20, 24, 20, 0, 104, 0, -100]);
 }
+// ---- Europe: the armoured train and gunboats (drawn along +x, the way they move) --------------------------------
+const FIELD = ["#d4dbc4", "#66735a", "#1d2319"];
+function bogies(c, xs) {
+  for (const x of xs) for (const y of [-7.2, 7.2]) { c.beginPath(); c.roundRect(x - 3.4, y - 1.6, 6.8, 3.2, 1.2); c.fillStyle = "#1b1a17"; c.fill(); }
+}
+function loco(c) {
+  bogies(c, [-11, -3, 9]);
+  poly(c, [-17, -7.5, 10, -7.5, 17, -3.5, 17, 3.5, 10, 7.5, -17, 7.5]); metal(c, 17, FIELD);
+  c.beginPath(); c.roundRect(-16, -6, 10, 12, 1.4); metal(c, 8, ["#b9c2a8", "#4c5741", "#151a12"], "rgba(0,0,0,.6)", 0.6); // the cab
+  glass(c, -8.5, 0, 1.2, 4, "#ffe08a");
+  lines(c, [-4, -7, -4, 7, 3, -7, 3, 7, 10, -6, 10, 6]);
+  rivets(c, [-1, -5.5, -1, 5.5, 6.5, -5.5, 6.5, 5.5, 13, -2.5, 13, 2.5]);
+  c.fillStyle = "#e2b83a"; c.fillRect(15.4, -3.2, 1.6, 6.4); // the plough's warning stripe
+  circle(c, 2, 0, 4.6); metal(c, 5, ["#e6ead8", "#7d8870", "#23291e"]);
+}
+function gunwagon(c) {
+  bogies(c, [-9, 9]);
+  c.beginPath(); c.roundRect(-15, -7, 30, 14, 1.6); metal(c, 15, FIELD);
+  c.fillStyle = "rgba(0,0,0,.22)"; c.fillRect(-15, -7, 3, 14); c.fillRect(12, -7, 3, 14);
+  rivets(c, [-12, -5, -12, 5, 12, -5, 12, 5], "rgba(0,0,0,.4)");
+  circle(c, 0, 0, 6.2); metal(c, 6, ["#e6ead8", "#7d8870", "#23291e"]);
+  circle(c, 0, 0, 3); c.fillStyle = "#2a2f24"; c.fill();
+}
+function armorwagon(c) {
+  bogies(c, [-9, 9]);
+  c.beginPath(); c.roundRect(-15, -7.5, 30, 15, 2); metal(c, 15, ["#c9cdbf", "#5c6152", "#1a1c16"]);
+  lines(c, [-9, -7.5, -9, 7.5, -3, -7.5, -3, 7.5, 3, -7.5, 3, 7.5, 9, -7.5, 9, 7.5], "rgba(0,0,0,.3)", 0.6);
+  c.fillStyle = "#1a1c16"; for (const x of [-12, -6, 0, 6]) c.fillRect(x + 1, -1, 3, 2); // gun slits
+  rivets(c, [-13, -6, 13, -6, -13, 6, 13, 6]);
+}
+function gunboat(c) {
+  poly(c, [-15, -6.5, 6, -6.5, 16, 0, 6, 6.5, -15, 6.5]); metal(c, 16, ["#d9dee4", "#6c7682", "#1b2028"]);
+  poly(c, [-13, -4.5, 5, -4.5, 12, 0, 5, 4.5, -13, 4.5]); metal(c, 12, ["#c4c9b8", "#7d8270", "#2a2c24"], "rgba(0,0,0,.45)", 0.5); // the deck
+  c.beginPath(); c.roundRect(-11, -3.5, 7, 7, 1.2); metal(c, 6, ["#eef0f2", "#8a929e", "#262b33"], "rgba(0,0,0,.6)", 0.5); // the bridge
+  glass(c, -5.5, 0, 0.9, 2.6, "#9fd8ff");
+  circle(c, 3, 0, 3.6); metal(c, 4, GREY);
+}
 
 // ---- Bosses -------------------------------------------------------------------------------------------------
+/** Europe's boss: a twin-hulled armoured gunship, field grey, nose down. */
+function bulwark(c) {
+  for (const s of [-1, 1]) at(c, s * 92, 4, () => {
+    c.beginPath(); c.ellipse(0, 0, 24, 64, 0, 0, TAU); metal(c, 60, ["#dfe5cf", "#66735a", "#1a2016"], "#0b0d08", 1.3);
+    c.beginPath(); c.ellipse(0, 6, 15, 50, 0, 0, TAU); metal(c, 46, ["#c9d1b6", "#56634a", "#161b12"], "rgba(0,0,0,.55)", 0.7);
+    for (const y of [-46, 54]) { c.beginPath(); c.roundRect(-7, y - 6, 14, 12, 3); metal(c, 8, ["#c0c6d0", "#555a66", "#15171c"]); }
+  });
+  poly(c, mirror([0, 58, 30, 54, 70, 30, 72, -30, 40, -52, 0, -56]));
+  metal(c, 76, ["#e6ead8", "#77826a", "#1d2319"], "#0b0d08", 1.4);
+  poly(c, mirror([0, 44, 22, 40, 44, 18, 46, -22, 24, -40, 0, -42])); metal(c, 46, ["#f0f2e6", "#8a9478", "#252b1f"], "rgba(0,0,0,.6)", 0.8);
+  lines(c, [-70, 0, -46, 0, 46, 0, 70, 0, -60, -36, -60, 26, 60, -36, 60, 26, -26, -48, 26, -48], "rgba(0,0,0,.35)", 0.8);
+  c.fillStyle = "#e2b83a"; for (const s of [-1, 1]) c.fillRect(s * 92 - 9, 60, 18, 3); // the bows' warning stripes
+  rivets(c, [-64, 8, 64, 8, -36, -30, 36, -30, -36, 40, 36, 40, 0, -50, -92, -20, 92, -20, -92, 24, 92, 24]);
+}
 function sentry(c) {
   poly(c, mirror([0, 48, 30, 46, 62, 34, 84, 10, 84, -18, 66, -38, 34, -46, 0, -44]));
   metal(c, 80, ["#e9c2a6", "#8e4b3a", "#2a120d"], "#0d0705", 1.4);
@@ -522,12 +573,13 @@ const DEFS = [
   ["jet", 26, 30, jet, true], ["heli", 24, 36, heli, true], ["rotor", 34, 34, rotor], ["fueltank", 22, 22, fueltank],
   ["radar", 26, 26, radarBase], ["dish", 30, 14, dish], ["hangar", 38, 42, hangar],
   ["hover", 32, 24, hover], ["icebreaker", 72, 26, icebreaker], ["hatch", 26, 26, hatch], ["submarine", 112, 254, submarine, true],
-  ["sentry", 172, 100, sentry, true], ["hive", 214, 124, hive, true], ["crawler", 264, 154, crawler, true],
+  ["loco", 36, 20, loco], ["gunwagon", 32, 18, gunwagon], ["armorwagon", 32, 18, armorwagon], ["gunboat", 34, 16, gunboat],
+  ["bulwark", 248, 138, bulwark, true], ["sentry", 172, 100, sentry, true], ["hive", 214, 124, hive, true], ["crawler", 264, 154, crawler, true],
   ["bturret", 32, 32, bturret], ["plate", 38, 38, plate], ["core", 46, 46, core], ["bbarrel", 40, 10, (c) => { c.scale(1.2, 1.3); barrel(c); }],
   ["podgun", 10, 16, podgun, true], ["hunter", 10, 22, hunter, true], ["guard", 12, 12, guard, true],
   ["orb", 12, 12, orb], ["dartb", 14, 8, edart], ["big", 18, 18, big],
   ["needle", 4, 16, streak("#6fe9ff", 3, 15)], ["fan", 10, 10, pellet("rgba(150,240,255,.9)", 2.8)], ["lance", 12, 36, streak("#bfe6ff", 7, 34)],
-  ["missile", 6, 24, missile("#ffb347")], ["swarm", 6, 24, missile("#6fe9ff")], ["tail", 4, 12, streak("#8ff0ff", 3, 11)],
+  ["missile", 6, 24, missile("#ffb347")], ["swarm", 6, 24, missile("#6fe9ff")], ["tail", 4, 12, streak("#8ff0ff", 3, 11)], ["twin", 6, 14, streak("#d6f2ff", 4.5, 13)],
   ["sweep", 4, 12, streak("#8ff0ff", 3, 11)], ["flak", 10, 10, pellet("rgba(255,244,190,.95)", 3)], ["pod", 3, 12, streak("#a8f4ff", 2.2, 11)],
   ["hunterShot", 8, 8, pellet("rgba(125,255,190,.95)", 2.4)],
   ["credit", 12, 12, coin(5, ["#fff6c0", "#e8b52c", "#6a4806"])], ["creditBig", 16, 16, coin(7, ["#ffffff", "#ffd23f", "#8a5a00"])],

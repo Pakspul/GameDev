@@ -95,6 +95,7 @@ const sweep = gun(lin(3.5, 5.5), [2, 2, 2, 4, 4, 4, 4, 6, 6, 6]);
 const flak = gun(lin(1.1, 2), [1, 1, 1, 2, 2, 2, 2, 3, 3, 3]);
 const podgun = gun(lin(5, 8), [1, 1, 1, 1, 2, 2, 2, 2, 2, 2]);
 const hunter = gun(lin(2.6, 4.4), [1, 1, 1, 1, 1, 1, 2, 2, 2, 2]);
+const twin = gun(lin(3.2, 4.6), [2, 2, 2, 2, 4, 4, 4, 4, 6, 6]);
 
 export const PARTS = {
   // Front guns
@@ -103,6 +104,8 @@ export const PARTS = {
   lance: { slot: "front", price: 600, up: 70, eff: 0.55, mult: 1.2, ...lance, dmg: perHit(lance.rate, lance.n, 1.2), speed: 520, pierce: true },
   seekers: { slot: "front", price: 800, up: 80, eff: 0.68, mult: 0.9, ...seek, dmg: perHit(seek.rate, seek.n, 0.9), speed: 260, accel: 700, turn: 6.5 },
   arc: { slot: "front", price: 1000, up: 90, eff: 0.7, mult: 0.8, ...arc, dmg: perHit(arc.rate, ONE, 0.8), range: 240, jump: 120, falloff: 0.7, hits: 1.6 },
+  // Blueprint parts (`bp`: the region whose bosses drop the blueprint): can't be bought before that. Europe:
+  twin: { slot: "front", bp: "europe", price: 1400, up: 95, eff: 0.52, mult: 1.15, ...twin, dmg: perHit(twin.rate, twin.n, 1.15), speed: 760 },
   // Rear guns: about half a front gun, aimed where the front gun can't reach
   tail: { slot: "rear", price: 250, up: 35, eff: 0.6, mult: 0.45, ...tail, dmg: perHit(tail.rate, tail.n, 0.45), speed: 640 },
   sweep: { slot: "rear", price: 300, up: 40, eff: 0.6, mult: 0.45, ...sweep, dmg: perHit(sweep.rate, sweep.n, 0.45), speed: 560 },
@@ -115,6 +118,7 @@ export const PARTS = {
   cell: { slot: "gen", price: 0, up: 40, rate: grow(lin(7, 25)), cap: grow(lin(24, 50)) },
   reactor: { slot: "gen", price: 700, up: 70, rate: grow(lin(12, 42)), cap: grow(lin(40, 80)) },
   sun: { slot: "gen", price: 1600, up: 110, rate: grow(lin(18, 62)), cap: grow(lin(60, 120)) },
+  dynamo: { slot: "gen", bp: "europe", price: 1500, up: 105, rate: grow(lin(21, 70)), cap: grow(lin(34, 78)) }, // more a second than a sun core, a smaller store
   // Shields: points, points back per second (paid in energy), seconds after a hit before it recharges
   film: { slot: "shield", price: 0, up: 35, cap: grow(lin(10, 32)), regen: grow(lin(3, 7)), delay: 2 },
   lattice: { slot: "shield", price: 500, up: 60, cap: grow(lin(18, 54)), regen: grow(lin(5, 11)), delay: 1.6 },
@@ -177,7 +181,18 @@ export const ENEMIES = {
   // there's no lead it isn't spawned.
   hover:      { hp: 9,  r: 12, credit: 14, fire: "aimed", shape: "hover", ground: true, speed: 62, hover: true, drift: 14 },
   icebreaker: { hp: 80, r: 24, credit: 70, fire: ["aimed3", "burst3"], shape: "icebreaker", ground: true, water: true, sail: 16 },
+  // Europe. An armoured train (`rail`): a script line { ground: "loco", cars } brings the locomotive and its cars
+  // down the railway that runs there (track.js), at `train.speed` map units a second towards you. Gunboats (`sea`)
+  // keep to the open water of a coast and sail slowly up it.
+  loco:       { hp: 70, r: 15, credit: 50, fire: "aimed3", shape: "loco", ground: true, rail: true },
+  gunwagon:   { hp: 34, r: 14, credit: 26, fire: "burst3", shape: "gunwagon", ground: true, rail: true },
+  armorwagon: { hp: 52, r: 14, credit: 40, fire: null, shape: "armorwagon", ground: true, rail: true },
+  gunboat:    { hp: 24, r: 13, credit: 28, fire: "aimed3", shape: "gunboat", ground: true, sea: true },
 };
+/** The armoured train: its cars behind the locomotive, in order, how far apart (map units) and how fast. */
+export const TRAIN = { cars: ["gunwagon", "armorwagon", "gunwagon", "armorwagon", "gunwagon"], gap: 34, speed: 22 };
+/** Gunboats: how fast they sail up the coast (map units a second) and how close to the shore they keep. */
+export const BOATS = { speed: 10, shore: 16 };
 
 // ---- Enemy bullet patterns ------------------------------------------------------------------------------------
 // type: how it fires (patterns.js); every: seconds between volleys; n: bullets (scaled by difficulty);
@@ -245,6 +260,21 @@ export const BOSSES = {
       { id: "core", x: 0, y: -26, r: 22, hp: 480, core: true, shape: "core" },
     ],
     phases: [{ at: 1, fire: ["ring10"] }, { at: 0.6, fire: ["spiral3", "aimed"] }, { at: 0.3, fire: ["wall", "ring16"] }],
+  },
+  // Europe's own (`regions`): a twin-hulled armoured gunship. Four turrets on the hulls, two armoured gun decks
+  // between them, the core in the bridge.
+  bulwark: {
+    y: 160, sway: [56, 8.5], credit: 560, w: 244, h: 134, shape: "bulwark", regions: ["europe"],
+    parts: [
+      { id: "gunL", x: -92, y: -24, r: 15, hp: 60, fire: "burst3", shape: "bturret" },
+      { id: "gunR", x: 92, y: -24, r: 15, hp: 60, fire: "burst3", shape: "bturret" },
+      { id: "gunL2", x: -92, y: 34, r: 15, hp: 60, fire: "aimed3", shape: "bturret" },
+      { id: "gunR2", x: 92, y: 34, r: 15, hp: 60, fire: "aimed3", shape: "bturret" },
+      { id: "deckL", x: -34, y: 30, r: 17, hp: 75, armor: true, fire: "fan5", shape: "plate" },
+      { id: "deckR", x: 34, y: 30, r: 17, hp: 75, armor: true, fire: "fan5", shape: "plate" },
+      { id: "core", x: 0, y: -6, r: 24, hp: 340, core: true, shape: "core" },
+    ],
+    phases: [{ at: 1, fire: ["wall"] }, { at: 0.6, fire: ["ring16", "aimed3"] }, { at: 0.3, fire: ["spiral3", "burst3"] }],
   },
 };
 

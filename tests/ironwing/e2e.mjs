@@ -321,6 +321,38 @@ await check("Under the Ice: icebreakers on the leads, then the submarine breaks 
   await iw(() => { Ironwing.autopilot(false, 1); Ironwing.toMenu(); });
 });
 
+await check("Europe's blueprint parts show locked in the hangar, with where to find them", async () => {
+  await iw(() => { Ironwing.save.bp = []; Ironwing.showHangar(); });
+  const locked = page.locator(".hg-part.locked", { hasText: "Twin cannon" });
+  ok(await locked.isVisible(), "the twin cannon, locked");
+  ok(/Blueprint: bosses in Europe/.test(await locked.textContent()), "says where its blueprint is");
+  const credits = await iw(() => Ironwing.save.credits);
+  await locked.locator("button").dispatchEvent("click");
+  ok((await iw(() => Ironwing.save.ship.front.id)) !== "twin" && (await iw(() => Ironwing.save.credits)) === credits, "it can't be bought");
+  await page.screenshot({ path: join(OUT, "ironwing-hangar-bp.png") });
+  await iw(() => { Ironwing.save.bp = ["twin"]; Ironwing.showHangar(); });
+  ok((await page.locator(".hg-part.locked", { hasText: "Twin cannon" }).count()) === 0, "with its blueprint it's for sale");
+  await iw(() => { Ironwing.save.bp = []; Ironwing.toMenu(); });
+});
+
+await check("Europe 7 is the Harbour Raid mission: gunboats on the sea and an armoured train on the rails", async () => {
+  await iw(() => { Ironwing.start("europe-7", { ship: "max", god: true, enemies: true, speed: 1 }); Ironwing.world.mounts.length = 0; Ironwing.autopilot(false, 4); });
+  ok((await iw(() => Ironwing.world.level.mission)) === "harbour", "the mission, not a generated level");
+  const live = (test) => `(() => { const w = Ironwing.world; return w.enemies.items.slice(0, w.enemies.n).some((e) => e.alive && ${test}); })()`;
+  await page.waitForFunction(live("e.type === 'gunboat' && e.y > 160 && e.y < 380"), null, { timeout: 60000 });
+  await iw(() => Ironwing.autopilot(false, 1));
+  await page.waitForTimeout(150);
+  await page.screenshot({ path: join(OUT, "ironwing-mission-europe.png") });
+  await iw(() => Ironwing.autopilot(false, 4));
+  await page.waitForFunction(live("e.type === 'loco' && e.y > 240 && e.y < 420"), null, { timeout: 60000 });
+  await iw(() => Ironwing.autopilot(false, 1));
+  await page.waitForTimeout(150);
+  const t = await iw(() => Ironwing.world.enemies.items.slice(0, Ironwing.world.enemies.n).filter((e) => e.alive && e.def.rail).length);
+  ok(t >= 3, `a train of ${t} on the screen`);
+  await page.screenshot({ path: join(OUT, "ironwing-train.png") });
+  await iw(() => Ironwing.toMenu());
+});
+
 await check("no errors", async () => { ok(problems.length === 0, problems.join("\n    ")); });
 
 await browser.close();

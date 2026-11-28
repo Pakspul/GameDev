@@ -6,6 +6,7 @@
 import { W } from "../../config.js";
 import { hashUnit } from "../../rng.js";
 import { noise1, taper, paintBase, paintArmyBase } from "./common.js";
+import { railX, shoreX } from "../../track.js";
 
 const ROW = 104;   // the patchwork's rows of fields, in map units
 const TAU = Math.PI * 2;
@@ -176,15 +177,11 @@ export class EuropeGround {
 
   // ---- Features ------------------------------------------------------------------------------------------
   roadX(f, m) { return f.x + noise1(this.seed + 7, m, 260) * 26; }
-  railX(f, m) { return f.x + noise1(this.seed + 9, m, 420) * 30; }
+  railX(f, m) { return railX(this.seed, f, m); }
   /** A river across the map: the middle of its band at x. */
   crossM(f, x) { return (f.from + f.to) / 2 + noise1(this.seed + 21, x, 90) * 34; }
   /** A coast: where the sea ends at m (x of the shoreline). */
-  shore(f, m) {
-    const t = taper(m, f.from, f.to, 260), e = t * t * (3 - 2 * t);
-    const reach = e * (f.w + noise1(this.seed + 31, m, 150) * 22 + noise1(this.seed + 32, m, 40) * 5);
-    return f.side === "left" ? reach - 4 : W + 4 - reach;
-  }
+  shore(f, m) { return shoreX(this.seed, f, m); }
   /** Rivers across the map that a line at x(m) over [a, b] crosses: [{ mid, half, x }]. */
   bridges(xOf, a, b, pad) {
     const out = [];

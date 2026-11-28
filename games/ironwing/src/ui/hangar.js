@@ -3,13 +3,14 @@
 // top, a picture of the ship and the energy budget: what the guns want against what the generator makes,
 // the main trade-off of the game. The rules are in shop.js; this file only shows them.
 import { PARTS, SLOTS, partsFor } from "../config.js";
-import { MAX_LV, upPrice, spent, swapCost, canBuy, buy, sell, canSell, canUpgrade, upgrade, downgrade, energyBudget, shipPower } from "../shop.js";
+import { MAX_LV, upPrice, spent, swapCost, canBuy, buy, sell, canSell, canUpgrade, upgrade, downgrade, energyBudget, shipPower, owns } from "../shop.js";
 import { dps, energyPerSecond } from "../weapons.js";
 import { Sprites } from "../render/sprites.js";
 
 const _t = (k, v) => I18n.t(k, v);
 const CR = '<svg viewBox="0 0 24 24" class="cr" aria-hidden="true"><path d="M12 2l8.7 5v10L12 22l-8.7-5V7z" fill="currentColor"/><path d="M12 7l4 5-4 5-4-5z" fill="rgba(0,0,0,.35)"/></svg>';
 const CHEV = '<svg viewBox="0 0 24 24" class="chev" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const LOCK = '<svg viewBox="0 0 24 24" class="lock" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
 const r1 = (n) => (Math.round(n * 10) / 10).toLocaleString(I18n.lang);
 const fmt = (n) => Math.round(n).toLocaleString(I18n.lang);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -116,6 +117,17 @@ export class Hangar {
         const cost = swapCost(st.ship, slot, id), can = canBuy(st, slot, id);
         const item = document.createElement("div");
         item.className = "hg-part";
+        if (!owns(st, id)) {
+          // A blueprint part you don't have yet: shown, locked, with where to find it.
+          item.classList.add("locked");
+          item.innerHTML = `<div><b>${_t("part." + id)}</b><small>${_t("part." + id + ".what")}</small><span class="hg-bp">${_t("hangar.bp", { region: _t("region." + PARTS[id].bp) })}</span></div>`;
+          const b = button("primary small poor", `${LOCK}<span>${_t("hangar.bpLocked")}</span>`, () => this.sound.play({ type: "nope" }));
+          b.setAttribute("aria-disabled", "true");
+          b.setAttribute("aria-label", `${_t("part." + id)}: ${_t("hangar.bp", { region: _t("region." + PARTS[id].bp) })}`);
+          item.appendChild(b);
+          ul.appendChild(item);
+          continue;
+        }
         item.innerHTML = `<div><b>${_t("part." + id)}</b><small>${_t("part." + id + ".what")}</small><span class="hg-stats">${partStats(id, 1).map((s) => `<span>${s}</span>`).join("")}</span></div>`;
         const label = cur ? _t("hangar.swap") : _t("hangar.buy");
         const b = button("primary small" + (can ? "" : " poor"), `${label} <span class="price">${CR}${cost < 0 ? "+" + fmt(-cost) : fmt(cost)}</span>`, () => this.act(() => buy(st, slot, id), true, "buy"));
