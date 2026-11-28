@@ -2,7 +2,7 @@
 
 *Working title.* A vertical scrolling shooter for phones, played in portrait. You fly one ship through short levels full of enemy waves, ground turrets and a boss at the end. Between levels you spend what you earned in a shop and build up your ship: guns at the front and back, side pods, a generator that powers it all, a shield.
 
-**Status: M0 and M1 built, playable as an experimental game** (in `npm run dev`, left out of release builds). Earth's first region, the Sahara, has six levels with a route choice, three bosses and a mini-boss, the hangar with every slot, energy and shields, all drawn in code. A level selector flies any level, or a region's bare ground, as a test flight. See [What's built](#whats-built) for what's done and what's next. Its genre is the 90s PC shoot 'em up with a ship shop between levels, of which Tyrian (1995/2000) is the best-known example. That is a reference for the genre only. The name, ships, weapons, enemies, levels, story, art and music are all our own (see [ROADMAP.md](ROADMAP.md#game-ideas)).
+**Status: M0 and M1 built, playable as an experimental game** (in `npm run dev`, left out of release builds). Earth's first region, the Sahara, has six hand-made levels with a route choice and then goes on without end (levels from a generator); Europe opens after The Furnace and is endless too. There are three bosses and a mini-boss, the hangar with every slot, energy and shields, all drawn in code. Every level has a threat and your ship a power; SAM sites fire missiles. A level selector flies any level, or a region's bare ground, as a test flight. See [What's built](#whats-built) for what's done and what's next. Its genre is the 90s PC shoot 'em up with a ship shop between levels, of which Tyrian (1995/2000) is the best-known example. That is a reference for the genre only. The name, ships, weapons, enemies, levels, story, art and music are all our own (see [ROADMAP.md](ROADMAP.md#game-ideas)).
 
 ## The pitch in one paragraph
 
@@ -18,32 +18,33 @@ The screen scrolls slowly over a planet surface: canyons, bases, rivers, a city.
 
 ## What's built
 
-Milestones M0 (grey box) and M1 (the ship) are done, with part of M2 (the first sector's levels, sounds and saving). Shapes are still drawn in code; the Blender sprites are next.
+Milestones M0 (grey box) and M1 (the ship) are done, with most of M2 (the Sahara's levels, sounds and saving) and steps W1–W5 of [Worlds and regions](#worlds-and-regions-plan): the level selector, a ground painter per region with Europe's ground, the level generator, threat and power, SAM sites. Shapes are still drawn in code; the Blender sprites can come any time.
 
 | Part | Where | Notes |
 |---|---|---|
-| The world | `src/engine.js` | fixed 60 Hz, pools for shots, bullets, enemies, pickups and sparks; hits via a uniform grid; formations, ground enemies that move with the map, bosses with parts and phases |
-| Every number | `src/config.js` | parts with ten levels each, enemies, bullet patterns, bosses, difficulty. Guns are tuned against one damage curve (`CURVE`): a gun's `mult` says where it sits |
+| The world | `src/engine.js` | fixed 60 Hz, pools for shots, bullets, enemies, pickups, sparks and smoke; hits via a uniform grid; formations, ground enemies that move with the map, bosses with parts and phases; SAM sites that warn, then launch missiles; wrecks and craters (`world.decals`) |
+| Every number | `src/config.js` | parts with levels up to 50 (`MAX_LV`; the tables for 1–10 grow ×1.22 a level after that), enemies, bullet patterns, bosses, missiles, difficulty, and the threat curve (`THREAT`). Guns are tuned against one damage curve (`CURVE`): a gun's `mult` says where it sits |
 | Guns and specials | `src/weapons.js` | needle, fan, lance, seekers, arc (front); tail, side sweep, flak (rear); gun, hunter and guard pods; pulse, sunbeam and swarm specials |
 | Bullet patterns | `src/patterns.js` | aimed, burst, fan, ring, spiral, wall with a gap; a level's `fire` makes its enemies fire more often |
 | Paths | `src/paths.js` | Catmull-Rom curves flown at a constant speed, compiled to tables; every `…L` path has an `…R` twin |
-| The hangar | `src/shop.js`, `src/ui/hangar.js` | buy, swap, upgrade, one level down, sell for every credit spent; the energy budget (what the guns use against what the generator makes) at the top |
-| Levels | `src/levels/` | worlds → regions → levels in `index.js` (Earth, Space, the Unknown; only the Sahara has levels yet). The Sahara: Dustline, Salt Flats, Glass Canyon, then Red Mesa (harder, pays more) or Old River (easier), then The Furnace. `ground.js` makes a region's "just the ground" level from a seed (only the Sahara's so far) |
-| The ground | `src/render/background.js` | desert drawn in code from each level's `map.features` (road, river, canyon, base, salt flats, mesa) and its seed, in cached strips of 256 units |
+| The hangar | `src/shop.js`, `src/ui/hangar.js` | buy, swap, upgrade, one level down, sell for every credit spent; the energy budget (what the guns use against what the generator makes) and the ship's power (`shipPower`) at the top; levels past 10 show as a number next to the pips |
+| Levels | `src/levels/` | worlds → regions → levels in `index.js` (Earth, Space, the Unknown), with level ids, threat per level, progress and opening regions. The Sahara's hand-made levels: Dustline, Salt Flats, Glass Canyon, then Red Mesa (harder, pays more) or Old River (easier), then The Furnace. After that `generate.js` builds levels from the hand-made pieces in `blocks.js` (ids like `sahara-6`, `europe-1`). `ground.js` makes each region's map features from a seed (the Sahara and Europe so far) |
+| The ground | `src/render/background.js`, `src/render/regions/`, `src/render/decals.js` | cached strips of 256 units; one painter per region (the Sahara: sand, dunes, roads, rivers, canyons, bases, salt flats, mesas; Europe: fields, hedges, woods, villages, rivers with bridges, a railway, the coast); wrecks and craters painted into the strips |
 | Sprites | `src/render/sprites.js` | every ship, enemy, bullet and pickup drawn in code once per screen size, with a soft ground shadow for anything that flies |
 | Autopilot | `src/bot.js` | a careful beginner (a thumb's speed, a reaction time); the tests use it |
-| Shell | `game.js` | lobby with difficulty and the Sahara's map, the level, result, hangar; lift to pause, double tap or the button for the special; a performance overlay and a 500-bullet stress test in the menu; the level selector (see [below](#the-level-selector)) |
+| Shell | `game.js` | lobby with difficulty, the open regions (the next one shown locked), the next level with its threat against your ship's power, and the region's endless map; the level, result (next level), hangar; lift to pause, double tap or the button for the special; a performance overlay and a 500-bullet stress test in the menu; the level selector (see [below](#the-level-selector)) |
 
 **Credits:** every credit you pick up is kept, whether you finish the level, lose your hull or leave early. Finished levels can be flown again for more. There is no `economy.js`: ship parts are permanent purchases with their own prices in `config.js`, not paid help (see [ECONOMY.md](ECONOMY.md)).
 
-**Stars** follow the share of enemies destroyed: 50%, 75% and 92%.
+**Stars** follow the share of enemies destroyed: 50%, 75% and 92%. A generated level counts as cleared (and opens the next one) only with at least one star; just surviving isn't enough there. The hand-made levels count as cleared when you survive.
 
-**Tests:** `npm run test:ironwing` (rules in Node: level scripts, the damage curve, damage per energy, the shop's sums under 2,000 random actions, energy and shield, power-ups, formations, boss armour, pools, the autopilot winning level 1 with the starting ship, worlds and regions, the generated ground, the full ship and a ship that can't be hit) and `tests/ironwing/e2e.mjs` (a phone browser: real drags, lift to pause, the special, a level to the result, the hangar, saving, the level selector, a test flight that saves nothing, a link into a test flight).
+**Tests:** `npm run test:ironwing` (rules in Node: level scripts, the damage curve, damage per energy, the shop's sums under 2,000 random actions, energy and shield, power-ups, formations, boss armour, pools, the autopilot winning level 1 with the starting ship, worlds and regions, the generated ground, the full ship and a ship that can't be hit; `regions.test.mjs`: ground makers and painters; `generate.test.mjs`: blocks, generated levels, bosses, threat, the bullet cap, power, autopilot calibration, opening regions, saves; `sam.test.mjs`: warnings, missiles, smoke, decals) and `tests/ironwing/e2e.mjs` (a phone browser: real drags, lift to pause, the special, a level to the result, the hangar, saving, the level selector, a test flight that saves nothing, a link into a test flight, Europe's ground, SAM sites, a generated level, The Furnace opening Europe, power in the hangar). Balance tool: `node scripts/ironwing-calibrate.mjs` flies the autopilot at different threats against different ships.
 
 **Next:**
 - Check 60 fps with 500 bullets on a real mid-range phone (the performance overlay and the stress test are in the menu).
 - Playtest the balance: the autopilot is a careful player and is rarely hit before level 3.
-- [Worlds and regions](#worlds-and-regions-plan), step W2: regions in the ground renderer and Europe's ground.
+- Playtest threat and power on a phone: how deep the Sahara goes with an ordinary ship, how hard Europe 1 feels after The Furnace, and the start threats of the later regions (see [As built](#as-built-w3w5)).
+- [Worlds and regions](#worlds-and-regions-plan), step W6: army bases.
 - Art (any time, also from a cloud session): sprites from Blender (`blender/ironwing/`), explosions as sprite animations, the map as a picture.
 - M6: arcade and daily, music.
 
@@ -85,7 +86,7 @@ The ship is a set of slots. Each part is bought in the shop and can be upgraded 
 
 ## Worlds and regions (plan)
 
-*Planned 2026-11-28. Step W1 is built; the rest is a plan.* The campaign grows from one sector into three worlds. Each world has regions, each region has its own ground, its own weather, a few enemies of its own and a boss. The rules, the ship and the shop stay the same everywhere.
+*Planned 2026-11-28. Steps W1–W5 are built (see [As built](#as-built-w3w5)); the rest is a plan.* The campaign grows from one sector into three worlds. Each world has regions, each region has its own ground, its own weather, a few enemies of its own and a boss. The rules, the ship and the shop stay the same everywhere.
 
 ### The worlds
 
@@ -99,11 +100,11 @@ A short level joins Earth to Space: **the climb**. The ground falls away, the sk
 
 ### Endless regions
 
-*Proposal, 2026-11-28.* Each region is a ladder of levels without an end. You climb it as far as your ship allows, and you can switch to another open region at any time.
+*Decided 2026-11-28, built in W3–W4; the numbers are in [As built](#as-built-w3w5).* Each region is a ladder of levels without an end. You climb it as far as your ship allows, and you can switch to another open region at any time.
 
-- **The start:** the desert's six hand-made levels teach the game. Finishing them opens desert level 7 and up (made by the generator) and Europe.
+- **The start:** the desert's six hand-made levels (depths 1–5: 1, 2, 3, 4A or 4B, 5) teach the game. Beating The Furnace (Sahara 5) opens Sahara 6 and up (made by the generator) and Europe.
 - **Threat and power.** Every level has a **threat** number: the region's start threat plus a bit for every level you go deeper. Your ship has a **power** number, worked out from its parts (damage per second along the damage curve, shield, hull). The map shows both, for example "North Pole 1 · threat 12 · your ship 3". Flying into a region far above your power is allowed. You may last two seconds, but you knew it beforehand.
-- **Opening regions:** a region opens when you beat its **gate boss** in the region before it (for example desert level 6 → Europe, Europe level 10 → Mountains). After that every open region stays open.
+- **Opening regions:** a region opens when you beat its **gate boss** in the region before it (The Furnace → Europe; level 10 of every other region → the next region). After that every open region stays open.
 - **Start threat per region:** set by the gate boss. The power you need to beat the gate boss is about where the next region starts, plus a bit: its first levels can be finished, but to clear the region you have to grow your ship first, by playing on there or elsewhere. Losing costs nothing but the try, so dying there isn't a punishment. First guesses: Sahara 1, Europe 4, Mountains 7, North Pole 10, Space higher again.
 - **The threat curve:** threat keeps rising without end, slowly at first and faster deeper down (it grows by a share per level, not by a fixed step). Your ship's power grows more steadily with what you buy. So deep in a region you always fall behind in the end, and the shallower levels of a newer region become the better place to earn. Finding the balance (the growth per level, pay against prices) is the main work of W4 and the playtests after it.
 - **Checkpoints:** every fifth level has a boss. Once it's beaten you can start from there, so you never have to fly 40 levels again to get back to level 41.
@@ -125,6 +126,30 @@ Nobody can write endless levels by hand, so levels past the hand-made ones come 
 - **Against levels that all feel the same:** many small blocks, varied ground, the hand-made missions in between, and the bosses.
 - **Tests:** every generated level up to some depth is valid; the autopilot with a ship of power P wins most levels of threat P and loses most of threat P + 3.
 
+### As built (W3–W5)
+
+**Levels from blocks.** `src/levels/blocks.js` holds 37 hand-made pieces taken from the desert levels: 20 air (swoops, loops, crossings, dives, drones, wasps, divers, brutes), 11 ground (turret pairs, rows and lines, tanks, bunkers, a nest, and 4 SAM blocks), a warden halfway, 3 endings and a quiet stretch. A block is `{ id, kind, cost, len, min (threat), regions?, group?, spacing?, events }` with events at relative positions. `generateLevel(region, n, threat)` in `src/levels/generate.js` takes the ground from the region's maker, then mixes blocks (at most two air blocks in a row, a quiet stretch now and then, at most one warden) until the threat's budget is spent; 29–53 events a level, 4,400–5,400 units long. Every fifth level ends with a boss (sentry, hive and crawler in turn: Sahara 10, 15, …; 5, 10, … elsewhere), the others with an ending block. The generator adds power-ups (about every 1,100 units), shields (about every 2,000) and a hull repair before the end. The seed is `hash32(region, n)`, so a level is the same every time.
+
+**Threat** (`THREAT` in `config.js`): the Sahara's hand-made levels keep their old multipliers (1 to 2.3); after that threat grows ×1.08 a level. A region starts at 1.25 × the threat of the gate boss before it: Europe 2.9, Mountains 7.2, North Pole 17.9, Low orbit 45, the Moon 112, the Asteroid belt 280. Threat sets:
+
+| | Formula |
+|---|---|
+| Enemy hit points | × threat |
+| How often enemies fire | 1 + 0.42 × (threat − 1), capped at 2 (reached at threat 3.4): the bullet cap |
+| Damage per hit | × max(1, threat ÷ 3.4): past the cap, hits hurt more instead |
+| Pay | × threat^0.7, so pay grows slower than threat |
+| A level's budget of blocks | 36 × threat^0.3, at most 60 |
+
+**Power** (`shipPower` in `shop.js`): the square root of (attack ÷ the start ship's attack) × (defence ÷ the start ship's defence). Attack is the damage per second of every gun, slowed down when the generator can't keep up, plus the special; defence is hull, shield and its recharge, and guard pods. The start ship is exactly 1; its parts at level 3 make 1.5, at level 6 2.4; a full ship at level 10 is 6.7. Measured with the autopilot (`scripts/ironwing-calibrate.mjs`): at threat = power it wins every time and destroys 65–86% (about two stars); at 2 × its power it wins about half; at 3 × it mostly loses.
+
+**Parts** go up to level 50. From level 10 on an upgrade costs up × level × 1.3^(level − 9), so prices rise faster than power.
+
+**Progress** is worked out from the finished levels in the save (`done`, keyed by level id), so old saves keep working: how deep you got per region, which regions are open, what can be flown. Every finished level can be flown again from the region's map, so you can always start from any level you reached, also after a boss; there is no separate checkpoint button. The lobby remembers the region you chose (`save.region`).
+
+**SAM sites** (`config.js`): `sam` (20 hp, fires every 3.4 s), `sam2` (30 hp, two missiles splayed apart every 4.2 s), `samtruck` (18 hp, drives like a tank). Before every launch the launcher turns to the ship, shows a red ring and a blinking light and beeps, for at least 0.8 s; it only counts down while it's ahead of the ship. The missile (2 hp, shot down for a small credit, never counted for stars) starts at speed 70, speeds up to 215 and turns at most 1.55 rad/s; after 3.6 s it runs out of fuel and pops. Its contact damage is 12, × the level's damage per hit. Smoke has its own pool of 300 puffs, drawn under the air enemies and the bullets; the launch dust takes the region's colour. SAM sites first appear in Glass Canyon (with a tip), then in Red Mesa and The Furnace, and in generated levels from threat 1.6–2.6.
+
+**Wrecks and craters**: a destroyed ground enemy leaves a scorch mark with a crater, concrete chunks or a burnt wreck where it stood, painted into the ground strips (`render/decals.js`), for the rest of the level.
+
 ### The ship grows further
 
 With endless regions the ship needs to keep growing too:
@@ -138,8 +163,8 @@ With endless regions the ship needs to keep growing too:
 
 | Region | Ground and features | Its own enemies and set pieces |
 |---|---|---|
-| **Sahara** (built) | sand, dunes, rocks, roads, salt flats, canyons, mesas, a river | turrets, tanks, bunkers; three bosses |
-| **Europe** | a patchwork of fields, hedges, woods, villages with red roofs, rivers with bridges, a railway, a coast | an armoured train on the railway, wind turbines as cover, a harbour with gunboats |
+| **Sahara** (built) | sand, dunes, rocks, roads, salt flats, canyons, mesas, a river | turrets, tanks, bunkers, SAM sites; three bosses |
+| **Europe** (ground built, generated levels) | a patchwork of fields, hedges, woods, villages with red roofs, rivers with bridges, a railway, a coast | an armoured train on the railway, wind turbines as cover, a harbour with gunboats |
 | **Mountains** | ridges and peaks with snow, valleys, switchback roads, tunnels, a dam, a frozen lake | tanks that come out of tunnels, radar posts on the peaks, gondolas on cables, the dam as a boss |
 | **North Pole** | an ice sheet with cracks, open water, drifting floes, icebergs, a research station; snow falling over the screen | hovercraft, an icebreaker, a submarine that breaks up through the ice as a mini-boss |
 
@@ -147,7 +172,7 @@ Region names are working names. No real cities, landmarks, flags or armies: the 
 
 ### SAM sites and missiles
 
-A new ground enemy that launches missiles. It has to be fair and easy to read (pillar 2):
+*Built (W5); numbers in [As built](#as-built-w3w5).* A new ground enemy that launches missiles. It has to be fair and easy to read (pillar 2):
 
 1. **Warning.** The launcher turns towards you and a light on it blinks for about 0.8 s.
 2. **Launch.** A flash and a ring of dust puffs at the base, in the colour of the ground (sand, earth, snow).
@@ -163,7 +188,7 @@ A base is a set piece in the level file, one line that sets out both the drawing
 - **Things happen there:** helicopters take off from the helipad and planes from the runway as air enemies.
 - **Things are linked:** fuel tanks blow up the tanks next to them, and while the radar stands, the SAM sites aim better.
 - **Things are worth finding:** parked planes and hangars drop credits, which counts towards "secrets found".
-- **Things stay broken:** whatever is destroyed leaves a wreck, a crater or a scorch mark on the ground for the rest of the level (painted into the ground strips, so it costs nothing per frame).
+- **Things stay broken** (built in W5 for every ground enemy): whatever is destroyed leaves a wreck, a crater or a scorch mark on the ground for the rest of the level (painted into the ground strips, so it costs nothing per frame).
 
 ### Does this need Blender?
 
@@ -173,8 +198,8 @@ No. Everything above can be built now, drawn in code like the desert. Every enem
 
 *Built (W1).* For seeing and testing a region without playing up to it. "Level select" in the menu drawer (in the main menu, and in the pause menu during a test flight), while the game is experimental:
 
-- **Pick** a world, a region and a level, or "just the ground" for a region: a ground made from the region's mix of features and a seed, about 18 minutes long, so a new region can be judged before any level exists. Regions whose ground isn't built yet show as "not built yet" and can't be flown.
-- **Ship:** your own, or the full ship (every slot filled at level 10, keeping your own guns; the best generator and shield).
+- **Pick** a world, a region and a level (the Sahara's hand-made ones as tiles, any generated level with a −10 / − / + / +10 stepper), or "just the ground" for a region: a ground made from the region's mix of features and a seed, about 18 minutes long, so a new region can be judged before any level exists. Regions whose ground isn't built yet show as "not built yet" and can't be flown.
+- **Ship:** your own, or the full ship (every slot filled, keeping your own guns; the best generator and shield; at level 10, or as high as the level's threat asks).
 - **Damage:** take hits, or can't be hit.
 - **Enemies:** on, or off (scenery only: no script and no boss).
 - **Speed** of the scroll: ×1, ×2, ×4, also from the chip next to "Lv" while flying. Lift your finger to pause and look.
@@ -185,10 +210,10 @@ Test flights save nothing: no credits, no results, no stars. Only the selector's
 ### How the code changes
 
 - **Levels:** `world` and `region` replace `sector` in the level files; `levels/index.js` lists worlds → regions → levels. The level ids stay the same, so saved progress keeps working.
-- **The ground:** `render/background.js` keeps the strips and the noise; each region gets a file in `render/regions/` with its colours, base ground, scatter (dunes, trees, ice floes), the features it can draw and its weather layer (sand haze, snow). The desert moves there first without looking any different.
+- **The ground** (built in W2): `render/background.js` keeps the strips; each region has a painter in `render/regions/` with its colours, base ground, scatter (dunes, trees, ice floes), the features it can draw and its weather layer (sand haze, snow). The desert moves there first without looking any different.
 - **Space** draws a starfield in layers and a large planet instead of ground strips; the layer that "ground" enemies sit on is then a station or asteroid layer.
-- **Levels from the generator:** `src/levels/blocks/` for the blocks and `src/levels/generate.js` that builds a level as the same kind of data as a hand-made level file, so the engine doesn't change.
-- **Threat and power:** `config.js` gets the threat curve (enemy hit points, damage, bullets up to the cap, pay) and the power sum for a ship; the save keeps the deepest level and the checkpoints per region.
+- **Levels from the generator** (built in W3): `src/levels/blocks.js` for the blocks and `src/levels/generate.js` that builds a level as the same kind of data as a hand-made level file, so the engine doesn't change.
+- **Threat and power** (built in W4): `config.js` has the threat curve (enemy hit points, damage, bullets up to the cap, pay) and `shop.js` the power of a ship; progress per region is worked out from the finished levels in the save.
 - **Credits and prices:** the parts now run out over six levels. Endless regions need open-ended prices and pay; the autopilot tests check that the start stays easy and the shop keeps giving choices.
 
 ### Steps
@@ -198,10 +223,10 @@ Each step is about one session and ends with something to see on the phone.
 | Step | What | Done when |
 |---|---|---|
 | **W1** ✓ | Worlds and regions in the level files; the level selector with "just the ground", ship, enemies and speed options | you open Sahara from the selector and fly over it with enemies off (built 2026-11-28) |
-| **W2** | Regions in the ground renderer; the desert moved over; Europe's ground (fields, hedges, woods, villages, rivers, railway, coast) | "Europe, just the ground" looks like Europe from above |
-| **W3** | The level generator with the first blocks (made from what the desert levels already do); the desert goes on after level 6 | desert level 7, 8, 9… play like real levels, and the same every time |
-| **W4** | Threat and power on the map, pay by threat, part levels past 10, a boss every fifth level, checkpoints, opening regions | you feel your ship outgrow a depth and the next one push back |
-| **W5** | SAM sites and missiles with warning, dust, smoke and shooting down; wrecks and craters that stay | dodging a missile feels fair and looks good |
+| **W2** ✓ | Regions in the ground renderer; the desert moved over; Europe's ground (fields, hedges, woods, villages, rivers, railway, coast) | "Europe, just the ground" looks like Europe from above (built 2026-11-28) |
+| **W3** ✓ | The level generator with the first blocks (made from what the desert levels already do); the desert goes on after level 6 | Sahara 6, 7, 8… play like real levels, and the same every time (built 2026-11-28) |
+| **W4** ✓ | Threat and power on the map, pay by threat, part levels past 10, a boss every fifth level, checkpoints, opening regions | you feel your ship outgrow a depth and the next one push back (built 2026-11-28; to playtest) |
+| **W5** ✓ | SAM sites and missiles with warning, dust, smoke and shooting down; wrecks and craters that stay | dodging a missile feels fair and looks good (built 2026-11-28) |
 | **W6** | Army bases with their parts and links | a base is a fun place to fly over and hunt for credits |
 | **W7** | Europe: its blocks, the armoured train, bosses, a hand-made mission, its blueprints | Europe is worth going to after the desert |
 | **W8** | Mountains: ground, blocks, enemies, the dam mission | |
@@ -333,7 +358,9 @@ Under `ironwing.v1`: campaign progress, credits, the ship (parts and levels), ar
 - **Story:** a short story between sectors (text and pictures), or none at all?
 - **Pause when the finger is lifted:** on by default, or slow motion instead?
 - **Two players** on one device (two thumbs, two ships)? Probably not on a phone.
-- **The numbers of the threat curve:** the growth per level, the gate bosses' depths, and pay against prices. To find with the autopilot and playtests in W4.
+- **The numbers of the threat curve:** first numbers are in (×1.08 a level, regions start at 1.25 × their gate boss, pay at threat^0.7); they need playtests on a phone. The later regions start very high (North Pole 18, Low orbit 45): fine while parts go to level 50, but check that the jump from one region to the next doesn't feel like a wall.
+- **One star to clear a generated level:** without it, surviving alone would open the next level at any threat. Keep it, or count a level as cleared when you survive, like the hand-made ones?
+- **Checkpoints:** every finished level can be replayed from the map, so there's no separate checkpoint button. Enough, or should the map jump to the last boss?
 - **The level selector for players:** a test tool only, or later a "free flight" mode for regions you have reached?
 
 ## Decision log
@@ -345,4 +372,5 @@ Under `ironwing.v1`: campaign progress, credits, the ship (parts and levels), ar
 | 2026-11-28 | Plan for three worlds instead of four sectors: Earth (Sahara, Europe, Mountains, North Pole), Space (Low orbit, the Moon, the Asteroid belt) and the Unknown (later). New: SAM sites with missiles and smoke, army bases as set pieces, a level selector for testing. All of it is drawn in code first; the Blender sprites are a separate track that can happen any time, also from a cloud session. |
 | 2026-11-28 | Regions are endless (proposal): after the six hand-made desert levels, levels come from a generator made of hand-made blocks, the same for a given region, number and seed. Each region starts at its own threat and gets harder the deeper you go; the ship's power and the level's threat show on the map; pay grows with threat; a boss and a checkpoint every fifth level; blueprints that only drop in one region; part levels past 10, tiers and more ships later; enemy bullets capped for readability. Steps W1–W11. |
 | 2026-11-28 | A region opens by beating its gate boss in the region before; the next region starts a bit above the power that boss needs, so finishing it takes growing the ship. Blueprints drop from bosses only. Threat rises without end and faster deeper down, so you fall behind deep in a region and move on; the balance is tuned in W4. |
+| 2026-11-28 | W2–W5 built (by three builders in parallel, then merged): a ground painter per region and Europe's ground; levels generated from 37 hand-made blocks, the Sahara endless after The Furnace and Europe playable; threat ×1.08 a level, regions starting at 1.25 × their gate boss, a bullet cap at threat 3.4 with harder hits past it, pay at threat^0.7; ship power with the start ship at 1; parts up to level 50; a generated level needs one star to count as cleared; SAM sites and missiles; wrecks and craters that stay. |
 | 2026-11-28 | W1 built: levels carry `world` and `region` instead of `sector`; the level selector and test flights (saving nothing), with "can't be hit" as its own option next to the full ship; links straight into a test flight. |
