@@ -3,14 +3,19 @@
 //
 // Selling (or swapping a part for another) gives back everything spent on it: its price and every upgrade.
 // So a wrong choice is never permanent, and the credits always add up (tests/ironwing/rules.test.mjs).
-import { PARTS, SLOTS, START_SHIP, slotKind, partsFor } from "./config.js";
-import { energyPerSecond } from "./weapons.js";
+import { PARTS, SLOTS, START_SHIP, MAX_LV, PRICE_STEP, slotKind, partsFor } from "./config.js";
+import { dps, energyPerSecond } from "./weapons.js";
 
-export const MAX_LV = 10;
-/** What going from level lv to lv + 1 costs. */
-export const upPrice = (id, lv) => PARTS[id].up * lv;
+export { MAX_LV };
+/** What going from level lv to lv + 1 costs: `up` × lv, and past level 9 × PRICE_STEP for every level more, so
+ *  the price keeps pace with a part that grows a curve step a level. */
+export const upPrice = (id, lv) => Math.round(PARTS[id].up * lv * Math.pow(PRICE_STEP, Math.max(0, lv - 9)));
 /** Everything spent on a part at level lv. */
-export const spent = (id, lv) => PARTS[id].price + (PARTS[id].up * lv * (lv - 1)) / 2;
+export function spent(id, lv) {
+  let sum = PARTS[id].price;
+  for (let l = 1; l < lv; l++) sum += upPrice(id, l);
+  return sum;
+}
 /** Slots that are never empty: selling puts the free starting part back. */
 export const REQUIRED = { front: "needle", gen: "cell", shield: "film", hull: "frame", special: "pulse" };
 
@@ -32,14 +37,21 @@ export function cleanShip(raw) {
 }
 /** The best parts for slots the "full ship" fills itself (generator and shield always; the rest when empty). */
 const BEST = { rear: "flak", podL: "hunter", podR: "hunter", gen: "sun", shield: "bastion" };
-/** The level selector's "full ship": every slot filled and at the top level, keeping your own guns. */
-export function fullShip(ship) {
+/** The level selector's "full ship": every slot filled and at level `lv` (10, the last hand-tuned level, unless
+ *  asked for more), keeping your own guns. */
+export function fullShip(ship, lv = 10) {
   const s = cloneShip(ship);
   for (const k of SLOTS) {
     const id = k === "gen" || k === "shield" || !s[k] ? BEST[k] : s[k].id;
-    s[k] = { id, lv: MAX_LV };
+    s[k] = { id, lv: Math.max(1, Math.min(MAX_LV, lv)) };
   }
   return s;
+}
+/** The lowest level (at least 10) at which the full ship has `power` or more: the selector's full ship for a
+ *  deep level. */
+export function fullShipFor(ship, power) {
+  for (let lv = 10; lv < MAX_LV; lv++) if (shipPower(fullShip(ship, lv)) >= power) return fullShip(ship, lv);
+  return fullShip(ship, MAX_LV);
 }
 export const shipValue =(ship) => SLOTS.reduce((sum, k) => sum + (ship[k] ? spent(ship[k].id, ship[k].lv) : 0), 0);
 
@@ -114,3 +126,39 @@ export function shipStats(ship) {
 }
 
 export { partsFor };
+
+// ---- Power ----------------------------------------------------------------------------------------------------
+// One number for how strong a ship is, in the same units as a level's threat (config.js THREAT): a ship of
+// power P handles a level of threat P, and the starting ship is power 1. It is the geometric mean of
+//   attack:  damage per second of every gun (all streams hitting) plus the special's damage over its charge
+//            time, slowed by the generator when the guns want more energy than it makes
+//   defence: hull + shield, plus a bit for the shield's recharge and for guard pods
+// each as a multiple of the starting ship's. Threat multiplies enemy health (attack answers that) and, past the
+// bullet cap, the damage of every hit (defence answers that), so both halves count the same.
+// POWER.k scales the result so the autopilot (bot.js) wins about as often at threat = power as it does with the
+// starting ship on level 1; tests/ironwing/generate.test.mjs checks the calibration.
+export const POWER = { k: 1, regen: 4, guard: 0.6 };
+function attack(ship) {
+  let want = 0, use = 0;
+  for (const k of ["front", "rear", "podL", "podR"]) {
+    const p = ship[k];
+    if (!p || !PARTS[p.id].rate) continue;
+    want += dps(p.id, p.lv); use += energyPerSecond(p.id, p.lv);
+  }
+  const make = PARTS[ship.gen.id].rate[ship.gen.lv - 1];
+  const fed = use > make ? make / use : 1;
+  const sp = PARTS[ship.special.id], i = ship.special.lv - 1;
+  const special = sp.dps ? (sp.dps[i] * sp.dur) / sp.charge[i] : sp.n ? (sp.n[i] * sp.dmg[i]) / sp.charge[i] : sp.dmg[i] / sp.charge[i];
+  return want * fed + special;
+}
+function defence(ship) {
+  const sh = PARTS[ship.shield.id], si = ship.shield.lv - 1;
+  let d = PARTS[ship.hull.id].hull[ship.hull.lv - 1] + sh.cap[si] + sh.regen[si] * POWER.regen;
+  for (const k of ["podL", "podR"]) if (ship[k] && ship[k].id === "guard") d += PARTS.guard.guard[ship[k].lv - 1] * POWER.guard * 10 / PARTS.guard.cool[ship[k].lv - 1];
+  return d;
+}
+const A0 = attack(START_SHIP), D0 = defence(START_SHIP);
+/** The ship's power: 1 for the starting ship. */
+export function shipPower(ship) {
+  return POWER.k * Math.sqrt((attack(ship) / A0) * (defence(ship) / D0));
+}
