@@ -14,10 +14,11 @@ import glasscanyon from "./glasscanyon.js";
 import redmesa from "./redmesa.js";
 import oldriver from "./oldriver.js";
 import furnace from "./furnace.js";
-import { THREAT } from "../config.js";
+import { THREAT, PARTS } from "../config.js";
 import { GROUND, groundLevel as makeGround } from "./ground.js";
 import { generateLevel, missionLevel, genId, isBossLevel } from "./generate.js";
 import { missionAt } from "./missions/index.js";
+export { missionAt };
 
 export const LEVELS = { dustline, saltflats, glasscanyon, redmesa, oldriver, furnace };
 
@@ -179,5 +180,25 @@ export function cleanDone(raw) {
     if (!parseId(id) || !v || typeof v !== "object") continue;
     out[id] = { stars: Math.max(0, Math.min(3, v.stars | 0)), pct: Math.max(0, Math.min(100, +v.pct || 0)), diff: v.diff };
   }
+  return out;
+}
+
+// ---- Blueprints -------------------------------------------------------------------------------------------------
+/** Does level `id` end with a boss (a generated boss level, a mission with one, or a hand-made level)? */
+export function hasBoss(id) {
+  if (LEVELS[id]) return !!LEVELS[id].boss;
+  const p = parseId(id);
+  if (!p) return false;
+  const m = missionAt(p.region, p.n);
+  return m ? !!m.boss : isBossLevel(p.n);
+}
+/** The blueprints that the finished levels in `done` have earned: in every region, one for each boss level beaten
+ *  there, the region's blueprint parts (config.js `bp`) in the order PARTS lists them. Old saves get theirs
+ *  from the levels they had already beaten. */
+export function earnedBlueprints(done) {
+  const beaten = {};
+  for (const id in done) { const p = parseId(id); if (p && hasBoss(id)) beaten[p.region] = (beaten[p.region] || 0) + 1; }
+  const out = [];
+  for (const region in beaten) out.push(...Object.keys(PARTS).filter((id) => PARTS[id].bp === region).slice(0, beaten[region]));
   return out;
 }

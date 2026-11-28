@@ -10,6 +10,7 @@
 //   regions  the regions it fits; left out: every region (the enemy army is the same everywhere)
 //   group    blocks of one group keep `spacing` scroll units apart (SAM sites: missiles aren't covered by the
 //            bullet cap, so they're kept rare)
+//   needs    "rail" | "coast": placed only where a railway or a coast with open sea runs (trains, gunboats)
 //   events   level-script events (see a level file) with `at` relative to the block's start. Drops are left
 //            out: the generator hands out power-ups, shield and hull repairs itself.
 // The generator may mirror a block left ↔ right (paths …L ↔ …R, x → W − x, dir and flip turned round).
@@ -155,6 +156,30 @@ export const BLOCKS = [
   { id: "samtruck", kind: "ground", group: "sam", spacing: 1400, cost: 3, len: 260, min: 2, events: [
     { at: 0, ground: "samtruck", x: 20, dir: 1 },
     { at: 80, ground: "tank", x: 340, dir: -1 },
+  ] },
+  // ---- Europe's own: the armoured train on the railway, gunboats on the sea (`needs`: the generator places them
+  // only where a railway or a coast runs; the engine puts them on it, so their x doesn't matter) ----
+  { id: "train", kind: "ground", regions: ["europe"], needs: "rail", group: "train", spacing: 1200, cost: 4, len: 420, min: 0, events: [
+    { at: 0, ground: "loco", cars: 3, x: 180 },
+  ] },
+  { id: "train-long", kind: "ground", regions: ["europe"], needs: "rail", group: "train", spacing: 1500, cost: 6, len: 480, min: 4, events: [
+    { at: 0, ground: "loco", cars: 5, x: 180 },
+    { at: 160, wave: "wasp", path: "hold", x: 180 },
+  ] },
+  { id: "train-escort", kind: "ground", regions: ["europe"], needs: "rail", group: "train", spacing: 1200, cost: 5.5, len: 440, min: 3, events: [
+    { at: 0, ground: "loco", cars: 2, x: 180 },
+    { at: 60, wave: "drone", path: "swoopL", n: 8, gap: 0.16 },
+    { at: 180, wave: "drone", path: "swoopR", n: 8, gap: 0.16 },
+  ] },
+  { id: "gunboats", kind: "ground", regions: ["europe"], needs: "coast", cost: 3, len: 300, min: 0, events: [
+    { at: 0, ground: "gunboat", x: 40 },
+    { at: 90, ground: "gunboat", x: 40 },
+  ] },
+  { id: "gunboats3", kind: "ground", regions: ["europe"], needs: "coast", cost: 4.5, len: 340, min: 3.5, events: [
+    { at: 0, ground: "gunboat", x: 40 },
+    { at: 70, ground: "gunboat", x: 40 },
+    { at: 140, ground: "gunboat", x: 40 },
+    { at: 100, ground: "turret", x: 180 },
   ] },
   // ---- A mini-boss halfway ----
   { id: "warden", kind: "mini", cost: 6, len: 460, min: 1.5, events: [

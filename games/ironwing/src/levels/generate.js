@@ -12,7 +12,8 @@
 //   4. the drops: a power-up from a whole formation about every 1,100 units, a shield repair from a ground
 //      enemy about every 2,000, and a hull repair from the finale
 // Threat sets hp, fire, dmg and pay (config.js THREAT) and the budget (BUDGET below).
-import { W, THREAT, ENEMIES, BOSSES, fireFor, dmgFor, payFor } from "../config.js";
+import { W, H, THREAT, ENEMIES, BOSSES, fireFor, dmgFor, payFor } from "../config.js";
+import { railAt, coastAt, seaWidth } from "../track.js";
 import { PATHS } from "../paths.js";
 import { rng, hash32 } from "../rng.js";
 import { GROUND } from "./ground.js";
@@ -27,7 +28,11 @@ export const budgetFor = (t) => Math.min(BUDGET.max, BUDGET.base * Math.pow(t, B
 /** The bosses of boss levels, in turn: level 5 (or 10 in the Sahara) the first, and so on. The bosses every
  *  region shares, then the region's own (BOSSES entries with `regions: [...]`). */
 export const BOSS_TURN = ["sentry", "hive", "crawler"];
-export const bossTurn = (regionId) => [...BOSS_TURN, ...Object.keys(BOSSES).filter((k) => BOSSES[k].regions && BOSSES[k].regions.includes(regionId))];
+export function bossTurn(regionId) {
+  const own = Object.keys(BOSSES).filter((k) => BOSSES[k].regions && BOSSES[k].regions.includes(regionId));
+  // A region with bosses of its own meets them first, then the shared ones from the biggest down.
+  return own.length ? [...own, ...BOSS_TURN.slice().reverse()] : BOSS_TURN;
+}
 /** A hand-made mission (missions/) at depth n of a region, with the region's threat at that depth. */
 export function missionLevel(mission, region, n, threat) {
   return {
@@ -76,6 +81,16 @@ export function generateLevel(region, n, threat) {
   const minis = BLOCKS.filter((b) => b.kind === "mini" && fits(b));
   const finales = BLOCKS.filter((b) => b.kind === "finale" && fits(b));
   const quiet = BLOCKS.find((b) => b.kind === "quiet");
+  const lseed = (seed % 1000000) + 1; // the level's seed: the ground painter and the world use it too
+  // A block that `needs` a railway or a coast fits only where one runs when its first enemy comes in (at the top
+  // of the screen): a train needs rails under it as it drives down, gunboats need open sea.
+  const placeable = (b, m) => {
+    if (!b.needs) return true;
+    const top = m + b.events[0].at + H + 20;
+    if (b.needs === "rail") { const f = railAt(features, top); return !!f && f.from <= top - 260 && f.to >= top + 40; }
+    const f = coastAt(lseed, features, top);
+    return !!f && seaWidth(lseed, f, top) >= 44 && seaWidth(lseed, f, top + 120) >= 30;
+  };
 
   const script = [];
   const budget = budgetFor(threat);
@@ -87,7 +102,11 @@ export function generateLevel(region, n, threat) {
     let b;
     if (placed >= 3 && placed % 4 === 3 && r() < 0.6) b = quiet;
     else if (!mini && !boss && minis.length && m > length * 0.38 && m < length * 0.62 && threat >= 1.5) { b = minis[r.int(minis.length)]; mini = true; }
-    else if (airRun >= 2 || r() < 0.34) b = pickBlock(r, ground, last, groups, m);
+    else if (airRun >= 2 || r() < 0.34) {
+      // The region's own ground enemies (blocks that need a railway or a coast) come first where they fit.
+      const here = ground.filter((g) => placeable(g, m)), own = here.filter((g) => g.needs);
+      b = pickBlock(r, own.length && r() < 0.6 ? own : here.filter((g) => !g.needs).length ? here.filter((g) => !g.needs) : here, last, groups, m);
+    }
     else b = pickBlock(r, air, last, groups, m);
     if (m + b.len > end) break;
     script.push(...placeEvents(b, m, r() < 0.5));
@@ -115,7 +134,7 @@ export function generateLevel(region, n, threat) {
   return {
     id: genId(region.id, n), world: region.world, region: region.id, n, gen: true, threat: +threat.toFixed(3),
     length, hp: +threat.toFixed(3), pay: +payFor(threat).toFixed(3), fire: +fireFor(threat).toFixed(3), dmg: +dmgFor(threat).toFixed(3),
-    seed: (seed % 1000000) + 1, boss: boss ? (() => { const t = bossTurn(region.id); return t[(n / THREAT.bossEvery - 1) % t.length]; })() : null,
+    seed: lseed, boss: boss ? (() => { const t = bossTurn(region.id); return t[(n / THREAT.bossEvery - 1) % t.length]; })() : null,
     map: { features }, script,
   };
 }

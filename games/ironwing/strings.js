@@ -175,6 +175,18 @@ I18n.add({
     "select.level": "Level",
     "select.less": "One level less",
     "select.more": "One level more",
+
+    // W7
+    "part.twin": "Twin cannon", "part.twin.what": "Heavy slugs from barrels in pairs that meet just ahead of you.",
+    "part.dynamo": "Tide dynamo", "part.dynamo.what": "More energy every second than a sun core, but it stores less.",
+    "hangar.bp": "Blueprint: bosses in {region}",
+    "hangar.bpLocked": "Locked",
+    "toast.bp": "Blueprint found: {part}",
+    "res.bp": "Blueprint found: {part}. It's in the hangar now.",
+    "mission.harbour": "Harbour Raid",
+    "mission.harbour.what": "Gunboats in the harbour, armoured trains on the quay, and the Bulwark at the end.",
+    "boss.bulwark": "Bulwark",
+    "tip.train": "An armoured train: shoot it apart car by car. Each car pays on its own.",
   },
   nl: {
     "scene": "Het speelveld",
@@ -351,5 +363,17 @@ I18n.add({
     "select.level": "Level",
     "select.less": "Een level minder",
     "select.more": "Een level meer",
+
+    // W7
+    "part.twin": "Dubbelkanon", "part.twin.what": "Zware kogels uit lopen in paren die vlak voor je samenkomen.",
+    "part.dynamo": "Getijdendynamo", "part.dynamo.what": "Meer energie per seconde dan een zonnekern, maar slaat minder op.",
+    "hangar.bp": "Bouwtekening: bazen in {region}",
+    "hangar.bpLocked": "Op slot",
+    "toast.bp": "Bouwtekening gevonden: {part}",
+    "res.bp": "Bouwtekening gevonden: {part}. Je vindt hem nu in de hangar.",
+    "mission.harbour": "Havenaanval",
+    "mission.harbour.what": "Kanonneerboten in de haven, pantsertreinen op de kade, en de Bolwerk aan het eind.",
+    "boss.bulwark": "Bolwerk",
+    "tip.train": "Een pantsertrein: schiet hem wagon voor wagon kapot. Elke wagon levert apart op.",
   },
 });
