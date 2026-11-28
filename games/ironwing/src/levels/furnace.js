@@ -1,5 +1,5 @@
 // Earth · Sahara, level 5: The Furnace. An industrial plant in the desert: everything the desert has, and the
-// crawler at the end.
+// crawler at the end. Past the canyon, an army base guards the plant (bases.js).
 export default {
   id: "furnace", world: "earth", region: "sahara", length: 5800, hp: 2.3, pay: 1.6, fire: 1.5, seed: 1506, boss: "crawler",
   map: { features: [
@@ -37,6 +37,8 @@ export default {
     { at: 2740, wave: "wasp", path: "hold", x: 290 },
     { at: 3000, wave: "dart", path: "crossL", n: 7, gap: 0.24 },
     { at: 3100, wave: "dart", path: "crossR", n: 7, gap: 0.24 },
+    { at: 3100, say: "tip.base" },
+    { at: 3110, base: "army", x: 30, w: 300, len: 520, sam: 1, heli: 1, jets: 1, seed: 7 },
     { at: 3300, wave: "diver", path: "rise", x: 120, n: 4, gap: 0.35 },
     { at: 3330, wave: "diver", path: "rise", x: 240, n: 4, gap: 0.35 },
     { at: 3600, wave: "brute", path: "slow", x: 180, drop: "shield" },

@@ -18,8 +18,10 @@ import { THREAT } from "../config.js";
 import { GROUND, groundLevel as makeGround } from "./ground.js";
 import { generateLevel, missionLevel, genId, isBossLevel } from "./generate.js";
 import { missionAt } from "./missions/index.js";
+import { expandBases } from "./bases.js";
 
-export const LEVELS = { dustline, saltflats, glasscanyon, redmesa, oldriver, furnace };
+/** The hand-made levels, with their army base lines (bases.js) expanded. */
+export const LEVELS = Object.fromEntries(Object.entries({ dustline, saltflats, glasscanyon, redmesa, oldriver, furnace }).map(([k, L]) => [k, expandBases(L)]));
 
 /** The Sahara's hand-made levels in the order on screen, with their depth and the short label on the map. */
 export const CAMPAIGN = [

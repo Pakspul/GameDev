@@ -270,6 +270,29 @@ await check("beating The Furnace opens Europe and the endless Sahara; the hangar
   await page.screenshot({ path: join(OUT, "ironwing-hangar-power.png") });
 });
 
+await check("an army base: its pads, runway and fence, the radar's links to its SAM sites, aircraft taking off, and what stays when it's destroyed", async () => {
+  await page.goto(base);
+  await page.waitForTimeout(300);
+  // The Furnace as a test flight, guns off so the base stands for the picture; ×8 until the base is on the screen.
+  await iw(() => { Ironwing.start("furnace", { ship: "max", god: true, enemies: true, speed: 1 }); Ironwing.world.mounts.length = 0; Ironwing.autopilot(false, 8); });
+  const on = (test) => `(() => { const w = Ironwing.world; return w.enemies.items.slice(0, w.enemies.n).some((e) => e.alive && ${test}); })()`;
+  await page.waitForFunction(on('e.type === "radar" && e.y > 250'), null, { timeout: 60000 });
+  await iw(() => Ironwing.autopilot(false, 1));
+  await page.waitForTimeout(250);
+  const seen = await iw(() => { const w = Ironwing.world, E = w.enemies.items.slice(0, w.enemies.n).filter((e) => e.alive); return { types: [...new Set(E.map((e) => e.type))], linked: E.some((e) => e.def.launcher && w.radarOf(e.bid)), secrets: w.secretTotal }; });
+  for (const t of ["radar", "hangar", "fueltank"]) ok(seen.types.includes(t), `${t} on the screen`);
+  ok(seen.linked, "the radar guides a SAM site");
+  ok(seen.secrets >= 2, "secrets on the base");
+  await page.screenshot({ path: join(OUT, "ironwing-base.png") });
+  // Shoot up everything on the ground: wrecks, craters and the fuel tanks' blast.
+  const n = await iw(() => { const w = Ironwing.world; let n = 0; for (let i = w.enemies.n - 1; i >= 0; i--) { const e = w.enemies.items[i]; if (e.alive && e.ground) { w.damage(e, 1e5); n++; } } return n; });
+  ok(n >= 5, `${n} things destroyed`);
+  ok((await iw(() => Ironwing.world.secretsFound)) >= 2, "secrets found");
+  await page.waitForTimeout(1300);
+  await page.screenshot({ path: join(OUT, "ironwing-base-after.png") });
+  await iw(() => Ironwing.toMenu());
+});
+
 await check("no errors", async () => { ok(problems.length === 0, problems.join("\n    ")); });
 
 await browser.close();

@@ -17,6 +17,7 @@ import { PATHS } from "../paths.js";
 import { rng, hash32 } from "../rng.js";
 import { GROUND } from "./ground.js";
 import { BLOCKS } from "./blocks.js";
+import { expandBases } from "./bases.js";
 
 /** How much danger a level holds: base × threat^exp, at most max. Threat already makes every enemy tougher,
  *  so the number of enemies grows only a little. */
@@ -30,10 +31,10 @@ export const BOSS_TURN = ["sentry", "hive", "crawler"];
 export const bossTurn = (regionId) => [...BOSS_TURN, ...Object.keys(BOSSES).filter((k) => BOSSES[k].regions && BOSSES[k].regions.includes(regionId))];
 /** A hand-made mission (missions/) at depth n of a region, with the region's threat at that depth. */
 export function missionLevel(mission, region, n, threat) {
-  return {
+  return expandBases({
     ...mission, id: genId(region.id, n), world: region.world, region: region.id, n, gen: true, mission: mission.name, threat: +threat.toFixed(3),
     hp: +threat.toFixed(3), pay: +payFor(threat).toFixed(3), fire: +fireFor(threat).toFixed(3), dmg: +dmgFor(threat).toFixed(3),
-  };
+  });
 }
 export const isBossLevel = (n) => n % THREAT.bossEvery === 0;
 export const genId = (regionId, n) => regionId + "-" + n;
@@ -46,6 +47,7 @@ function placeEvents(block, m, mirror) {
     if (e.path && /[LR]$/.test(e.path) && PATHS[e.path.slice(0, -1) + (e.path.endsWith("L") ? "R" : "L")]) e.path = e.path.slice(0, -1) + (e.path.endsWith("L") ? "R" : "L");
     else if (e.path && PATHS[e.path].rel) { if (e.x != null) e.x = W - e.x; if (e.n) e.flip = !e.flip; }
     if (e.ground) { e.x = W - e.x; if (e.dir) e.dir = -e.dir; }
+    if (e.base) e.x = W - (e.x != null ? e.x : (W - (e.w || 300)) / 2) - (e.w || 300);
     return e;
   });
 }
@@ -69,7 +71,7 @@ export function generateLevel(region, n, threat) {
   // The ground, kept inside the level (a maker may run a feature on past the end).
   const features = make(rng(hash32(region.id, n, 7)), length)
     .map((f) => ({ ...f, to: Math.min(f.to, length - 50) })).filter((f) => f.to - f.from >= 100);
-  const known = (b) => b.events.every((e) => ENEMIES[e.wave || e.ground]);
+  const known = (b) => b.events.every((e) => e.base || ENEMIES[e.wave || e.ground]);
   const fits = (b) => (!b.regions || b.regions.includes(region.id)) && b.min <= threat && known(b);
   const air = BLOCKS.filter((b) => b.kind === "air" && fits(b));
   const ground = BLOCKS.filter((b) => b.kind === "ground" && fits(b));
@@ -89,6 +91,9 @@ export function generateLevel(region, n, threat) {
     else if (!mini && !boss && minis.length && m > length * 0.38 && m < length * 0.62 && threat >= 1.5) { b = minis[r.int(minis.length)]; mini = true; }
     else if (airRun >= 2 || r() < 0.34) b = pickBlock(r, ground, last, groups, m);
     else b = pickBlock(r, air, last, groups, m);
+    // An army base is drawn a screen ahead of where its parts come in (bases.js): it needs `reach` scroll units
+    // before the end of the map. Too late for one: an ordinary ground block instead.
+    if (b.reach && m + b.reach > length - 60) b = pickBlock(r, ground.filter((g) => !g.reach), last, groups, m);
     if (m + b.len > end) break;
     script.push(...placeEvents(b, m, r() < 0.5));
     spent += b.cost; placed++;
@@ -112,10 +117,10 @@ export function generateLevel(region, n, threat) {
   const wm = script.find((e) => e.wave === "warden" && e.at < length - 300);
   if (wm) wm.drop = "power";
 
-  return {
+  return expandBases({
     id: genId(region.id, n), world: region.world, region: region.id, n, gen: true, threat: +threat.toFixed(3),
     length, hp: +threat.toFixed(3), pay: +payFor(threat).toFixed(3), fire: +fireFor(threat).toFixed(3), dmg: +dmgFor(threat).toFixed(3),
     seed: (seed % 1000000) + 1, boss: boss ? (() => { const t = bossTurn(region.id); return t[(n / THREAT.bossEvery - 1) % t.length]; })() : null,
     map: { features }, script,
-  };
+  });
 }

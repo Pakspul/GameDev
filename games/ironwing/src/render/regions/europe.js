@@ -5,7 +5,7 @@
 // enemy bullets always stand out (pillar 2). See regions/index.js for the interface.
 import { W } from "../../config.js";
 import { hashUnit } from "../../rng.js";
-import { noise1, taper, paintBase } from "./common.js";
+import { noise1, taper, paintBase, paintArmyBase } from "./common.js";
 
 const ROW = 104;   // the patchwork's rows of fields, in map units
 const TAU = Math.PI * 2;
@@ -22,7 +22,7 @@ const CROPS = [
 ];
 const ROOFS = ["#a3563f", "#8f4b37", "#9a6447", "#7f5948", "#ab6549"];
 /** The order features are painted in, bottom to top. */
-const ORDER = ["river", "coast", "wood", "rail", "road", "village", "base"];
+const ORDER = ["river", "coast", "wood", "rail", "road", "village", "base", "armybase"];
 
 export class EuropeGround {
   constructor(seed, features) {
@@ -404,8 +404,9 @@ export class EuropeGround {
     }
   }
   base(c, f, m0, m1, Y) { paintBase(c, f, m0, m1, Y, this.seed + 44); }
+  armybase(c, f, m0, m1, Y) { paintArmyBase(c, f, m0, m1, Y); }
 }
-EuropeGround.FEATURES = ["road", "river", "rail", "village", "wood", "coast", "base"];
+EuropeGround.FEATURES = ["road", "river", "rail", "village", "wood", "coast", "base", "armybase"];
 
 // ---- Small things on the ground -------------------------------------------------------------------------------
 /** A tree from above: its shadow to the bottom right, a crown, a lit side to the top left. v in [0, 1): its kind. */

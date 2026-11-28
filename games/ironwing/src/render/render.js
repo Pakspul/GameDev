@@ -133,6 +133,7 @@ export class Renderer {
       const e = E.items[i];
       if (!e.ground) continue;
       if (e.def.launcher) this.drawSam(e, t);
+      else if (e.def.base) this.drawBasePart(e, t);
       else if (e.type === "tank") { this.stamp("tank", e.x, e.y, e.ang); this.stamp("barrel", e.x - 1 + Math.cos(e.gun) * 6, e.y + Math.sin(e.gun) * 6, e.gun, 0.6); }
       else {
         this.stamp(e.type, e.x, e.y, 0);
@@ -141,11 +142,17 @@ export class Renderer {
       }
       if (e.flash > 0) this.flashAt(e.x, e.y, e.r);
     }
+    this.drawRadarLinks(w, t);
     this.drawSmoke(w);
     // Shadows of everything in the air
     const B = w.boss;
     if (B && !B.dead) this.shadow(B.def.shape, B.x + 18, B.y + 26, 0);
-    for (let i = 0; i < E.n; i++) { const e = E.items[i]; if (!e.ground) this.shadow(e.def.shape, e.x + 9, e.y + 13, e.ang - Math.PI / 2); }
+    for (let i = 0; i < E.n; i++) {
+      const e = E.items[i];
+      if (e.ground) continue;
+      const k = e.def.takeoff ? e.lift : 1; // a plane or helicopter just off the ground: its shadow still close by
+      this.shadow(e.def.shape, e.x + 2 + 7 * k, e.y + 3 + 10 * k, e.ang - Math.PI / 2);
+    }
     const s = w.ship;
     if (s.alive) this.shadow("ship" + Math.round(s.bank * 2), s.x + 11, s.y + 16, 0);
 
@@ -177,7 +184,8 @@ export class Renderer {
       if (e.ground) continue;
       const rot = e.type === "drone" || e.type === "warden" ? t * (e.type === "drone" ? 3 : 0.6) : e.ang - Math.PI / 2;
       if (e.def.missile) this.flame(e, t);
-      this.stamp(e.def.shape, e.x, e.y, rot);
+      this.stamp(e.def.shape, e.x, e.y, rot, e.def.takeoff ? 0.9 + 0.1 * e.lift : 1);
+      if (e.type === "heli") this.stamp("rotor", e.x, e.y, t * 31 + e.id, 1);
       if (e.flash > 0) this.flashAt(e.x, e.y, e.r);
       if (e.def.mini || e.type === "brute") this.healthBar(e.x, e.y - e.r - 6, e.r * 1.4, e.hp / e.max);
     }
@@ -276,6 +284,36 @@ export class Renderer {
       c.fillStyle = g; c.beginPath(); c.arc(lx, ly, 6, 0, TAU); c.fill();
       c.globalCompositeOperation = "source-over";
     }
+  }
+  /** What stands on an army base: fuel tanks, the radar (its dish turning), hangars, and planes and helicopters
+   *  still on the ground (a helicopter's rotor spinning up as it lifts, a plane a little smaller until it flies). */
+  drawBasePart(e, t) {
+    const rot = e.ang - Math.PI / 2;
+    switch (e.type) {
+      case "radar": this.stamp("radar", e.x, e.y, 0); this.stamp("dish", e.x, e.y, t * 1.8 + e.id); break;
+      case "hangar": this.stamp("hangar", e.x, e.y, rot); break;
+      case "heli":
+        this.stamp("heli", e.x, e.y, rot, 0.9 + 0.1 * e.lift);
+        this.stamp("rotor", e.x, e.y, e.ph ? t * (12 + 20 * e.lift) + e.id : 0.6 + e.id, e.ph ? 1 : 0.95);
+        break;
+      case "jet": case "parked": this.stamp("jet", e.x, e.y, rot, 0.9); break;
+      default: this.stamp(e.def.shape, e.x, e.y, 0);
+    }
+  }
+  /** A base's radar guides its SAM sites: a faint dashed line from the dish to each one while the radar stands,
+   *  so shooting the radar first is a choice you can see. */
+  drawRadarLinks(w, t) {
+    const E = w.enemies, c = this.ctx;
+    let any = false;
+    for (let i = 0; i < E.n; i++) {
+      const e = E.items[i];
+      if (!e.alive || !e.def.launcher || !e.bid) continue;
+      const R = w.radarOf(e.bid);
+      if (!R) continue;
+      if (!any) { any = true; c.save(); c.setLineDash([3, 4]); c.lineDashOffset = -t * 14; c.lineWidth = 1; c.strokeStyle = "rgba(120,225,255,.42)"; c.beginPath(); }
+      c.moveTo(R.x, R.y); c.lineTo(e.x, e.y);
+    }
+    if (any) { c.stroke(); c.restore(); }
   }
   /** A missile's flame, behind it. */
   flame(e, t) {

@@ -175,6 +175,11 @@ I18n.add({
     "select.level": "Level",
     "select.less": "One level less",
     "select.more": "One level more",
+
+    // W6
+    "tip.base": "An army base: its radar guides the SAM sites (the dashed lines), so shoot the radar first. Fuel tanks blow up what stands next to them. Hangars and parked planes are worth credits.",
+    "toast.secret": "Secret found: {n} of {of}",
+    "res.secrets": "{n} of {of} secrets found",
   },
   nl: {
     "scene": "Het speelveld",
@@ -351,5 +356,10 @@ I18n.add({
     "select.level": "Level",
     "select.less": "Een level minder",
     "select.more": "Een level meer",
+
+    // W6
+    "tip.base": "Een legerbasis: de radar stuurt de raketstellingen (de stippellijnen), dus schiet eerst de radar kapot. Brandstoftanks blazen op wat ernaast staat. Hangars en geparkeerde vliegtuigen leveren credits op.",
+    "toast.secret": "Geheim gevonden: {n} van {of}",
+    "res.secrets": "{n} van {of} geheimen gevonden",
   },
 });

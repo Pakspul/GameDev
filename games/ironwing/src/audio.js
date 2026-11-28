@@ -95,6 +95,14 @@ export class Sound {
         this.tone(90, 0.35, { type: "triangle", gain: 0.06, to: 45 });
         break;
       case "pop": if (this.ok("pop", 0.05)) { this.noise(0.14, { gain: 0.08, freq: 2400, to: 300 }); this.tone(520, 0.1, { type: "triangle", gain: 0.03, to: 160 }); } break;
+      case "takeoff":
+        if (!this.ok("takeoff", 0.3)) return;
+        if (e.heli) for (let i = 0; i < 8; i++) this.noise(0.06, { gain: 0.035, freq: 260, type: "lowpass", delay: i * 0.11 });
+        else { this.noise(1.4, { gain: 0.07, freq: 300, to: 1600, q: 0.8, type: "bandpass" }); this.tone(120, 1.2, { type: "sawtooth", gain: 0.02, to: 320 }); }
+        break;
+      case "blast": if (this.ok("blast", 0.08)) { this.noise(0.7, { gain: 0.16, freq: 700, to: 60 }); this.tone(70, 0.6, { type: "triangle", gain: 0.08, to: 30 }); } break;
+      case "radarDown": [1400, 1000, 700].forEach((f, i) => this.tone(f, 0.08, { type: "square", gain: 0.025, delay: i * 0.07 })); break;
+      case "secret": [1046, 1568, 2093].forEach((f, i) => this.tone(f, 0.14, { type: "sine", gain: 0.06, delay: i * 0.08 })); break;
       case "flak": if (this.ok("flak", 0.06)) this.noise(0.12, { gain: 0.06, freq: 1400, to: 300 }); break;
       case "formation": [1046, 1318, 1568].forEach((f, i) => this.tone(f, 0.1, { type: "triangle", gain: 0.04, delay: i * 0.05 })); break;
       case "lost": [392, 330, 262, 196].forEach((f, i) => this.tone(f, 0.3, { type: "sawtooth", gain: 0.05, delay: 0.3 + i * 0.18 })); break;

@@ -9,6 +9,8 @@ import { hashUnit } from "../rng.js";
 
 const TAU = Math.PI * 2;
 const WRECKS = { tank: 1, samtruck: 1 };
+/** Aircraft shot on the ground, and hangars: their own wrecks (an army base, levels/bases.js). */
+const PLANES = { parked: 1, jet: 1, heli: 1 };
 
 /** How far a decal reaches from its centre (for finding the strips it touches). */
 export const decalReach = (d) => d.r * 1.9 + 4;
@@ -21,7 +23,10 @@ export function paintDecals(c, decals, m0, m1) {
     c.save();
     c.translate(d.x, m1 - d.m);
     scorch(c, d, R);
-    if (WRECKS[d.kind]) wreck(c, d); else { crater(c, d); rubble(c, d); }
+    if (WRECKS[d.kind]) wreck(c, d);
+    else if (PLANES[d.kind]) planeWreck(c, d);
+    else if (d.kind === "hangar") hangarWreck(c, d);
+    else { crater(c, d); rubble(c, d); }
     c.restore();
   }
 }
@@ -54,7 +59,7 @@ function crater(c, d) {
 }
 
 function rubble(c, d) {
-  const n = d.kind === "bunker" ? 10 : 7, concrete = d.kind === "bunker" || d.kind === "sam" || d.kind === "sam2";
+  const n = d.kind === "bunker" ? 10 : 7, concrete = d.kind === "bunker" || d.kind === "sam" || d.kind === "sam2" || d.kind === "radar";
   for (let i = 0; i < n; i++) {
     const a = h(d, 40 + i) * TAU, r = d.r * (0.35 + h(d, 50 + i) * 0.9), s = 1.2 + h(d, 60 + i) * (concrete ? 2.8 : 2);
     c.save(); c.translate(Math.cos(a) * r, Math.sin(a) * r); c.rotate(h(d, 70 + i) * TAU);
@@ -87,5 +92,30 @@ function wreck(c, d) {
   for (let i = 0; i < 4; i++) c.fillRect(-8 + h(d, 92 + i) * 15, -5 + h(d, 96 + i) * 9, 2, 1.4);
   c.beginPath(); c.arc(-1, 0, 4.2, 0, TAU); c.fillStyle = "#1a1512"; c.fill();
   c.strokeStyle = "rgba(120,100,80,.6)"; c.lineWidth = 0.7; c.stroke();
+  c.restore();
+}
+
+/** A plane or helicopter burnt out where it stood: a charred fuselage, a wing broken off, scattered bits. */
+function planeWreck(c, d) {
+  c.save(); c.rotate(d.ang - Math.PI / 2 + (h(d, 100) - 0.5) * 0.4);
+  c.fillStyle = "rgba(22,20,18,.92)";
+  c.beginPath(); c.moveTo(0, 11); c.lineTo(2.2, 3); c.lineTo(9 - h(d, 101) * 3, -2); c.lineTo(8, -4.5); c.lineTo(2.4, -3.5); c.lineTo(2, -10);
+  c.lineTo(-2, -10); c.lineTo(-2.4, -3.5); c.lineTo(-5, -4); c.lineTo(-2.2, 3); c.closePath(); c.fill();
+  // The other wing, thrown aside.
+  c.save(); c.translate(-9, 2 + h(d, 102) * 4); c.rotate(-0.6 - h(d, 103));
+  c.fillRect(-4, -1.6, 8, 3.2); c.restore();
+  c.fillStyle = "rgba(150,70,30,.55)";
+  for (let i = 0; i < 3; i++) c.fillRect(-1.5 + h(d, 104 + i) * 3, -6 + h(d, 107 + i) * 12, 1.6, 1.2);
+  c.restore();
+}
+/** A hangar collapsed: the roof's ribs fallen in, black inside, a door hanging. */
+function hangarWreck(c, d) {
+  c.save(); c.rotate(d.ang - Math.PI / 2);
+  c.fillStyle = "rgba(18,14,10,.85)"; c.fillRect(-16, -17, 32, 34);
+  c.strokeStyle = "rgba(120,112,98,.85)"; c.lineWidth = 1.2;
+  c.beginPath();
+  for (let i = 0; i < 6; i++) { const y = -14 + i * 5.6, k = (h(d, 110 + i) - 0.5) * 6; c.moveTo(-15, y + k); c.quadraticCurveTo(0, y - k, 15, y + k * 0.5); }
+  c.stroke();
+  c.fillStyle = "rgba(90,86,76,.9)"; c.save(); c.translate(-6, 17); c.rotate(0.3 + h(d, 117) * 0.4); c.fillRect(0, -1.2, 12, 2.4); c.restore();
   c.restore();
 }

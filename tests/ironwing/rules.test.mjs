@@ -17,7 +17,7 @@ import { autoplay, botInput } from "../../games/ironwing/src/bot.js";
 
 const GUNS = Object.keys(PARTS).filter((id) => PARTS[id].rate && PARTS[id].eff);
 const FRONT = GUNS.filter((id) => PARTS[id].slot === "front");
-const FEATURES = ["road", "river", "canyon", "base", "flats", "mesa"];
+const FEATURES = ["road", "river", "canyon", "base", "flats", "mesa", "armybase"];
 const DROPS = ["power", "shield", "hull"];
 const ship = (over = {}) => ({ ...Shop.cloneShip(START_SHIP), ...over });
 const empty = (length = 100000) => ({ id: "test", world: "earth", region: "sahara", length, hp: 1, seed: 1, boss: null, map: { features: [] }, script: [] });

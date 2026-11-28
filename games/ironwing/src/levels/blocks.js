@@ -13,6 +13,8 @@
 //   events   level-script events (see a level file) with `at` relative to the block's start. Drops are left
 //            out: the generator hands out power-ups, shield and hull repairs itself.
 // The generator may mirror a block left ↔ right (paths …L ↔ …R, x → W − x, dir and flip turned round).
+/** The regions of Earth: where army bases stand. */
+const EARTH = ["sahara", "europe", "mountains", "northpole"];
 export const BLOCKS = [
   // ---- In the air ----
   { id: "swoops", kind: "air", cost: 2, len: 380, min: 0, events: [
@@ -155,6 +157,15 @@ export const BLOCKS = [
   { id: "samtruck", kind: "ground", group: "sam", spacing: 1400, cost: 3, len: 260, min: 2, events: [
     { at: 0, ground: "samtruck", x: 20, dir: 1 },
     { at: 80, ground: "tank", x: 340, dir: -1 },
+  ] },
+  // ---- Army bases (W6, bases.js): one line sets out a whole base: its gate turrets, fuel tanks, radar, SAM
+  // sites, helicopters, planes, hangars and parked planes. In the "sam" group, as a base has SAM sites. A base is
+  // drawn a screen ahead of where its parts come in: `reach` is how far past the block's start the map must go. ----
+  { id: "army-base", kind: "ground", group: "sam", spacing: 1400, cost: 9, len: 560, reach: 1180, min: 1.8, regions: EARTH, events: [
+    { at: 0, base: "army", x: 30, w: 300, len: 520, sam: 1, heli: 1, jets: 1 },
+  ] },
+  { id: "army-base-heavy", kind: "ground", group: "sam", spacing: 1600, cost: 13, len: 640, reach: 1260, min: 3, regions: EARTH, events: [
+    { at: 0, base: "army", x: 10, w: 340, len: 600, sam: 2, heli: 2, jets: 2 },
   ] },
   // ---- A mini-boss halfway ----
   { id: "warden", kind: "mini", cost: 6, len: 460, min: 1.5, events: [

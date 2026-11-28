@@ -55,6 +55,16 @@ export const CONFIG = {
   // sharp turn always shakes it off), and pops when its fuel runs out. Speed and turn scale like enemy bullets
   // (difficulty, assist). It leaves a puff of smoke every `puff` seconds.
   missile: { speed: 70, accel: 190, vmax: 215, turn: 1.55, fuel: 3.6, dmg: 12, puff: 0.03 },
+  // Army bases (levels/bases.js). While a base's radar stands, its SAM sites fire `radarEvery` × as often (the
+  // warning stays) and their missiles turn `radarTurn` × as fast. Planes roll down the runway once they're `jet.go`
+  // units down the screen, speeding up to `jet.lift`, then fly at `jet.speed` and steer `jet.steer` towards the ship.
+  // Helicopters rise for `heli.rise` s once `heli.go` units down, hover `heli.hover` s at y `heli.hy` (± 40) facing
+  // the ship, then leave sideways. A fuel tank's blast hurts every ground thing within `blast.r` (× the level's hp).
+  base: {
+    radarEvery: 0.7, radarTurn: 1.3,
+    jet: { go: 80, accel: 160, lift: 150, speed: 175, steer: 55 },
+    heli: { go: 70, rise: 1.2, hover: 6, hy: 170, approach: 80, follow: 50, leave: 130 },
+  },
   difficulty: {
     easy:   { speed: 0.82, count: 0.65, every: 1.3 },
     normal: { speed: 1,    count: 1,    every: 1 },
@@ -147,6 +157,16 @@ export const ENEMIES = {
   samtruck: { hp: 18, r: 13, credit: 26, fire: null, shape: "samtruck", ground: true, speed: 18, launcher: { every: 4, warn: 0.8, n: 1, first: 1.6 } },
   // A missile from a SAM site (numbers in CONFIG.missile). Not counted for stars: it's a shot, not a target.
   missile:  { hp: 2, r: 6, credit: 5, fire: null, shape: "emissile", missile: true },
+  // On an army base (levels/bases.js; numbers in CONFIG.base). base: drawn by the renderer's base code. A fuel tank
+  // blows up what stands next to it (`blast`); the radar guides the base's SAM sites; hangars and parked planes are
+  // secrets: worth credits, counted for the result's "secrets found", not for the stars. Planes and helicopters
+  // stand on the base until it comes near, then take off and fight in the air.
+  fueltank: { hp: 6,  r: 10, credit: 8,  fire: null, shape: "fueltank", ground: true, base: true, blast: { r: 46, dmg: 40, delay: 0.14 } },
+  radar:    { hp: 22, r: 14, credit: 30, fire: null, shape: "radar", ground: true, base: true, radar: true },
+  hangar:   { hp: 40, r: 19, credit: 70, fire: null, shape: "hangar", ground: true, base: true, secret: true },
+  parked:   { hp: 8,  r: 11, credit: 45, fire: null, shape: "jet", ground: true, base: true, secret: true },
+  jet:      { hp: 7,  r: 12, credit: 16, fire: "aimed", shape: "jet", ground: true, base: true, takeoff: "jet" },
+  heli:     { hp: 14, r: 13, credit: 24, fire: "aimed3", shape: "heli", ground: true, base: true, takeoff: "heli" },
 };
 
 // ---- Enemy bullet patterns ------------------------------------------------------------------------------------

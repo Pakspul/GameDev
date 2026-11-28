@@ -212,6 +212,70 @@ function bunker(c) {
   rivets(c, [-14, -14, 14, -14, -14, 14, 14, 14], "rgba(0,0,0,.4)");
 }
 
+// ---- On an army base (levels/bases.js) --------------------------------------------------------------------
+// Aircraft are drawn nose down (+y) like every air enemy; the renderer turns them to their heading, also while
+// they stand on the base. A hangar's doors are at its +y end.
+const KHAKI = ["#eceac8", "#8c8a5c", "#25251a"];
+function jet(c) {
+  // A swept fighter: long fuselage, big delta wings, twin tails.
+  poly(c, mirror([0, 13.5, 1.8, 9, 2.6, 3, 11.5, -3, 11.5, -5.5, 3, -4.5, 3, -8.5, 6.5, -12, 6.5, -13.5, 1.6, -12.5, 0, -13.5]));
+  metal(c, 13, KHAKI);
+  lines(c, [0, 10, 0, -12, -9, -3.6, 9, -3.6, -2.6, -8.5, 2.6, -8.5]);
+  c.fillStyle = "#b8402e"; poly(c, mirror([0, 13.5, 1.1, 10.8])); c.fill();       // a red nose
+  glass(c, 0, 5.5, 1.5, 3.2, "#ffd36b");
+  rivets(c, [-6, -2.8, 6, -2.8, -2, -6, 2, -6]);
+}
+function heli(c) {
+  // Body with a glass nose (down), stub wings with rocket pods, a long tail boom and its little rotor.
+  c.beginPath(); c.roundRect(-1.4, -15.5, 2.8, 15, 1.2); metal(c, 8, KHAKI, "#120c0a", 0.7);    // tail boom
+  c.beginPath(); c.roundRect(-5.5, -16.5, 11, 2.4, 1); metal(c, 6, KHAKI, "#120c0a", 0.6);      // tail plane
+  c.beginPath(); c.roundRect(-10, -1.5, 20, 3.4, 1.4); metal(c, 10, ["#c9c7a4", "#6e6c48", "#1f1f14"], "#120c0a", 0.7); // stub wings
+  for (const x of [-9, 9]) { c.beginPath(); c.roundRect(x - 1.6, -3.5, 3.2, 7.4, 1.4); metal(c, 3, GREY, "#120c0a", 0.5); }
+  c.beginPath(); c.ellipse(0, 2.5, 5.4, 9.5, 0, 0, TAU); metal(c, 9, KHAKI);
+  glass(c, 0, 7.5, 2.8, 3.2, "#9fd8ff");
+  lines(c, [-5, 0, 5, 0, -4.4, -4, 4.4, -4]);
+}
+function rotor(c) {
+  // The main rotor from above: a faint disc and two blades.
+  circle(c, 0, 0, 15.5); c.fillStyle = "rgba(30,32,28,.1)"; c.fill();
+  c.strokeStyle = "rgba(24,24,20,.62)"; c.lineWidth = 1.7;
+  c.beginPath(); c.moveTo(-15.5, 0); c.lineTo(15.5, 0); c.moveTo(0, -15.5); c.lineTo(0, 15.5); c.stroke();
+  circle(c, 0, 0, 2); metal(c, 2, GREY, "#120c0a", 0.4);
+}
+function fueltank(c) {
+  // A round tank seen from above: a lit dome, a ring, a hatch and a red warning band.
+  circle(c, 0, 0, 9.5); metal(c, 10, ["#ffffff", "#b9bcc4", "#4a4e58"]);
+  c.beginPath(); c.arc(0, 0, 9.5, 0, TAU); c.strokeStyle = "rgba(190,40,30,.85)"; c.lineWidth = 1.4; c.stroke();
+  circle(c, 0, 0, 6); c.strokeStyle = "rgba(0,0,0,.25)"; c.lineWidth = 0.6; c.stroke();
+  circle(c, -2, -2, 1.8); metal(c, 2, GREY, "#120c0a", 0.4);
+  lines(c, [6.5, -6.5, 9, -9], "rgba(0,0,0,.5)", 0.8);
+}
+function radarBase(c) {
+  c.beginPath(); c.roundRect(-11, -11, 22, 22, 2.5); metal(c, 12, CONCRETE);
+  c.fillStyle = "rgba(0,0,0,.35)";
+  for (const [x, y] of [[-10, -10], [7, -10], [-10, 7], [7, 7]]) c.fillRect(x, y, 3, 3);
+  circle(c, 0, 0, 5); metal(c, 5, GREY);
+}
+function dish(c) {
+  // A long curved dish on its mount, turned by the renderer.
+  c.beginPath(); c.moveTo(-13, -1.5); c.quadraticCurveTo(0, -7, 13, -1.5); c.lineTo(13, 1.5); c.quadraticCurveTo(0, -3.5, -13, 1.5); c.closePath();
+  metal(c, 13, ["#ffffff", "#aeb7c6", "#3a4150"], "#120c0a", 0.7);
+  lines(c, [0, -3, 0, 4, -6, -2.5, -6, 1.5, 6, -2.5, 6, 1.5], "rgba(0,0,0,.35)", 0.5);
+  circle(c, 0, 4, 1.6); c.fillStyle = "#ff4a5a"; c.fill();
+}
+function hangar(c) {
+  // An arched hangar from above: a curved roof (light on the left, dark on the right), ribs across, and its
+  // doors at the +y end.
+  c.beginPath(); c.roundRect(-17, -18, 34, 36, 2.5);
+  const g = c.createLinearGradient(-17, 0, 17, 0);
+  g.addColorStop(0, "#eae7da"); g.addColorStop(0.35, "#c3bfae"); g.addColorStop(0.7, "#85816f"); g.addColorStop(1, "#3c3a31");
+  c.fillStyle = g; c.fill(); c.strokeStyle = "#120c0a"; c.lineWidth = 0.9; c.stroke();
+  lines(c, [-17, -12, 17, -12, -17, -6, 17, -6, -17, 0, 17, 0, -17, 6, 17, 6, -17, 12, 17, 12], "rgba(0,0,0,.22)", 0.6);
+  c.fillStyle = "#3a3830"; c.fillRect(-14, 15.5, 28, 3);                               // the doors
+  lines(c, [-7, 15.5, -7, 18.5, 0, 15.5, 0, 18.5, 7, 15.5, 7, 18.5], "rgba(255,255,255,.25)", 0.5);
+  c.fillStyle = "rgba(226,184,58,.9)"; c.fillRect(-14, 18.2, 28, 0.9);                 // a yellow sill
+}
+
 // ---- SAM sites ----------------------------------------------------------------------------------------------
 // A pad with sandbags around it; the launch rack (drawn apart, turned towards the ship) carries the missiles,
 // white with a red tip like the missiles they fire. "…E": the rack just after a launch, empty.
@@ -403,6 +467,8 @@ const DEFS = [
   ["sam", 30, 30, sam], ["sam2", 32, 32, sam2], ["samtruck", 30, 22, samtruck],
   ["samrack", 26, 10, rack(1, true)], ["samrackE", 26, 10, rack(1, false)], ["samrack2", 26, 16, rack(2, true)], ["samrack2E", 26, 16, rack(2, false)],
   ["emissile", 10, 22, emissile, true],
+  ["jet", 26, 30, jet, true], ["heli", 24, 36, heli, true], ["rotor", 34, 34, rotor], ["fueltank", 22, 22, fueltank],
+  ["radar", 26, 26, radarBase], ["dish", 30, 14, dish], ["hangar", 38, 42, hangar],
   ["sentry", 172, 100, sentry, true], ["hive", 214, 124, hive, true], ["crawler", 264, 154, crawler, true],
   ["bturret", 32, 32, bturret], ["plate", 38, 38, plate], ["core", 46, 46, core], ["bbarrel", 40, 10, (c) => { c.scale(1.2, 1.3); barrel(c); }],
   ["podgun", 10, 16, podgun, true], ["hunter", 10, 22, hunter, true], ["guard", 12, 12, guard, true],

@@ -157,6 +157,7 @@ function drain() {
       case "hurt": haptic(e.shield ? 18 : 45); break;
       case "bossIn": R.showBanner(_t("warning"), _t("boss." + e.name), 2.6, "warn"); haptic(60); break;
       case "bossDown": haptic(120); break;
+      case "secret": toast(_t("toast.secret", { n: e.n, of: e.of })); haptic(20); break;
       case "lost": haptic(150); break;
       case "boom": if (e.size > 25) haptic(25); break;
     }
@@ -285,7 +286,7 @@ function finish() {
   $("resultEyebrow").textContent = (flight ? _t("test.flight") : _t("level.n", { n: labelOf(id) })) + " · " + levelName(id);
   $("resultTitle").textContent = won ? _t("res.won") : short ? _t("res.short") : _t("res.lost");
   $("resultStars").innerHTML = won ? [0, 1, 2].map((i) => STAR.replace("{c}", i < stars ? "on" : "")).join("") : "";
-  $("resultText").textContent = _t("res.destroyed", { n: pct });
+  $("resultText").textContent = _t("res.destroyed", { n: pct }) + (world.secretTotal ? " · " + _t("res.secrets", { n: world.secretsFound, of: world.secretTotal }) : "");
   $("resultCredits").innerHTML = `<small>${_t("res.credits")}</small><span>${CR}+${fmt(world.credits)}</span>`;
   let note = won ? "" : short ? _t("res.shortNote") + " " + _t("res.keep") : _t("res.keep") + " " + _t("res.retryNote");
   if (flight) {

@@ -17,8 +17,8 @@ import { autoplay } from "../../games/ironwing/src/bot.js";
 
 /** The map features each region's ground can draw (render/regions/ after W2; the Sahara's before). */
 const FEATURES = {
-  sahara: ["road", "river", "canyon", "base", "flats", "mesa"],
-  europe: ["road", "river", "rail", "village", "wood", "coast", "base"],
+  sahara: ["road", "river", "canyon", "base", "flats", "mesa", "armybase"],
+  europe: ["road", "river", "rail", "village", "wood", "coast", "base", "armybase"],
 };
 const READY = L.ORDER.filter((r) => L.REGIONS[r].ready);
 const DROPS = ["power", "shield", "hull"];
@@ -48,6 +48,7 @@ test("blocks only use enemies, paths and patterns that exist (SAM blocks once W5
     assert.ok(["air", "ground", "mini", "finale", "quiet"].includes(b.kind), b.id);
     assert.ok(b.cost >= 0 && b.len > 0 && b.min >= 0, b.id);
     for (const ev of b.events) {
+      if (ev.base) { assert.equal(ev.base, "army", `${b.id}: a base line`); continue; } // bases.test.mjs checks those
       const type = ev.wave || ev.ground;
       assert.ok(ENEMIES[type] || SAM_TYPES.includes(type), `${b.id}: ${type}`);
       if (ev.wave) assert.ok(PATHS[ev.path], `${b.id}: ${ev.path}`);

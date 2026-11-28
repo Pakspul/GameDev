@@ -3,7 +3,7 @@
 // the interface every region's painter has.
 import { W } from "../../config.js";
 import { hashUnit } from "../../rng.js";
-import { noise1, taper, paintBase } from "./common.js";
+import { noise1, taper, paintBase, paintArmyBase } from "./common.js";
 
 export class SaharaGround {
   constructor(seed, features) { this.seed = seed; this.features = features; }
@@ -140,6 +140,7 @@ export class SaharaGround {
     c.fillStyle = "#1e120a"; c.fill();
   }
   base(c, f, m0, m1, Y) { paintBase(c, f, m0, m1, Y, this.seed + 44); }
+  armybase(c, f, m0, m1, Y) { paintArmyBase(c, f, m0, m1, Y); }
   flats(c, f, m0, m1, Y) {
     const seed = this.seed + 55;
     const a = Math.max(f.from, m0 - 2), b = Math.min(f.to, m1 + 2);
@@ -182,7 +183,7 @@ export class SaharaGround {
     }
   }
 }
-SaharaGround.FEATURES = ["road", "river", "canyon", "base", "flats", "mesa"];
+SaharaGround.FEATURES = ["road", "river", "canyon", "base", "flats", "mesa", "armybase"];
 
 // ---- Small things on the ground -------------------------------------------------------------------------------
 function rock(c, x, y, r) {

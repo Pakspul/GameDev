@@ -52,7 +52,8 @@ for (const r of ready) {
       }
     }
     const G = groundLevel(r.id);
-    for (const t of known) if (t !== "flats" && t !== "mesa" || r.id === "sahara") assert.ok(G.map.features.some((f) => f.type === t), `${r.id}: has a ${t}`);
+    // Army bases come from base lines in a level's script (levels/bases.js), not from the ground maker.
+    for (const t of known) if (t !== "armybase" && (t !== "flats" && t !== "mesa" || r.id === "sahara")) assert.ok(G.map.features.some((f) => f.type === t), `${r.id}: has a ${t}`);
   });
 }
 

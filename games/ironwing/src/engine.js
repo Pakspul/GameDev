@@ -56,7 +56,7 @@ export class World {
     const P = C.pools;
     this.shots = new Pool(P.shots, () => ({ kind: "", x: 0, y: 0, vx: 0, vy: 0, dmg: 0, r: 0, pierce: false, hits: new Int32Array(8), hn: 0, home: 0, accel: 0, vmax: 0, tid: 0, tref: null, fuse: 0, blast: 0 }));
     this.bullets = new Pool(P.bullets, () => ({ x: 0, y: 0, vx: 0, vy: 0, r: 0, dmg: 0, kind: "", t: 0 }));
-    this.enemies = new Pool(P.enemies, () => ({ id: 0, type: "", def: null, x: 0, y: 0, hp: 0, max: 0, r: 0, ground: false, path: null, pt: 0, vx: 0, ang: 0, guns: [], form: null, credit: 0, drop: null, flash: 0, alive: false, behind: false, t: 0, gun: 0, vy: 0, fuel: 0, puff: 0, lt: 0, warn: false, fired: 9 }));
+    this.enemies = new Pool(P.enemies, () => ({ id: 0, type: "", def: null, x: 0, y: 0, hp: 0, max: 0, r: 0, ground: false, path: null, pt: 0, vx: 0, ang: 0, guns: [], form: null, credit: 0, drop: null, flash: 0, alive: false, behind: false, t: 0, gun: 0, vy: 0, fuel: 0, puff: 0, lt: 0, warn: false, fired: 9, bid: 0, ph: 0, lift: 0, guided: false, hy: 0 }));
     this.pickups = new Pool(P.pickups, () => ({ x: 0, y: 0, vx: 0, vy: 0, kind: "", value: 0, mag: false, t: 0 }));
     this.fx = new Pool(P.fx, () => ({ x: 0, y: 0, vx: 0, vy: 0, life: 0, max: 0, size: 0, c: 0, kind: 0 }));
     this.arcs = new Pool(P.arcs, () => ({ pts: new Float32Array(16), n: 0, life: 0 }));
@@ -66,6 +66,9 @@ export class World {
     // What destroyed ground enemies leave behind, for the rest of the level: { x, m (map position), r, kind,
     // ang, seed }. Only ever grows (a few dozen per level); the renderer paints them into the ground.
     this.decals = [];
+    // Army bases (levels/bases.js): fuel-tank blasts waiting to go off ({ x, y, t, r, dmg }), each base's radar
+    // (bid → { e, id }), and the secrets (hangars, parked planes) found of those that came by.
+    this.blasts = []; this.radars = {}; this.secretsFound = 0; this.secretTotal = 0;
     // The hit grid: one cell of margin on every side, for things just off the screen.
     this.gc = Math.ceil(W / C.cell) + 2; this.gr = Math.ceil(H / C.cell) + 2;
     this.cells = Array.from({ length: this.gc * this.gr }, () => []);
@@ -125,11 +128,15 @@ export class World {
     e.ground = !!D.ground; e.behind = !!D.behind; e.path = null; e.pt = 0; e.vx = 0; e.ang = Math.PI / 2;
     e.form = form; e.credit = Math.round(D.credit * (this.level.pay || 1)); e.gun = Math.PI / 2; e.drop = ev.drop && !form ? ev.drop : null; e.flash = 0; e.alive = true; e.t = 0;
     e.vy = 0; e.fuel = 0; e.puff = 0; e.warn = false; e.fired = 9;
+    e.bid = ev.bid || 0; e.ph = 0; e.lift = 0; e.guided = false; e.hy = 0;
+    if (ev.ang != null) e.ang = ev.ang;
+    if (D.radar && e.bid) this.radars[e.bid] = { e, id: e.id };
+    if (D.secret) this.secretTotal++;
     e.lt = D.launcher ? D.launcher.first + this.rand() * 0.6 : 0;
     const fire = ev.fire !== undefined ? ev.fire : D.fire;
     e.guns.length = 0;
     if (fire) for (const f of Array.isArray(fire) ? fire : [fire]) e.guns.push(newGun(f, 0.3 + this.rand() * 0.7));
-    if (!D.missile) this.spawned++;
+    if (!D.missile && !D.secret) this.spawned++;
     return e;
   }
 
@@ -193,7 +200,11 @@ export class World {
   }
   killEnemy(e) {
     e.alive = false;
-    if (!e.def.missile) this.kills++;
+    const D = e.def;
+    if (!D.missile && !D.secret) this.kills++;
+    if (D.secret) { this.secretsFound++; this.events.push({ type: "secret", x: e.x, y: e.y, n: this.secretsFound, of: this.secretTotal }); }
+    if (D.blast) this.blasts.push({ x: e.x, y: e.y, t: D.blast.delay, r: D.blast.r, dmg: D.blast.dmg * (this.level.hp || 1) });
+    if (D.radar) this.events.push({ type: "radarDown", x: e.x, y: e.y });
     if (e.ground) this.decals.push({ x: e.x, m: this.scroll + (H - e.y), r: e.r, kind: e.type, ang: e.ang, seed: e.id });
     this.explode(e.x, e.y, e.r * (e.def.mini ? 2.4 : 1));
     this.coins(e.x, e.y, e.credit);
@@ -204,11 +215,68 @@ export class World {
   }
   escape(e) { e.alive = false; if (e.form) this.formGone(e.form); }
 
+  // ---- Army bases (levels/bases.js) -------------------------------------------------------------------------
+  /** The radar of base `bid` if it still stands, else null. */
+  radarOf(bid) { const r = bid && this.radars[bid]; return r && r.e.alive && r.e.id === r.id ? r.e : null; }
+  /** Fuel-tank blasts: a moment after a tank goes up, it hurts every ground thing near it (more tanks: a chain). */
+  runBlasts(dt) {
+    if (!this.blasts.length) return;
+    const sc = this.status === "play" || this.status === "flyin" ? C.scroll * dt : 0, E = this.enemies;
+    for (let k = this.blasts.length - 1; k >= 0; k--) {
+      const b = this.blasts[k];
+      b.y += sc; b.t -= dt;
+      if (b.t > 0) continue;
+      this.blasts.splice(k, 1);
+      this.addFx(b.x, b.y, 0, 0, 0.45, b.r * 1.3, 0, 2);
+      this.sparks(b.x, b.y, 10, 1, 40, 1.1, 6);
+      this.events.push({ type: "blast", x: b.x, y: b.y });
+      for (let i = 0; i < E.n; i++) {
+        const e = E.items[i];
+        if (e.alive && e.ground && (e.x - b.x) ** 2 + (e.y - b.y) ** 2 < (b.r + e.r) ** 2) this.damage(e, b.dmg);
+      }
+    }
+  }
+  /** A plane or a helicopter on a base: parked (moves with the ground) until the base comes near, then it takes
+   *  off and fights in the air. Returns false when it's gone off the field. */
+  moveFlyer(e, dt, live, scroll) {
+    const s = this.ship, B = C.base;
+    if (e.def.takeoff === "jet") {
+      const J = B.jet;
+      if (e.ph === 0) { e.y += scroll; if (live && e.y > J.go) { e.ph = 1; e.vy = 0; this.events.push({ type: "takeoff", x: e.x, y: e.y }); } }
+      else if (e.ph === 1) {                       // rolling down the runway, faster and faster
+        e.vy = Math.min(J.lift, e.vy + J.accel * dt);
+        e.y += scroll + e.vy * dt;
+        if (e.vy >= J.lift) { e.ph = 2; e.ground = false; e.vy = J.speed; }
+      } else {                                     // in the air: towards the ship's side of the screen, then away
+        e.lift = Math.min(1, e.lift + dt * 2);
+        const want = Math.max(-J.steer, Math.min(J.steer, (s.x - e.x) * 1.2));
+        e.vx += (want - e.vx) * Math.min(1, dt * 2);
+        e.x += e.vx * dt; e.y += e.vy * dt;
+        e.ang = Math.atan2(e.vy, e.vx);
+      }
+    } else {
+      const Hc = B.heli;
+      if (e.ph === 0) { e.y += scroll; if (live && e.y > Hc.go) { e.ph = 1; e.fuel = Hc.rise; this.events.push({ type: "takeoff", x: e.x, y: e.y, heli: true }); } }
+      else if (e.ph === 1) {                       // rising off its pad
+        e.y += scroll; e.fuel -= dt; e.lift = Math.min(1, 1 - e.fuel / Hc.rise);
+        if (e.fuel <= 0) { e.ph = 2; e.ground = false; e.lift = 1; e.fuel = Hc.hover; e.hy = Hc.hy + (this.rand() - 0.5) * 80; }
+      } else if (e.ph === 2) {                     // hovering, facing the ship, drifting after it
+        const dy = e.hy - e.y;
+        e.y += Math.max(-Hc.approach * dt, Math.min(Hc.approach * dt, dy));
+        e.x += Math.max(-Hc.follow * dt, Math.min(Hc.follow * dt, s.x - e.x));
+        e.ang = Math.atan2(s.y - e.y, s.x - e.x);
+        e.fuel -= dt;
+        if (e.fuel <= 0 || !live) { e.ph = 3; e.vx = (e.x < W / 2 ? -1 : 1) * Hc.leave; }
+      } else { e.x += e.vx * dt; e.y -= 12 * dt; e.ang = Math.atan2(-0.1, e.vx); }
+    }
+    return !(e.y > H + 40 || e.y < -80 || e.x < -50 || e.x > W + 50);
+  }
+
   // ---- SAM sites and their missiles ---------------------------------------------------------------------------
   /** A SAM site's launcher: counts down while the site is on the screen and in front of the ship; for the last
    *  `warn` seconds it warns (aimed at the ship, a light blinking), then fires. */
   runLauncher(e, dt, live) {
-    const L = e.def.launcher, s = this.ship;
+    const L = e.def.launcher, s = this.ship, guided = !!this.radarOf(e.bid);
     e.fired += dt;
     const can = live && s.alive && e.y > 10 && e.y < H * 0.8 && e.x > 4 && e.x < W - 4 && e.y < s.y - 40;
     if (!can) { if (e.warn) e.lt = Math.max(e.lt, L.warn); e.warn = false; return; }
@@ -218,7 +286,8 @@ export class World {
     for (let k = 0; k < L.n; k++) {
       const side = L.n > 1 ? (k ? 1 : -1) : 0;
       const nx = -Math.sin(e.gun), ny = Math.cos(e.gun);
-      this.launch(e.x + Math.cos(e.gun) * 10 + nx * side * 5, e.y + Math.sin(e.gun) * 10 + ny * side * 5, e.gun + side * 0.35);
+      const m = this.launch(e.x + Math.cos(e.gun) * 10 + nx * side * 5, e.y + Math.sin(e.gun) * 10 + ny * side * 5, e.gun + side * 0.35);
+      if (m) m.guided = guided;
     }
     // The launch: a flash, and dust kicked up around the base.
     this.addFx(e.x, e.y, 0, 0, 0.3, 16, 1, 2);
@@ -227,7 +296,8 @@ export class World {
       this.addSmoke(e.x + Math.cos(a) * 8, e.y + Math.sin(a) * 8, Math.cos(a) * v, Math.sin(a) * v, 0.9 + this.rand() * 0.5, 3.5 + this.rand() * 2, 9, true);
     }
     this.events.push({ type: "launch", x: e.x, y: e.y, n: L.n });
-    e.lt = L.every * this.diff.every; e.warn = false; e.fired = 0;
+    // A standing radar on its base: the site fires sooner (the warning before each launch stays the same).
+    e.lt = Math.max(L.warn + 0.4, L.every * this.diff.every * (guided ? C.base.radarEvery : 1)); e.warn = false; e.fired = 0;
   }
   /** A missile leaves a launcher at (x, y) heading `ang`. */
   launch(x, y, ang) {
@@ -245,7 +315,7 @@ export class World {
     if (s.alive) {
       let d = Math.atan2(s.y - e.y, s.x - e.x) - a;
       d = Math.atan2(Math.sin(d), Math.cos(d));
-      const turn = M.turn * k * dt;
+      const turn = M.turn * k * (e.guided ? C.base.radarTurn : 1) * dt;
       a += Math.max(-turn, Math.min(turn, d));
     }
     const v = Math.min(M.vmax * k, Math.hypot(e.vx, e.vy) + M.accel * k * dt);
@@ -473,6 +543,7 @@ export class World {
 
     this.moveShots(dt);
     this.moveEnemies(dt, live);
+    this.runBlasts(dt);
     if (this.boss) this.moveBoss(dt);
     this.collideShots();
     this.moveBullets(dt);
@@ -525,7 +596,9 @@ export class World {
       if (!e.alive) { E.kill(i); continue; }
       e.t += dt;
       if (e.flash > 0) e.flash -= dt;
-      if (e.ground) {
+      if (e.def.takeoff) {
+        if (!this.moveFlyer(e, dt, live, scroll)) { this.escape(e); E.kill(i); continue; }
+      } else if (e.ground) {
         e.y += scroll;
         e.x += e.vx * dt;
         if (e.vx) e.ang = e.vx > 0 ? 0 : Math.PI;
@@ -542,7 +615,7 @@ export class World {
         if (!going) { this.escape(e); E.kill(i); continue; }
       }
       // Fire while on the screen and in front of the ship (never from behind it).
-      if (live && s.alive && e.guns.length && e.y > 4 && e.y < H * 0.86 && e.x > 4 && e.x < W - 4 && e.y < s.y - 30) {
+      if (live && s.alive && e.guns.length && !(e.def.takeoff && e.ground) && e.y > 4 && e.y < H * 0.86 && e.x > 4 && e.x < W - 4 && e.y < s.y - 30) {
         for (const g of e.guns) tickGun(this, g, e.x, e.y, dt);
       }
       if ((e.def.fire || e.def.launcher) && (e.ground || e.type === "brute")) e.gun = Math.atan2(s.y - e.y, s.x - e.x);
