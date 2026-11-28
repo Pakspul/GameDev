@@ -1,6 +1,6 @@
 // A simple autopilot: looks a moment ahead at every enemy bullet and enemy, picks the safest spot near the
 // ship that is also under something worth shooting, and fires the special when it's crowded. It plays like a
-// careful beginner, not a perfect machine: it moves no faster than a thumb (`speed`) and sees a bullet only
+// careful beginner, not a perfect machine (it steers clear of SAM missiles too): it moves no faster than a thumb (`speed`) and sees a bullet only
 // `react` seconds after it was fired. The tests use it to
 // show that the first level can be finished with the starting ship; the e2e test drives the page with it.
 import { W, H } from "./config.js";
@@ -40,6 +40,11 @@ export function botInput(w, input, { speed = 280, react = 0.22 } = {}) {
       for (let i = 0; i < E.n; i++) {
         const e = E.items[i];
         if (!e.alive || e.ground) continue;
+        if (e.def.missile) { // a missile: where it will be, with room to spare (it turns after you)
+          const d = Math.hypot(e.x + e.vx * tau - sx, e.y + e.vy * tau - sy) - e.r - 16;
+          if (d < 30) danger += (30 - d) ** 2 * 3;
+          continue;
+        }
         const ex = e.x + (e.x - (e.px ?? e.x)), d = Math.hypot(ex - sx, e.y - sy) - e.r - 14;
         if (d < 20) danger += (20 - d) ** 2 * 2;
       }

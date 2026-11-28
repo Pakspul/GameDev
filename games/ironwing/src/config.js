@@ -40,7 +40,11 @@ export const CONFIG = {
   credit: { small: 5, big: 25 },
   specialStart: 0.5,       // the special starts each level half charged
   cell: 48,                // the hit grid's cell size
-  pools: { shots: 420, bullets: 700, enemies: 96, pickups: 120, fx: 500, arcs: 24 },
+  pools: { shots: 420, bullets: 700, enemies: 96, pickups: 120, fx: 500, arcs: 24, smoke: 300 },
+  // A SAM site's missile: starts slow, speeds up, turns towards the ship at most `turn` radians a second (so a
+  // sharp turn always shakes it off), and pops when its fuel runs out. Speed and turn scale like enemy bullets
+  // (difficulty, assist). It leaves a puff of smoke every `puff` seconds.
+  missile: { speed: 70, accel: 190, vmax: 215, turn: 1.55, fuel: 3.6, dmg: 12, puff: 0.03 },
   difficulty: {
     easy:   { speed: 0.82, count: 0.65, every: 1.3 },
     normal: { speed: 1,    count: 1,    every: 1 },
@@ -125,6 +129,13 @@ export const ENEMIES = {
   tank:   { hp: 16,  r: 13, credit: 18, fire: "aimed",  shape: "tank", ground: true, speed: 20 },
   bunker: { hp: 34,  r: 18, credit: 30, fire: "fan5",   shape: "bunker", ground: true },
   warden: { hp: 240, r: 30, credit: 160, fire: ["spiral3", "aimed3"], shape: "warden", mini: true },
+  // SAM sites: no bullets, but a launcher that warns (turns to you, a light blinks for `warn` s), then fires
+  // `n` missiles; `every` is the time between launches (scaled by difficulty like a gun's volleys).
+  sam:      { hp: 20, r: 13, credit: 22, fire: null, shape: "sam", ground: true, launcher: { every: 3.4, warn: 0.8, n: 1, first: 1.1 } },
+  sam2:     { hp: 30, r: 15, credit: 34, fire: null, shape: "sam2", ground: true, launcher: { every: 4.2, warn: 0.8, n: 2, first: 1.4 } },
+  samtruck: { hp: 18, r: 13, credit: 26, fire: null, shape: "samtruck", ground: true, speed: 18, launcher: { every: 4, warn: 0.8, n: 1, first: 1.6 } },
+  // A missile from a SAM site (numbers in CONFIG.missile). Not counted for stars: it's a shot, not a target.
+  missile:  { hp: 2, r: 6, credit: 5, fire: null, shape: "emissile", missile: true },
 };
 
 // ---- Enemy bullet patterns ------------------------------------------------------------------------------------

@@ -1,5 +1,5 @@
-// Earth · Sahara, level 3: Glass Canyon. A long canyon with gun nests on both rims, a mini-boss halfway,
-// and the hive at the end.
+// Earth · Sahara, level 3: Glass Canyon. A long canyon with gun nests on both rims, the first SAM sites, a
+// mini-boss halfway, and the hive at the end.
 export default {
   id: "glasscanyon", world: "earth", region: "sahara", length: 5200, hp: 1.6, pay: 1.3, fire: 1.3, seed: 1303, boss: "hive",
   map: { features: [
@@ -16,6 +16,8 @@ export default {
     { at: 700, ground: "turret", x: 50 },
     { at: 710, ground: "turret", x: 310, drop: "shield" },
     { at: 800, wave: "dart", path: "dive", x: 180, n: 6, gap: 0.25 },
+    { at: 900, say: "tip.sam" },
+    { at: 940, ground: "sam", x: 46 },
     { at: 1000, wave: "drone", path: "loopL", n: 10, gap: 0.14 },
     { at: 1150, wave: "drone", path: "loopR", n: 10, gap: 0.14 },
     { at: 1400, wave: "diver", path: "rise", x: 140, n: 3, gap: 0.45 },
@@ -33,6 +35,7 @@ export default {
     { at: 3300, wave: "dart", path: "crossR", n: 6, gap: 0.28, drop: "power" },
     { at: 3500, wave: "diver", path: "riseL", n: 4, gap: 0.4 },
     { at: 3600, wave: "diver", path: "riseR", n: 4, gap: 0.4 },
+    { at: 3700, ground: "sam", x: 318 },
     { at: 3800, ground: "turret", x: 60 },
     { at: 3810, ground: "turret", x: 300 },
     { at: 3900, wave: "wasp", path: "hold", x: 120 },

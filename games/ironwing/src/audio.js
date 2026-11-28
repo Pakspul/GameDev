@@ -1,5 +1,6 @@
 // Synthesised sounds (WebAudio, no files): a soft tick for the guns, crunchy noise for explosions sized to
-// what blew up, a chime for credits, an alarm when the boss comes. Silent until the first tap.
+// what blew up, a chime for credits, an alarm when the boss comes, a lock-on beep and a whoosh for SAM
+// launches. Silent until the first tap.
 export class Sound {
   constructor() { this.ctx = null; this.on = true; this.last = {}; this.master = null; }
   unlock() {
@@ -87,6 +88,13 @@ export class Sound {
       case "phase": this.tone(180, 0.5, { type: "sawtooth", gain: 0.05, to: 360 }); break;
       case "warn": if (this.ok("warn", 0.4)) [880, 880].forEach((f, i) => this.tone(f, 0.08, { type: "square", gain: 0.04, delay: i * 0.14 })); break;
       case "block": if (this.ok("block", 0.06)) this.tone(2600, 0.06, { type: "triangle", gain: 0.04, to: 1800 }); break;
+      case "lock": if (this.ok("lock", 0.3)) [1760, 1760].forEach((f, i) => this.tone(f, 0.05, { type: "square", gain: 0.025, delay: i * 0.1 })); break;
+      case "launch":
+        if (!this.ok("launch", 0.12)) return;
+        this.noise(0.7, { gain: 0.1, freq: 500, to: 2600, q: 1.4, type: "bandpass" });
+        this.tone(90, 0.35, { type: "triangle", gain: 0.06, to: 45 });
+        break;
+      case "pop": if (this.ok("pop", 0.05)) { this.noise(0.14, { gain: 0.08, freq: 2400, to: 300 }); this.tone(520, 0.1, { type: "triangle", gain: 0.03, to: 160 }); } break;
       case "flak": if (this.ok("flak", 0.06)) this.noise(0.12, { gain: 0.06, freq: 1400, to: 300 }); break;
       case "formation": [1046, 1318, 1568].forEach((f, i) => this.tone(f, 0.1, { type: "triangle", gain: 0.04, delay: i * 0.05 })); break;
       case "lost": [392, 330, 262, 196].forEach((f, i) => this.tone(f, 0.3, { type: "sawtooth", gain: 0.05, delay: 0.3 + i * 0.18 })); break;

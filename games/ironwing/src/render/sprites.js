@@ -212,6 +212,61 @@ function bunker(c) {
   rivets(c, [-14, -14, 14, -14, -14, 14, 14, 14], "rgba(0,0,0,.4)");
 }
 
+// ---- SAM sites ----------------------------------------------------------------------------------------------
+// A pad with sandbags around it; the launch rack (drawn apart, turned towards the ship) carries the missiles,
+// white with a red tip like the missiles they fire. "…E": the rack just after a launch, empty.
+function sandbags(c, r, n) {
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * TAU;
+    c.save(); c.rotate(a); c.translate(r, 0);
+    c.beginPath(); c.roundRect(-2.2, -3.6, 4.4, 7.2, 2); metal(c, 4, ["#efe0b8", "#b29a66", "#4a3b20"], "rgba(40,28,10,.8)", 0.5);
+    c.restore();
+  }
+}
+function sam(c) {
+  sandbags(c, 11, 12);
+  circle(c, 0, 0, 8.5); metal(c, 9, CONCRETE);
+  lines(c, [-8, 0, 8, 0, 0, -8, 0, 8], "rgba(0,0,0,.2)");
+  circle(c, 0, 0, 4); metal(c, 4, GREY);
+}
+function sam2(c) {
+  c.beginPath(); c.roundRect(-14.5, -14.5, 29, 29, 4); metal(c, 15, CONCRETE);
+  c.beginPath(); c.roundRect(-11, -11, 22, 22, 3); metal(c, 11, ["#d8cfb9", "#8d846f", "#33302a"], "rgba(0,0,0,.5)", 0.6);
+  c.fillStyle = "#e2b83a";
+  for (const [x, y] of [[-13, -13], [9, -13], [-13, 9], [9, 9]]) { c.fillRect(x, y, 4, 4); }
+  circle(c, 0, 0, 5); metal(c, 5, GREY);
+}
+function samtruck(c) { // drives along +x
+  for (const x of [-9, -3, 7]) for (const y of [-7.5, 7.5]) { c.beginPath(); c.roundRect(x - 2.4, y - 1.8, 4.8, 3.6, 1.2); c.fillStyle = "#1e1c18"; c.fill(); }
+  c.beginPath(); c.roundRect(-13, -6.5, 19, 13, 1.6); metal(c, 12, SAND);
+  c.beginPath(); c.roundRect(6, -6, 7.5, 12, 2); metal(c, 7, ["#f6e6b8", "#b39a5e", "#45381c"]);
+  glass(c, 11, 0, 1.2, 4, "#9fd8ff");
+  lines(c, [-13, -2.5, 6, -2.5, -13, 2.5, 6, 2.5]);
+}
+function rocket(c, x, y) { // along +x
+  c.beginPath(); c.roundRect(x - 7, y - 1.5, 14, 3, 1.5); metal(c, 3, ["#ffffff", "#c9ced8", "#4a505c"], "#14171d", 0.4);
+  c.beginPath(); c.moveTo(x + 7, y - 1.5); c.lineTo(x + 9.6, y); c.lineTo(x + 7, y + 1.5); c.closePath(); c.fillStyle = "#e0242e"; c.fill();
+  c.fillStyle = "#5a606c"; c.fillRect(x - 7, y - 2.6, 2.4, 5.2);
+}
+function rack(n, loaded) {
+  return (c) => { // points along +x
+    const ys = n > 1 ? [-3.4, 3.4] : [0];
+    c.beginPath(); c.roundRect(-8, -(n > 1 ? 6.4 : 3.4), 17, n > 1 ? 12.8 : 6.8, 1.4); metal(c, 9, ["#9aa2ae", "#4b515c", "#16181d"]);
+    lines(c, ys.flatMap((y) => [-8, y, 9, y]), "rgba(0,0,0,.6)", 0.8);
+    if (loaded) for (const y of ys) rocket(c, 1, y);
+    circle(c, -5, 0, 2.6); metal(c, 3, GREY);
+  };
+}
+/** The missile a SAM site fires: nose down (+y), white with a red tip and dark fins, so it never looks like a
+ *  bullet (round, pink/violet) or one of your own shots (cyan). Its flame is drawn by the renderer. */
+function emissile(c) {
+  poly(c, mirror([0, -8, 4.2, -9.5, 4.2, -6.5, 1.8, -3.5])); c.fillStyle = "#3a3f4a"; c.fill();
+  c.strokeStyle = "#0e1014"; c.lineWidth = 0.5; c.stroke();
+  c.beginPath(); c.roundRect(-1.9, -8.5, 3.8, 14, 1.9); metal(c, 4, ["#ffffff", "#d7dbe3", "#5a606c"], "#101318", 0.6);
+  poly(c, mirror([0, 9.6, 1.9, 5.5])); c.fillStyle = "#e3202c"; c.fill(); c.strokeStyle = "#3a0508"; c.lineWidth = 0.5; c.stroke();
+  poly(c, mirror([0, 3, 3.4, 4.8, 3.4, 6.6, 1.8, 5.4])); c.fillStyle = "#3a3f4a"; c.fill();
+}
+
 // ---- Bosses -------------------------------------------------------------------------------------------------
 function sentry(c) {
   poly(c, mirror([0, 48, 30, 46, 62, 34, 84, 10, 84, -18, 66, -38, 34, -46, 0, -44]));
@@ -345,6 +400,9 @@ const DEFS = [
   ["dart", 24, 22, dart, true], ["wasp", 30, 24, wasp, true], ["drone", 18, 18, drone, true], ["diver", 20, 26, diver, true],
   ["brute", 48, 44, brute, true], ["warden", 64, 64, warden, true],
   ["turret", 30, 30, turret], ["barrel", 34, 8, barrel], ["tank", 28, 26, tank], ["bunker", 38, 38, bunker],
+  ["sam", 30, 30, sam], ["sam2", 32, 32, sam2], ["samtruck", 30, 22, samtruck],
+  ["samrack", 26, 10, rack(1, true)], ["samrackE", 26, 10, rack(1, false)], ["samrack2", 26, 16, rack(2, true)], ["samrack2E", 26, 16, rack(2, false)],
+  ["emissile", 10, 22, emissile, true],
   ["sentry", 172, 100, sentry, true], ["hive", 214, 124, hive, true], ["crawler", 264, 154, crawler, true],
   ["bturret", 32, 32, bturret], ["plate", 38, 38, plate], ["core", 46, 46, core], ["bbarrel", 40, 10, (c) => { c.scale(1.2, 1.3); barrel(c); }],
   ["podgun", 10, 16, podgun, true], ["hunter", 10, 22, hunter, true], ["guard", 12, 12, guard, true],

@@ -201,6 +201,28 @@ await check("a link flies straight into a test flight", async () => {
   ok(f.god && f.flight.speed === 4 && f.rear === 10, "can't be hit, ×4, the full ship");
 });
 
+await check("SAM sites: a warning, a launch with dust, a missile with smoke, and a crater that stays", async () => {
+  await page.goto(base);
+  await page.waitForTimeout(300);
+  // Glass Canyon as a test flight, guns off so the first site lives long enough to fire; ×4 to get there.
+  await iw(() => { Ironwing.start("glasscanyon", { ship: "own", god: true, enemies: true, speed: 1 }); Ironwing.world.mounts.length = 0; Ironwing.autopilot(false, 4); });
+  const live = (type, test) => `(() => { const w = Ironwing.world; return w.enemies.items.slice(0, w.enemies.n).some((e) => e.alive && e.type === "${type}" && ${test}); })()`;
+  await page.waitForFunction(live("sam", "e.warn"), null, { timeout: 60000 });
+  await iw(() => Ironwing.autopilot(false, 1));
+  await page.waitForTimeout(150);
+  await page.screenshot({ path: join(OUT, "ironwing-sam-warn.png") });
+  await page.waitForFunction(live("missile", "Ironwing.world.smoke.n > 14"), null, { timeout: 10000 });
+  await page.waitForTimeout(200);
+  await page.screenshot({ path: join(OUT, "ironwing-sam.png") });
+  ok((await iw(() => Ironwing.world.smoke.n)) > 0, "smoke in the air");
+  // Destroy what's on the ground: craters and wrecks stay where they were.
+  const n = await iw(() => { const w = Ironwing.world; let n = 0; for (let i = w.enemies.n - 1; i >= 0; i--) { const e = w.enemies.items[i]; if (e.alive && e.ground) { w.damage(e, 1e4); n++; } } return n; });
+  ok(n >= 1 && (await iw(() => Ironwing.world.decals.length)) >= n, "a decal for every ground enemy destroyed");
+  await page.waitForTimeout(1200);
+  await page.screenshot({ path: join(OUT, "ironwing-crater.png") });
+  await iw(() => Ironwing.toMenu());
+});
+
 await check("no errors", async () => { ok(problems.length === 0, problems.join("\n    ")); });
 
 await browser.close();
