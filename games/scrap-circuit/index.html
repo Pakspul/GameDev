@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#16181b">
+<title>Scrap Circuit</title>
+<link rel="stylesheet" href="../../shared/css/gamenav.css">
+<link rel="stylesheet" href="../../shared/css/gamelobby.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="state-menu">
+
+<canvas id="cv" data-i18n-attr="aria-label:scene"></canvas>
+
+<!-- Steering: takes the touches while racing (zones, stick or tilt; see src/ui/controls.js) -->
+<div id="touch" aria-hidden="true"></div>
+<div id="zoneL" class="zone" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+<div id="zoneR" class="zone" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+<div id="stick" aria-hidden="true"><div id="knob"></div></div>
+
+<!-- Weapons, bottom right -->
+<div id="pad">
+  <button type="button" id="btnOil" class="wbtn" data-i18n-attr="aria-label:btn.oil"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c3 4.5 6 8 6 11a6 6 0 0 1-12 0c0-3 3-6.5 6-11z" fill="currentColor"/></svg><b id="nOil">0</b></button>
+  <button type="button" id="btnMine" class="wbtn" data-i18n-attr="aria-label:btn.mine"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="6" fill="currentColor"/><path d="M12 3v4M5 6l2.5 2.5M19 6l-2.5 2.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><b id="nMine">0</b></button>
+  <button type="button" id="btnTurbo" class="wbtn" data-i18n-attr="aria-label:btn.turbo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L5 13h6l-1 9 8-11h-6z" fill="currentColor"/></svg><b id="nTurbo">0</b></button>
+  <button type="button" id="btnFire" class="wbtn big" data-i18n-attr="aria-label:btn.fire"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 1.5v6M12 16.5v6M1.5 12h6M16.5 12h6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><b id="nAmmo">0</b></button>
+</div>
+
+<!-- While racing: place, lap, damage, time; the minimap -->
+<header id="hud">
+  <div class="pill pos"><b id="hPos">4th</b></div>
+  <div class="pill lap"><small data-i18n="hud.lap"></small><b id="hLap">1/4</b></div>
+  <div class="hp" id="hHp" data-i18n-attr="aria-label:hp"><i id="hHpBar"></i></div>
+  <div class="grow"></div>
+  <div class="pill time"><b id="hTime">0:00.0</b></div>
+</header>
+<canvas id="mini" aria-hidden="true"></canvas>
+<div id="lights" aria-hidden="true"><i></i><i></i><i></i></div>
+<div id="banner" hidden><b id="bannerText"></b><span id="bannerSub"></span><button type="button" id="skipBtn" data-i18n="skip" hidden></button></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<pre id="perf" hidden></pre>
+<section id="tune" class="tune" hidden></section>
+
+<!-- Portrait on a phone -->
+<section id="turn" aria-live="polite">
+  <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="22" y="8" width="20" height="36" rx="4" fill="none" stroke="currentColor" stroke-width="3"/><path d="M10 50c6 6 16 8 26 6M36 56l-4 4M36 56l-5-2" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+  <b data-i18n="turn"></b>
+  <span data-i18n="turnText"></span>
+</section>
+
+<!-- The game's own menu -->
+<section id="menu" class="overlay" aria-label="Scrap Circuit">
+  <div class="card menu-card">
+    <div class="menu-main">
+      <div class="top-row"><span class="tag" data-i18n="prototype"></span><span id="wallet"></span></div>
+      <h1 class="logo"><span>Scrap</span><span class="hi">Circuit</span></h1>
+      <p class="lead" data-i18n="lead"></p>
+      <div class="lobby" id="lobby"></div>
+    </div>
+    <div class="practice">
+      <h3 data-i18n="practice"></h3>
+      <p class="note" data-i18n="practiceNote"></p>
+      <div id="practiceList" class="chips"></div>
+    </div>
+  </div>
+</section>
+
+<!-- Today's three races -->
+<section id="choose" class="overlay" aria-labelledby="chooseTitle" hidden>
+  <div class="sheet wide">
+    <header class="sheet-head">
+      <div><span class="eyebrow" id="chooseEyebrow"></span><h2 id="chooseTitle" data-i18n="choose"></h2></div>
+      <span class="sub" id="chooseRank"></span>
+      <span class="cash-chip" id="chooseCash"></span>
+      <button type="button" id="chRanking" class="secondary" data-i18n="ranking"></button>
+      <button type="button" id="chGarage" class="secondary" data-i18n="garage"></button>
+    </header>
+    <div id="offers" class="offers"></div>
+  </div>
+</section>
+
+<!-- The garage -->
+<section id="garage" class="overlay" aria-labelledby="garageTitle" hidden>
+  <div class="sheet wide" id="garageCard"></div>
+</section>
+
+<!-- The ranking -->
+<section id="ranking" class="overlay" aria-labelledby="rankingTitle" hidden>
+  <div class="sheet narrow">
+    <header class="sheet-head"><div><span class="eyebrow" id="rankingNote"></span><h2 id="rankingTitle" data-i18n="ranking"></h2></div></header>
+    <ol id="rankList" class="rank-list"></ol>
+    <footer class="sheet-foot"><button type="button" id="rkBack" class="primary" data-i18n="back"></button></footer>
+  </div>
+</section>
+
+<!-- After a race -->
+<section id="results" class="overlay" aria-labelledby="resultsTitle" hidden>
+  <div class="sheet narrow">
+    <div id="resultsBody" class="scroll"></div>
+    <footer class="sheet-foot">
+      <button type="button" id="resAlt" class="secondary"></button>
+      <button type="button" id="resMain" class="primary"></button>
+    </footer>
+  </div>
+</section>
+
+<!-- The champion is beaten -->
+<section id="champion" class="overlay" aria-labelledby="champTitle" hidden>
+  <div class="card champ">
+    <div class="trophy" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0z" fill="currentColor"/><path d="M8 6H4.5v1.5A3.5 3.5 0 0 0 8 11M16 6h3.5v1.5A3.5 3.5 0 0 1 16 11M12 13v4M8.5 20.5h7M9.5 17h5v3.5h-5z" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></div>
+    <h2 id="champTitle"></h2>
+    <p id="champText"></p>
+    <button type="button" id="champGo" class="primary"></button>
+  </div>
+</section>
+
+<script src="../../shared/js/platform.js"></script>
+<script src="../../shared/js/i18n.js"></script>
+<script src="../../shared/js/gamenav.js"></script>
+<script src="../../shared/js/gamelobby.js"></script>
+<script src="strings.js"></script>
+<script type="module" src="game.js"></script>
+</body>
+</html>

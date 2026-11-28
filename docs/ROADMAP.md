@@ -35,7 +35,7 @@ The ideas below are sorted into a pick-list of ten puzzle games plus a chaotic s
 
 **In progress: Ironwing**, a vertical scrolling shooter in portrait with a ship shop between levels (front and rear guns, side pods, a generator that powers them, a shield). Plain 2D canvas. Milestones M0 and M1 are built: sector 1 with six levels, the hangar, energy and shields, all drawn in code; experimental for now. Sprites from Blender are next. Plan and status in [IRONWING.md](IRONWING.md).
 
-**Idea stored: Scrap Circuit**, a top-down combat racer in landscape: four cars with guns and mines, prize money, a garage and a ranking of rivals over a season. three.js r186 with its own 2D car physics. Nothing built yet; plan in [SCRAP-CIRCUIT.md](SCRAP-CIRCUIT.md).
+**In progress: Scrap Circuit**, a top-down combat racer in landscape: four cars with guns and mines, prize money, a garage and a ranking of rivals over a season. three.js r186 with its own 2D car physics. A full season is playable as an experimental game: six tracks, fifteen rivals and a champion, six car classes, three control schemes to compare. Next: drive it with a thumb on a real phone, playtest the balance, cars from Blender. Plan and status in [SCRAP-CIRCUIT.md](SCRAP-CIRCUIT.md).
 
 **Done: Graphite** (the logic grid collection): Sudoku, Nonogram, Star Battle, Calcudoku and Takuzu share one board, input, hint, undo, timer and daily engine. A new grid puzzle type is now mostly a generator in `games/graphite/levels/` plus a draw function. Candidates for the next types, all with free-to-use rules and generatable with exactly one solution:
 

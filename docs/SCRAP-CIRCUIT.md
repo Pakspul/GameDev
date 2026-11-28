@@ -2,7 +2,7 @@
 
 *Working title.* A top-down combat racing game for phones, played in landscape. Four cars race on short tracks, with guns at the front and mines at the back. You win prize money, fix up your car in the garage and buy better ones, and climb a ranking of rivals until you can take on the champion.
 
-**Status: idea, nothing built yet.** This plan stores the idea so we can pick it up later. Its genre is the top-down combat racer with a season and a garage between races, of which Death Rally (1996) is the best-known example. That is a reference for the genre only. The name, cars, drivers, tracks, story, art and music are all our own (see [ROADMAP.md](ROADMAP.md#game-ideas)).
+**Status: M0 and M1 built, and most of M2 and M3: playable as an experimental game** (in `npm run dev`, left out of release builds). A full season: six tracks, fifteen rivals and a champion, the garage, six car classes, saving, both languages. Cars and props are made in code; the Blender cars are next. See [What's built](#whats-built). Its genre is the top-down combat racer with a season and a garage between races, of which Death Rally (1996) is the best-known example. That is a reference for the genre only. The name, cars, drivers, tracks, story, art and music are all our own (see [ROADMAP.md](ROADMAP.md#game-ideas)).
 
 ## The pitch in one paragraph
 
@@ -16,28 +16,63 @@ Seen from above, four cars sit on the start line of a short track through a scra
 4. **Feels good on a touchscreen.** Steering on glass is hard, so the controls and the handling are built for it from day one.
 5. **Honest.** No ads, no purchases, nothing that stops you playing (see [MISSION.md](../MISSION.md)).
 
+## What's built
+
+| Part | Where | Notes |
+|---|---|---|
+| Every number | `src/config.js` | handling, the six car classes, upgrades, weapons, damage, pickups, computer drivers, prizes, prices, the season, the camera |
+| Tracks | `src/tracks/` | six tracks as control points (`rustyard`, `harbour`, `dustdevil`, `neonmile`, `foundry`, `icebreak`); `build.js` makes the spline, the road's width, the racing line with a target speed per point, the grid and the pickup spots |
+| A car | `src/sim/car.js` | the arcade tyre model; full lock turns no faster than the grip holds at that speed (see the decision log) |
+| Hits | `src/sim/collide.js` | the road as a corridor around the centre line (walls can't be tunnelled through); cars as two circles each, with spin, damage shared by mass, ram plates |
+| Weapons | `src/sim/weapons.js` | front gun (rays per step), mines, oil, turbo |
+| Computer drivers | `src/sim/ai.js` | racing line with look-ahead, lanes to overtake and dodge, four styles, backing out when stuck; no catch-up |
+| A race | `src/sim/race.js` | countdown, laps, places, pickups, wrecks and who caused them, the end, `runOut()` to skip, `retire()` to drop out |
+| The season | `src/season/` | the rivals as data, the three races a day, pay-outs and points, the champion, the next season (`season.js`); the garage's sums (`garage.js`) |
+| Drawing | `src/render/` | three.js r186: the track's meshes, props per kind of place (instanced), cars made in code, particles, skid marks, mines and oil, the follow camera, the minimap |
+| Controls | `src/ui/controls.js` | two zones, stick and tilt, plus keyboard and gamepad; weapon buttons; auto-fire |
+| Screens | `game.js`, `src/ui/` | lobby with practice, race list, garage, ranking, result, champion; the pause drawer with every setting; a handling panel with sliders (`?debug`) |
+| Sound | `src/audio.js` | engine, tyres, guns, hits, explosions, pickups and the lights, made in code |
+
+**Performance:** 18–27 draw calls and 22–45k triangles on screen on every track, against a budget of 100 and 150k. Physics and computer drivers take well under a millisecond a frame; a whole race simulates in about 0.1 s in Node.
+
+**Tests:** `npm run test:scrap-circuit` (rules in Node: tracks are sound loops with the racing line on the road; the car model is deterministic; a full-lock "thumb" laps within 30% of a smooth driver on every track; computer cars finish every track and a race of four always ends, with about one wreck a race; weapons; 3,000 random garage actions keep the money right; offers, pay-outs, the champion; and the autopilot wins a whole season without running out of money) and `tests/scrap-circuit/e2e.mjs` (a phone browser in landscape: real touches on both zones, braking, a mine, the gun, pausing, a race to the result, the garage, saving across a reload, the ranking, practice, the turn-your-phone screen).
+
+**Next:**
+- **M0's real test:** drive it with a thumb on a phone. Compare the three control schemes and pick the default; tune the handling with the panel (`?debug`).
+- **Playtest the balance.** The numbers were tuned with the autopilot, which doesn't use its weapons much: in the runs so far it won season 1 somewhere between race days 40 and 50 (a race is 2–2.5 minutes). Real players drive differently, and they shoot.
+- **Cars from Blender** (`blender/scrap-circuit/`), as in Unscrew's realism mode.
+- **M3:** two or more tracks (8+), shortcuts or jumps, music, a few lines from rivals before and after races.
+
 ## The season
 
 1. **Choose a race.** Before every race you pick one of three: an easy one (low prize, weak rivals), a middle one and a hard one (high prize, the strongest rivals). Each shows the track, the rivals and the prize.
 2. **Race.** 4 cars, 3–5 laps. Prize money for 1st, 2nd and 3rd place, plus a bonus for every car you wreck and for cash picked up on the track.
 3. **Garage.** Repair damage, buy upgrades and weapons, or trade in your car for a better one.
-4. **Ranking.** Points for every race, and a ranking of 15–20 named rivals. Each rival has a car, a style and a place in the ranking.
+4. **Ranking.** Points for every race, and a ranking of 15 named rivals. Each rival has a car, a style and a place in the ranking.
 5. **The champion.** Once you are number one, the champion challenges you to one race. Win it to finish the season. After that, a new season with harder rivals and the cars you have.
+
+**How the numbers work** (all in `src/config.js`):
+
+- **Bands.** The rivals ranked 1–5 race in hard races, 6–10 in medium, 11–15 in easy. Each offer takes three rivals from its band, on a different track, and is the same after a reload (seeded by season and race day).
+- **Points** for 1st–4th are 8, 4, 2 and 0, times 1 (easy), 2 (medium), 3 (hard) or 4 (champion). A wreck scores nothing. Rivals start on 60 points (ranked 1) down to 4 (ranked 15); you start on 0.
+- **The others race too:** each rival who isn't in your race has about one chance in four to race elsewhere that day, with a result worked out from skill, car and some luck. So the ranking moves, but a driver who keeps winning can catch the leaders.
+- **Prize money** for a win: 750 (easy), 1,600 (medium), 3,200 (hard), 8,000 (champion), less for 2nd and 3rd, nothing for 4th or a wreck. A bonus per car you wreck and per cash pickup. Each new season pays 30% more and every rival moves up one car class and drives a little better.
+- **Never stuck:** you start with 600 and a free Tin Can; a car below half its hp is patched up to half for free; every race starts with at least 40 rounds.
 
 ## Cars, upgrades and weapons
 
 | | What it is |
 |---|---|
-| **Cars** | 6 classes, from a cheap small car to a fast armoured one. Each has its own top speed, acceleration, grip, weight and armour, and a number of upgrade slots. |
-| **Engine** | Top speed and acceleration, 4 levels per car. |
-| **Tyres** | Grip and drift, 4 levels. |
-| **Armour** | Damage taken, and harder rams, 4 levels. Also makes the car heavier. |
-| **Front gun** | Fires straight ahead. Ammo is bought per race. |
-| **Rear weapon** | Mines, oil or spikes dropped behind you. Bought per race. |
-| **Turbo** | A short burst of speed, a few per race. |
-| **Ram plate** | Extra damage when you hit a car at the front. |
+| **Cars** | 6 classes: Tin Can (free), Mule, Hornet, Brute, Viper, Juggernaut. Each has its own top speed, acceleration, grip, weight, armour and room for ammo, mines, oil and turbos. Each class as bought is about as quick as the one before with two upgrade levels, and goes further. The dealer takes your car in part exchange (60% of its price, half of what you spent on it). |
+| **Engine** | Top speed and acceleration, 3 levels to buy. |
+| **Tyres** | Grip and sharper steering, 3 levels. |
+| **Armour** | More hp and harder rams, 3 levels. Also makes the car heavier. |
+| **Front gun** | Fires straight ahead; 3 levels of damage and rate. Ammo is bought in the garage and what you don't use stays in the car. |
+| **Rear weapons** | Mines and oil slicks dropped behind you (spikes later). |
+| **Turbo** | A short burst of speed. |
+| **Ram plate** | Your nose hits do much more damage, and hurt you less. Bought once. |
 
-All numbers live in `config.js`. Prize money and prices follow [ECONOMY.md](ECONOMY.md) where the shared rules apply.
+All numbers live in `src/config.js`. Like Ironwing there is no `economy.js`: cars and upgrades are permanent purchases, and repairs and ammo are running costs, not paid help (see [ECONOMY.md](ECONOMY.md)).
 
 **Damage:** every car has a damage bar. The more damage, the more smoke, and the lower the top speed. At zero the car is wrecked and out of the race: it stops, smokes and is left at the side of the track. You keep the race's cash pickups but get no prize money. Drivers are never shown and nobody is hurt.
 
@@ -50,29 +85,29 @@ All numbers live in `config.js`. Prize money and prices follow [ECONOMY.md](ECON
   - *bully:* rams, shoots at whoever is in front
   - *sneaky:* drops mines in the best line
   - *grudge:* goes after whoever wrecked them last time
-- **How they drive:** each track has a racing line (points with a target speed). A computer car looks a few points ahead, steers towards that point and brakes for the target speed, with some noise based on its skill. They overtake by moving to a second line next to it, and avoid wrecks and mines in front of them.
-- **No hidden catch-up.** Computer cars don't get faster when you lead or slower when you trail, except on the easiest setting, where it is stated in the settings.
+- **How they drive:** each track has a racing line (points with a target speed). A computer car looks a few points ahead, steers towards that point and brakes for the target speed, with some noise based on its skill. They overtake by moving to a lane beside the line, and avoid wrecks and mines in front of them. Stuck against something, they back out.
+- **No hidden catch-up.** Computer cars don't get faster when you lead or slower when you trail. The one help is the *Gentle rivals* setting, which makes every rival 7% slower for the whole race, and says so.
 
 ## Tracks
 
-- **A track is data:** a closed centre line (a spline), a width per point, walls on both sides, the racing line, start places, pickup spots and decoration. The road and walls are built as meshes from that data when the track loads.
+- **A track is data:** control points of a closed centre line (a spline), with a width per point, pickup spots and a seed for the props. Everything else is worked out when it loads: the road and walls as meshes, the racing line (the centre line smoothed as far as the road allows) with a target speed per point, and the grid.
 - **Kinds of place:** scrapyard, docks, desert road, city at night, factory, frozen lake (less grip), and a few with shortcuts or jumps.
 - **First tracks:** 6–8 hand-made tracks. A track editor (in the game or as a dev tool) may come later.
 
-## How it would be built
+## How it's built
 
 ### Technology
 
 - **three.js r186 as ES modules**, from `shared/vendor/three-r186/`, like Emberholm. Landscape, with Emberholm's full-screen, orientation and "turn your phone" handling.
 - **Camera from above, tilted a little** (15–25°), following your car and looking a bit ahead in the direction you drive. Real 3D means cars can turn to any angle and get light and shadow for free, with no need for 32 pre-rendered angles per car.
 - **Own 2D physics, no Rapier.** The race happens on a flat plane: each car has a position, heading, speed and angular speed. A simple arcade tyre model (grip at the front and rear, a handbrake that lowers rear grip for drifting) is enough and fully under our control. Hills and jumps are only drawn, plus a short "airborne" state for jumps.
-- **Hits:** cars as rotated boxes, walls as line pieces; car against car gives a push and damage based on the speed between them. Bullets are rays, mines are circles.
+- **Hits:** the road is a corridor: a car's distance from the centre line, and how wide the car is across the road at its angle, says whether it touches a wall. Cars against each other are two circles each; a hit gives a push, a spin and damage based on the speed between them. Bullets are rays, mines and oil are circles.
 - **Fixed step at 120 Hz** for the physics, rendering at 30 or 60 fps. Nothing runs in menus, while paused or in the background.
 - **Rules apart from drawing:** cars, weapons, damage, laps, AI, prizes and the season run without the DOM, so Node tests can drive whole races.
-- **Look:** clean, slightly stylised low-poly cars and tracks, baked lighting, a blob or simple shadow under each car, skid marks drawn into a texture, sparks, smoke and explosions as instanced particles.
-- **Cars from Blender:** a build script per car in `blender/scrap-circuit/`, exported as `.glb`, the same workflow as Unscrew's realism mode ([UNSCREW-BLENDER.md](UNSCREW-BLENDER.md)). M0 uses boxes. If [Pileup](PILEUP.md) is built too, the two games can share a style and part of the car pipeline, but each keeps its own cars.
+- **Look:** clean, slightly stylised low-poly cars and tracks, simple lighting per kind of place (the city is at night), a soft shadow under each car, skid marks as a ring of flat quads, sparks, smoke, fire and explosions as particles (two draw calls), props as instanced meshes.
+- **Cars from Blender:** a build script per car in `blender/scrap-circuit/`, exported as `.glb`, the same workflow as Unscrew's realism mode ([UNSCREW-BLENDER.md](UNSCREW-BLENDER.md)). Until then the cars are low-poly shapes made in code (`src/render/cars.js`), one per class. If [Pileup](PILEUP.md) is built too, the two games can share a style and part of the car pipeline, but each keeps its own cars.
 
-### Performance budget (to check on a real phone in M0)
+### Performance budget (measured in a desktop browser, see [What's built](#whats-built); still to check on a real phone)
 
 | | Budget |
 |---|---|
@@ -83,26 +118,26 @@ All numbers live in `config.js`. Prize money and prices follow [ECONOMY.md](ECON
 | Physics + AI per frame | ≤ 3 ms on a mid-range phone |
 | Download | the game folder ≤ 5 MB including cars and sounds |
 
-### Folder layout (proposal)
+### Folder layout
 
 ```
 games/scrap-circuit/
-  index.html, style.css, strings.js, game.js   the shell: loop, screens, saving
-  src/config.js        every number: cars, upgrades, weapons, damage, prizes, prices
-  src/sim/             car.js (handling), collide.js, weapons.js, race.js (laps, places), ai.js
-  src/season/          rivals.js (data), ranking.js, garage.js (buying, repairs), races.js (the three-choice list)
-  src/tracks/          one file per track, plus build.js (road and walls from the spline)
-  src/render/          scene.js, cars.js (loads the .glb files), track.js, fx.js, camera.js
-  src/ui/              controls.js (touch, tilt, keys, gamepad), hud.js, garage.js, results.js
+  index.html, style.css, strings.js, game.js   the shell: loop, screens, HUD, saving, settings
+  src/config.js        every number: handling, cars, upgrades, weapons, damage, AI, prizes, prices, season, camera
+  src/rng.js           seeded random numbers
+  src/sim/             car.js (handling), collide.js (walls, cars), weapons.js, ai.js, race.js (laps, places, the end)
+  src/season/          rivals.js (data), season.js (offers, ranking, pay-outs, champion), garage.js (buying, repairs)
+  src/tracks/          one file per track, index.js, build.js (spline, racing line, grid, pickups)
+  src/render/          scene.js, track.js, themes.js, props.js, cars.js, fx.js, camera.js, minimap.js, geo.js
+  src/ui/              controls.js (touch, tilt, keys, gamepad), garage.js, season.js (race list, ranking, result), debug.js (handling panel)
   src/audio.js
-  cars/                the .glb files
-blender/scrap-circuit/ build scripts and .blend files per car
+blender/scrap-circuit/ (later) build scripts and .blend files per car
 tests/scrap-circuit/   rules tests in Node, e2e in a phone browser in landscape
 ```
 
 ### Saving
 
-Under `scrap-circuit.v1`: the season (ranking, race number), money, cars owned with their upgrades and damage, settings, best lap per track. Saved after every race and in the garage.
+Under `scrap-circuit.v1`: cash; your car (class, upgrades, ram plate, damage, what it carries, what you spent on it); the season (number, race day, everyone's points, grudges, today's three offers so a reload can't reroll them, won); best lap per track; stats; settings. Saved after every race and with every purchase in the garage. You own one car at a time: a new one is a trade-in.
 
 ### Tests
 
@@ -113,14 +148,17 @@ Under `scrap-circuit.v1`: the season (ranking, race number), money, cars owned w
 
 Steering on a touchscreen is the biggest risk, so M0 tests several schemes and keeps the best as the default:
 
-- **Two zones (default candidate):** hold the left part of the screen to steer left, the right part to steer right. The car accelerates by itself; holding both sides brakes. Fire and mine buttons sit at the bottom right.
-- **Stick:** a virtual stick on the left; the car turns towards the direction you point (easier for beginners, as "up" on the stick is always "up" on the screen).
-- **Tilt:** tilt the phone to steer, as an option.
-- **Keyboard and gamepad:** arrows or WASD, space to fire, shift for mines, a key for turbo.
+- **Two zones (the default for now):** hold the left part of the screen to steer left, the right part to steer right. The car accelerates by itself; holding both sides brakes. Fire, mine, oil and turbo buttons sit at the bottom right and never steer.
+- **Stick:** a floating stick on the left; the car turns towards the direction you point (easier for beginners, as "up" on the stick is always "up" on the screen).
+- **Tilt:** turn the phone like a wheel; the car accelerates by itself and a touch on the left half brakes. Calibrated when a race starts or resumes; iOS asks permission when you pick it.
+- **Keyboard and gamepad:** arrows or WASD, Space to fire, Shift for a mine, Q for oil, E for the turbo, X for the handbrake, Esc to pause. Gamepad: left stick and triggers, A fire, B mine, X turbo, Y oil, RB handbrake.
+- **Auto-fire** (on by default): the gun fires by itself while a rival is in its sights, so one thumb can steer while the other drops mines.
+
+**What the first test showed.** A simulated thumb that only knows full left, full right or straight, and reacts 0.12 s late, lapped 60% slower than smooth steering and hit the walls 20–30 times a lap: full lock asked the tyres for twice the grip they had, so every press became a slide. Steering that builds up while held didn't help. What did: at speed, full lock turns no faster than the tyres can hold (grip ÷ speed, ×1.2 for a little drift). Holding a side now means "the tightest curve this car can make right now", and the same thumb laps within 2–17% of smooth steering. A test keeps it that way. Whether it *feels* good is for a real thumb on a real phone.
 
 ## Sound
 
-Engines, gunfire, turbo and pickups are made in code (WebAudio), like the other games. Crashes and explosions may use a small set of CC0 sound files, the same way [PILEUP.md](PILEUP.md) plans it. Music: open question, as for the other action games.
+Made in code (WebAudio), like the other games: your engine (a note that climbs through a few "gears" and rises with the turbo), squealing tyres, gunfire, hits, crashes, explosions, pickups, the start lights and the flag. Crashes and explosions may later use a small set of CC0 sound files, the same way [PILEUP.md](PILEUP.md) plans it. Music: open question, as for the other action games.
 
 ## How it fits the mission
 
@@ -133,12 +171,12 @@ Engines, gunfire, turbo and pickups are made in code (WebAudio), like the other 
 
 ## Milestones
 
-| # | Milestone | What gets built | Done when |
-|---|---|---|---|
-| **M0** | **Grey box** | one track from a spline, box cars, the handling model, three computer cars on the racing line, laps and places, the three control schemes to compare, the debug overlay | **driving feels good with a thumb on your phone**, and computer cars race cleanly at 30 fps |
-| **M1** | **Combat** | front gun, mines, turbo, ramming, damage and smoke, wrecks, pickups, the result screen with prize money | **a race is exciting even when you are not in first place** |
-| **M2** | **The season** | the garage, upgrades, three cars from Blender, 15 rivals with styles, the ranking, the three-choice race list, 6 tracks, saving | a full season you want to finish |
-| **M3** | **Polish** | six car classes, 8+ tracks, the champion race, a second season, sounds and music, menus in the game's own style, balance from playtests; on the hub as **Prototype** | testers finish a season and start the next one |
+| # | Milestone | What gets built | Done when | Status |
+|---|---|---|---|---|
+| **M0** | **Grey box** | one track from a spline, box cars, the handling model, three computer cars on the racing line, laps and places, the three control schemes to compare, the debug overlay | **driving feels good with a thumb on your phone**, and computer cars race cleanly at 30 fps | built; the phone test is next |
+| **M1** | **Combat** | front gun, mines, turbo, ramming, damage and smoke, wrecks, pickups, the result screen with prize money | **a race is exciting even when you are not in first place** | built, with oil and a ram plate too |
+| **M2** | **The season** | the garage, upgrades, three cars from Blender, 15 rivals with styles, the ranking, the three-choice race list, 6 tracks, saving | a full season you want to finish | built, except the Blender cars (made in code for now) |
+| **M3** | **Polish** | six car classes, 8+ tracks, the champion race, a second season, sounds and music, menus in the game's own style, balance from playtests; on the hub as **Prototype** | testers finish a season and start the next one | six classes, the champion, later seasons, sounds, menus and the hub card are in; 8+ tracks, music and playtests are not |
 
 ## Risks
 
@@ -164,3 +202,9 @@ Engines, gunfire, turbo and pickups are made in code (WebAudio), like the other 
 | Date | Decision |
 |---|---|
 | 2026-11-27 | Idea stored: a top-down combat racer in landscape on three.js r186 with its own 2D car physics (no Rapier), a season with a garage, rivals and a ranking. Cars from Blender later; boxes first. Nothing built; M0 (grey box with three control schemes) is the first step when work starts. |
+| 2026-11-27 | Built M0 and M1 and most of M2 and M3 in one go, as an experimental game. This goes against the plan's order ("the season comes after the racing is fun"): the season was built before anyone drove it with a thumb. So the phone test of the controls is still the first thing to do, and may change the handling numbers. |
+| 2026-11-27 | **Walls as a corridor**, not line pieces: the distance from the centre line says whether a car touches a wall. Cheaper, can't be tunnelled through, and every track is a closed loop anyway. Needs every bend to be wider than half the road (a test checks it). |
+| 2026-11-27 | **Full lock is limited by grip** at speed (`handling.gripTurn`), after a simulated thumb showed that all-or-nothing steering was unusable without it. |
+| 2026-11-27 | **The racing line is computed** from the centre line (smoothed inside the road, speeds from its bends and braking), not drawn by hand per track. |
+| 2026-11-27 | **Ammo, mines, oil and turbos stay in the car** between races instead of being bought per race: you never lose what you paid for. Every race tops the gun up to 40 rounds for free. **Auto-fire** is on by default. |
+| 2026-11-27 | **Balance** tuned with the autopilot playing whole seasons: rivals' cars match their band (Tin Cans in easy, Mules and Hornets higher up), rivals outside your race race about one day in four, points 8/4/2/0 per place. Needs playtests. |
