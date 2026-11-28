@@ -155,13 +155,13 @@ await check("progress, credits and the ship survive a reload", async () => {
   ok((await page.locator(".lob-lvl.locked").count()) === 4, "level 2 is open on the map");
 });
 
-await check("the level selector: Earth's regions, Europe not built yet, the Sahara's levels and its ground", async () => {
+await check("the level selector: Earth's regions, the Mountains not built yet, the Sahara's levels and its ground", async () => {
   await page.locator(".gnav-menu").click();
   await page.locator(".gnav-drawer button", { hasText: "Level select" }).click();
   await page.waitForFunction(() => Ironwing.state === "select");
   ok(await page.locator("#select .lob-tab", { hasText: "Earth" }).isVisible(), "Earth");
-  await page.locator("#select .lob-tab", { hasText: "Europe" }).click();
-  ok(await page.locator("#select .sel-empty").isVisible(), "Europe: not built yet");
+  await page.locator("#select .lob-tab", { hasText: "Mountains" }).click();
+  ok(await page.locator("#select .sel-empty").isVisible(), "Mountains: not built yet");
   ok((await page.locator("#select .sel-ground").count()) === 0, "and it can't be flown");
   await page.locator("#select .lob-tab", { hasText: "Sahara" }).click();
   ok((await page.locator("#select .lob-lvl").count()) === 6, "the Sahara's six levels");
@@ -199,6 +199,17 @@ await check("a link flies straight into a test flight", async () => {
   const f = await iw(() => ({ state: Ironwing.state, level: Ironwing.level, flight: Ironwing.flight, god: Ironwing.world.god, rear: Ironwing.world.stats.rear && Ironwing.world.stats.rear.lv }));
   ok(f.state === "play" && f.level === "ground-sahara", "flying the Sahara's ground");
   ok(f.god && f.flight.speed === 4 && f.rear === 10, "can't be hit, ×4, the full ship");
+});
+
+await check("Europe's ground: a test flight over fields, woods and villages, with bullets that still stand out", async () => {
+  await page.goto(base + "?ground=europe&god=1");
+  await page.waitForTimeout(400);
+  const f = await iw(() => ({ state: Ironwing.state, level: Ironwing.level, region: Ironwing.world.level.region }));
+  ok(f.state === "play" && f.level === "ground-europe" && f.region === "europe", `flying ${f.level}`);
+  await page.waitForTimeout(2500);
+  await iw(() => Ironwing.stress(160));
+  await page.waitForTimeout(250);
+  await page.screenshot({ path: join(OUT, "ironwing-europe.png") });
 });
 
 await check("no errors", async () => { ok(problems.length === 0, problems.join("\n    ")); });

@@ -109,8 +109,8 @@ test("just the ground: valid features from a region's seed, the same every time,
     last = f.from;
   }
   for (const t of ["road", "flats", "mesa", "canyon", "base", "river"]) assert.ok(G.map.features.some((f) => f.type === t), `has a ${t}`);
-  assert.equal(groundLevel("europe"), null, "Europe's ground isn't built yet");
-  assert.ok(!REGIONS.europe.ready);
+  assert.equal(groundLevel("mountains"), null, "the Mountains' ground isn't built yet");
+  assert.ok(!REGIONS.mountains.ready);
   const w = run(new World({ level: G, ship: ship(), seed: 3 }), 90);
   assert.equal(w.spawned, 0);
   assert.equal(w.status, "play");
