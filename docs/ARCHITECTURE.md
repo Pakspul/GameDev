@@ -23,7 +23,7 @@ How the repository is organised, why, and how to improve it step by step without
 │   ├── coin-dozer/          src/ holds the physics board (Rapier), the machine's rules, economy, themes, renderer and save; config.js has every number
 │   ├── starflip/            src/ holds its own pinball physics, the tables and missions as data, the rules, renderer and sounds; config.js has every number
 │   ├── bubbleworks/         src/ holds the honeycomb and every power (grid.js), the modes (engine.js), levels, the autoplayer (bot.js), renderer and sounds; config.js has every number
-│   ├── ironwing/            src/ holds the world (engine.js: fixed 60 Hz, pools), guns, bullet patterns, paths, the shop, levels (worlds → regions → level files, a generator built from hand-made blocks, each region's ground from a seed), the autopilot (bot.js), Intel's unit manual (intel.js), render/ (sprites, Intel's moving unit picture in specimen.js, a ground painter per region in regions/ for the Sahara, Europe, the Mountains and the North Pole, army bases, wrecks and craters, snow, all drawn in code) and ui/ (controls, hangar); config.js has every number; see IRONWING.md
+│   ├── ironwing/            src/ holds the world (engine.js: fixed 60 Hz, pools), guns, bullet patterns, paths, the shop, levels (worlds → regions → level files, a generator built from hand-made blocks, each region's ground from a seed), the autopilot (bot.js), Intel's unit manual (intel.js), render/ (sprites, Intel's moving unit picture in specimen.js, a ground painter per region in regions/ for the Sahara, Europe, the Mountains and the North Pole, army bases, wrecks and craters, snow, all drawn in code) and ui/ (controls, hangar); sprites/ the units rendered in Blender (blender/ironwing/); config.js has every number; see IRONWING.md
 │   ├── scrap-circuit/       src/sim (car handling, hits, weapons, computer drivers, a race), src/season (rivals, offers, ranking, garage), src/tracks (one file each, build.js), src/render (three.js r186), src/ui (controls, garage, season screens); config.js has every number; see SCRAP-CIRCUIT.md
 │   ├── emberholm/           src/world (island, places, scatter, collisions: pure maths), src/sim (walking, day and night), src/render (three.js r186), src/ui (controls, map); see EMBERHOLM.md
 │   └── loopline/            src/ holds the rules (engine.js: Critters, depot.js: Depot, lot.js: its car park), pictures, level generator, solver, renderers (renderDepot.js for Depot) and sounds; config.js has every number
@@ -35,6 +35,7 @@ How the repository is organised, why, and how to improve it step by step without
 │   ├── vendor/rapier/       Rapier 0.19.3 (rigid-body physics, WebAssembly inside an ES module), used by Coin Dozer
 │   └── icons/               App icon
 ├── blender/unscrew/         Blender sources of Unscrew's realism models: helpers, build scripts, .blend files (docs/UNSCREW-BLENDER.md)
+├── blender/ironwing/        Ironwing's Blender units: the style sheet (kit.py), a build script and .blend per unit, rendered to games/ironwing/sprites/ (docs/IRONWING.md)
 ├── scripts/                 Developer tools (never shipped to players)
 │   ├── serve.mjs            npm run dev: local server, also reachable from your phone
 │   ├── build.mjs            npm run build: assembles dist/

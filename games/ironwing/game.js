@@ -24,6 +24,7 @@ import { demoLevel } from "./src/levels/generate.js";
 import { CHAPTERS, GROUPS, byId, pagesOf, statsOf, foundIn, pageState, chapterOpen, cleanSeen, demoRegion } from "./src/intel.js";
 import { Specimen } from "./src/render/specimen.js";
 import { Renderer } from "./src/render/render.js";
+import { loadArt, useArt } from "./src/render/sprites.js";
 import { Sound } from "./src/audio.js";
 import { Controls } from "./src/ui/controls.js";
 import { Hangar } from "./src/ui/hangar.js";
@@ -59,7 +60,7 @@ const SAVE_KEY = "ironwing.v1";
 function loadSave() {
   const fresh = {
     credits: START_CREDITS, ship: cloneShip(START_SHIP), done: {}, bp: [], region: "sahara", diff: "normal",
-    sound: true, haptics: true, liftPause: true, sens: 1, assist: false, reduceMotion: false, perf: false, tips: {}, test: TEST(), seen: [],
+    sound: true, haptics: true, liftPause: true, sens: 1, assist: false, reduceMotion: false, perf: false, art: true, tips: {}, test: TEST(), seen: [],
   };
   try {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY));
@@ -89,6 +90,10 @@ let autopilot = false, speed = 1;
 let perf = { frames: 0, t: 0, sim: 0, fps: 0, ms: 0 };
 const sound = new Sound();
 sound.on = save.sound;
+// The Blender sprites (render/sprites.js ART) before the first picture, so the game never starts with the code
+// drawings and swaps them a moment later.
+useArt(save.art !== false);
+await loadArt();
 const R = new Renderer($("cv"));
 R.reduceMotion = save.reduceMotion || matchMedia("(prefers-reduced-motion: reduce)").matches;
 const controls = new Controls($("cv"), {
@@ -460,6 +465,7 @@ const nav = GameNav.create({
       { icon: "route", label: _t("sens"), value: SENS.indexOf(save.sens) >= 0 ? save.sens : 1, options: [["slow", 0.75], ["normal", 1], ["fast", 1.35]].map(([k, v]) => ({ value: v, label: _t("sens." + k) })), onChoose(v) { save.sens = controls.sens = v; writeSave(); } },
       !inGame && { icon: "view", label: _t("assist"), checked: save.assist, onToggle(on) { save.assist = on; writeSave(); } },
       { icon: "glow", label: _t("reduceMotion"), checked: save.reduceMotion, onToggle(on) { save.reduceMotion = on; R.reduceMotion = on || matchMedia("(prefers-reduced-motion: reduce)").matches; writeSave(); } },
+      { icon: "view", label: _t("art"), checked: save.art !== false, onToggle(on) { save.art = on; writeSave(); useArt(on); R.resize(); redraw(); if (state === "intel") drawIntel(); } },
       { icon: "gear", label: _t("perf"), checked: save.perf, onToggle(on) { save.perf = on; writeSave(); } },
       { icon: "help", label: _t("how"), html: list(["how.1", "how.2", "how.3", "how.4", "how.5"]) },
       { icon: "shop", label: _t("ship"), html: "<p>" + _t("ship.how") + "</p>" },

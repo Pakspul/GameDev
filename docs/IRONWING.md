@@ -18,7 +18,7 @@ The screen scrolls slowly over a planet surface: canyons, bases, rivers, a city.
 
 ## What's built
 
-Milestones M0 (grey box) and M1 (the ship) are done, with most of M2 (the Sahara's levels, sounds and saving) and steps W1–W9 of [Worlds and regions](#worlds-and-regions-plan): Earth is complete. Shapes are still drawn in code; the Blender sprites can come any time.
+Milestones M0 (grey box) and M1 (the ship) are done, with most of M2 (the Sahara's levels, sounds and saving) and steps W1–W9 of [Worlds and regions](#worlds-and-regions-plan): Earth is complete. Shapes are still drawn in code, except the jet fighter: the first unit made in Blender (step I3, started), with the style sheet the others will follow.
 
 | Part | Where | Notes |
 |---|---|---|
@@ -30,7 +30,7 @@ Milestones M0 (grey box) and M1 (the ship) are done, with most of M2 (the Sahara
 | The hangar | `src/shop.js`, `src/ui/hangar.js` | buy, swap, upgrade, one level down, sell for every credit spent; the energy budget (what the guns use against what the generator makes) and the ship's power (`shipPower`) at the top; levels past 10 show as a number next to the pips |
 | Levels | `src/levels/` | worlds → regions → levels in `index.js` (Earth, Space, the Unknown), with level ids, threat per level, progress, opening regions and earned blueprints. The Sahara's hand-made levels: Dustline, Salt Flats, Glass Canyon, then Red Mesa (harder, pays more) or Old River (easier), then The Furnace. After that `generate.js` builds levels from the hand-made pieces in `blocks.js` (ids like `sahara-6`, `europe-1`); `missions/` holds the hand-made missions that take the place of one generated level; `bases.js` turns one base line into a whole army base; `ground.js` makes each region's map from a seed; `track.js` and `ice.js` say where rails, the sea and open water run |
 | The ground | `src/render/background.js`, `src/render/regions/`, `src/render/decals.js` | cached strips of 256 units; one painter per region (the Sahara: sand, dunes, roads, rivers, canyons, bases, salt flats, mesas; Europe: fields, hedges, woods, villages, rivers with bridges, a railway, the coast; the Mountains: relief with snow, pines, hairpin roads, tunnels, cableways, frozen lakes, a dam; the North Pole: ice, leads of open water, cracks, ridges, floes, icebergs, a research station, falling snow); army bases drawn by a shared painter; wrecks and craters painted into the strips |
-| Sprites | `src/render/sprites.js` | every ship, enemy, bullet and pickup drawn in code once per screen size, with a soft ground shadow for anything that flies |
+| Sprites | `src/render/sprites.js`, `sprites/`, `blender/ironwing/` | every ship, enemy, bullet and pickup drawn in code once per screen size, with a soft ground shadow for anything that flies; a unit made in Blender uses its rendered PNG instead (`ART`; see [Units from Blender](#units-from-blender)) |
 | Autopilot | `src/bot.js` | a careful beginner (a thumb's speed, a reaction time); the tests use it |
 | Intel | `src/intel.js`, `src/render/specimen.js`, `demoLevel` in `src/levels/generate.js` | the unit manual: 26 units in chapters per region, each page with its picture moving (close up, or at real size on any region's ground), stats, where it's found, and Watch it fly (see [Intel](#intel-the-unit-manual)) |
 | Shell | `game.js` | lobby with difficulty, the open regions (the next one shown locked), the next level with its threat against your ship's power, and the region's endless map; the level, result (next level), hangar; lift to pause, double tap or the button for the special; a performance overlay and a 500-bullet stress test in the menu; the level selector (see [below](#the-level-selector)) |
@@ -315,7 +315,7 @@ Each step is about one session and ends with something to see on the phone.
 |---|---|---|
 | **I1** | The Intel screen with the code drawings: chapters, pages, close up and real size, Watch it fly; `save.seen` recorded | built |
 | **I2** | The rules: chapters per region, units you haven't met as shapes. On when Ironwing leaves experimental | |
-| **I3** | The first Blender units (see [Units from Blender](#units-from-blender)): the style sheet, then the SAM site, the tank and the hangar | |
+| **I3** | The first Blender units (see [Units from Blender](#units-from-blender)): the style sheet, then the SAM site, the tank and the hangar | started: the style sheet, the PNG loading, the switch and the jet fighter are built |
 | **I4** | The other units in batches; then a bosses chapter, with their parts (armour, turrets, core) and how they break apart | |
 
 ## Look
@@ -335,6 +335,30 @@ The style of the 90s shooters: ships and enemies that look like small rendered 3
 4. **Rendered at 4× the game's size** (so the close up in Intel stays sharp) into `games/ironwing/sprites/<name>.png`, with the same names as the code drawings. `sprites.js` uses the PNG where there is one and the code drawing where there isn't, so the art can come one unit at a time and nothing breaks in between. A switch in the menu drawer (code drawings / Blender) shows both, for comparing in Intel.
 5. **The check, by the agent and by you:** the agent opens Intel in a phone-sized browser (Playwright is in the repo), takes screenshots of the close up, the real size on every region's ground and a Watch it fly, looks at them, and fixes what doesn't read. Then you look at the same pages on your phone.
 6. Once the three look right, the other units follow in batches, also from a cloud session (Blender runs without a screen there, see [UNSCREW-BLENDER.md](UNSCREW-BLENDER.md)).
+
+#### As built (2026-11-28): the style sheet and the jet fighter
+
+The jet fighter came first (before the SAM site, the tank and the hangar), as the first iteration of the style.
+
+| File | What it is |
+|---|---|
+| `blender/ironwing/kit.py` | The style sheet as helpers: 1 Blender unit = 1 field unit; an orthographic camera straight above with the top of the picture at +Y (aircraft nose to -Y, down the screen); a sun from the top left and a soft sky; the enemy palette (`PALETTE`: khaki, olive, gunmetal, red, amber glass); `loft` (a body from cross sections), `slab` (a flat outline with a thickness: wings, tails), `cyl`, `ellipsoid`, `mirror_x`, `camo` (two-tone camouflage). `render_sprite` renders with Cycles on the CPU at `PX` = 20 pixels per field unit on a clear background, then adds the dark outline (`OUTLINE`, 0.8 units) in Python. `render_preview` renders a three-quarter view to look at the model itself |
+| `blender/ironwing/jet.py` | Builds the jet fighter, saves `jet.blend` and renders `games/ironwing/sprites/jet.png` (26 × 30 units, 520 × 600 pixels). Swept wings that run into the fuselage beside the cockpit, twin tails leaning outward with red tips, tailplanes, two nozzles, a red radome, an amber canopy, missiles on the wingtips and under the wings, red chevrons on the wings, khaki and olive camouflage. Within the hit radius of 12 |
+| `blender/ironwing/jet.blend` | The model as a Blender file, to shape by hand (desktop, Blender MCP). Once it's shaped by hand, the .blend is the source: render it, don't run `jet.py` again |
+| `games/ironwing/sprites/<name>.png` | The rendered sprites the game loads |
+
+```
+python3.13 -m venv .blender-venv && .blender-venv/bin/pip install bpy==5.3.0   # once
+.blender-venv/bin/python blender/ironwing/jet.py preview.png                    # jet.blend, sprites/jet.png and a 3/4 view
+```
+
+A render takes about 8 seconds (the preview about 15 more).
+
+**In the game:** `ART` in `src/render/sprites.js` lists the units that have a PNG. `loadArt()` loads them before the first picture (game.js waits for it, at most 2.5 s); a PNG that doesn't load leaves the code drawing. `Sprites.make` draws the PNG into the sprite's box where there is one, so everything else (turning to the heading, the shadow from the shape, the dark shape for units not met, the list's small pictures) works unchanged. **Blender sprites** in the menu drawer (on by default, saved as `save.art`) switches back to the code drawings, to compare the two in Intel.
+
+**Adding the next unit:** write `blender/ironwing/<name>.py` with the kit, in the box of its `DEFS` entry in `sprites.js` and the same way up as the code drawing; add the name to `ART`; check it in Intel, close up and at real size on every region's ground. Moving parts stay separate sprites (`tank` + `barrel`).
+
+**What the jet taught:** the camouflage needs big blobs (small ones turn to noise at the 2 to 3 pixels per unit of the game); at real size the outline must be about as thick as the code drawings' or the unit fades into the ground; white missiles read well at any size.
 
 - **Sprites made in Blender.** A Python script per ship in `blender/ironwing/` builds the model, renders it with an orthographic camera from above and writes a sprite sheet (PNG). The player's ship gets extra frames for banking left and right. This uses the Blender MCP setup from [UNSCREW-BLENDER.md](UNSCREW-BLENDER.md).
 - **M0 draws everything in code** (shapes on canvas), so the game can be tested before any art exists.
@@ -464,4 +488,5 @@ Under `ironwing.v1`: campaign progress, credits, the ship (parts and levels), ar
 | 2026-11-28 | W2–W5 built (by three builders in parallel, then merged): a ground painter per region and Europe's ground; levels generated from 37 hand-made blocks, the Sahara endless after The Furnace and Europe playable; threat ×1.08 a level, regions starting at 1.25 × their gate boss, a bullet cap at threat 3.4 with harder hits past it, pay at threat^0.7; ship power with the start ship at 1; parts up to level 50; a generated level needs one star to count as cleared; SAM sites and missiles; wrecks and craters that stay. |
 | 2026-11-28 | W6–W9 built (four builders in parallel, then merged): army bases, Europe's train, gunboats and the Bulwark, the Mountains with tunnels, cableways, radar posts and the dam, the North Pole with ice, snow, icebreakers and the submarine; missions take the place of one generated level and keep its id; a region's own bosses come first; blueprints, one per boss level beaten for the first time. Earth is complete. |
 | 2026-11-28 | W1 built: levels carry `world` and `region` instead of `sector`; the level selector and test flights (saving nothing), with "can't be hit" as its own option next to the full ship; links straight into a test flight. |
+| 2026-11-28 | The first Blender unit: the jet fighter, with the style sheet (`blender/ironwing/kit.py`) and the PNG loading in `sprites.js`. It came before the SAM site, the tank and the hangar. A switch in the menu drawer shows the code drawings again, for comparing in Intel. Markings are the army's own (red chevrons), no real national insignia. |
 | 2026-11-28 | Intel, a unit manual in the game (buttons, no URL parameters): chapters per region, a page per unit with a moving picture close up and at real size, and Watch it fly, a live flight with only that unit. It's for players, and it's where new Blender art gets checked. Rules (chapters open with their region, units you haven't met as shapes) come later; `save.seen` is recorded from the start. Blender art starts with units and buildings: a style sheet, then the SAM site, the tank and the hangar. |

@@ -1,20 +1,44 @@
 // Every ship, enemy, bullet and pickup, drawn in code once per screen size into its own small canvas, then
 // stamped with drawImage. The look aims at small rendered 3D models seen from straight above: metal lit from
 // the top left, a dark outline, panel lines, a glass canopy, and a soft shadow on the ground for anything
-// that flies. (Milestone M2 replaces these with sprite sheets rendered in Blender; the names stay.)
+// that flies. Where a unit has been made in Blender (blender/ironwing/, docs/IRONWING.md "Units from Blender"),
+// its rendered picture games/ironwing/sprites/<name>.png takes the place of the code drawing with that name,
+// while the Blender switch in the menu drawer is on.
 //
 // Air enemies are drawn nose down (+y), the player's ship nose up. Sizes are in field units.
 
 const TAU = Math.PI * 2;
 
+// ---- Blender sprites ---------------------------------------------------------------------------------------
+/** The sprites rendered in Blender, by name (blender/ironwing/<name>.py renders sprites/<name>.png). Each PNG
+ *  is the whole box of its DEFS entry (width × height field units), drawn the same way up as the code drawing. */
+export const ART = ["jet"];
+const art = { on: true, img: new Map(), v: 0 };
+/** Load the Blender sprites (once, at the start). A PNG that doesn't load leaves its code drawing in place; after
+ *  `wait` ms the game goes on without the ones still loading (they're used from the next build on). */
+export function loadArt(wait = 2500) {
+  const one = (name) => new Promise((done) => {
+    const im = new Image();
+    im.onload = () => { art.img.set(name, im); art.v++; done(); };
+    im.onerror = () => done();
+    im.src = new URL(`../../sprites/${name}.png`, import.meta.url).href;
+  });
+  return Promise.race([Promise.all(ART.map(one)), new Promise((done) => setTimeout(done, wait))]);
+}
+/** Blender sprites on (true) or the code drawings (false), for comparing them in Intel. Sprites are rebuilt at
+ *  their next build(). */
+export function useArt(on) { if (art.on !== on) { art.on = on; art.v++; } }
+/** Is there a Blender sprite for `name`, and is it used? */
+export const hasArt = (name) => art.on && art.img.has(name);
+
 export class Sprites {
-  constructor() { this.map = new Map(); this.scale = 0; }
+  constructor() { this.map = new Map(); this.scale = 0; this.artV = -1; }
 
   /** Build everything at `scale` device pixels per field unit; with `max`, only what is at most that many units
    *  across (Intel's close up leaves out the bosses, which would be huge at its scale). */
   build(scale, max = Infinity) {
-    if (scale === this.scale && max === this.max) return;
-    this.scale = scale; this.max = max;
+    if (scale === this.scale && max === this.max && this.artV === art.v) return;
+    this.scale = scale; this.max = max; this.artV = art.v;
     this.map.clear();
     for (const [name, w, h, fn, shadow] of DEFS) if (Math.max(w, h) <= max) this.make(name, w, h, fn, shadow);
     for (let b = -2; b <= 2; b++) this.make("ship" + b, 40, 40, (c) => drawShip(c, b / 2), true);
@@ -25,7 +49,9 @@ export class Sprites {
     const c = cv.getContext("2d");
     c.setTransform(s, 0, 0, s, (w * s) / 2, (h * s) / 2);
     c.lineJoin = "round"; c.lineCap = "round";
-    fn(c);
+    const im = art.on && art.img.get(name);
+    if (im) { c.imageSmoothingQuality = "high"; c.drawImage(im, -w / 2, -h / 2, w, h); }
+    else fn(c);
     const spr = { cv, w, h, shadow: null };
     if (shadow) spr.shadow = silhouette(cv, w, h, s);
     this.map.set(name, spr);

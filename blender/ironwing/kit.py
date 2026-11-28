@@ -1,0 +1,327 @@
+"""Ironwing's Blender style sheet: what every unit sprite shares (docs/IRONWING.md, "Units from Blender").
+
+- Units are field units: 1 Blender unit = 1 unit of the game's 360 x 640 field. A sprite's box is the size of
+  its code drawing in games/ironwing/src/render/sprites.js (DEFS), so a model is never bigger than what can be
+  hit (its hit radius `r` in src/config.js).
+- Seen from straight above by an orthographic camera. The top of the picture is Blender's +Y. Aircraft fly nose
+  down on the screen, as every air enemy is drawn, so their nose points to -Y (Blender's front).
+- Light from the top left of the picture (-X, +Y, above), as the code drawings have it, with a soft fill.
+- A dark outline around the shape, added to the picture after rendering (the game's code drawings have one).
+- No ground and no shadow in the picture: the game draws a soft shadow from the sprite's shape.
+- The colours of the enemy army: khaki and olive, gunmetal, a red marking, amber glass.
+- Rendered at PX pixels per field unit, so Intel's close up stays sharp; the game scales the picture down.
+
+Helpers: reset(), mat(), loft() (a body from cross sections), slab() (a flat outline with a thickness),
+cyl(), ellipsoid(), mirror_x(), render_sprite() (the sprite PNG with its outline), render_preview() (a
+three-quarter view to look at the model itself).
+"""
+import math
+import os
+
+import bpy  # first: bmesh comes with it
+import bmesh  # noqa: E402
+import numpy as np
+from mathutils import Vector
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
+SPRITES = os.path.join(ROOT, 'games', 'ironwing', 'sprites')
+PX = 20                 # pixels per field unit in the sprite PNG
+OUTLINE = 0.8           # field units of dark outline around the shape (about the code drawings' 0.9)
+OUTLINE_RGB = (0x12, 0x0c, 0x0a)
+
+# The enemy army.
+PALETTE = {
+    'khaki': '#a69d63',
+    'khaki_dark': '#7f7a4c',
+    'olive': '#66673a',
+    'gunmetal': '#4d5058',
+    'steel': '#9a9ea6',
+    'soot': '#1c1b1a',
+    'red': '#b8402e',
+    'amber': '#e89a1c',
+    'white': '#e9e6da',
+}
+
+
+# ---- Scene ------------------------------------------------------------------------------------------------
+def reset():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    sc = bpy.context.scene
+    sc.unit_settings.system = 'NONE'
+    return sc
+
+
+def srgb(c):
+    c = int(c[1:3], 16) / 255, int(c[3:5], 16) / 255, int(c[5:7], 16) / 255
+    return tuple(x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in c)
+
+
+def mat(name, color, rough=0.5, metal=0.0, coat=0.0, emit=0.0):
+    """A plain material. `color` is a hex colour or a PALETTE key."""
+    m = bpy.data.materials.get(name) or bpy.data.materials.new(name)
+    m.use_nodes = True
+    b = m.node_tree.nodes['Principled BSDF']
+    rgb = srgb(PALETTE.get(color, color))
+    b.inputs['Base Color'].default_value = (*rgb, 1)
+    b.inputs['Roughness'].default_value = rough
+    b.inputs['Metallic'].default_value = metal
+    b.inputs['Coat Weight'].default_value = coat
+    if emit:
+        b.inputs['Emission Color'].default_value = (*rgb, 1)
+        b.inputs['Emission Strength'].default_value = emit
+    m.diffuse_color = (*rgb, 1)
+    return m
+
+
+def camo(name, base, spots, scale=0.09, rough=0.55, amount=0.5):
+    """Two-tone camouflage: blobs of `spots` over `base`, from a noise texture in object space."""
+    m = mat(name, base, rough)
+    nt = m.node_tree
+    b = nt.nodes['Principled BSDF']
+    tc = nt.nodes.new('ShaderNodeTexCoord')
+    nz = nt.nodes.new('ShaderNodeTexNoise')
+    nz.inputs['Scale'].default_value = scale * 10
+    nz.inputs['Detail'].default_value = 1.5
+    nz.inputs['Roughness'].default_value = 0.4
+    ramp = nt.nodes.new('ShaderNodeValToRGB')
+    ramp.color_ramp.interpolation = 'CONSTANT'
+    ramp.color_ramp.elements[0].color = (*srgb(PALETTE.get(base, base)), 1)
+    ramp.color_ramp.elements[1].position = amount
+    ramp.color_ramp.elements[1].color = (*srgb(PALETTE.get(spots, spots)), 1)
+    nt.links.new(tc.outputs['Object'], nz.inputs['Vector'])
+    nt.links.new(nz.outputs['Fac'], ramp.inputs['Fac'])
+    nt.links.new(ramp.outputs['Color'], b.inputs['Base Color'])
+    return m
+
+
+def obj(name, bm, material, smooth=False, bevel=0.0, subsurf=0, parent=None):
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    o = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(o)
+    o.data.materials.append(material)
+    for p in o.data.polygons:
+        p.use_smooth = smooth
+    if bevel:
+        mod = o.modifiers.new('bevel', 'BEVEL')
+        mod.width = bevel
+        mod.segments = 2
+        mod.limit_method = 'ANGLE'
+        mod.angle_limit = math.radians(35)
+    if subsurf:
+        mod = o.modifiers.new('subsurf', 'SUBSURF')
+        mod.levels = mod.render_levels = subsurf
+    if parent:
+        o.parent = parent
+    return o
+
+
+def loft(name, stations, material, seg=20, smooth=True, subsurf=1, shape=2.0):
+    """A body along Y from cross sections: stations = [(y, half_width, half_height, z_center), ...] from one end
+    to the other. A section is a superellipse (`shape` 2 = an ellipse, more = squarer). Both ends are closed
+    with a point."""
+    bm = bmesh.new()
+    rings = []
+    for y, w, h, z in stations:
+        ring = []
+        for i in range(seg):
+            a = math.tau * i / seg
+            ca, sa = math.cos(a), math.sin(a)
+            x = w * math.copysign(abs(ca) ** (2 / shape), ca)
+            zz = z + h * math.copysign(abs(sa) ** (2 / shape), sa)
+            ring.append(bm.verts.new((x, y, zz)))
+        rings.append(ring)
+    for r0, r1 in zip(rings, rings[1:]):
+        for i in range(seg):
+            j = (i + 1) % seg
+            bm.faces.new((r0[i], r0[j], r1[j], r1[i]))
+    for ring, (y, w, h, z) in ((rings[0], stations[0]), (rings[-1], stations[-1])):
+        tip = bm.verts.new((0, y, z))
+        for i in range(seg):
+            j = (i + 1) % seg
+            bm.faces.new((ring[j], ring[i], tip) if ring is rings[0] else (ring[i], ring[j], tip))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return obj(name, bm, material, smooth, subsurf=subsurf)
+
+
+def slab(name, outline, material, thick=0.3, z=0.0, taper=0.0, bevel=0.06):
+    """A flat part from an outline in the XY plane (a list of (x, y), counter-clockwise), `thick` high, its middle
+    at height z. `taper` pulls the top face's edges in, so the part reads as a wing, not a board."""
+    bm = bmesh.new()
+    lo = [bm.verts.new((x, y, z - thick / 2)) for x, y in outline]
+    cx = sum(p[0] for p in outline) / len(outline)
+    cy = sum(p[1] for p in outline) / len(outline)
+    hi = [bm.verts.new((x + (cx - x) * taper, y + (cy - y) * taper, z + thick / 2)) for x, y in outline]
+    bm.faces.new(hi)
+    bm.faces.new(list(reversed(lo)))
+    n = len(outline)
+    for i in range(n):
+        j = (i + 1) % n
+        bm.faces.new((lo[i], lo[j], hi[j], hi[i]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return obj(name, bm, material, False, bevel=bevel)
+
+
+def cyl(name, a, b, r, material, seg=16, r2=None, smooth=True):
+    """A cylinder (or a cone, with r2) from point a to point b."""
+    a, b = Vector(a), Vector(b)
+    bm = bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=True, segments=seg, radius1=r, radius2=r if r2 is None else r2, depth=(b - a).length)
+    o = obj(name, bm, material, smooth)
+    o.location = (a + b) / 2
+    o.rotation_euler = (b - a).to_track_quat('Z', 'Y').to_euler()
+    return o
+
+
+def ellipsoid(name, center, radii, material, seg=24, rings=12):
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=seg, v_segments=rings, radius=1)
+    for v in bm.verts:
+        v.co = Vector((v.co.x * radii[0], v.co.y * radii[1], v.co.z * radii[2]))
+    o = obj(name, bm, material, True)
+    o.location = center
+    return o
+
+
+def mirror_x(o):
+    """Mirror an object across X = 0 (a wing, a tail), keeping it as one object."""
+    mod = o.modifiers.new('mirror', 'MIRROR')
+    mod.use_axis[0] = True
+    o.modifiers.move(len(o.modifiers) - 1, 0)
+    return o
+
+
+# ---- Light and camera ---------------------------------------------------------------------------------------
+def light_rig(sc):
+    """The style's light: a sun from the top left of the picture and above, and a soft sky for the shadows."""
+    sun = bpy.data.objects.new('sun', bpy.data.lights.new('sun', 'SUN'))
+    sc.collection.objects.link(sun)
+    sun.data.energy = 4.6
+    sun.data.angle = math.radians(6)
+    sun.rotation_euler = Vector((-0.75, 0.7, 0.85)).normalized().to_track_quat('Z', 'Y').to_euler()
+    fill = bpy.data.objects.new('fill', bpy.data.lights.new('fill', 'SUN'))
+    sc.collection.objects.link(fill)
+    fill.data.energy = 0.7
+    fill.data.angle = math.radians(40)
+    fill.rotation_euler = Vector((0.6, -0.5, 0.8)).normalized().to_track_quat('Z', 'Y').to_euler()
+    w = bpy.data.worlds.new('sky')
+    sc.world = w
+    w.use_nodes = True
+    bg = w.node_tree.nodes['Background']
+    bg.inputs['Color'].default_value = (0.62, 0.66, 0.72, 1)
+    bg.inputs['Strength'].default_value = 0.4
+
+
+def top_camera(sc, w, h):
+    """An orthographic camera straight above, framing w x h field units around the origin."""
+    cam = bpy.data.objects.get('top') or bpy.data.objects.new('top', bpy.data.cameras.new('top'))
+    if cam.name not in sc.collection.objects:
+        sc.collection.objects.link(cam)
+    cam.data.type = 'ORTHO'
+    cam.data.ortho_scale = max(w, h)
+    cam.data.clip_end = 200
+    cam.location = (0, 0, 50)
+    cam.rotation_euler = (0, 0, 0)
+    sc.camera = cam
+    sc.render.resolution_x = round(w * PX)
+    sc.render.resolution_y = round(h * PX)
+    sc.render.resolution_percentage = 100
+    return cam
+
+
+def cycles(sc, samples=64):
+    sc.render.engine = 'CYCLES'
+    sc.cycles.device = 'CPU'
+    sc.cycles.samples = samples
+    sc.cycles.use_denoising = True
+    sc.view_settings.view_transform = 'Standard'
+    sc.view_settings.look = 'None'
+    sc.render.image_settings.file_format = 'PNG'
+    sc.render.image_settings.color_mode = 'RGBA'
+
+
+def setup(w, h):
+    """A fresh scene with the style's light and a top camera for a w x h sprite."""
+    sc = reset()
+    light_rig(sc)
+    top_camera(sc, w, h)
+    cycles(sc)
+    return sc
+
+
+# ---- Output ------------------------------------------------------------------------------------------------
+def _outline(path, px):
+    """Put a dark outline `px` pixels wide behind the picture's shape (straight alpha, sRGB)."""
+    img = bpy.data.images.load(path, check_existing=False)
+    w, h = img.size
+    a = np.array(img.pixels[:], dtype=np.float32).reshape(h, w, 4)
+    bpy.data.images.remove(img)
+    alpha = a[..., 3]
+    pad = px + 2
+    big = np.pad(alpha, pad)
+    grow = np.zeros_like(alpha)
+    for dy in range(-px, px + 1):
+        for dx in range(-px, px + 1):
+            d = math.hypot(dx, dy)
+            if d > px + 0.5:
+                continue
+            k = min(1.0, px + 0.5 - d)  # a soft last pixel
+            grow = np.maximum(grow, k * big[pad + dy:pad + dy + h, pad + dx:pad + dx + w])
+    col = np.array([c / 255 for c in OUTLINE_RGB], dtype=np.float32)
+    ao = alpha + grow * (1 - alpha)
+    rgb = np.where(ao[..., None] > 0, (a[..., :3] * alpha[..., None] + col * (grow * (1 - alpha))[..., None]) / np.maximum(ao, 1e-6)[..., None], 0)
+    out = np.dstack([rgb, ao]).astype(np.float32)
+    res = bpy.data.images.new('outlined', w, h, alpha=True)
+    res.pixels = out.ravel()
+    res.filepath_raw = path
+    res.file_format = 'PNG'
+    res.save()
+    bpy.data.images.remove(res)
+
+
+def render_sprite(name, w, h, hide=()):
+    """Render the scene from above into games/ironwing/sprites/<name>.png (w x h field units), with the outline.
+    `hide`: objects left out of this sprite (a turret drawn as its own sprite)."""
+    sc = bpy.context.scene
+    top_camera(sc, w, h)
+    sc.render.film_transparent = True
+    hidden = [o for o in sc.objects if o.name in hide]
+    for o in hidden:
+        o.hide_render = True
+    os.makedirs(SPRITES, exist_ok=True)
+    path = os.path.join(SPRITES, name + '.png')
+    sc.render.filepath = path
+    bpy.ops.render.render(write_still=True)
+    for o in hidden:
+        o.hide_render = False
+    _outline(path, round(OUTLINE * PX))
+    print('sprite', os.path.relpath(path, ROOT), f'{sc.render.resolution_x}x{sc.render.resolution_y}')
+    return path
+
+
+def render_preview(path, size=900, az=35, el=38, dist=60):
+    """A three-quarter view on a neutral background, to look at the model itself (not used by the game)."""
+    sc = bpy.context.scene
+    was = sc.camera, sc.render.resolution_x, sc.render.resolution_y, sc.render.film_transparent
+    cam = bpy.data.objects.new('preview', bpy.data.cameras.new('preview'))
+    sc.collection.objects.link(cam)
+    cam.data.lens = 85
+    a, e = math.radians(az), math.radians(el)
+    d = Vector((math.sin(a) * math.cos(e), -math.cos(a) * math.cos(e), math.sin(e)))
+    cam.location = d * dist
+    cam.rotation_euler = (-d).to_track_quat('-Z', 'Y').to_euler()
+    sc.camera = cam
+    sc.render.resolution_x = sc.render.resolution_y = size
+    sc.render.film_transparent = False
+    sc.render.filepath = path
+    bpy.ops.render.render(write_still=True)
+    sc.camera, sc.render.resolution_x, sc.render.resolution_y, sc.render.film_transparent = was
+    bpy.data.objects.remove(cam)
+    print('preview', path)
+
+
+def save_blend(name):
+    path = os.path.join(ROOT, 'blender', 'ironwing', name + '.blend')
+    bpy.ops.wm.save_as_mainfile(filepath=path, compress=True)
+    print('saved', os.path.relpath(path, ROOT))
