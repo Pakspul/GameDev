@@ -138,39 +138,14 @@ export class Renderer {
     const E = w.enemies;
     for (let i = 0; i < E.n; i++) {
       const e = E.items[i];
-      if (!e.ground) continue;
-      if (e.def.launcher) this.drawSam(e, t);
-      else if (e.def.base) this.drawBasePart(e, t);
-      else if (e.lead) this.drawBreaker(e, t);
-      else if (e.def.hover) { this.stamp("hover", e.x, e.y, e.ang); this.stamp("barrel", e.x + Math.cos(e.gun) * 4, e.y + Math.sin(e.gun) * 4, e.gun, 0.5); }
-      else if (e.def.rail || e.def.sea) {
-        // A train car follows the line; a gunboat sails up the coast with its wake behind it.
-        if (e.def.sea) this.wake(e, t);
-        this.stamp(e.type, e.x, e.y, e.ang);
-        if (e.guns.length) this.stamp("barrel", e.x + Math.cos(e.gun) * (e.type === "loco" ? 5 : 6), e.y + Math.sin(e.gun) * 6, e.gun, e.type === "gunboat" ? 0.5 : 0.65);
-      }
-      else if (e.type === "radarpost") { this.stamp("radarpost", e.x, e.y, 0); this.stamp("radardish", e.x, e.y, t * 1.6 + e.id); }
-      else if (e.type === "gondola") { this.shadow("gondola", e.x + 12, e.y + 26, 0); this.stamp("gondola", e.x, e.y + 9, 0); this.stamp("barrel", e.x + Math.cos(e.gun) * 4, e.y + 18 + Math.sin(e.gun) * 4, e.gun, 0.45); } // hangs below the cable
-      else if (e.type === "tunneltank") { this.stamp("ttank", e.x, e.y, e.ang); this.stamp("barrel", e.x - 1 + Math.cos(e.gun) * 6, e.y + Math.sin(e.gun) * 6, e.gun, 0.6); }
-      else if (e.type === "tank") { this.stamp("tank", e.x, e.y, e.ang); this.stamp("barrel", e.x - 1 + Math.cos(e.gun) * 6, e.y + Math.sin(e.gun) * 6, e.gun, 0.6); }
-      else {
-        this.stamp(e.type, e.x, e.y, 0);
-        if (e.type === "turret") this.stamp("barrel", e.x + Math.cos(e.gun) * 7, e.y + Math.sin(e.gun) * 7, e.gun, 0.8);
-        else this.stamp("barrel", e.x + Math.cos(e.gun) * 9, e.y + Math.sin(e.gun) * 9, e.gun, 0.6);
-      }
-      if (e.flash > 0) this.flashAt(e.x, e.y, e.r);
+      if (e.ground) this.drawGround(e, t);
     }
     this.drawRadarLinks(w, t);
     this.drawSmoke(w);
     // Shadows of everything in the air
     const B = w.boss;
     if (B && !B.dead && !B.def.surface && !B.def.ground) this.shadow(B.def.shape, B.x + 18, B.y + 26, 0);
-    for (let i = 0; i < E.n; i++) {
-      const e = E.items[i];
-      if (e.ground) continue;
-      const k = e.def.takeoff ? e.lift : 1; // a plane or helicopter just off the ground: its shadow still close by
-      this.shadow(e.def.shape, e.x + 2 + 7 * k, e.y + 3 + 10 * k, e.ang - Math.PI / 2);
-    }
+    for (let i = 0; i < E.n; i++) if (!E.items[i].ground) this.airShadow(E.items[i]);
     const s = w.ship;
     if (s.alive) this.shadow("ship" + Math.round(s.bank * 2), s.x + 11, s.y + 16, 0);
 
@@ -202,16 +177,7 @@ export class Renderer {
       c.globalAlpha = 1;
     }
     // Air enemies
-    for (let i = 0; i < E.n; i++) {
-      const e = E.items[i];
-      if (e.ground) continue;
-      const rot = e.type === "drone" || e.type === "warden" ? t * (e.type === "drone" ? 3 : 0.6) : e.ang - Math.PI / 2;
-      if (e.def.missile) this.flame(e, t);
-      this.stamp(e.def.shape, e.x, e.y, rot, e.def.takeoff ? 0.9 + 0.1 * e.lift : 1);
-      if (e.type === "heli") this.stamp("rotor", e.x, e.y, t * 31 + e.id, 1);
-      if (e.flash > 0) this.flashAt(e.x, e.y, e.r);
-      if (e.def.mini || e.type === "brute") this.healthBar(e.x, e.y - e.r - 6, e.r * 1.4, e.hp / e.max);
-    }
+    for (let i = 0; i < E.n; i++) if (!E.items[i].ground) this.drawAir(E.items[i], t);
     // Pickups
     const Pk = w.pickups;
     for (let i = 0; i < Pk.n; i++) {
@@ -274,6 +240,44 @@ export class Renderer {
     const c = this.ctx;
     c.setTransform(1, 0, 0, 1, 0, 0);
     if (this.frame) c.drawImage(this.frame, 0, 0);
+  }
+
+  /** One enemy on the ground (also used by Intel's picture, render/specimen.js). */
+  drawGround(e, t) {
+    if (e.def.launcher) this.drawSam(e, t);
+    else if (e.def.base) this.drawBasePart(e, t);
+    else if (e.lead) this.drawBreaker(e, t);
+    else if (e.def.hover) { this.stamp("hover", e.x, e.y, e.ang); this.stamp("barrel", e.x + Math.cos(e.gun) * 4, e.y + Math.sin(e.gun) * 4, e.gun, 0.5); }
+    else if (e.def.rail || e.def.sea) {
+      // A train car follows the line; a gunboat sails up the coast with its wake behind it.
+      if (e.def.sea) this.wake(e, t);
+      this.stamp(e.type, e.x, e.y, e.ang);
+      if (e.guns.length) this.stamp("barrel", e.x + Math.cos(e.gun) * (e.type === "loco" ? 5 : 6), e.y + Math.sin(e.gun) * 6, e.gun, e.type === "gunboat" ? 0.5 : 0.65);
+    }
+    else if (e.type === "radarpost") { this.stamp("radarpost", e.x, e.y, 0); this.stamp("radardish", e.x, e.y, t * 1.6 + e.id); }
+    else if (e.type === "gondola") { this.shadow("gondola", e.x + 12, e.y + 26, 0); this.stamp("gondola", e.x, e.y + 9, 0); this.stamp("barrel", e.x + Math.cos(e.gun) * 4, e.y + 18 + Math.sin(e.gun) * 4, e.gun, 0.45); } // hangs below the cable
+    else if (e.type === "tunneltank") { this.stamp("ttank", e.x, e.y, e.ang); this.stamp("barrel", e.x - 1 + Math.cos(e.gun) * 6, e.y + Math.sin(e.gun) * 6, e.gun, 0.6); }
+    else if (e.type === "tank") { this.stamp("tank", e.x, e.y, e.ang); this.stamp("barrel", e.x - 1 + Math.cos(e.gun) * 6, e.y + Math.sin(e.gun) * 6, e.gun, 0.6); }
+    else {
+      this.stamp(e.type, e.x, e.y, 0);
+      if (e.type === "turret") this.stamp("barrel", e.x + Math.cos(e.gun) * 7, e.y + Math.sin(e.gun) * 7, e.gun, 0.8);
+      else this.stamp("barrel", e.x + Math.cos(e.gun) * 9, e.y + Math.sin(e.gun) * 9, e.gun, 0.6);
+    }
+    if (e.flash > 0) this.flashAt(e.x, e.y, e.r);
+  }
+  /** The shadow of one enemy in the air. */
+  airShadow(e) {
+    const k = e.def.takeoff ? e.lift : 1; // a plane or helicopter just off the ground: its shadow still close by
+    this.shadow(e.def.shape, e.x + 2 + 7 * k, e.y + 3 + 10 * k, e.ang - Math.PI / 2);
+  }
+  /** One enemy in the air. `bar`: show the health bar of a big one. */
+  drawAir(e, t, bar = true) {
+    const rot = e.type === "drone" || e.type === "warden" ? t * (e.type === "drone" ? 3 : 0.6) : e.ang - Math.PI / 2;
+    if (e.def.missile) this.flame(e, t);
+    this.stamp(e.def.shape, e.x, e.y, rot, e.def.takeoff ? 0.9 + 0.1 * e.lift : 1);
+    if (e.type === "heli") this.stamp("rotor", e.x, e.y, t * 31 + e.id, 1);
+    if (e.flash > 0) this.flashAt(e.x, e.y, e.r);
+    if (bar && (e.def.mini || e.type === "brute")) this.healthBar(e.x, e.y - e.r - 6, e.r * 1.4, e.hp / e.max);
   }
 
   stamp(name, x, y, rot, scale = 1) {

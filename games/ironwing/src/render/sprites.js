@@ -10,12 +10,13 @@ const TAU = Math.PI * 2;
 export class Sprites {
   constructor() { this.map = new Map(); this.scale = 0; }
 
-  /** Build everything at `scale` device pixels per field unit. */
-  build(scale) {
-    if (scale === this.scale) return;
-    this.scale = scale;
+  /** Build everything at `scale` device pixels per field unit; with `max`, only what is at most that many units
+   *  across (Intel's close up leaves out the bosses, which would be huge at its scale). */
+  build(scale, max = Infinity) {
+    if (scale === this.scale && max === this.max) return;
+    this.scale = scale; this.max = max;
     this.map.clear();
-    for (const [name, w, h, fn, shadow] of DEFS) this.make(name, w, h, fn, shadow);
+    for (const [name, w, h, fn, shadow] of DEFS) if (Math.max(w, h) <= max) this.make(name, w, h, fn, shadow);
     for (let b = -2; b <= 2; b++) this.make("ship" + b, 40, 40, (c) => drawShip(c, b / 2), true);
   }
   make(name, w, h, fn, shadow) {
@@ -30,6 +31,8 @@ export class Sprites {
     this.map.set(name, spr);
   }
   get(name) { return this.map.get(name); }
+  /** Let go of every canvas (Intel, when it closes). */
+  free() { this.map.clear(); this.scale = 0; }
 }
 
 /** A dark, soft copy of a sprite, for its shadow on the ground. */

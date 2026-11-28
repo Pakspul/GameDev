@@ -10,13 +10,19 @@
 // Saved at the start of every level and in the hangar. Saves from before the endless regions load as they are.
 // Test flights from the level selector (or a link like ?level=dustline&ship=max&god=1&enemies=off&speed=2,
 // or ?ground=sahara) save nothing: no credits, no results. Only the selector's own choices are kept.
-// Nothing runs in the menus, while paused or in the background: the frame loop only runs while flying.
-import { CONFIG, START_SHIP, START_CREDITS } from "./src/config.js";
+// Intel (the unit manual): chapters per region, a page per unit with its picture moving, and Watch it fly, a
+// test flight with only that unit. The save keeps `seen`: the enemy types met in campaign levels.
+// Nothing runs in the menus, while paused or in the background: the frame loop only runs while flying (and
+// Intel's picture, while a page is open).
+import { CONFIG, START_SHIP, START_CREDITS, W, H } from "./src/config.js";
 import { World, DT } from "./src/engine.js";
 import {
   LEVELS, CAMPAIGN, FIRST, WORLDS, REGIONS, ORDER, openLevels, groundLevel, getLevel, parseId, threatOf, regionOpen,
-  playable, nextIn, after, opens, deepest, cleanDone, firstGen, idAt, gateOf, prevRegion, isBossLevel, missionAt, earnedBlueprints,
+  playable, nextIn, after, opens, deepest, cleanDone, firstGen, idAt, gateOf, prevRegion, isBossLevel, missionAt, earnedBlueprints, regionStart,
 } from "./src/levels/index.js";
+import { demoLevel } from "./src/levels/generate.js";
+import { CHAPTERS, GROUPS, byId, pagesOf, statsOf, foundIn, pageState, chapterOpen, cleanSeen, demoRegion } from "./src/intel.js";
+import { Specimen } from "./src/render/specimen.js";
 import { Renderer } from "./src/render/render.js";
 import { Sound } from "./src/audio.js";
 import { Controls } from "./src/ui/controls.js";
@@ -53,7 +59,7 @@ const SAVE_KEY = "ironwing.v1";
 function loadSave() {
   const fresh = {
     credits: START_CREDITS, ship: cloneShip(START_SHIP), done: {}, bp: [], region: "sahara", diff: "normal",
-    sound: true, haptics: true, liftPause: true, sens: 1, assist: false, reduceMotion: false, perf: false, tips: {}, test: TEST(),
+    sound: true, haptics: true, liftPause: true, sens: 1, assist: false, reduceMotion: false, perf: false, tips: {}, test: TEST(), seen: [],
   };
   try {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY));
@@ -66,6 +72,7 @@ function loadSave() {
       fresh.bp = cleanBp([...(Array.isArray(fresh.bp) ? fresh.bp : []), ...earnedBlueprints(fresh.done)], fresh.ship);
       if (!REGIONS[fresh.region] || !regionOpen(fresh.done, fresh.region)) fresh.region = "sahara";
       fresh.test = cleanTest(fresh.test);
+      fresh.seen = cleanSeen(fresh.seen);
     }
   } catch (e) { /* storage blocked or broken: start fresh */ }
   return fresh;
@@ -74,7 +81,7 @@ let save = loadSave();
 function writeSave() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* storage blocked */ } }
 
 // ---- State --------------------------------------------------------------------------------------------------
-let state = "menu";            // menu | hangar | play | pause | hold | over
+let state = "menu";            // menu | hangar | play | pause | hold | over | select | intel
 let world = null, levelId = FIRST;
 let flight = null;             // a test flight's options ({ ship, god, enemies, speed }), or null in the campaign
 let raf = 0, last = 0, acc = 0, toastTimer = 0;
@@ -96,6 +103,7 @@ function haptic(ms) { if (save.haptics) Platform.haptic(ms); }
 /** A level's name: its own for a hand-made level or a mission, "Sahara 7" for a generated one. */
 const levelName = (id) => {
   if (id.startsWith("ground-")) return _t("ground");
+  if (id.startsWith("intel-")) return _t("intel." + id.slice(6));
   if (LEVELS[id]) return _t("level." + id);
   const p = parseId(id), m = p && missionAt(p.region, p.n);
   return m ? _t("mission." + m.name) : p ? _t("gen.name", { region: _t("region." + p.region), n: p.n }) : id;
@@ -109,8 +117,10 @@ const r1 = (n) => (n < 10 ? Math.round(n * 10) / 10 : Math.round(n)).toLocaleStr
 const threatLine = (id) => _t("lobby.threat", { t: r1(threatOf(id)), p: r1(shipPower(save.ship)) });
 /** Can `id` be flown as a test flight: a level (hand-made or generated), or a ready region's ground? */
 const flyable = (id) => !!id && (id.startsWith("ground-") ? !!REGIONS[id.slice(7)] && REGIONS[id.slice(7)].ready : !!getLevel(id));
-/** The level a test flight flies: without enemies, there's no script and no boss. */
+/** The level a test flight flies: without enemies, there's no script and no boss. Intel's Watch it fly
+ *  ("intel-<type>") flies the demo level of that type over the region `t.region`. */
 function testLevel(id, t) {
+  if (id.startsWith("intel-")) return demoLevel(t.intel, REGIONS[t.region], regionStart(t.region));
   const level = id.startsWith("ground-") ? groundLevel(id.slice(7)) : getLevel(id);
   return t.enemies ? level : { ...level, script: [], boss: null };
 }
@@ -137,7 +147,7 @@ function start(id, test = null) {
   hudCache = {};
   setState("play");
   layout();
-  const what = flight ? _t("test.flight") : level.gen ? _t("threat", { n: r1(level.threat) }) : _t("level.n", { n: labelOf(id) });
+  const what = flight && flight.intel ? _t("intel") : flight ? _t("test.flight") : level.gen ? _t("threat", { n: r1(level.threat) }) : _t("level.n", { n: labelOf(id) });
   R.showBanner(levelName(id), regionName(level.region) + " · " + what, 2.8);
   acc = 0; last = performance.now() / 1000;
   kick();
@@ -261,6 +271,8 @@ function setState(s) {
   $("hangar").hidden = s !== "hangar";
   $("result").hidden = s !== "over";
   $("select").hidden = s !== "select";
+  $("intel").hidden = s !== "intel";
+  if (s !== "intel" && spec) spec.free();
   $("hold").hidden = s !== "hold";
   $("perf").hidden = !save.perf || !(s === "play" || s === "hold" || s === "pause");
   controls.enabled = s === "play" || s === "hold";
@@ -271,7 +283,7 @@ function setState(s) {
 }
 function layout() {
   const hud = $("hud").getBoundingClientRect();
-  R.top = state === "menu" || state === "hangar" || state === "select" ? 0 : Math.round(hud.bottom + 4);
+  R.top = state === "menu" || state === "hangar" || state === "select" || state === "intel" ? 0 : Math.round(hud.bottom + 4);
   R.bottom = 0;
   R.resize();
   hudCache = {};
@@ -280,6 +292,9 @@ function layout() {
 function bank() {
   // Every credit picked up is kept, won or lost (and when you leave a level early). Test flights keep nothing.
   if (!world || flight) return;
+  // The enemy types met (Intel's rules), kept with the credits.
+  const met = [...world.met].filter((t) => !save.seen.includes(t));
+  if (met.length) { save.seen.push(...met); writeSave(); }
   const add = world.credits - (world.banked || 0); // only what's new since the last time
   if (add <= 0) return;
   world.banked = world.credits;
@@ -287,6 +302,7 @@ function bank() {
   writeSave();
 }
 function finish() {
+  if (flight && flight.intel) { showIntel(flight.intel); return; } // Watch it fly: straight back to its page
   bank();
   const won = world.status === "won", short = world.short, id = levelId;
   const main = $("resultMain"), alt = $("resultAlt"), menu = $("resultMenu");
@@ -386,7 +402,7 @@ function refreshMenu() {
     items.push(GameLobby.play({
       eyebrow: regionName("sahara"), title: _t("route"), text: _t("level.redmesa.what") + " " + _t("level.oldriver.what") + " " + threatLine("redmesa"),
       action: { label: "4A · " + levelName("redmesa"), sub: _t("route.hard"), onClick: () => start("redmesa") },
-      more: [{ label: "4B · " + levelName("oldriver"), sub: _t("route.easy"), onClick: () => start("oldriver") }, { label: _t("hangar"), onClick: showHangar }],
+      more: [{ label: "4B · " + levelName("oldriver"), sub: _t("route.easy"), onClick: () => start("oldriver") }, { label: _t("hangar"), onClick: showHangar }, { label: _t("intel"), onClick: () => showIntel() }],
       stats,
     }));
   } else {
@@ -397,7 +413,7 @@ function refreshMenu() {
       eyebrow: regionName(region), title: LEVELS[next] ? _t("level.n", { n: labelOf(next) }) + " · " + levelName(next) : levelName(next),
       text: [what, threatLine(next) + ".", hint].filter(Boolean).join(" "),
       action: { label: _t("play"), onClick: () => start(next) },
-      more: [{ label: _t("hangar"), onClick: showHangar }],
+      more: [{ label: _t("hangar"), onClick: showHangar }, { label: _t("intel"), onClick: () => showIntel() }],
       stats,
     }));
   }
@@ -434,8 +450,10 @@ const nav = GameNav.create({
       inGame && { icon: "play", label: _t("resume"), onSelect() {} },
       inGame && { icon: "restart", label: _t("restart"), onSelect() { bank(); restart(); } },
       inGame && save.perf && { icon: "dots", label: _t("stress"), onSelect() { stress(500); } },
-      inGame && flight && { icon: "levels", label: _t("select"), onSelect() { showSelect(); } },
+      inGame && flight && !flight.intel && { icon: "levels", label: _t("select"), onSelect() { showSelect(); } },
+      inGame && flight && flight.intel && { icon: "view", label: _t("intel.back"), onSelect() { showIntel(flight.intel); } },
       state === "menu" && { icon: "levels", label: _t("select"), onSelect() { showSelect(); } },
+      (state === "menu" || state === "hangar") && { icon: "view", label: _t("intel"), onSelect() { showIntel(); } },
       { icon: "sound", label: _t("sound"), checked: save.sound, onToggle(on) { save.sound = sound.on = on; writeSave(); } },
       { icon: "tap", label: _t("haptics"), checked: save.haptics, onToggle(on) { save.haptics = on; writeSave(); } },
       { icon: "timer", label: _t("liftPause"), checked: save.liftPause, onToggle(on) { save.liftPause = on; writeSave(); } },
@@ -456,6 +474,8 @@ document.body.append(navBar);
 function placeNav() {
   if (state === "menu") { navBar.append(nav.back, nav.menu); nav.setBack(); }
   else if (state === "hangar" || state === "over" || state === "select") { navBar.append(nav.back, nav.menu); nav.setBack(toMenu, _t("backToMenu")); }
+  else if (state === "intel") { navBar.append(nav.back, nav.menu); nav.setBack(intelBack, intelUI.page ? _t("intel.all") : intelUI.from === "hangar" ? _t("hangar") : _t("backToMenu")); }
+  else if (flight && flight.intel) { $("hud").prepend(nav.back); $("hud").append(nav.menu); nav.setBack(() => showIntel(flight.intel), _t("intel.back")); }
   else { $("hud").prepend(nav.back); $("hud").append(nav.menu); nav.setBack(toMenu, _t("backToMenu")); }
 }
 
@@ -536,6 +556,160 @@ $("speedChip").addEventListener("pointerdown", (e) => {
   $("speedChip").textContent = "×" + speed;
 });
 
+// ---- Intel: the unit manual ----------------------------------------------------------------------------------
+// A chapter per region (src/intel.js), each unit in it as a small picture; a unit's page with its picture moving
+// (render/specimen.js: close up, or at the size it has in the game on a region's ground), what it does, armour,
+// pay, how it fights, where it's found, and Watch it fly. Back goes from a page to the list, from the list to
+// where Intel was opened (the menu or the hangar). Pages of units not met yet are dark shapes once the rules
+// are on (intel.js INTEL_RULES).
+const intelUI = { region: "sahara", page: null, view: "close", ground: "sahara", from: "menu" };
+let spec = null;
+const specCv = document.createElement("canvas");
+specCv.className = "intel-cv";
+specCv.setAttribute("role", "img");
+const groundCache = {};
+/** A region's "just the ground" level (made once), for the real-size view. */
+const groundOf = (r) => groundCache[r] || (groundCache[r] = groundLevel(r));
+/** The game's css px per field unit while flying (the HUD takes about 56 px at the top). */
+const playScale = () => Math.min(innerWidth / W, Math.max(100, innerHeight - 56) / H);
+
+function showIntel(id = null) {
+  if (state === "menu" || state === "hangar") intelUI.from = state;
+  leave();
+  if (id) openPage(id, false);
+  setState("intel");
+  layout();
+  redraw();
+  drawIntel();
+  $("intel").scrollTop = 0;
+}
+function openPage(id, draw = true) {
+  const u = byId(id);
+  intelUI.page = id; intelUI.region = u.region; intelUI.ground = u.region;
+  if (draw) { drawIntel(); $("intel").scrollTop = 0; }
+}
+/** Back: from a page to the list, from the list out of Intel. */
+function intelBack() {
+  if (intelUI.page) { intelUI.page = null; drawIntel(); return; }
+  if (intelUI.from === "hangar") showHangar(); else toMenu();
+}
+/** The page before or after this one in its chapter (round the end). */
+function flipIntel(d) {
+  const pages = pagesOf(intelUI.region), i = pages.findIndex((u) => u.id === intelUI.page);
+  openPage(pages[(i + d + pages.length) % pages.length].id);
+}
+function drawIntel() {
+  if (!spec) spec = new Specimen(specCv);
+  const u = intelUI.page && byId(intelUI.page);
+  $("intelCard").replaceChildren(...(u ? intelPage(u) : intelList()));
+  placeNav();
+  if (u) {
+    const st = pageState(save, u);
+    spec.show(u.id, { view: intelUI.view, ground: groundOf(intelUI.ground), scale: playScale(), dark: st !== "open" });
+    specCv.setAttribute("aria-label", st === "open" ? _t("intel." + u.id) : _t("intel.unseen"));
+  } else {
+    spec.stop();
+    for (const cv of $("intelCard").querySelectorAll("canvas[data-unit]")) spec.thumb(cv.dataset.unit, cv, pageState(save, byId(cv.dataset.unit)) !== "open");
+  }
+}
+function intelList() {
+  const head = h("div", "sel-head"), title = h("h2", "", _t("intel"));
+  title.id = "intelTitle";
+  head.append(title, h("p", "note", _t("intel.note")));
+  const region = intelUI.region, out = [head];
+  out.push(GameLobby.tabs({
+    label: _t("intel.chapter"), value: region,
+    options: CHAPTERS.map((r) => ({ value: r, label: _t("region." + r), note: chapterOpen(save.done, r) ? _t("intel.units", { n: pagesOf(r).length }) : _t("lobby.locked") })),
+    onChoose: (r) => { intelUI.region = r; drawIntel(); },
+  }));
+  if (!chapterOpen(save.done, region)) { out.push(h("p", "note sel-empty", _t("intel.locked", { region: _t("region." + region) }))); return out; }
+  for (const g of GROUPS) {
+    const units = pagesOf(region).filter((u) => u.group === g);
+    if (!units.length) continue;
+    out.push(h("h3", "intel-group", _t("intel.group." + g)));
+    const grid = h("div", "intel-grid");
+    for (const u of units) {
+      const open = pageState(save, u) === "open", b = h("button", "intel-unit" + (open ? "" : " unseen"));
+      b.type = "button";
+      const cv = h("canvas");
+      cv.dataset.unit = u.id; cv.setAttribute("aria-hidden", "true");
+      b.append(cv, h("b", "", open ? _t("intel." + u.id) : "???"));
+      if (!open) b.append(h("small", "", _t("intel.unseen")));
+      b.onclick = () => openPage(u.id);
+      grid.append(b);
+    }
+    out.push(grid);
+  }
+  return out;
+}
+/** 1–5 bars. */
+function barsEl(n, cls) {
+  const el = h("span", "intel-bars " + cls);
+  for (let i = 0; i < 5; i++) el.append(h("i", i < n ? "on" : ""));
+  el.setAttribute("aria-label", n + " / 5");
+  return el;
+}
+function intelPage(u) {
+  const pages = pagesOf(u.region), i = pages.indexOf(u), open = pageState(save, u) === "open";
+  const head = h("div", "sel-head");
+  head.append(h("span", "eyebrow", `${_t("region." + u.region)} · ${_t("intel.group." + u.group)} · ${_t("intel.page", { n: i + 1, of: pages.length })}`));
+  const title = h("h2", "", open ? _t("intel." + u.id) : "???");
+  title.id = "intelTitle";
+  head.append(title);
+  const out = [head];
+  // The picture, and how to look at it.
+  const views = h("div", "intel-views");
+  views.append(specCv, GameLobby.tabs({
+    label: _t("intel.view"), value: intelUI.view,
+    options: [{ value: "close", label: _t("intel.close") }, { value: "real", label: _t("intel.real") }],
+    onChoose: (v) => { intelUI.view = v; drawIntel(); },
+  }));
+  if (intelUI.view === "real") {
+    views.append(GameLobby.tabs({
+      label: _t("intel.ground"), value: intelUI.ground,
+      options: ORDER.filter((r) => REGIONS[r].ready).map((r) => ({ value: r, label: _t("region." + r) })),
+      onChoose: (r) => { intelUI.ground = r; drawIntel(); },
+    }));
+  }
+  views.append(h("p", "note", _t(intelUI.view === "real" ? "intel.realNote" : "intel.closeNote")));
+  out.push(views);
+  if (!open) out.push(h("p", "intel-what", _t("intel.unseenWhat", { region: _t("region." + u.region) })));
+  else {
+    out.push(h("p", "intel-what", _t("intel." + u.id + ".what")));
+    const S = statsOf(u.id), F = foundIn(u.id), dl = h("dl", "intel-stats");
+    const row = (label, dd) => { const d = h("dd"); d.append(dd); dl.append(h("dt", "", label), d); };
+    row(_t("intel.armour"), barsEl(S.armour, "armour"));
+    row(_t("intel.pay"), barsEl(S.pay, "pay"));
+    row(_t("intel.fights"), S.fire.map((k) => _t("intel.fire." + k)).join(", "));
+    const where = [[...F.levels.map(levelName), ...F.missions.map((m) => _t("mission." + m))].join(", "),
+      F.regions.length ? _t("intel.found.gen", { regions: F.regions.map((r) => _t("region." + r)).join(", ") }) : ""].filter(Boolean).join(" · ");
+    row(_t("intel.found"), where || _t("intel.found.none"));
+    out.push(dl);
+    const region = demoRegion(u.id, intelUI.ground);
+    if (region) {
+      const go = h("button", "primary intel-watch");
+      go.type = "button";
+      go.append(h("span", "", _t("intel.watch")), h("small", "", _t("intel.watch.sub", { region: _t("region." + region) })));
+      go.onclick = () => watchIntel(u.id, region);
+      out.push(go);
+    }
+  }
+  // Previous, all units, next.
+  const nav = h("div", "intel-nav"), name = (v) => (pageState(save, v) === "open" ? _t("intel." + v.id) : "???");
+  const prev = pages[(i - 1 + pages.length) % pages.length], next = pages[(i + 1) % pages.length];
+  const btn = (txt, cls, fn, label) => { const b = h("button", cls, txt); b.type = "button"; b.onclick = fn; b.setAttribute("aria-label", label); return b; };
+  nav.append(btn("‹ " + name(prev), "prev", () => flipIntel(-1), _t("intel.prev")), btn(_t("intel.all"), "all", () => { intelUI.page = null; drawIntel(); }, _t("intel.all")),
+    btn(name(next) + " ›", "next", () => flipIntel(1), _t("intel.next")));
+  out.push(nav);
+  return out;
+}
+/** Watch it fly: a test flight over `region` with only unit `id` (levels/generate.js demoLevel); the full ship,
+ *  can't be hit, nothing saved. Its end, or back, returns to the page. */
+function watchIntel(id, region) {
+  if (spec) spec.stop();
+  start("intel-" + id, { ship: "max", god: true, enemies: true, speed: 1, intel: id, region });
+}
+
 /** Debug: fill the screen with bullets, to see the frame rate hold. */
 function stress(n) {
   if (!world) return;
@@ -547,6 +721,7 @@ function stress(n) {
 
 addEventListener("keydown", (e) => {
   if (e.key === "Escape" && (state === "play" || state === "hold")) { e.preventDefault(); setState("pause"); }
+  else if (state === "intel" && intelUI.page && (e.key === "ArrowLeft" || e.key === "ArrowRight")) { e.preventDefault(); flipIntel(e.key === "ArrowLeft" ? -1 : 1); }
   else if (e.key === "Enter" && state === "menu" && document.activeElement?.tagName !== "BUTTON") { const n = nextIn(save.done, save.region); if (playable(save.done, n)) start(n); }
 });
 document.addEventListener("visibilitychange", () => {
@@ -574,7 +749,8 @@ redraw();
 
 window.Ironwing = {
   get state() { return state; }, get world() { return world; }, get level() { return levelId; }, get save() { return save; },
-  start, restart, toMenu, showHangar, showSelect, stress,
+  start, restart, toMenu, showHangar, showSelect, showIntel, stress,
+  get intel() { return intelUI; },
   get flight() { return flight; }, get speed() { return speed; },
   /** Tests: let the autopilot fly, n× as fast. */
   autopilot(on = true, n = 1) { autopilot = on; speed = n; },

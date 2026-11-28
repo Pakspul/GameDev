@@ -81,6 +81,7 @@ export class World {
     this.credits = 0; this.kills = 0; this.spawned = 0; this.power = 0;
     this.boss = null; this.beam = null; this.events = []; this.endT = 0; this.over = false; this.mapEnd = -1; this.short = false;
     this.uid = 1; this.firedFront = false; this.hitCount = 0; this.seekFlip = false;
+    this.met = new Set(); // the enemy types that came into play (Intel's "seen", saved by the shell)
     this.script = level.script;
   }
 
@@ -126,6 +127,7 @@ export class World {
     const D = ENEMIES[type], e = this.enemies.add();
     if (!e) return null;
     e.id = this.uid++; e.type = type; e.def = D; e.x = x; e.y = y; e.r = D.r;
+    this.met.add(type);
     e.max = e.hp = D.missile ? D.hp : D.hp * (ev.hp || 1) * (this.level.hp || 1);
     e.ground = !!D.ground; e.behind = !!D.behind; e.path = null; e.pt = 0; e.vx = 0; e.ang = Math.PI / 2;
     e.form = form; e.credit = Math.round(D.credit * (this.level.pay || 1)); e.gun = Math.PI / 2; e.drop = ev.drop && !form ? ev.drop : null; e.flash = 0; e.alive = true; e.t = 0;

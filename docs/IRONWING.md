@@ -32,13 +32,14 @@ Milestones M0 (grey box) and M1 (the ship) are done, with most of M2 (the Sahara
 | The ground | `src/render/background.js`, `src/render/regions/`, `src/render/decals.js` | cached strips of 256 units; one painter per region (the Sahara: sand, dunes, roads, rivers, canyons, bases, salt flats, mesas; Europe: fields, hedges, woods, villages, rivers with bridges, a railway, the coast; the Mountains: relief with snow, pines, hairpin roads, tunnels, cableways, frozen lakes, a dam; the North Pole: ice, leads of open water, cracks, ridges, floes, icebergs, a research station, falling snow); army bases drawn by a shared painter; wrecks and craters painted into the strips |
 | Sprites | `src/render/sprites.js` | every ship, enemy, bullet and pickup drawn in code once per screen size, with a soft ground shadow for anything that flies |
 | Autopilot | `src/bot.js` | a careful beginner (a thumb's speed, a reaction time); the tests use it |
+| Intel | `src/intel.js`, `src/render/specimen.js`, `demoLevel` in `src/levels/generate.js` | the unit manual: 26 units in chapters per region, each page with its picture moving (close up, or at real size on any region's ground), stats, where it's found, and Watch it fly (see [Intel](#intel-the-unit-manual)) |
 | Shell | `game.js` | lobby with difficulty, the open regions (the next one shown locked), the next level with its threat against your ship's power, and the region's endless map; the level, result (next level), hangar; lift to pause, double tap or the button for the special; a performance overlay and a 500-bullet stress test in the menu; the level selector (see [below](#the-level-selector)) |
 
 **Credits:** every credit you pick up is kept, whether you finish the level, lose your hull or leave early. Finished levels can be flown again for more. There is no `economy.js`: ship parts are permanent purchases with their own prices in `config.js`, not paid help (see [ECONOMY.md](ECONOMY.md)).
 
 **Stars** follow the share of enemies destroyed: 50%, 75% and 92%. A generated level counts as cleared (and opens the next one) only with at least one star; just surviving isn't enough there. The hand-made levels count as cleared when you survive.
 
-**Tests:** `npm run test:ironwing` (rules in Node: level scripts, the damage curve, damage per energy, the shop's sums under 2,000 random actions, energy and shield, power-ups, formations, boss armour, pools, the autopilot winning level 1 with the starting ship, worlds and regions, the generated ground, the full ship and a ship that can't be hit; `regions.test.mjs`: ground makers and painters; `generate.test.mjs`: blocks, generated levels, bosses, threat, the bullet cap, power, autopilot calibration, opening regions, saves; `sam.test.mjs`: warnings, missiles, smoke, decals) and `tests/ironwing/e2e.mjs` (a phone browser: real drags, lift to pause, the special, a level to the result, the hangar, saving, the level selector, a test flight that saves nothing, a link into a test flight, Europe's ground, SAM sites, a generated level, The Furnace opening Europe, power in the hangar). Balance tool: `node scripts/ironwing-calibrate.mjs` flies the autopilot at different threats against different ships.
+**Tests:** `npm run test:ironwing` (rules in Node: level scripts, the damage curve, damage per energy, the shop's sums under 2,000 random actions, energy and shield, power-ups, formations, boss armour, pools, the autopilot winning level 1 with the starting ship, worlds and regions, the generated ground, the full ship and a ship that can't be hit; `regions.test.mjs`: ground makers and painters; `generate.test.mjs`: blocks, generated levels, bosses, threat, the bullet cap, power, autopilot calibration, opening regions, saves; `sam.test.mjs`: warnings, missiles, smoke, decals; `intel.test.mjs`: Intel's pages, texts, stats and demo flights) and `tests/ironwing/e2e.mjs` (a phone browser: real drags, lift to pause, the special, a level to the result, the hangar, saving, the level selector, a test flight that saves nothing, a link into a test flight, Europe's ground, SAM sites, a generated level, The Furnace opening Europe, power in the hangar, Intel's list, pages and Watch it fly). Balance tool: `node scripts/ironwing-calibrate.mjs` flies the autopilot at different threats against different ships.
 
 **Next:**
 - Check 60 fps with 500 bullets on a real mid-range phone (the performance overlay and the stress test are in the menu).
@@ -46,6 +47,7 @@ Milestones M0 (grey box) and M1 (the ship) are done, with most of M2 (the Sahara
 - Playtest threat and power on a phone: how deep the Sahara goes with an ordinary ship, how hard Europe 1 feels after The Furnace, and the start threats of the later regions (see [As built](#as-built-w3w5)).
 - Playtest Earth from start to finish: Europe, the Mountains and the North Pole on a phone, and whether each region's start feels like a step, not a wall.
 - [Worlds and regions](#worlds-and-regions-plan), step W10: Space.
+- [Intel](#intel-the-unit-manual) I3: the first Blender units (the style sheet, the SAM site, the tank, the hangar), checked in Intel.
 - Art (any time, also from a cloud session): sprites from Blender (`blender/ironwing/`), explosions as sprite animations, the map as a picture.
 - M6: arcade and daily, music.
 
@@ -285,9 +287,54 @@ Each step is about one session and ends with something to see on the phone.
 - **Ground and air:** ground enemies sit on the scrolling map and move with it. Your shots hit both.
 - **The map** is made of tile layers: a ground layer, a layer with objects (buildings, trees), and clouds above everything that scroll a bit faster (parallax). Each level is a small tile map in a data file, drawn into large cached strips as it comes in.
 
+## Intel: the unit manual
+
+*Planned 2026-11-28; step I1 is built.* A manual in the game, like the booklet that came with an old shooter: every enemy, vehicle and building with a picture that moves, what it does, how to beat it, and a button that shows it in a real flight. It's for players, and it's also where new art gets checked. When an agent makes a model in Blender ("make the SAM site more interesting"), the result shows up in Intel at once, close up and at the size it really has on a phone, and in the game with one tap. No links or URL parameters needed.
+
+**Where:** "Intel" in the lobby (next to the hangar) and in the menu drawer, in the menu and in the hangar.
+
+**Chapters by region.** Sahara, Europe, Mountains, North Pole (Space later). A unit sits in the chapter of the region where you first meet it, in one of three groups: **aircraft**, **vehicles** (anything that drives, sails or rides a cable) and **buildings** (anything that stands: gun nests, SAM sites, radars, hangars). Bosses get their own chapter later (step I4).
+
+**A unit's page:**
+- **The picture**, moving: rotors turn, dishes turn, guns follow a target, a SAM site warns and fires. Two views: **close up** (large, on a blueprint grid) and **real size** (exactly as many pixels as in the game, on the ground of any region, with your ship next to it for scale). Real size is the honest check: a model that looks great large can turn to mush at 30 pixels.
+- **What it does** and how to beat it, in a few lines.
+- **Armour** and **pay** as bars (against the other units), how it fires, and where you meet it (the hand-made levels by name, the regions whose generated levels have it).
+- **Watch it fly:** a short live flight in the real engine, in the region you picked (or the unit's own region where it can't be elsewhere: a train needs Europe's railway). The level is made from the generator's blocks that hold this unit (`demoLevel` in `levels/generate.js`), so it stands where it really stands: trains on rails, boats at sea, tanks in tunnels. Your ship is the full ship and can't be hit; nothing is saved. Back (or the end of the flight) returns to the page.
+- Previous and next, through the whole chapter.
+
+**Rules (later, step I2).** The data is there from I1; the rules are switched off while Ironwing is experimental, so everything can always be looked at:
+- A chapter opens with its region (a region you haven't reached shows locked, with what opens it).
+- A unit you haven't met yet shows as a dark shape with "Not met yet" and no text. You've met a unit once it has come into play in a campaign level (`save.seen`, recorded from I1 on; test flights don't count).
+- Maybe later: the stats only after you've shot a few down.
+
+**Code:** `src/intel.js` (the entries, their groups, stats, where they're found and the rules; no drawing), `src/render/specimen.js` (draws one unit, moving, with the same drawing code as the game: the renderer's `drawGround` and `drawAir`), the screen in `game.js`. Texts are `intel.<id>` and `intel.<id>.what` in `strings.js`.
+
+### Steps
+
+| Step | What | |
+|---|---|---|
+| **I1** | The Intel screen with the code drawings: chapters, pages, close up and real size, Watch it fly; `save.seen` recorded | built |
+| **I2** | The rules: chapters per region, units you haven't met as shapes. On when Ironwing leaves experimental | |
+| **I3** | The first Blender units (see [Units from Blender](#units-from-blender)): the style sheet, then the SAM site, the tank and the hangar | |
+| **I4** | The other units in batches; then a bosses chapter, with their parts (armour, turrets, core) and how they break apart | |
+
 ## Look
 
 The style of the 90s shooters: ships and enemies that look like small rendered 3D models, seen from straight above, with clear shapes and strong light.
+
+### Units from Blender
+
+*Plan (step I3).* Units and buildings come first, before bosses and the player's ship: there are many of them, they're small, and they make every level look better.
+
+1. **A style sheet first**, as a scene in `blender/ironwing/kit.py`: a camera straight above (orthographic), light from the top left (as the code drawings have it), a dark outline, the colours of the enemy army (sand and olive, gunmetal, a red marking), and the size of each unit from its hit radius `r` in `config.js`, so a model is never bigger than what can be hit.
+2. **Three test models** that cover the hard cases:
+   - the **SAM site**: a launcher that turns on a pad that doesn't, with a loaded and an empty rack
+   - the **tank**: a hull that drives and a turret with a barrel that turns on its own
+   - the **hangar**: a building that gets hit, so it needs a burnt-out look too
+3. **Moving parts as separate sprites:** the pad and the rack, the hull and the barrel, the radar and its dish, the helicopter and its rotor. The game keeps turning them as it does now. That's how `sprites.js` already splits them (`sam` + `samrack`, `tank` + `barrel`, `radar` + `dish`, `heli` + `rotor`).
+4. **Rendered at 4× the game's size** (so the close up in Intel stays sharp) into `games/ironwing/sprites/<name>.png`, with the same names as the code drawings. `sprites.js` uses the PNG where there is one and the code drawing where there isn't, so the art can come one unit at a time and nothing breaks in between. A switch in the menu drawer (code drawings / Blender) shows both, for comparing in Intel.
+5. **The check, by the agent and by you:** the agent opens Intel in a phone-sized browser (Playwright is in the repo), takes screenshots of the close up, the real size on every region's ground and a Watch it fly, looks at them, and fixes what doesn't read. Then you look at the same pages on your phone.
+6. Once the three look right, the other units follow in batches, also from a cloud session (Blender runs without a screen there, see [UNSCREW-BLENDER.md](UNSCREW-BLENDER.md)).
 
 - **Sprites made in Blender.** A Python script per ship in `blender/ironwing/` builds the model, renders it with an orthographic camera from above and writes a sprite sheet (PNG). The player's ship gets extra frames for banking left and right. This uses the Blender MCP setup from [UNSCREW-BLENDER.md](UNSCREW-BLENDER.md).
 - **M0 draws everything in code** (shapes on canvas), so the game can be tested before any art exists.
@@ -417,3 +464,4 @@ Under `ironwing.v1`: campaign progress, credits, the ship (parts and levels), ar
 | 2026-11-28 | W2–W5 built (by three builders in parallel, then merged): a ground painter per region and Europe's ground; levels generated from 37 hand-made blocks, the Sahara endless after The Furnace and Europe playable; threat ×1.08 a level, regions starting at 1.25 × their gate boss, a bullet cap at threat 3.4 with harder hits past it, pay at threat^0.7; ship power with the start ship at 1; parts up to level 50; a generated level needs one star to count as cleared; SAM sites and missiles; wrecks and craters that stay. |
 | 2026-11-28 | W6–W9 built (four builders in parallel, then merged): army bases, Europe's train, gunboats and the Bulwark, the Mountains with tunnels, cableways, radar posts and the dam, the North Pole with ice, snow, icebreakers and the submarine; missions take the place of one generated level and keep its id; a region's own bosses come first; blueprints, one per boss level beaten for the first time. Earth is complete. |
 | 2026-11-28 | W1 built: levels carry `world` and `region` instead of `sector`; the level selector and test flights (saving nothing), with "can't be hit" as its own option next to the full ship; links straight into a test flight. |
+| 2026-11-28 | Intel, a unit manual in the game (buttons, no URL parameters): chapters per region, a page per unit with a moving picture close up and at real size, and Watch it fly, a live flight with only that unit. It's for players, and it's where new Blender art gets checked. Rules (chapters open with their region, units you haven't met as shapes) come later; `save.seen` is recorded from the start. Blender art starts with units and buildings: a style sheet, then the SAM site, the tank and the hangar. |

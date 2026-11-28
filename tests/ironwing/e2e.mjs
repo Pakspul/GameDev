@@ -380,6 +380,60 @@ await check("the dam mission: Mountains 10, and the dam coming into view with th
   await iw(() => Ironwing.toMenu());
 });
 
+await check("Intel: from the lobby, a chapter per region with its units as small pictures in three groups", async () => {
+  await page.goto(base);
+  await page.waitForTimeout(300);
+  await page.locator(".lob-play button", { hasText: "Intel" }).click();
+  ok((await iw(() => Ironwing.state)) === "intel", "Intel open");
+  ok(await iw(() => Ironwing.save.seen.includes("dart")), "the campaign levels flown before recorded what they met");
+  ok(await page.locator("#intel .lob-tab", { hasText: "North Pole" }).isVisible(), "a chapter per region");
+  ok((await page.locator("#intel .intel-group").count()) === 3, "aircraft, vehicles, buildings");
+  ok((await page.locator("#intel .intel-unit").count()) === 17, "the Sahara's 17 units");
+  await page.locator("#intel .lob-tab", { hasText: "Europe" }).click();
+  ok((await page.locator("#intel .intel-unit").count()) === 4, "Europe's 4");
+  await page.screenshot({ path: join(OUT, "ironwing-intel-list.png") });
+});
+
+await check("Intel: a unit's page moves, shows real size on any ground, and back goes to the list, then the menu", async () => {
+  await page.locator("#intel .intel-unit", { hasText: "Gunboat" }).click();
+  ok((await iw(() => Ironwing.intel.page)) === "gunboat", "the gunboat's page");
+  ok(await page.locator("#intel h2", { hasText: "Gunboat" }).isVisible(), "its name");
+  ok(await page.locator("#intel .intel-stats").isVisible(), "its stats");
+  // The picture moves: two frames a moment apart differ.
+  const shot = () => page.locator("#intel .intel-cv").screenshot();
+  const a = await shot(); await page.waitForTimeout(300); const b = await shot();
+  ok(!a.equals(b), "the picture moves");
+  await page.locator("#intel .lob-tab", { hasText: "Real size" }).click();
+  await page.waitForTimeout(250);
+  ok(await page.locator("#intel .lob-tab", { hasText: "Mountains" }).isVisible(), "a ground to pick");
+  await page.screenshot({ path: join(OUT, "ironwing-intel-real.png") });
+  await page.locator("#intel .intel-nav .next").click();
+  ok((await iw(() => Ironwing.intel.page)) === "loco", "next goes round to the start of the chapter");
+  await page.locator(".gnav-back").click();
+  ok((await iw(() => [Ironwing.state, Ironwing.intel.page])).join() === "intel,", "back: the list");
+  await page.locator(".gnav-back").click();
+  ok((await iw(() => Ironwing.state)) === "menu", "back again: the menu");
+});
+
+await check("Intel: Watch it fly flies only that unit over its region, can't be hit, saves nothing, and back returns to its page", async () => {
+  const credits = await iw(() => Ironwing.save.credits);
+  await iw(() => Ironwing.showIntel("loco"));
+  await page.locator(".intel-watch").click();
+  const f = await iw(() => ({ state: Ironwing.state, level: Ironwing.level, flight: Ironwing.flight, region: Ironwing.world.level.region, god: Ironwing.world.god }));
+  ok(f.state === "play" && f.level === "intel-loco" && f.region === "europe" && f.flight.intel === "loco", JSON.stringify(f));
+  await iw(() => Ironwing.autopilot(true, 4));
+  await page.waitForFunction(() => Ironwing.world && Ironwing.world.met.has("loco"), null, { timeout: 30000 });
+  const types = await iw(() => [...Ironwing.world.met]);
+  ok(types.every((t) => ["loco", "gunwagon", "armorwagon"].includes(t)), "only the train: " + types);
+  await page.screenshot({ path: join(OUT, "ironwing-intel-watch.png") });
+  await iw(() => Ironwing.autopilot(false, 1));
+  await page.locator(".gnav-back").click();
+  ok((await iw(() => [Ironwing.state, Ironwing.intel.page])).join() === "intel,loco", "back on its page");
+  ok((await iw(() => Ironwing.save.credits)) === credits, "no credits kept");
+  ok(!(await iw(() => Ironwing.save.seen.includes("loco"))), "a demo doesn't count as met");
+  await iw(() => Ironwing.toMenu());
+});
+
 await check("no errors", async () => { ok(problems.length === 0, problems.join("\n    ")); });
 
 await browser.close();

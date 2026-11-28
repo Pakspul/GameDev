@@ -12,7 +12,7 @@
 //   4. the drops: a power-up from a whole formation about every 1,100 units, a shield repair from a ground
 //      enemy about every 2,000, and a hull repair from the finale
 // Threat sets hp, fire, dmg and pay (config.js THREAT) and the budget (BUDGET below).
-import { W, H, THREAT, ENEMIES, BOSSES, fireFor, dmgFor, payFor } from "../config.js";
+import { W, H, THREAT, ENEMIES, BOSSES, TRAIN, fireFor, dmgFor, payFor } from "../config.js";
 import { railAt, coastAt, seaWidth } from "../track.js";
 import { PATHS } from "../paths.js";
 import { rng, hash32 } from "../rng.js";
@@ -72,6 +72,32 @@ function placeFeatures(block, m, mirror) {
     }
     return f;
   });
+}
+
+/** Does block `b` fit the map at `m`? A block that `needs` a railway or a coast fits only where one runs when its
+ *  first enemy comes in (at the top of the screen): a train needs rails under it as it drives down, gunboats need
+ *  open sea. lseed: the level's seed (the coast's shape comes from it). */
+function fitsMap(b, m, features, lseed) {
+  if (!b.needs) return true;
+  const top = m + b.events[0].at + H + 20;
+  if (b.needs === "rail") { const f = railAt(features, top); return !!f && f.from <= top - 260 && f.to >= top + 40; }
+  const f = coastAt(lseed, features, top);
+  return !!f && seaWidth(lseed, f, top) >= 44 && seaWidth(lseed, f, top + 120) >= 30;
+}
+/** Is there room for block `b`'s own map features at `m`: they end before the level does, and keep clear of
+ *  another block's features of the kinds it avoids. */
+function roomFor(b, m, features, length) {
+  return (!b.features || m + Math.max(...b.features.map((f) => f.to)) <= length - 50) &&
+    (!b.avoid || !features.some((f) => f.blk && b.avoid.includes(f.type) && f.from < m + b.len + 900 && f.to > m - 100));
+}
+/** Add block `b`'s own features at `m` to the map. The ground's own features of the kinds the block avoids make
+ *  way for it (a road with its tunnels goes). */
+function addFeatures(b, m, mirror, features) {
+  const a = m - 100, z = m + b.len + 900;
+  const gone = features.filter((f) => !f.blk && b.avoid && b.avoid.includes(f.type) && f.from < z && f.to > a);
+  for (const g of gone) if (g.type === "road") for (const t of features) if (t.type === "tunnel" && !t.blk && t.from >= g.from && t.to <= g.to) gone.push(t);
+  for (const g of gone) { const i = features.indexOf(g); if (i >= 0) features.splice(i, 1); }
+  features.push(...placeFeatures(b, m, mirror).map((f) => ({ ...f, blk: true })));
 }
 
 /** Pick one block from `list`: never `not` (the one just placed), and never one of a group placed less than its
@@ -141,15 +167,7 @@ export function generateLevel(region, n, threat) {
   const finales = BLOCKS.filter((b) => b.kind === "finale" && fits(b));
   const quiet = BLOCKS.find((b) => b.kind === "quiet");
   const lseed = (seed % 1000000) + 1; // the level's seed: the ground painter and the world use it too
-  // A block that `needs` a railway or a coast fits only where one runs when its first enemy comes in (at the top
-  // of the screen): a train needs rails under it as it drives down, gunboats need open sea.
-  const placeable = (b, m) => {
-    if (!b.needs) return true;
-    const top = m + b.events[0].at + H + 20;
-    if (b.needs === "rail") { const f = railAt(features, top); return !!f && f.from <= top - 260 && f.to >= top + 40; }
-    const f = coastAt(lseed, features, top);
-    return !!f && seaWidth(lseed, f, top) >= 44 && seaWidth(lseed, f, top + 120) >= 30;
-  };
+  const placeable = (b, m) => fitsMap(b, m, features, lseed);
 
   const script = [];
   const budget = budgetFor(threat);
@@ -165,8 +183,7 @@ export function generateLevel(region, n, threat) {
       // The region's own ground enemies (blocks that need a railway or a coast) come first where they fit. A block
       // that brings its own map features keeps clear of another block's features of those kinds (`avoid`), and its
       // features must fit on the map before the level ends.
-      const here = ground.filter((g) => placeable(g, m) && (!g.features || m + Math.max(...g.features.map((f) => f.to)) <= length - 50) &&
-        (!g.avoid || !features.some((f) => f.blk && g.avoid.includes(f.type) && f.from < m + g.len + 900 && f.to > m - 100)));
+      const here = ground.filter((g) => placeable(g, m) && roomFor(g, m, features, length));
       const own = here.filter((g) => g.needs), plain = here.filter((g) => !g.needs);
       b = pickBlock(r, own.length && r() < 0.6 ? own : plain.length ? plain : here.length ? here : ground.filter((g) => !g.features && !g.needs), last, groups, m);
     }
@@ -177,14 +194,7 @@ export function generateLevel(region, n, threat) {
     if (m + b.len > end) break;
     const mirror = r() < 0.5;
     script.push(...placeEvents(b, m, mirror));
-    if (b.features) {
-      // The ground's own features of the kinds the block avoids make way for it (a road with its tunnels goes).
-      const a = m - 100, z = m + b.len + 900;
-      const gone = features.filter((f) => !f.blk && b.avoid && b.avoid.includes(f.type) && f.from < z && f.to > a);
-      for (const g of gone) if (g.type === "road") for (const t of features) if (t.type === "tunnel" && !t.blk && t.from >= g.from && t.to <= g.to) gone.push(t);
-      for (const g of gone) { const i = features.indexOf(g); if (i >= 0) features.splice(i, 1); }
-      features.push(...placeFeatures(b, m, mirror).map((f) => ({ ...f, blk: true })));
-    }
+    if (b.features) addFeatures(b, m, mirror, features);
     spent += b.cost; placed++;
     if (b.group) groups[b.group] = m;
     airRun = b.kind === "air" ? airRun + 1 : b.kind === "ground" ? 0 : airRun;
@@ -216,4 +226,69 @@ export function generateLevel(region, n, threat) {
     seed: lseed, boss: boss ? (() => { const t = bossTurn(region.id); return t[(n / THREAT.bossEvery - 1) % t.length]; })() : null,
     map: { features }, script,
   })));
+}
+
+// ---- Intel's "Watch it fly" ----------------------------------------------------------------------------------
+// A short level with only the blocks that hold one enemy type, on the region's own ground, so Intel (src/intel.js)
+// can show it where it really stands: a train on the railway, gunboats at sea, tanks out of their tunnels. Not
+// part of any campaign: nothing about it is saved.
+
+/** How long a demo flight is: about 95 seconds at the normal scroll speed. */
+export const DEMO_LENGTH = 3400;
+/** The enemy types that only stand on an army base (levels/bases.js). */
+const ON_BASE = Object.keys(ENEMIES).filter((k) => ENEMIES[k].base);
+/** Does block `b` bring enemy `type`: as a wave, a ground enemy, a train's car, or (for what stands on an army
+ *  base) a base with one on it. */
+export function holds(b, type) {
+  if (ON_BASE.includes(type)) return b.events.some((e) => e.base && (type !== "heli" || e.heli !== 0) && (type !== "jet" || e.jets !== 0));
+  return b.events.some((e) => e.wave === type || e.ground === type || (e.ground === "loco" && TRAIN.cars.slice(0, e.cars == null ? 3 : e.cars).includes(type)));
+}
+/** Can enemy `type` be shown flying in `regionId` (some block that holds it fits there)? */
+export const demoFits = (type, regionId) => !!GROUND[regionId] && BLOCKS.some((b) => b.kind !== "quiet" && (!b.regions || b.regions.includes(regionId)) && holds(b, type));
+/** How many of `type` a level's script brings in (a train's cars come with their locomotive). */
+export const countOf = (script, type) => script.filter((e) => e.wave === type || e.ground === type || (e.ground === "loco" && TRAIN.cars.includes(type))).length;
+
+/** The demo level for enemy `type` in `region` ({ id, world }) at `threat`, or null if it can't be shown there.
+ *  The same type and region give the same level every time. Of a few grounds tried, the one with the most of
+ *  `type` on it, coming in soonest, is kept (a train needs a railway early on). */
+export function demoLevel(type, region, threat = 1) {
+  const make = GROUND[region.id];
+  if (!make || !ENEMIES[type]) return null;
+  const pool = BLOCKS.filter((b) => b.kind !== "quiet" && (!b.regions || b.regions.includes(region.id)) && holds(b, type));
+  if (!pool.length) return null;
+  const length = DEMO_LENGTH;
+  let best = null, bestScore = -1;
+  const tries = pool.some((b) => b.needs) ? 96 : 24; // a railway or a coast near the start is rarer
+  const cut = pool.some((b) => b.needs === "rail") ? 1400 : 0;
+  for (let k = 0; k < tries; k++) {
+    const seed = hash32("intel", type, region.id, k), r = rng(seed), lseed = (seed % 1000000) + 1;
+    // Europe's railway never starts in the first 1,500 units: for a train, the ground's start is cut off.
+    const features = placeFeatures({ features: make(rng(hash32("intel", region.id, k, 7)), length + cut) }, -cut, false)
+      .map((f) => ({ ...f, to: Math.min(f.to, length - 50) })).filter((f) => f.to > 0 && f.to - f.from >= 100);
+    const script = [];
+    let m = 140, last = null;
+    while (m < length - 380) {
+      const here = pool.filter((b) => fitsMap(b, m, features, lseed) && roomFor(b, m, features, length) && (!b.reach || m + b.reach <= length - 60) && m + b.len <= length - 200);
+      if (!here.length) { m += 40; continue; }
+      const b = pickBlock(r, here, last, {}, m), mirror = r() < 0.5;
+      script.push(...placeEvents(b, m, mirror));
+      if (b.features) addFeatures(b, m, mirror, features);
+      last = b;
+      m += b.len + 60 + r.range(0, 40);
+    }
+    script.sort((a, b) => a.at - b.at);
+    features.sort((a, b) => a.from - b.from);
+    for (const f of features) delete f.blk;
+    const level = anchorAll(sailOnWater(expandBases({
+      id: "intel-" + type, world: region.world, region: region.id, demo: type, threat: +threat.toFixed(3),
+      length, hp: +threat.toFixed(3), pay: +payFor(threat).toFixed(3), fire: +fireFor(threat).toFixed(3), dmg: +dmgFor(threat).toFixed(3),
+      seed: lseed, boss: null, map: { features }, script,
+    })));
+    const mine = level.script.filter((e) => countOf([e], type));
+    const n = mine.length, first = n ? mine[0].at : length;
+    const score = n * 1000 - first;
+    if (score > bestScore) { best = level; bestScore = score; }
+    if (n >= 4 && first <= 600) break;
+  }
+  return bestScore >= 1000 ? best : null;
 }
