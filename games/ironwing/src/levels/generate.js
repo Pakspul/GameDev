@@ -20,7 +20,9 @@ import { BLOCKS } from "./blocks.js";
 
 /** How much danger a level holds: base × threat^exp, at most max. Threat already makes every enemy tougher,
  *  so the number of enemies grows only a little. */
-export const BUDGET = { base: 26, exp: 0.3, max: 46 };
+export const BUDGET = { base: 36, exp: 0.3, max: 60 };
+/** The share of a block's length before the next one may start. */
+const OVERLAP = 0.7;
 export const budgetFor = (t) => Math.min(BUDGET.max, BUDGET.base * Math.pow(t, BUDGET.exp));
 /** The bosses of boss levels, in turn: level 5 (or 10 in the Sahara) the first, and so on. */
 export const BOSS_TURN = ["sentry", "hive", "crawler"];
@@ -84,7 +86,9 @@ export function generateLevel(region, n, threat) {
     if (b.group) groups[b.group] = m;
     airRun = b.kind === "air" ? airRun + 1 : b.kind === "ground" ? 0 : airRun;
     last = b;
-    m += b.len + r.range(20, 120);
+    // The next block starts a little before this one has quite finished, as in the hand-made levels; a quiet
+    // stretch and the mini-boss get their full length.
+    m += (b.kind === "air" || b.kind === "ground" ? b.len * OVERLAP : b.len) + r.range(0, 60);
   }
   if (finale) script.push(...placeEvents(finale, length - 230, r() < 0.5).map((e) => ({ ...e, at: Math.min(e.at, length - 10) })));
   script.sort((a, b) => a.at - b.at);

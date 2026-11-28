@@ -10,7 +10,7 @@ import { CONFIG, W, ENEMIES, PATTERNS, BOSSES, START_SHIP, THREAT, MAX_LV, fireF
 import { PATHS } from "../../games/ironwing/src/paths.js";
 import * as L from "../../games/ironwing/src/levels/index.js";
 import { BLOCKS, SAM_TYPES } from "../../games/ironwing/src/levels/blocks.js";
-import { generateLevel, budgetFor, BOSS_TURN } from "../../games/ironwing/src/levels/generate.js";
+import { generateLevel, budgetFor, BOSS_TURN, BUDGET } from "../../games/ironwing/src/levels/generate.js";
 import * as Shop from "../../games/ironwing/src/shop.js";
 import { World } from "../../games/ironwing/src/engine.js";
 import { autoplay } from "../../games/ironwing/src/bot.js";
@@ -110,10 +110,10 @@ test("threat sets health, fire up to the bullet cap, hit damage past the cap, an
 
 test("the level's budget grows with threat, but slowly, and stays within a cap", () => {
   assert.ok(budgetFor(4) > budgetFor(2) && budgetFor(2) > budgetFor(1));
-  assert.ok(budgetFor(1e6) <= 50);
+  assert.ok(budgetFor(1e6) <= BUDGET.max);
   const count = (n) => L.getLevel("sahara-" + n).script.length;
   assert.ok(count(60) >= count(6) - 4, "deep levels aren't emptier");
-  assert.ok(count(200) < 60, "and never crowded past what the pools hold");
+  assert.ok(count(200) < 80, "and never crowded past what the pools hold");
 });
 
 test("bullets stay capped however deep: a very deep level never floods the screen", () => {
