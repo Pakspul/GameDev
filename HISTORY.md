@@ -27,6 +27,9 @@ Template: copy this to the top for a new day
 - **About 200 screws instead of 400 to 500** on the house: shutters and beams joined their window or wall, one tile strip per roof row, fewer apples and fence panels, more garden detail for the harder levels. A realism model now sets its screws per difficulty (`screws` in `real/real.js`, replacing `capMul`): the house 180/200/225/250, the corvette 170/200/230/260.
 - **Looking around big models**: double-tap to zoom in on a spot (beside the model: all of it again), pinch and the wheel zoom towards the fingers, closer zoom, panning to the ends of a long model, a view button that frames what's left, a per-model starting view, and a starting view that frames long models closer.
 
+- **Unscrew realism: an alien carrier**, the biggest model yet (`blender/unscrew/carrier.py`): an original alien warship about 14 by 11 units (the corvette is about 10 long), with a curved, purple hull of armour panels, crescent wings with cannons on their tips, a dorsal crest and glowing seams. Inside: the bridge in the head, barracks over an armoury, blade fighters on launch cradles and attack skimmers on racks over two twin-hull dropships in the hangar, and a crystal reactor at the back. 123 parts, 170 to 260 screws (the same as the corvette), every part kept. Four palettes: violet, bone and gold, emerald, crimson. See [docs/UNSCREW-BLENDER.md](docs/UNSCREW-BLENDER.md#the-alien-carrier).
+- **Palettes recolour glowing materials too** (`paintMat` in `real/real.js`): a glow keeps its Blender colour as emission, so before this a recoloured glow mixed the old and new colours. This also changes how the corvette's palettes look.
+
 - **Idea stored: a hidden-object game** (working title Nook & Cranny), from store screenshots of the genre: painted scenes, item pictures placed on top, a tray with counts, no timer. Plan, art pipeline and milestones in [docs/HIDDEN-OBJECTS.md](docs/HIDDEN-OBJECTS.md). Nothing built.
 
 **Decided**
@@ -35,6 +38,7 @@ Template: copy this to the top for a new day
 
 **Next**
 - Play the corvette and the lighter house on a phone: is 200 the right size, and does double-tap feel right?
+- Play the alien carrier on a phone: is it too big to find the screws, and does it draw smoothly (70,000 triangles, more than the house)? If it plays well, it could have more screws than the corvette.
 - More space models in realism (a space station, a shuttle), and a sloped bow or crew figures for the corvette.
 
 ## 2026-11-27

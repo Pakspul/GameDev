@@ -30,7 +30,16 @@ const REAL_MODELS=[
   {name:'corvette',cat:'space',file:'real/corvette.glb',screws:[170,200,230,260],view:{az:0.5,pol:0.85},palettes:[null,
     {hull:'#e9e6df',hull_dark:'#a7a39a',accent:'#2f6fb5',frame:'#5b6470',fighter:'#dfe3e8',fighter_b:'#2f6fb5'},
     {hull:'#d8c7a6',hull_dark:'#9c8664',accent:'#7a4a2c',frame:'#6b5a48',glow:'#ffb35c',fighter:'#e2d3b4',fighter_b:'#a5562e'},
-    {hull:'#7d848e',hull_dark:'#535a63',accent:'#ff8a1f',frame:'#3e444b',glow:'#ff7a3d',window:'#ffd9a8',fighter:'#8a9099',fighter_b:'#ff8a1f'}]}];
+    {hull:'#7d848e',hull_dark:'#535a63',accent:'#ff8a1f',frame:'#3e444b',glow:'#ff7a3d',window:'#ffd9a8',fighter:'#8a9099',fighter_b:'#ff8a1f'}]},
+  // The alien carrier: a big curved warship with crescent wings; inside a bridge, barracks, an armoury, hangar decks with
+  // fighters, skimmers and dropships, and a crystal reactor. Bigger than the corvette, for more detail. It floats, screws all round
+  {name:'carrier',cat:'space',file:'real/carrier.glb',screws:[170,200,230,260],view:{az:0.5,pol:0.9},palettes:[null,
+    {hull:'#d8ccb4',hull_light:'#ece3d0',hull_dark:'#8a7c64',trim:'#c9a14a',frame:'#5c5140',deck:'#6e6452',deck_dark:'#4a4234',glow:'#ff9a3c',light:'#ffd47a',plasma:'#ffb35c',reactor:'#ffd9a0',
+      fighter:'#d8ccb4',fighter_b:'#c9a14a',skimmer:'#b9ab90',skimmer_b:'#e6d3a5',dropship:'#a8987a',dropship_b:'#d8ccb4'},
+    {hull:'#2f6b55',hull_light:'#4c9677',hull_dark:'#1c3d31',trim:'#cfd86a',frame:'#24372f',deck:'#3a5047',deck_dark:'#25332d',glow:'#c8ff4d',light:'#fff07a',plasma:'#d6ff6b',reactor:'#eaffb0',
+      fighter:'#3f8566',fighter_b:'#cfd86a',skimmer:'#2f6b55',skimmer_b:'#8fc7a8',dropship:'#356f59',dropship_b:'#6fae8e'},
+    {hull:'#7d2a36',hull_light:'#a8465a',hull_dark:'#41161d',trim:'#e0c3a8',frame:'#3b2226',deck:'#553338',deck_dark:'#341f22',glow:'#4fe3ff',light:'#a6f4ff',plasma:'#6ff0ff',reactor:'#c8f8ff',
+      fighter:'#8f3341',fighter_b:'#e0c3a8',skimmer:'#6e2430',skimmer_b:'#d18a8a',dropship:'#7d2a36',dropship_b:'#b8606c'}]}];
 
 const REAL={ready:false,parts:{},promise:null,
   load(){
@@ -58,7 +67,8 @@ function prepReal(scene,file){
       else{c.traverse(o=>{if(o.isMesh)shareGeo(o.geometry)});t.decor.push(c)}}
     parts.push(t)}
   return parts}
-function paintMat(m,pal){const c=m.clone();if(pal&&pal[m.name])c.color.copy(srgb(pal[m.name]));return c}
+// A glowing material (emission in Blender) glows in its own colour, so a palette recolours the glow too
+function paintMat(m,pal){const c=m.clone();if(pal&&pal[m.name]){c.color.copy(srgb(pal[m.name]));if(c.emissive&&c.emissive.getHex())c.emissive.copy(c.color)}return c}
 
 // The generator for a realism model, called like any 3D generator: gen(R, cfg) fills BLD
 function realGen(m){return(R,cfg)=>{
