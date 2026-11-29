@@ -12,7 +12,7 @@ const TAU = Math.PI * 2;
 // ---- Blender sprites ---------------------------------------------------------------------------------------
 /** The sprites rendered in Blender, by name (blender/ironwing/<name>.py renders sprites/<name>.png). Each PNG
  *  is the whole box of its DEFS entry (width × height field units), drawn the same way up as the code drawing. */
-export const ART = ["jet", "dart", "wasp", "pl10", "drone"];
+export const ART = ["jet", "dart", "wasp", "pl10", "drone", "diver"];
 const art = { on: true, img: new Map(), v: 0 };
 /** Load the Blender sprites (once, at the start). A PNG that doesn't load leaves its code drawing in place; after
  *  `wait` ms the game goes on without the ones still loading (they're used from the next build on). */
