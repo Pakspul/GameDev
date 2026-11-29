@@ -27,6 +27,8 @@ Template: copy this to the top for a new day
 - **About 200 screws instead of 400 to 500** on the house: shutters and beams joined their window or wall, one tile strip per roof row, fewer apples and fence panels, more garden detail for the harder levels. A realism model now sets its screws per difficulty (`screws` in `real/real.js`, replacing `capMul`): the house 180/200/225/250, the corvette 170/200/230/260.
 - **Looking around big models**: double-tap to zoom in on a spot (beside the model: all of it again), pinch and the wheel zoom towards the fingers, closer zoom, panning to the ends of a long model, a view button that frames what's left, a per-model starting view, and a starting view that frames long models closer.
 
+- **Idea stored: a hidden-object game** (working title Nook & Cranny), from store screenshots of the genre: painted scenes, item pictures placed on top, a tray with counts, no timer. Plan, art pipeline and milestones in [docs/HIDDEN-OBJECTS.md](docs/HIDDEN-OBJECTS.md). Nothing built.
+
 **Decided**
 - Realism models aim at about 200 screws on normal, a little fewer on easy and more on expert. Every part keeps one screw, so that means fewer than about 200 parts.
 - Realism models use their bottoms too, from now on.
