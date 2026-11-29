@@ -7,7 +7,7 @@
 //   - a game that doesn't render a canvas
 //   - a missing translation (every page runs once per language; see shared/js/i18n.js)
 //   - a game without the shared back button and menu (shared/js/gamenav.js), or without its keep-screen-on switch
-//   - Unscrew's realism mode not loading its Blender models, or not starting a level
+//   - Unscrew's realism mode not loading its Blender models, or not starting a level; free play not starting the chosen model
 // Screenshots land in test-results/ so you can eyeball every game in a few seconds.
 //
 //   npm test            tests dist/ (run `npm run build` first; `npm test` does it for you)
@@ -125,6 +125,15 @@ for (const lang of LANGS) for (const { name, path } of pages) {
       const lv = await page.evaluate(() => LS && { total: LS.total, name: LS.lv.name });
       if (lv && !(lv.total >= 9)) problems.push(`realism level "${lv.name}" has ${lv.total} screws`);
       await page.screenshot({ path: join(OUT, `unscrew-real-${lang}.png`) });
+      // Free play: pick a model and a difficulty in the menu, and that model is the level; nothing is saved.
+      await page.evaluate(() => showMenu());
+      await page.click(".btn.free");
+      await page.click('.free-model[data-model="robot"]');
+      await page.waitForFunction(() => CUR && CUR.name === "robot", null, { timeout: 15000 }).catch(() => problems.push("free play doesn't show the chosen model in the menu"));
+      await page.click(".lob-play .lob-go");
+      await page.waitForFunction(() => LS && LS.lv.name === "robot" && G.free, null, { timeout: 15000 }).catch(() => problems.push("free play doesn't start the chosen model"));
+      const kept = await page.evaluate(() => { LS.levelScore = 100; levelComplete(); return Object.keys(save.stars["3d-" + G.diff] || {}).length; });
+      if (kept) problems.push("free play saved stars");
       await page.evaluate(() => { localStorage.removeItem("unscrew.v2"); });
     }
   }

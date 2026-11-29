@@ -126,10 +126,12 @@ function finalize(R,cfg,mode){
   const bb=new THREE.Box3();liveParts.forEach(p=>bb.expandByObject(p.mesh));
   const sph=bb.getBoundingSphere(new THREE.Sphere());
   return{group:BLD.group,parts:liveParts,screws:order,queue,center:sph.center,radius:sph.radius,bbox:bb,mode,S,bounds:BLD.bounds,view:BLD.view||VIEW0}}
-function buildLevel(mode,diff,level,cfg,salt=''){
+// model: a model's name, to build that one instead of the one the level number picks (free play)
+function modelGen(mode,name){const m=(mode==='real'?GENS_REAL:GENS3D).find(g=>g[0]===name);if(!m)throw new Error(`Unscrew: no ${mode} model "${name}"`);return m}
+function buildLevel(mode,diff,level,cfg,salt='',model=null){
   for(let attempt=0;attempt<10;attempt++){
     const R=rng(`${mode}|${diff}|${level}|${salt}|${attempt}`);BLD={group:new THREE.Group(),parts:[]};let name='plates';
-    if(mode==='2d')gen2D(R,cfg);else{const[nm,fn]=mode==='real'?pickReal(diff,level,salt):pick3D(diff,level,salt);name=nm;fn(R,cfg)}
+    if(mode==='2d')gen2D(R,cfg);else{const[nm,fn]=model?modelGen(mode,model):mode==='real'?pickReal(diff,level,salt):pick3D(diff,level,salt);name=nm;fn(R,cfg)}
     const res=finalize(R,cfg,mode);if(res){res.name=name;return res}disposeTree(BLD.group)}
   throw new Error('Level generation failed')}
 /*GEN-END*/
@@ -140,7 +142,7 @@ const _t=I18n.t;
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const SKEY='unscrew.v2';
 let save={};try{save=JSON.parse(localStorage.getItem(SKEY))||{}}catch(e){}
-save={best:{},runs:{},stars:{},sound:true,sel:{mode:'3d',diff:'normal'},coins:ECO.start,inv:{},...save};
+save={best:{},runs:{},stars:{},sound:true,sel:{mode:'3d',diff:'normal'},coins:ECO.start,inv:{},free:{mode:'3d',name:MODEL_ORDER[0],diff:null},...save};
 // Tools used to be bought ahead and stocked. Now you pay when you use one, at the price of the
 // difficulty you're playing (docs/ECONOMY.md), so any stocked tools are refunded once.
 for(const id in save.inv){save.coins+=(save.inv[id]||0)*(LEGACY_TOOL_PRICE[id]||0)}save.inv={};
@@ -279,7 +281,9 @@ function screwLook(s,ghost){const[h,d]=s.group.children;h.castShadow=!ghost;h.re
 
 let CUR=null,LS=null,state='menu',anims=[];
 // replay: a single cleared level played again for more stars, outside the run (no lives, score or run saved)
-const G={mode:'3d',diff:'normal',level:1,score:0,hearts:3,replay:false};
+// free: free play, {name, salt}: one model of your choice on a difficulty of your choice (always with replay:true too).
+//   Nothing is saved: no stars, no coins, no run. salt makes a fresh layout each time; Restart keeps it.
+const G={mode:'3d',diff:'normal',level:1,score:0,hearts:3,replay:false,free:null};
 // The camera orbits the object all the way round: az horizontally, pol from straight above (0) to straight below (PI).
 // The model itself never turns, so screw positions, raycasts and the sun's shadows stay in world space.
 // fit: the distance that frames the model from its starting view; far: the one that frames it from every side.
@@ -339,7 +343,7 @@ function fadeBase(){if(!CUR||camera!==persp)return;under.intensity=0.45*Math.min
 /* --- camera fit --- */
 function availRect(){const W=innerWidth,H=innerHeight;
   if(state==='menu'){const m=$('#menuCard').getBoundingClientRect();if(W>=880)return{l:m.right+20,t:0,r:W,b:H};
-    const t=$('#brand').getBoundingClientRect().bottom+4;return m.top-t>170?{l:0,t,r:W,b:m.top}:{l:0,t:0,r:W,b:H}}
+    const t=Math.max($('#brand').getBoundingClientRect().bottom,navBar.getBoundingClientRect().bottom)+4;return m.top-t>170?{l:0,t,r:W,b:m.top}:{l:0,t:0,r:W,b:H}}
   const t=$('#trays').getBoundingClientRect().bottom+8,b=$('#tools').getBoundingClientRect().top-6;return{l:0,t,r:W,b:Math.max(b,t+120)}}
 function fitCamera(reset){if(!CUR)return;const W=innerWidth,H=innerHeight;renderer.setSize(W,H,false);
   const a=availRect(),aw=Math.max(80,a.r-a.l),ah=Math.max(80,a.b-a.t),xc=(a.l+a.r)/2,yc=(a.t+a.b)/2;
@@ -406,7 +410,8 @@ let toastT=0;function toast(t,ms=1700){const el=$('#toast');el.textContent=t;el.
 /* --- HUD --- */
 $('#coinIco').innerHTML=COIN;
 const HEART='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 17.5S2.5 12.7 2.5 7.4A4 4 0 0 1 10 5.3a4 4 0 0 1 7.5 2.1c0 5.3-7.5 10.1-7.5 10.1z" fill="FILL"/></svg>';
-function renderTop(){$('#lvN').textContent=G.level;$('#lvS').textContent=`${G.replay?_t('replay.tag')+' · ':''}${CUR?_t('obj.'+CUR.name):''} · ${_t('diff.'+G.diff)} · ${modeName(G.mode)}`;
+function renderTop(){$('.lvl-n').firstElementChild.textContent=_t(G.free?'free.hud':'hud.level');$('#lvN').textContent=G.free?'':G.level;
+  $('#lvS').textContent=`${!G.free&&G.replay?_t('replay.tag')+' · ':''}${CUR?_t('obj.'+CUR.name):''} · ${_t('diff.'+G.diff)} · ${modeName(G.mode)}`;
   $('#hearts').style.display=G.replay?'none':'';$('#hearts').innerHTML=[0,1,2].map(i=>HEART.replace('FILL',i<G.hearts?'#ff4d6d':'rgba(23,33,46,.18)')).join('');$('#hearts').setAttribute('aria-label',_t('lives',{n:G.hearts}));renderScore();renderProgress();renderCoins()}
 function runScore(){return Math.max(0,G.score+(LS?LS.levelScore:0))}
 function renderScore(){$('#scoreN').textContent=fmt(runScore())}
@@ -440,7 +445,7 @@ function startLevel(){
   state='play';closeModal();$('#loading').hidden=false;$('#hud').hidden=false;$('#tools').hidden=false;$('#menu').hidden=true;LS=null;placeNav();
   const tk=++startTk;
   whenReady(G.mode).then(()=>setTimeout(()=>{if(tk!==startTk||state!=='play')return;
-    const cfg=cfgFor(G.diff,G.level),lv=buildLevel(G.mode,G.diff,G.level,cfg);setCurrent(lv);
+    const cfg=G.free?freeCfg(G.diff):cfgFor(G.diff,G.level),lv=buildLevel(G.mode,G.diff,G.level,cfg,G.free?G.free.salt:'',G.free&&G.free.name);setCurrent(lv);
     LS={cfg,lv,screws:lv.screws,total:lv.screws.length,removed:0,boxes:[],queue:lv.queue,qi:0,buffer:[],cap:cfg.B,busy:0,levelScore:0,combo:0,lastBox:0,
       start:performance.now(),drills:0,chestUsed:false,uses:{},helped:false,target:null,xrayUntil:0,done:false,paused:false,meshes:[]};
     LS.meshes=spawnScrews(lv);
@@ -577,8 +582,8 @@ function cleared(n,m=G.mode,d=G.diff){const b=save.best[key(m,d)];return(save.st
 // The lowest cleared level with fewer than 3 stars (0 when every one is perfect), for the menu's "perfect it" button.
 function toPerfect(m,d,skip){const k=key(m,d),st=save.stars[k]||{},b=save.best[k],top=Math.max(b&&b.level||0,...Object.keys(st).map(Number));
   for(let n=1;n<=top;n++)if(n!==skip&&cleared(n,m,d)&&(st[n]||0)<3)return n;return 0}
-function replayLevel(n){ensureAudio();Object.assign(G,{mode:save.sel.mode,diff:save.sel.diff,level:n,score:0,hearts:3,replay:true});startLevel()}
-function levelComplete(){LS.done=true;const secs=(performance.now()-LS.start)/1000,m=LS.cfg.mult,slow=secs>LS.total*4;
+function replayLevel(n){ensureAudio();Object.assign(G,{mode:save.sel.mode,diff:save.sel.diff,level:n,score:0,hearts:3,replay:true,free:null});startLevel()}
+function levelComplete(){if(G.free)return freeComplete();LS.done=true;const secs=(performance.now()-LS.start)/1000,m=LS.cfg.mult,slow=secs>LS.total*4;
   const base=LS.levelScore,time=Math.round(Math.max(0,LS.total*4-secs)*2*m),bonus=Math.round((150+G.level*20)*m);
   const stars=Math.max(1,Economy.helped(3,LS.helped)-(slow?1:0)),st=starsOf(),prev=st[G.level]||0,coins=ECO.levelPay(G.diff,stars,prev);
   if(stars>prev)st[G.level]=stars;
@@ -599,8 +604,53 @@ function gameOver(){const b=save.best[key()]||{score:0,level:0};const reached=G.
   modal(_t('over.title'),`<p>${_t('over.body',{level:G.level,score:fmt(G.score)})}</p>${isBest?`<span class="newbest">${_t('over.newBest')}</span>`:`<p style="margin-top:6px">${_t('over.best',{n:fmt(b.score)})}</p>`}`,
     [[_t('menu.newRun'),()=>{newRun();startLevel()},'primary'],[_t('toMenu'),()=>showMenu()]])}
 
+/* --- free play: one model of your choice on a difficulty of your choice, next to the run --- */
+// The whole model (complexity at its top, so every detail is there) with the difficulty's boxes, holes and colours of level 1.
+const freeCfg=diff=>({...cfgFor(diff,1),cx:1.6});
+const FREE_MODES=['3d','real'];
+const freeList=mode=>(mode==='real'?GENS_REAL:GENS3D).map(g=>g[0]);
+// The choice is kept in save.free; a model that's gone (or a mode without models) falls back to the first one
+function freeSel(){const f=save.free;if(!FREE_MODES.includes(f.mode))f.mode='3d';if(!freeList(f.mode).includes(f.name))f.name=freeList(f.mode)[0];
+  if(!DIFFS.includes(f.diff))f.diff=save.sel.diff;return f}
+let menuView='lobby';
+function playFree(){ensureAudio();const f=freeSel();
+  Object.assign(G,{mode:f.mode,diff:f.diff,level:1,score:0,hearts:3,replay:true,free:{name:f.name,salt:Math.random().toString(36).slice(2,10)}});startLevel()}
+function openFree(){ensureAudio();const f=save.free;if(FREE_MODES.includes(save.sel.mode)&&f.mode!==save.sel.mode&&!f.diff){f.mode=save.sel.mode;f.name=null}
+  freeSel();persist();menuView='free';renderMenu();buildDemo()}
+function closeFree(){menuView='lobby';renderMenu();buildDemo()}
+// Taken apart: the stars are shown for how well it went, but nothing is kept or paid
+function freeComplete(){LS.done=true;const secs=(performance.now()-LS.start)/1000,m=LS.cfg.mult,slow=secs>LS.total*4;
+  const base=LS.levelScore,time=Math.round(Math.max(0,LS.total*4-secs)*2*m),stars=Math.max(1,Economy.helped(3,LS.helped)-(slow?1:0));
+  LS.levelScore=base+time;sfx.win();renderScore();
+  const mm=Math.floor(secs/60),ss=String(Math.floor(secs%60)).padStart(2,'0');
+  const notes=[LS.helped&&_t('win.toolStar'),slow&&_t('win.slowStar'),_t('free.note')].filter(Boolean);
+  const starRow=`<div class="wstars" role="img" aria-label="${_t('win.stars',{n:stars})}">${[0,1,2].map(i=>`<span class="${i<stars?'':'off'}">★</span>`).join('')}</div>`;
+  setTimeout(()=>modal(_t('free.done',{name:_t('obj.'+G.free.name)}),`${starRow}<div class="rows"><div><span>${_t('win.screws')}</span><span>${fmt(base)}</span></div><div><span>${_t('win.time',{t:mm+':'+ss})}</span><span>+${fmt(time)}</span></div><div class="tot"><span>${_t('win.total')}</span><span>${fmt(base+time)}</span></div></div><p class="wnote">${notes.join(' ')}</p>`,
+    [[_t('free.again'),()=>playFree(),'primary'],[_t('free.other'),()=>showMenu()]]),reduceMotion?50:650)}
+// The free-play screen in the menu card: the difficulty, the model (3D and realism in one strip), and Play.
+// It's kept short (no title, no how-to) so the chosen model can turn above it on a phone.
+function renderFree(){const f=freeSel();nav.setBack(closeFree,_t('free.back'));
+  const pick=(patch)=>{Object.assign(f,patch);freeSel();persist();renderMenu();buildDemo()};
+  const strip=document.createElement('div');strip.className='free-models';strip.setAttribute('role','radiogroup');strip.setAttribute('aria-label',_t('free.model'));
+  let chosen=null;
+  FREE_MODES.flatMap(mode=>freeList(mode).map(name=>({mode,name,label:_t('obj.'+name)}))).sort((a,b)=>a.label.localeCompare(b.label,I18n.lang)).forEach(o=>{
+    const b=document.createElement('button'),on=o.mode===f.mode&&o.name===f.name;b.type='button';b.className='free-model';b.dataset.model=o.name;b.dataset.mode=o.mode;
+    b.innerHTML=o.mode==='real'?`${o.label} <small>${modeName('real')}</small>`:o.label;
+    b.setAttribute('role','radio');b.setAttribute('aria-checked',String(on));if(on)chosen=b;
+    b.onclick=()=>{if(!on)pick({mode:o.mode,name:o.name})};strip.appendChild(b)});
+  const label=Object.assign(document.createElement('p'),{className:'free-label',textContent:_t('free.model')});
+  const box=document.createElement('div');box.className='free-pick';box.append(label,strip);
+  $('#lobby').replaceChildren(
+    GameLobby.tabs({label:_t('menu.difficulty'),value:f.diff,options:DIFFS.map(id=>{const c=freeCfg(id);return{value:id,label:_t('diff.'+id),note:_t('free.diffInfo',{k:c.K,b:c.B,c:c.C})}}),
+      onChoose:id=>pick({diff:id})}),
+    box,
+    GameLobby.play({eyebrow:_t('menu.free')+' · '+modeName(f.mode)+' · '+_t('diff.'+f.diff),title:_t('obj.'+f.name),text:_t('free.rules'),
+      action:{label:_t('free.play'),onClick:playFree},more:[{label:_t('free.back'),onClick:closeFree}]}));
+  // Keep the chosen model in sight in the strip, which scrolls sideways
+  if(chosen)requestAnimationFrame(()=>{strip.scrollLeft=chosen.offsetLeft-(strip.clientWidth-chosen.offsetWidth)/2})}
+
 /* --- menu --- */
-function newRun(){Object.assign(G,{mode:save.sel.mode,diff:save.sel.diff,level:1,score:0,hearts:3,replay:false})}
+function newRun(){Object.assign(G,{mode:save.sel.mode,diff:save.sel.diff,level:1,score:0,hearts:3,replay:false,free:null})}
 // The menu is the lobby (shared/js/gamelobby.js): 2D or 3D, the difficulty, your run, and every level's stars.
 // Levels come one after the other in a run: the run's own level continues the run, any level you've cleared
 // can be replayed on its own for more stars (replayLevel), and a button under the grid picks the next one to perfect.
@@ -613,7 +663,8 @@ function renderMenu(){const sel=save.sel,k=key(sel.mode,sel.diff),r=save.runs[k]
   const reached=Math.max(1,b&&b.level||0,r?r.level:0,...Object.keys(st).map(Number)),sv=Object.values(st).filter(Boolean);
   const fresh=wallet;wallet=GameLobby.wallet({value:fmt(save.coins),icon:COIN,label:_t('menu.shop'),onClick:()=>{ensureAudio();openShop(()=>renderMenu())}});
   if(fresh)fresh.replaceWith(wallet);placeNav();
-  const go=()=>{ensureAudio();if(!r){newRun();startLevel();return}Object.assign(G,{mode:sel.mode,diff:sel.diff,level:r.level,score:r.score,hearts:r.hearts,replay:false});startLevel()};
+  $('#menu').classList.toggle('free',menuView==='free');if(menuView==='free')return renderFree();
+  const go=()=>{ensureAudio();if(!r){newRun();startLevel();return}Object.assign(G,{mode:sel.mode,diff:sel.diff,level:r.level,score:r.score,hearts:r.hearts,replay:false,free:null});startLevel()};
   const runLv=r?r.level:1,ok=n=>cleared(n,sel.mode,sel.diff),pf=toPerfect(sel.mode,sel.diff);
   let perfect='';if(reached>1&&pf){perfect=document.createElement('button');perfect.className='btn perfect';
     perfect.innerHTML=`<span class="pstar" aria-hidden="true">★</span><span>${_t('menu.perfect',{n:pf})}</span>`;perfect.onclick=()=>replayLevel(pf)}
@@ -628,14 +679,19 @@ function renderMenu(){const sel=save.sel,k=key(sel.mode,sel.diff),r=save.runs[k]
       action:{label:r?_t('menu.continueRun'):_t('menu.newRun'),onClick:go},
       more:[r&&{label:_t('menu.newRun'),onClick:()=>{ensureAudio();newRun();startLevel()}}],
       stats:[[b?fmt(b.score):'0',_t('menu.best').toLowerCase()],[b&&b.level||0,_t('menu.highest').toLowerCase()],[sv.reduce((a,x)=>a+x,0),_t('lobby.stars')]]}),
+    freeButton(),
     // The grid only once there's something on it, so a new player still sees the model turning behind the menu.
     reached>1?GameLobby.levels({last:reached,next:runLv,perPage:12,stars:n=>st[n]||0,playable:n=>n===runLv||ok(n),onPick:n=>n===runLv?go():replayLevel(n)}):'',
     perfect,
     reached>1?Object.assign(document.createElement('p'),{className:'runnote',textContent:_t('menu.runNote')}):'');
 }
+// Free play, next to the run: any model on any difficulty (renderFree)
+function freeButton(){const b=document.createElement('button');b.className='btn free';b.type='button';
+  b.innerHTML=`<span>${_t('menu.free')}</span><small>${_t('menu.freeNote')}</small>`;b.onclick=openFree;return b}
 let demoTk=0;
-function buildDemo(){const m=save.sel.mode,tk=++demoTk;
-  const go=()=>{if(tk!==demoTk||state!=='menu')return;const lv=buildLevel(m,'normal',m==='2d'?6:1,cfgFor('normal',3),'demo');setCurrent(lv);spawnScrews(lv);
+// Behind the menu: a model of the chosen mode turning, or in free play the chosen model as you'd play it
+function buildDemo(){const fr=menuView==='free'&&freeSel(),m=fr?fr.mode:save.sel.mode,tk=++demoTk;
+  const go=()=>{if(tk!==demoTk||state!=='menu')return;const lv=fr?buildLevel(m,fr.diff,1,freeCfg(fr.diff),'demo',fr.name):buildLevel(m,'normal',m==='2d'?6:1,cfgFor('normal',3),'demo');setCurrent(lv);spawnScrews(lv);
     orbit.auto=m!=='2d'&&!reduceMotion;requestAnimationFrame(()=>fitCamera(true))};
   whenReady(m).then(go,()=>{if(tk===demoTk)toast(_t('real.fail'),3000)})}
 function showMenu(){state='menu';LS=null;closeModal();placeNav();$('#hud').hidden=true;$('#tools').hidden=true;$('#viewBtn').hidden=$('#flipBtn').hidden=true;$('#menu').hidden=false;$('#loading').hidden=true;$('#fx').innerHTML='';renderMenu();buildDemo()}

@@ -14,6 +14,8 @@ games/unscrew/models/
   order.js      MODEL_ORDER: the fixed order of all models in the level shuffle; it builds GENS3D for game.js
 ```
 
+**Free play.** Next to the run, the menu has *Free play*: pick any 3D or realism model and a difficulty, and play just that model, as often as you like. It shows the whole model (complexity at its top, `freeCfg()` in `game.js`) with the boxes, holes and colours of that difficulty's first level, and a fresh layout of screws every time. There are no lives, and nothing is saved: no stars, no coins, no run (tools still cost coins). A new model shows up there by itself, under its `obj.<name>` label.
+
 ✅ = in the game. "realism" = in the game as a Blender model in realism mode only. The other entries are ideas: pick one, build it, tick it here.
 
 ### 1. Houses (`houses.js`)

@@ -124,6 +124,20 @@ button:focus-visible,summary:focus-visible{outline:3px solid var(--accent);outli
 .btn.perfect:active{box-shadow:0 2px 0 #e6c45a}
 .btn.perfect .pstar{color:var(--gold);font-size:18px;line-height:1;text-shadow:0 1px 0 #c98a00}
 .runnote.allperfect{text-align:center;color:#a07800}
+/* Free play: the button under the run, and its screen (a strip of models that scrolls sideways, two rows high).
+   On that screen the title and how-to are hidden, so the chosen model has room to turn above the card. */
+#menu.free .brand,#menu.free .how{display:none}
+.btn.free{flex-direction:column;gap:3px;background:#eaf1ff;box-shadow:0 4px 0 #b7c7e6;color:var(--ink)}
+.btn.free:active{box-shadow:0 2px 0 #b7c7e6}
+.btn.free small{font-family:var(--f-body);font-weight:600;font-size:12px;color:var(--ink-2)}
+.free-pick{display:flex;flex-direction:column;gap:6px}
+.free-label{margin:0;font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2)}
+.free-models{display:grid;grid-auto-flow:column;grid-template-rows:repeat(2,auto);gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -4px;padding:2px 4px 4px;overscroll-behavior-x:contain}
+.free-models::-webkit-scrollbar{display:none}
+.free-model{border:2px solid var(--line);background:#fff;border-radius:12px;padding:8px 12px;font:inherit;font-weight:700;font-size:13px;color:var(--ink);white-space:nowrap;cursor:pointer;text-align:left}
+.free-model[aria-checked="true"]{border-color:var(--accent);background:#fff5ee;box-shadow:0 0 0 3px rgba(255,106,19,.15)}
+.free-model small{font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--accent-dk);margin-left:4px}
+.free-model:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .gnav-bar .lob-wallet{--gn-size:42px;margin-left:auto;margin-right:8px;font-family:var(--f-display);font-weight:400;box-shadow:0 3px 0 var(--steel-sh)}
 .gnav-bar .lob-wallet .coin{width:22px;height:22px}
 .btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;border:0;border-radius:14px;padding:13px 16px;font-family:var(--f-display);font-size:15px;cursor:pointer;background:#e8eef4;box-shadow:0 4px 0 #c2cfdc}
