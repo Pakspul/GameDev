@@ -23,3 +23,7 @@ keystore.properties
 .vscode/
 *.log
 .blender-venv/
+
+# Blender backups and Python caches (blender/)
+*.blend1
+__pycache__/

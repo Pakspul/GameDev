@@ -110,6 +110,18 @@ export const BLOCKS = [
     { at: 0, wave: "diver", path: "rise", x: 110, n: 2, gap: 0.7 },
     { at: 120, wave: "diver", path: "rise", x: 250, n: 2, gap: 0.7 },
   ] },
+  // Little Birds (AH-6): light helicopters, always in pairs. They sweep across, or come down and hover a while.
+  { id: "littlebirds", kind: "air", cost: 3, len: 420, min: 0.6, events: [
+    { at: 0, wave: "littlebird", path: "swoopL", n: 2, gap: 0.3 },
+    { at: 130, wave: "littlebird", path: "swoopR", n: 2, gap: 0.3 },
+    { at: 260, wave: "littlebird", path: "swoopL", n: 2, gap: 0.3 },
+  ] },
+  { id: "littlebird-hold", kind: "air", cost: 2.5, len: 300, min: 1.2, events: [
+    { at: 0, wave: "littlebird", path: "hold", x: 70 },
+    { at: 8, wave: "littlebird", path: "hold", x: 104 },
+    { at: 70, wave: "littlebird", path: "hold", x: 256 },
+    { at: 78, wave: "littlebird", path: "hold", x: 290 },
+  ] },
   { id: "brute", kind: "air", cost: 3, len: 300, min: 0, events: [
     { at: 0, wave: "brute", path: "slow", x: 180 },
   ] },

@@ -1,20 +1,44 @@
 // Every ship, enemy, bullet and pickup, drawn in code once per screen size into its own small canvas, then
 // stamped with drawImage. The look aims at small rendered 3D models seen from straight above: metal lit from
 // the top left, a dark outline, panel lines, a glass canopy, and a soft shadow on the ground for anything
-// that flies. (Milestone M2 replaces these with sprite sheets rendered in Blender; the names stay.)
+// that flies. Where a unit has been made in Blender (blender/ironwing/, docs/IRONWING.md "Units from Blender"),
+// its rendered picture games/ironwing/sprites/<name>.png takes the place of the code drawing with that name,
+// while the Blender switch in the menu drawer is on.
 //
 // Air enemies are drawn nose down (+y), the player's ship nose up. Sizes are in field units.
 
 const TAU = Math.PI * 2;
 
+// ---- Blender sprites ---------------------------------------------------------------------------------------
+/** The sprites rendered in Blender, by name (blender/ironwing/<name>.py renders sprites/<name>.png). Each PNG
+ *  is the whole box of its DEFS entry (width × height field units), drawn the same way up as the code drawing. */
+export const ART = ["jet", "dart", "wasp", "pl10", "drone", "diver", "heli", "littlebird", "hydra", "brute", "warden"];
+const art = { on: true, img: new Map(), v: 0 };
+/** Load the Blender sprites (once, at the start). A PNG that doesn't load leaves its code drawing in place; after
+ *  `wait` ms the game goes on without the ones still loading (they're used from the next build on). */
+export function loadArt(wait = 2500) {
+  const one = (name) => new Promise((done) => {
+    const im = new Image();
+    im.onload = () => { art.img.set(name, im); art.v++; done(); };
+    im.onerror = () => done();
+    im.src = new URL(`../../sprites/${name}.png`, import.meta.url).href;
+  });
+  return Promise.race([Promise.all(ART.map(one)), new Promise((done) => setTimeout(done, wait))]);
+}
+/** Blender sprites on (true) or the code drawings (false), for comparing them in Intel. Sprites are rebuilt at
+ *  their next build(). */
+export function useArt(on) { if (art.on !== on) { art.on = on; art.v++; } }
+/** Is there a Blender sprite for `name`, and is it used? */
+export const hasArt = (name) => art.on && art.img.has(name);
+
 export class Sprites {
-  constructor() { this.map = new Map(); this.scale = 0; }
+  constructor() { this.map = new Map(); this.scale = 0; this.artV = -1; }
 
   /** Build everything at `scale` device pixels per field unit; with `max`, only what is at most that many units
    *  across (Intel's close up leaves out the bosses, which would be huge at its scale). */
   build(scale, max = Infinity) {
-    if (scale === this.scale && max === this.max) return;
-    this.scale = scale; this.max = max;
+    if (scale === this.scale && max === this.max && this.artV === art.v) return;
+    this.scale = scale; this.max = max; this.artV = art.v;
     this.map.clear();
     for (const [name, w, h, fn, shadow] of DEFS) if (Math.max(w, h) <= max) this.make(name, w, h, fn, shadow);
     for (let b = -2; b <= 2; b++) this.make("ship" + b, 40, 40, (c) => drawShip(c, b / 2), true);
@@ -25,7 +49,9 @@ export class Sprites {
     const c = cv.getContext("2d");
     c.setTransform(s, 0, 0, s, (w * s) / 2, (h * s) / 2);
     c.lineJoin = "round"; c.lineCap = "round";
-    fn(c);
+    const im = art.on && art.img.get(name);
+    if (im) { c.imageSmoothingQuality = "high"; c.drawImage(im, -w / 2, -h / 2, w, h); }
+    else fn(c);
     const spr = { cv, w, h, shadow: null };
     if (shadow) spr.shadow = silhouette(cv, w, h, s);
     this.map.set(name, spr);
@@ -127,6 +153,7 @@ const MAROON = ["#e2a3bd", "#7a2b4b", "#220c16"];
 const CONCRETE = ["#e1d9c6", "#9a917f", "#3d382f"];
 const SAND = ["#f0dca4", "#a88d55", "#3e321b"];
 const TEAL = ["#bff0e3", "#3f8f80", "#0f2b27"];
+const NIGHT = ["#a9aeb8", "#474b55", "#121419"];
 
 function dart(c) {
   poly(c, [0, 10, 10.5, -7, 6, -8.5, 3, -5, 0, -9, -3, -5, -6, -8.5, -10.5, -7]);
@@ -152,6 +179,14 @@ function drone(c) {
   for (let i = 0; i < 4; i++) { const a = (i / 4) * TAU + 0.4; circle(c, Math.cos(a) * 6.2, Math.sin(a) * 6.2, 1); c.fillStyle = "#3a3d47"; c.fill(); }
   glow(c, 0, 0, 3.4, "#ff6a5c", "rgba(120,0,0,.2)");
   circle(c, -0.8, -0.8, 0.9); c.fillStyle = "#fff"; c.fill();
+}
+/** A propeller seen from above, edge on and spinning: a blurred bar (the Shahed's behind its tail, the AC-130's four
+ *  in front of its engines; config.js `props`). */
+function prop(c) {
+  c.save(); c.scale(1, 0.3);
+  glow(c, 0, 0, 3.8, "rgba(40,42,48,.75)", "rgba(40,42,48,0)");
+  c.restore();
+  c.fillStyle = "rgba(25,26,30,.8)"; c.fillRect(-3.3, -0.25, 6.6, 0.5);
 }
 function diver(c) {
   poly(c, mirror([0, 12, 2.8, 6, 3.4, -2, 9, -6, 9, -10, 3, -8, 2, -12]));
@@ -238,12 +273,30 @@ function heli(c) {
   glass(c, 0, 7.5, 2.8, 3.2, "#9fd8ff");
   lines(c, [-5, 0, 5, 0, -4.4, -4, 4.4, -4]);
 }
-function rotor(c) {
-  // The main rotor from above: a faint disc and two blades.
-  circle(c, 0, 0, 15.5); c.fillStyle = "rgba(30,32,28,.1)"; c.fill();
-  c.strokeStyle = "rgba(24,24,20,.62)"; c.lineWidth = 1.7;
-  c.beginPath(); c.moveTo(-15.5, 0); c.lineTo(15.5, 0); c.moveTo(0, -15.5); c.lineTo(0, 15.5); c.stroke();
-  circle(c, 0, 0, 2); metal(c, 2, GREY, "#120c0a", 0.4);
+function littlebird(c) {
+  // The AH-6 from above: an egg-shaped cabin with its glass nose (down), a thin tail boom with a small tail plane,
+  // and a rocket pod on a short pylon on each side. Dark, as the real ones are. Its rotor is the heli's, smaller.
+  c.beginPath(); c.roundRect(-0.9, -10.5, 1.8, 10, 0.8); metal(c, 5, NIGHT, "#08090b", 0.6);        // tail boom
+  c.beginPath(); c.roundRect(-3.4, -11, 6.8, 1.8, 0.8); metal(c, 4, NIGHT, "#08090b", 0.5);         // tail plane
+  c.beginPath(); c.roundRect(-6.6, 0.4, 13.2, 1.6, 0.7); metal(c, 7, GREY, "#08090b", 0.5);         // pylons
+  for (const x of [-6, 6]) { c.beginPath(); c.roundRect(x - 1.3, -1.8, 2.6, 5.6, 1.2); metal(c, 3, OLIVE, "#08090b", 0.5); }
+  c.beginPath(); c.ellipse(0, 3, 3.8, 6.2, 0, 0, TAU); metal(c, 7, NIGHT, "#08090b");
+  glass(c, 0, 5.8, 2.3, 2.4, "#9fd8ff");
+  c.fillStyle = "#b8402e"; c.fillRect(-2.6, -11, 1.2, 1.8); c.fillRect(1.4, -11, 1.2, 1.8);       // the army's red tips
+}
+/** A main rotor from above, turning: a faint disc, and `n` tapered blades each with a fainter blur behind it. The
+ *  renderer turns it over the helicopter's mast (the middle of its sprite). */
+function rotorOf(n) {
+  return (c) => {
+    circle(c, 0, 0, 15.5); c.fillStyle = "rgba(30,32,28,.1)"; c.fill();
+    for (let i = 0; i < n; i++) {
+      c.save(); c.rotate((i / n) * TAU);
+      poly(c, [1.5, 0, 15.5, 0, 15.3, 2.6, 1.5, 1.2]); c.fillStyle = "rgba(24,24,20,.13)"; c.fill();
+      poly(c, [1.5, -0.75, 15.4, -0.5, 15.5, 0.5, 1.5, 0.75]); c.fillStyle = "rgba(24,24,20,.68)"; c.fill();
+      c.restore();
+    }
+    circle(c, 0, 0, 1.4); metal(c, 1.4, ["#b8bcc4", "#5f636c", "#1e2026"], "#120c0a", 0.4);
+  };
 }
 function fueltank(c) {
   // A round tank seen from above: a lit dome, a ring, a hatch and a red warning band.
@@ -587,6 +640,46 @@ function edart(c) { // along +x
   const g = c.createLinearGradient(-5, 0, 6, 0); g.addColorStop(0, "#b0108a"); g.addColorStop(0.6, "#ff5ad9"); g.addColorStop(1, "#ffffff");
   c.fillStyle = g; c.fill();
 }
+/** The J-20's PL-10 missile, nose up (the renderer turns it along its flight). From Blender (pl10.py); this is
+ *  the code drawing for the switch. */
+function pl10(c) {
+  for (const s of [-1, 1]) { poly(c, [s * 0.7, 2.6, s * 2.5, 4.9, s * 2.5, 5.6, s * 0.7, 5.4]); c.fillStyle = "#c9ccd2"; c.fill(); c.strokeStyle = "#101318"; c.lineWidth = 0.4; c.stroke(); }
+  c.beginPath(); c.roundRect(-0.85, -5.5, 1.7, 11, 0.85); metal(c, 3, ["#ffffff", "#e4e6ea", "#80868f"], "#101318", 0.5);
+  c.fillStyle = "#b8402e"; c.fillRect(-0.85, -3.4, 1.7, 0.8);
+  c.beginPath(); c.ellipse(0, -4.6, 0.85, 1, 0, 0, TAU); c.fillStyle = "#3c4552"; c.fill();
+}
+/** The helicopters' Hydra 70 rocket, nose up. From Blender (hydra.py); this is the code drawing for the switch. */
+function hydra(c) {
+  for (const s of [-1, 1]) { poly(c, [s * 0.5, 2.6, s * 1.5, 3.4, s * 1.5, 4, s * 0.5, 3.9]); c.fillStyle = "#9a9ea6"; c.fill(); }
+  c.beginPath(); c.roundRect(-0.6, -4, 1.2, 8, 0.6); metal(c, 2, ["#ffffff", "#d8d6cc", "#7a786e"], "#101318", 0.4);
+  c.fillStyle = "#66673a"; c.fillRect(-0.6, -4, 1.2, 2.8);
+  c.fillStyle = "#e2c23a"; c.fillRect(-0.6, -2.2, 1.2, 0.35);
+}
+/** A 25 mm cannon round in flight (the F-35A's GAU-22/A), flying up: a white-hot head on an orange streak that
+ *  fades behind it, in a red-pink glow so it reads as an enemy bullet. It's light, not a thing: drawn in code. */
+function tracer(c) {
+  c.save(); c.scale(1, 2.2); glow(c, 0, 0, 4.8, "rgba(255,46,126,.7)", "rgba(255,46,126,0)"); c.restore();
+  const g = c.createLinearGradient(0, -6, 0, 9);
+  g.addColorStop(0, "#ffffff"); g.addColorStop(0.2, "#ffd27a"); g.addColorStop(0.55, "rgba(255,122,40,.9)"); g.addColorStop(1, "rgba(255,60,20,0)");
+  c.beginPath(); c.roundRect(-1.5, -6, 3, 15, 1.5); c.fillStyle = g; c.fill();
+  c.beginPath(); c.ellipse(0, -4.2, 1.15, 2, 0, 0, TAU); c.fillStyle = "#ffffff"; c.fill();
+  c.strokeStyle = "rgba(120,10,40,.55)"; c.lineWidth = 0.5; c.stroke();
+}
+/** What comes out of a missile or rocket flying up: the motor's flame at the top (at the nozzle) and a trail of
+ *  white smoke below it, fading. The renderer stretches it as the missile gets going. */
+function rocketfire(c) {
+  const g = c.createLinearGradient(0, -12, 0, 12);
+  g.addColorStop(0, "rgba(245,244,238,.75)"); g.addColorStop(1, "rgba(225,224,218,0)");
+  c.beginPath(); c.moveTo(-0.8, -11.2); c.lineTo(0.8, -11.2); c.lineTo(2.4, 12); c.lineTo(-2.4, 12); c.closePath(); c.fillStyle = g; c.fill();
+  glow(c, 0, -10, 3.8, "rgba(255,236,170,1)", "rgba(255,110,30,0)");
+  glow(c, 0, -10.8, 1.6, "#ffffff", "rgba(255,255,255,0)");
+}
+/** A soft red-pink glow under a missile or rocket, so it reads as an enemy bullet on any ground, as the orbs do. */
+function rocketglow(c) {
+  c.save(); c.scale(1, 1.6);
+  glow(c, 0, 0, 6.8, "rgba(255,46,126,.55)", "rgba(255,46,126,0)");
+  c.restore();
+}
 function big(c) {
   circle(c, 0, 0, 8.6); c.fillStyle = "#1a0630"; c.fill();
   const g = c.createRadialGradient(-1.2, -1.2, 0, 0, 0, 7.4);
@@ -634,22 +727,22 @@ function capsule(col, mark) {
 
 // name, width, height (field units), draw, with a shadow
 const DEFS = [
-  ["dart", 24, 22, dart, true], ["wasp", 30, 24, wasp, true], ["drone", 18, 18, drone, true], ["diver", 20, 26, diver, true],
-  ["brute", 48, 44, brute, true], ["warden", 64, 64, warden, true],
+  ["dart", 22, 24, dart, true], ["wasp", 30, 27, wasp, true], ["drone", 18, 18, drone, true], ["prop", 8, 3, prop], ["diver", 20, 26, diver, true],
+  ["brute", 48, 44, brute, true], ["warden", 64, 70, warden, true],
   ["turret", 30, 30, turret], ["barrel", 34, 8, barrel], ["tank", 28, 26, tank], ["bunker", 38, 38, bunker],
   ["sam", 30, 30, sam], ["sam2", 32, 32, sam2], ["samtruck", 30, 22, samtruck],
   ["ttank", 32, 26, ttank], ["radarpost", 30, 30, radarpost], ["radardish", 30, 26, radardish], ["gondola", 22, 26, gondola, true],
   ["dam", 368, 176, dam], ["sluice", 38, 34, sluice],
   ["samrack", 26, 10, rack(1, true)], ["samrackE", 26, 10, rack(1, false)], ["samrack2", 26, 16, rack(2, true)], ["samrack2E", 26, 16, rack(2, false)],
   ["emissile", 10, 22, emissile, true],
-  ["jet", 26, 30, jet, true], ["heli", 24, 36, heli, true], ["rotor", 34, 34, rotor], ["fueltank", 22, 22, fueltank],
+  ["jet", 26, 30, jet, true], ["heli", 24, 42, heli, true], ["littlebird", 16, 26, littlebird, true], ["rotor", 34, 34, rotorOf(4)], ["rotor5", 34, 34, rotorOf(5)], ["rotor8", 34, 34, rotorOf(8)], ["fueltank", 22, 22, fueltank],
   ["radar", 26, 26, radarBase], ["dish", 30, 14, dish], ["hangar", 38, 42, hangar],
   ["hover", 32, 24, hover], ["icebreaker", 72, 26, icebreaker], ["hatch", 26, 26, hatch], ["submarine", 112, 254, submarine, true],
   ["loco", 36, 20, loco], ["gunwagon", 32, 18, gunwagon], ["armorwagon", 32, 18, armorwagon], ["gunboat", 34, 16, gunboat],
   ["bulwark", 248, 138, bulwark, true], ["sentry", 172, 100, sentry, true], ["hive", 214, 124, hive, true], ["crawler", 264, 154, crawler, true],
   ["bturret", 32, 32, bturret], ["plate", 38, 38, plate], ["core", 46, 46, core], ["bbarrel", 40, 10, (c) => { c.scale(1.2, 1.3); barrel(c); }],
   ["podgun", 10, 16, podgun, true], ["hunter", 10, 22, hunter, true], ["guard", 12, 12, guard, true],
-  ["orb", 12, 12, orb], ["dartb", 14, 8, edart], ["big", 18, 18, big],
+  ["orb", 12, 12, orb], ["dartb", 14, 8, edart], ["big", 18, 18, big], ["pl10", 6, 14, pl10], ["hydra", 4, 10, hydra], ["tracer", 10, 20, tracer], ["rocketfire", 8, 24, rocketfire], ["rocketglow", 14, 22, rocketglow],
   ["needle", 4, 16, streak("#6fe9ff", 3, 15)], ["fan", 10, 10, pellet("rgba(150,240,255,.9)", 2.8)], ["lance", 12, 36, streak("#bfe6ff", 7, 34)],
   ["missile", 6, 24, missile("#ffb347")], ["swarm", 6, 24, missile("#6fe9ff")], ["tail", 4, 12, streak("#8ff0ff", 3, 11)], ["twin", 6, 14, streak("#d6f2ff", 4.5, 13)],
   ["sweep", 4, 12, streak("#8ff0ff", 3, 11)], ["flak", 10, 10, pellet("rgba(255,244,190,.95)", 3)], ["pod", 3, 12, streak("#a8f4ff", 2.2, 11)],

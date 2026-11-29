@@ -388,7 +388,7 @@ await check("Intel: from the lobby, a chapter per region with its units as small
   ok(await iw(() => Ironwing.save.seen.includes("dart")), "the campaign levels flown before recorded what they met");
   ok(await page.locator("#intel .lob-tab", { hasText: "North Pole" }).isVisible(), "a chapter per region");
   ok((await page.locator("#intel .intel-group").count()) === 3, "aircraft, vehicles, buildings");
-  ok((await page.locator("#intel .intel-unit").count()) === 17, "the Sahara's 17 units");
+  ok((await page.locator("#intel .intel-unit").count()) === 18, "the Sahara's 18 units");
   await page.locator("#intel .lob-tab", { hasText: "Europe" }).click();
   ok((await page.locator("#intel .intel-unit").count()) === 4, "Europe's 4");
   await page.screenshot({ path: join(OUT, "ironwing-intel-list.png") });

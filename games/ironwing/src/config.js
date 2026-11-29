@@ -155,14 +155,22 @@ export const START_CREDITS = 150;
 // hp is multiplied by the level's `hp`; credit is what it drops. ground: sits on the map and moves with it.
 export const ENEMIES = {
   dart:   { hp: 3,   r: 11, credit: 5,  fire: "aimed",  shape: "dart" },
-  wasp:   { hp: 6,   r: 12, credit: 8,  fire: "aimed3", shape: "wasp" },
-  drone:  { hp: 1.5, r: 8,  credit: 2,  fire: null,     shape: "drone" },
+  // shot: what its bullets look like, a real weapon instead of an orb or a dart (render.js LOOKS: "pl10", "hydra", "gau22", "gau23");
+  // their size and damage stay the pattern's, so a shot changes nothing in the fight
+  wasp:   { hp: 6,   r: 12, credit: 8,  fire: "aimed3", shape: "wasp", shot: "pl10" },
+  // props: propellers, drawn turning (edge on, a blurred bar) at [x, y, size] on its sprite, nose down (the Shahed-136's
+  // behind its tail, the AC-130's in front of its four engines)
+  drone:  { hp: 1.5, r: 8,  credit: 2,  fire: null,     shape: "drone", props: [[0, -7.9, 1]] },
   diver:  { hp: 5,   r: 11, credit: 10, fire: null,     shape: "diver", behind: true },
-  brute:  { hp: 45,  r: 22, credit: 40, fire: "ring10", shape: "brute" },
+  // A light helicopter (the AH-6 Little Bird): small, in pairs, rocket pods that fire quick bursts. `rotor`: its
+  // main rotor is drawn turning on top, at that size of the heli's; `blades`: 5 or 8 (sprite "rotor5", "rotor8"), else 4 ("rotor").
+  littlebird: { hp: 4, r: 9, credit: 9, fire: "burst3", shape: "littlebird", rotor: 0.62, blades: 5, shot: "hydra" },
+  brute:  { hp: 45,  r: 22, credit: 40, fire: "ring10", shape: "brute", shot: "gau23", props: [[5.8, 10.6, 0.7], [-5.8, 10.6, 0.7], [11.2, 10.6, 0.7], [-11.2, 10.6, 0.7]] },
   turret: { hp: 12,  r: 13, credit: 15, fire: "burst3", shape: "turret", ground: true },
   tank:   { hp: 16,  r: 13, credit: 18, fire: "aimed",  shape: "tank", ground: true, speed: 20 },
   bunker: { hp: 34,  r: 18, credit: 30, fire: "fan5",   shape: "bunker", ground: true },
-  warden: { hp: 240, r: 30, credit: 160, fire: ["spiral3", "aimed3"], shape: "warden", mini: true },
+  // facing "down": always faces down the screen, at you, also when it backs away (the Mi-26, under its rotor)
+  warden: { hp: 240, r: 30, credit: 160, fire: ["spiral3", "aimed3"], shape: "warden", mini: true, rotor: 1.65, blades: 8, facing: "down" },
   // SAM sites: no bullets, but a launcher that warns (turns to you, a light blinks for `warn` s), then fires
   // `n` missiles; `every` is the time between launches (scaled by difficulty like a gun's volleys).
   sam:      { hp: 20, r: 13, credit: 22, fire: null, shape: "sam", ground: true, launcher: { every: 3.4, warn: 0.8, n: 1, first: 1.1 } },
@@ -178,8 +186,8 @@ export const ENEMIES = {
   radar:    { hp: 22, r: 14, credit: 30, fire: null, shape: "radar", ground: true, base: true, radar: true },
   hangar:   { hp: 40, r: 19, credit: 70, fire: null, shape: "hangar", ground: true, base: true, secret: true },
   parked:   { hp: 8,  r: 11, credit: 45, fire: null, shape: "jet", ground: true, base: true, secret: true },
-  jet:      { hp: 7,  r: 12, credit: 16, fire: "aimed", shape: "jet", ground: true, base: true, takeoff: "jet" },
-  heli:     { hp: 14, r: 13, credit: 24, fire: "aimed3", shape: "heli", ground: true, base: true, takeoff: "heli" },
+  jet:      { hp: 7,  r: 12, credit: 16, fire: "aimed", shape: "jet", ground: true, base: true, takeoff: "jet", shot: "gau22" },
+  heli:     { hp: 14, r: 13, credit: 24, fire: "aimed3", shape: "heli", ground: true, base: true, takeoff: "heli", rotor: 0.94, shot: "hydra" },
   // The North Pole. A hovercraft slides across ice and water at `speed`, turns back at the field's edges and
   // drifts up the map at `drift`. An icebreaker sails a lead of open water (levels/ice.js) at `sail`; where
   // there's no lead it isn't spawned.

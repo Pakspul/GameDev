@@ -4,14 +4,27 @@
 // enemies fire more often.
 import { PATTERNS, W } from "./config.js";
 
-export function newGun(name, delay = 1) {
+/** A pattern whose bullets look like `look` (a unit's `shot`: a missile, a rocket), made once and kept. */
+const WITH_LOOK = new Map();
+function withLook(name, look) {
+  const P = PATTERNS[name];
+  if (!look) return P;
+  const key = name + "/" + look;
+  if (!WITH_LOOK.has(key)) WITH_LOOK.set(key, { ...P, look });
+  return WITH_LOOK.get(key);
+}
+
+/** A gun firing pattern `name`. `look` is what its bullets look like (a unit's `shot`: the J-20's missiles, the
+ *  helicopters' rockets); their size and damage stay the pattern's. The gun keeps the pattern it fires (`P`), so
+ *  nothing new is made while playing. */
+export function newGun(name, delay = 1, look = null) {
   if (!PATTERNS[name]) throw new Error("unknown pattern " + name);
-  return { name, t: delay, left: 0, gap: 0, spin: 0, run: 0 };
+  return { name, P: withLook(name, look), t: delay, left: 0, gap: 0, spin: 0, run: 0 };
 }
 
 /** Advance one gun by dt; fires from (x, y) when it's due. */
 export function tickGun(w, g, x, y, dt) {
-  const P = PATTERNS[g.name];
+  const P = g.P;
   if (P.type === "spiral") {
     g.run = (g.run + dt) % (P.run + P.rest);
     if (g.run > P.run) return;
@@ -51,7 +64,7 @@ export function tickGun(w, g, x, y, dt) {
       const sp = P.speed * w.bspeed;
       for (let i = 0; i < count; i++) {
         if (Math.abs(i - centre) < gaps / 2) continue;
-        w.addBullet(12 + i * step, y, 0, sp, P.kind);
+        w.addBullet(12 + i * step, y, 0, sp, P.kind, P.look);
       }
       break;
     }
@@ -60,7 +73,7 @@ export function tickGun(w, g, x, y, dt) {
 
 function shoot(w, P, x, y, a) {
   const sp = P.speed * w.bspeed;
-  w.addBullet(x, y, Math.cos(a) * sp, Math.sin(a) * sp, P.kind);
+  w.addBullet(x, y, Math.cos(a) * sp, Math.sin(a) * sp, P.kind, P.look);
 }
 function spread(w, P, x, y, n, a, arc) {
   if (n === 1) { shoot(w, P, x, y, a); return; }

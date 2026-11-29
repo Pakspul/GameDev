@@ -10,6 +10,17 @@ import { Terrain } from "./background.js";
 import { weatherOf } from "./regions/index.js";
 
 const TAU = Math.PI * 2;
+/** What a bullet with a `look` (a unit's `shot` in config.js) is drawn as. A missile or rocket: its sprite (nose up),
+ *  how big its glow and flame are, and where its nozzle is (units behind its middle). A tracer: one glowing sprite,
+ *  its bright head on the bullet. */
+const LOOKS = {
+  pl10: { sprite: "pl10", scale: 1, tail: 5.1 },     // the J-20's PL-10 missile
+  hydra: { sprite: "hydra", scale: 0.7, tail: 3.7 },  // the helicopters' Hydra 70 rocket
+  gau22: { sprite: "tracer", tracer: true, head: 4.2 }, // the F-35A's 25 mm cannon round
+  gau23: { sprite: "tracer", tracer: true, head: 4.2 }, // the AC-130's 30 mm cannon round
+};
+/** A helicopter's main rotor sprite: "rotor" (four blades), "rotor5", "rotor8". */
+const rotorOf = (D) => (D.blades && D.blades !== 4 ? "rotor" + D.blades : "rotor");
 const SPARK = ["255,236,170", "120,110,100", "", "140,235,255", "255,120,190", "210,210,215"];
 /** The dust a SAM launch kicks up, in the colour of the region's ground. */
 const DUST = { sahara: "236,212,160", europe: "152,122,90", mountains: "176,170,162", northpole: "238,242,248" };
@@ -218,7 +229,8 @@ export class Renderer {
     const orb = S.get("orb"), big = S.get("big"), dart = S.get("dartb");
     for (let i = 0; i < Bl.n; i++) {
       const b = Bl.items[i];
-      if (b.kind === "dart") { c.save(); c.translate(b.x, b.y); c.rotate(Math.atan2(b.vy, b.vx)); c.drawImage(dart.cv, -dart.w / 2, -dart.h / 2, dart.w, dart.h); c.restore(); }
+      if (b.look) { const L = LOOKS[b.look]; if (L.tracer) this.drawTracer(b, L); else this.drawRocket(b, L, t); }
+      else if (b.kind === "dart") { c.save(); c.translate(b.x, b.y); c.rotate(Math.atan2(b.vy, b.vx)); c.drawImage(dart.cv, -dart.w / 2, -dart.h / 2, dart.w, dart.h); c.restore(); }
       else { const sp = b.kind === "big" ? big : orb; c.drawImage(sp.cv, b.x - sp.w / 2, b.y - sp.h / 2, sp.w, sp.h); }
     }
     // The hit dot: where you really are
@@ -272,12 +284,40 @@ export class Renderer {
   }
   /** One enemy in the air. `bar`: show the health bar of a big one. */
   drawAir(e, t, bar = true) {
-    const rot = e.type === "drone" || e.type === "warden" ? t * (e.type === "drone" ? 3 : 0.6) : e.ang - Math.PI / 2;
-    if (e.def.missile) this.flame(e, t);
-    this.stamp(e.def.shape, e.x, e.y, rot, e.def.takeoff ? 0.9 + 0.1 * e.lift : 1);
-    if (e.type === "heli") this.stamp("rotor", e.x, e.y, t * 31 + e.id, 1);
+    const D = e.def, rot = D.facing === "down" ? 0 : e.ang - Math.PI / 2;
+    if (D.missile) this.flame(e, t);
+    this.stamp(D.shape, e.x, e.y, rot, D.takeoff ? 0.9 + 0.1 * e.lift : 1);
+    // A main rotor turns on top, a big one slower; propellers (seen edge on) flicker where they are on the sprite.
+    if (D.rotor) this.stamp(rotorOf(D), e.x, e.y, (t * 31) / D.rotor + e.id, D.rotor);
+    if (D.props) {
+      const c = this.ctx, cs = Math.cos(rot), sn = Math.sin(rot);
+      c.globalAlpha = 0.65 + 0.35 * Math.sin(t * 83 + e.id);
+      for (const [px, py, k] of D.props) this.stamp("prop", e.x + px * cs - py * sn, e.y + px * sn + py * cs, rot, k);
+      c.globalAlpha = 1;
+    }
     if (e.flash > 0) this.flashAt(e.x, e.y, e.r);
     if (bar && (e.def.mini || e.type === "brute")) this.healthBar(e.x, e.y - e.r - 6, e.r * 1.4, e.hp / e.max);
+  }
+
+  /** A cannon round (a bullet with a tracer `look`, see LOOKS): its glowing streak along its flight, the bright head
+   *  on the bullet. */
+  drawTracer(b, L) {
+    const sp = this.sprites.get(L.sprite), c = this.ctx;
+    c.save(); c.translate(b.x, b.y); c.rotate(Math.atan2(b.vy, b.vx) + Math.PI / 2);
+    c.drawImage(sp.cv, -sp.w / 2, -sp.h / 2 + L.head, sp.w, sp.h);
+    c.restore();
+  }
+  /** A missile or rocket (a bullet with a `look`, see LOOKS): a red-pink glow under it (an enemy bullet, on any
+   *  ground), its flame and smoke behind it (longer as it gets going, flickering), then the body, turned along its
+   *  flight. Its hit box is still its bullet's, round its middle. */
+  drawRocket(b, L, t) {
+    const S = this.sprites, sp = S.get(L.sprite), fire = S.get("rocketfire"), halo = S.get("rocketglow");
+    const c = this.ctx, k = Math.min(1, 0.35 + b.t * 1.6) * (0.9 + 0.1 * Math.sin(t * 47 + b.x)), z = L.scale;
+    c.save(); c.translate(b.x, b.y); c.rotate(Math.atan2(b.vy, b.vx) + Math.PI / 2);
+    c.drawImage(halo.cv, (-halo.w / 2) * z, (-halo.h / 2 + 1) * z, halo.w * z, halo.h * z);
+    c.drawImage(fire.cv, (-fire.w / 2) * z, L.tail, fire.w * z, fire.h * k * z);
+    c.drawImage(sp.cv, -sp.w / 2, -sp.h / 2, sp.w, sp.h);
+    c.restore();
   }
 
   stamp(name, x, y, rot, scale = 1) {
@@ -322,7 +362,7 @@ export class Renderer {
       case "hangar": this.stamp("hangar", e.x, e.y, rot); break;
       case "heli":
         this.stamp("heli", e.x, e.y, rot, 0.9 + 0.1 * e.lift);
-        this.stamp("rotor", e.x, e.y, e.ph ? t * (12 + 20 * e.lift) + e.id : 0.6 + e.id, e.ph ? 1 : 0.95);
+        this.stamp(rotorOf(e.def), e.x, e.y, e.ph ? t * (12 + 20 * e.lift) + e.id : 0.6 + e.id, e.def.rotor * (e.ph ? 1 : 0.95));
         break;
       case "jet": case "parked": this.stamp("jet", e.x, e.y, rot, 0.9); break;
       default: this.stamp(e.def.shape, e.x, e.y, 0);
