@@ -17,9 +17,10 @@ const LOOKS = {
   pl10: { sprite: "pl10", scale: 1, tail: 5.1 },     // the J-20's PL-10 missile
   hydra: { sprite: "hydra", scale: 0.7, tail: 3.7 },  // the helicopters' Hydra 70 rocket
   gau22: { sprite: "tracer", tracer: true, head: 4.2 }, // the F-35A's 25 mm cannon round
+  gau23: { sprite: "tracer", tracer: true, head: 4.2 }, // the AC-130's 30 mm cannon round
 };
-/** A helicopter's main rotor sprite: five blades or four. */
-const rotorOf = (D) => (D.blades === 5 ? "rotor5" : "rotor");
+/** A helicopter's main rotor sprite: "rotor" (four blades), "rotor5", "rotor8". */
+const rotorOf = (D) => (D.blades && D.blades !== 4 ? "rotor" + D.blades : "rotor");
 const SPARK = ["255,236,170", "120,110,100", "", "140,235,255", "255,120,190", "210,210,215"];
 /** The dust a SAM launch kicks up, in the colour of the region's ground. */
 const DUST = { sahara: "236,212,160", europe: "152,122,90", mountains: "176,170,162", northpole: "238,242,248" };
@@ -283,14 +284,15 @@ export class Renderer {
   }
   /** One enemy in the air. `bar`: show the health bar of a big one. */
   drawAir(e, t, bar = true) {
-    const rot = e.type === "warden" ? t * 0.6 : e.ang - Math.PI / 2;
-    if (e.def.missile) this.flame(e, t);
-    this.stamp(e.def.shape, e.x, e.y, rot, e.def.takeoff ? 0.9 + 0.1 * e.lift : 1);
-    if (e.def.rotor) this.stamp(rotorOf(e.def), e.x, e.y, t * 31 + e.id, e.def.rotor);
-    if (e.def.prop) { // a pusher propeller behind the tail, flickering
-      const c = this.ctx, d = e.def.prop;
+    const D = e.def, rot = D.facing === "down" ? 0 : e.ang - Math.PI / 2;
+    if (D.missile) this.flame(e, t);
+    this.stamp(D.shape, e.x, e.y, rot, D.takeoff ? 0.9 + 0.1 * e.lift : 1);
+    // A main rotor turns on top, a big one slower; propellers (seen edge on) flicker where they are on the sprite.
+    if (D.rotor) this.stamp(rotorOf(D), e.x, e.y, (t * 31) / D.rotor + e.id, D.rotor);
+    if (D.props) {
+      const c = this.ctx, cs = Math.cos(rot), sn = Math.sin(rot);
       c.globalAlpha = 0.65 + 0.35 * Math.sin(t * 83 + e.id);
-      this.stamp("prop", e.x - Math.cos(e.ang) * d, e.y - Math.sin(e.ang) * d, rot, 1);
+      for (const [px, py, k] of D.props) this.stamp("prop", e.x + px * cs - py * sn, e.y + px * sn + py * cs, rot, k);
       c.globalAlpha = 1;
     }
     if (e.flash > 0) this.flashAt(e.x, e.y, e.r);

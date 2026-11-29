@@ -12,7 +12,7 @@ const TAU = Math.PI * 2;
 // ---- Blender sprites ---------------------------------------------------------------------------------------
 /** The sprites rendered in Blender, by name (blender/ironwing/<name>.py renders sprites/<name>.png). Each PNG
  *  is the whole box of its DEFS entry (width × height field units), drawn the same way up as the code drawing. */
-export const ART = ["jet", "dart", "wasp", "pl10", "drone", "diver", "heli", "littlebird", "hydra"];
+export const ART = ["jet", "dart", "wasp", "pl10", "drone", "diver", "heli", "littlebird", "hydra", "brute", "warden"];
 const art = { on: true, img: new Map(), v: 0 };
 /** Load the Blender sprites (once, at the start). A PNG that doesn't load leaves its code drawing in place; after
  *  `wait` ms the game goes on without the ones still loading (they're used from the next build on). */
@@ -180,7 +180,8 @@ function drone(c) {
   glow(c, 0, 0, 3.4, "#ff6a5c", "rgba(120,0,0,.2)");
   circle(c, -0.8, -0.8, 0.9); c.fillStyle = "#fff"; c.fill();
 }
-/** A pusher propeller seen from above, edge on and spinning: a blurred bar (the Shahed's, behind its tail). */
+/** A propeller seen from above, edge on and spinning: a blurred bar (the Shahed's behind its tail, the AC-130's four
+ *  in front of its engines; config.js `props`). */
 function prop(c) {
   c.save(); c.scale(1, 0.3);
   glow(c, 0, 0, 3.8, "rgba(40,42,48,.75)", "rgba(40,42,48,0)");
@@ -727,14 +728,14 @@ function capsule(col, mark) {
 // name, width, height (field units), draw, with a shadow
 const DEFS = [
   ["dart", 22, 24, dart, true], ["wasp", 30, 27, wasp, true], ["drone", 18, 18, drone, true], ["prop", 8, 3, prop], ["diver", 20, 26, diver, true],
-  ["brute", 48, 44, brute, true], ["warden", 64, 64, warden, true],
+  ["brute", 48, 44, brute, true], ["warden", 64, 70, warden, true],
   ["turret", 30, 30, turret], ["barrel", 34, 8, barrel], ["tank", 28, 26, tank], ["bunker", 38, 38, bunker],
   ["sam", 30, 30, sam], ["sam2", 32, 32, sam2], ["samtruck", 30, 22, samtruck],
   ["ttank", 32, 26, ttank], ["radarpost", 30, 30, radarpost], ["radardish", 30, 26, radardish], ["gondola", 22, 26, gondola, true],
   ["dam", 368, 176, dam], ["sluice", 38, 34, sluice],
   ["samrack", 26, 10, rack(1, true)], ["samrackE", 26, 10, rack(1, false)], ["samrack2", 26, 16, rack(2, true)], ["samrack2E", 26, 16, rack(2, false)],
   ["emissile", 10, 22, emissile, true],
-  ["jet", 26, 30, jet, true], ["heli", 24, 42, heli, true], ["littlebird", 16, 26, littlebird, true], ["rotor", 34, 34, rotorOf(4)], ["rotor5", 34, 34, rotorOf(5)], ["fueltank", 22, 22, fueltank],
+  ["jet", 26, 30, jet, true], ["heli", 24, 42, heli, true], ["littlebird", 16, 26, littlebird, true], ["rotor", 34, 34, rotorOf(4)], ["rotor5", 34, 34, rotorOf(5)], ["rotor8", 34, 34, rotorOf(8)], ["fueltank", 22, 22, fueltank],
   ["radar", 26, 26, radarBase], ["dish", 30, 14, dish], ["hangar", 38, 42, hangar],
   ["hover", 32, 24, hover], ["icebreaker", 72, 26, icebreaker], ["hatch", 26, 26, hatch], ["submarine", 112, 254, submarine, true],
   ["loco", 36, 20, loco], ["gunwagon", 32, 18, gunwagon], ["armorwagon", 32, 18, armorwagon], ["gunboat", 34, 16, gunboat],
