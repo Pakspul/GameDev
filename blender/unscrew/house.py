@@ -164,18 +164,18 @@ def fence_segment(x0, y0, x1, y1, out, name='fence'):
         sh.box((a - 0.04, 0.125, 0.04), (a + 0.04, 0.17, 0.6), 0.008, fr)
         sh.prism([fr @ V(a - 0.04, 0.125, 0.599), fr @ V(a + 0.04, 0.125, 0.599), fr @ V(a, 0.125, 0.68)], fr.to_3x3() @ V(0, 0.045, 0))
     p = part(name, 'wood_light', sh)
-    for a in ((L * 0.28, L * 0.72) if L > 1.6 else (L * 0.5,)):
+    for a in ((L * 0.2, L * 0.5, L * 0.8) if L > 3.5 else (L * 0.28, L * 0.72) if L > 1.6 else (L * 0.5,)):
         scr(p, fr @ V(a, 0.17, 0.58), o)
     return p
 
 
 def fence():
     E, Wd, Bk, Fr = 4.82, -4.82, 4.22, -4.22
-    for x0, x1 in ((-4.82, -2.4), (-2.4, 0.35), (1.35, 3.1), (3.1, 4.82)):
+    for x0, x1 in ((-4.82, 0.35), (1.35, 4.82)):
         fence_segment(x0, Fr, x1, Fr, (0, -1, 0))
-    for x0, x1 in ((-4.82, -1.6), (-1.6, 1.6), (1.6, 4.82)):
+    for x0, x1 in ((-4.82, 0.0), (0.0, 4.82)):
         fence_segment(x0, Bk, x1, Bk, (0, 1, 0))
-    for y0, y1 in ((-4.22, -1.4), (-1.4, 1.4), (1.4, 4.22)):
+    for y0, y1 in ((-4.22, 0.0), (0.0, 4.22)):
         fence_segment(Wd, y0, Wd, y1, (-1, 0, 0))
         fence_segment(E, y0, E, y1, (1, 0, 0))
     # the gate, a little open
@@ -195,10 +195,11 @@ def fence():
 
 def flagstones():
     for k, (x, y, r) in enumerate(((0.8, -3.85, 0.3), (0.95, -3.25, 0.27), (0.75, -2.65, 0.29))):
+        mc = (0.0, 0.5, 0.9)[k]
         sh = Shape().blob(V(x, y, GZ + 0.02), (r, r * 0.85, 0.07), seg=12, rings=5,
                           shape=lambda v: Vector((v.x, v.y, v.z if v.z > 0 else v.z * 0.4)) * (1 + 0.08 * math.sin(4 * v.x + 3 * v.y)))
-        st = part('flagstone', 'flagstone', sh)
-        scr(st, V(x, y, GZ + 0.09))
+        st = part('flagstone', 'flagstone', sh, min_cx=mc)
+        scr(st, V(x, y, GZ + 0.09), min_cx=mc)
 
 
 def well():
@@ -269,7 +270,7 @@ def vegetable_bed():
         y = y0 + 0.4
         c = Shape().blob(V(x, y, GZ + 0.42), (0.23, 0.23, 0.18), seg=14, rings=8,
                          shape=lambda v: v * (1 + 0.06 * math.sin(7 * math.atan2(v.y, v.x))))
-        cab = part('cabbage', 'cabbage', c, min_cx=0.3 * (k % 2))
+        cab = part('cabbage', 'cabbage', c, min_cx=(0.0, 0.6, 0.3)[k])
         leaf = Shape()
         for j in range(5):
             a = j / 5 * 2 * math.pi + k
@@ -280,7 +281,7 @@ def vegetable_bed():
         y = y1 - 0.36
         pk = Shape().blob(V(x, y, GZ + 0.4), (0.24, 0.24, 0.17), seg=16, rings=8,
                           shape=lambda v: v * (1 + 0.07 * abs(math.cos(4 * math.atan2(v.y, v.x)))))
-        p = part('pumpkin', 'pumpkin', pk, min_cx=0.2 + 0.4 * k)
+        p = part('pumpkin', 'pumpkin', pk, min_cx=0.5 + 0.5 * k)
         deco(p, 'cabbage', Shape().cyl(V(x, y, GZ + 0.6), 0.03, 0.1, seg=6))
         scr(p, V(x + 0.07, y - 0.06, GZ + 0.56))
 
@@ -317,27 +318,28 @@ def tree():
         crown.append(p)
         n = 26 if k == 0 else 12
         K.scatter_screws(p, c, n=n, spacing=0.62, min_nz=-0.1, keep=away)
-    apples = [(0, (0.6, -0.3, 0.3)), (0, (0.2, 1, 0.2)), (0, (1, 0.4, 0.05)), (1, (-0.3, 1, 0.0)), (2, (1, -0.2, 0.15)),
-              (3, (0.6, -0.4, 0.2)), (2, (0.8, 0.5, 0.4)), (0, (-0.2, 0.6, 0.9)), (4, (0.6, 0.6, 0.5))]
+    apples = [(0, (0.6, -0.3, 0.3)), (0, (0.2, 1, 0.2)), (2, (1, -0.2, 0.15)), (1, (-0.3, 1, 0.0))]
     for k, (ci, d) in enumerate(apples):
         host = crown[ci]
         hit = K.hit(host, Vector(clumps[ci][0]) + Vector(d).normalized() * 5, -Vector(d).normalized())
         if not hit:
             continue
         p, n = hit
-        a = part('apple', 'apple', Shape().blob(p + n * 0.06, (0.16, 0.16, 0.15), seg=12, rings=7), min_cx=0.15 * k)
+        a = part('apple', 'apple', Shape().blob(p + n * 0.06, (0.16, 0.16, 0.15), seg=12, rings=7), min_cx=0.15 + 0.3 * k)
         deco(a, 'bark', Shape().cyl(p + n * 0.06 + V(0, 0, 0.17), 0.015, 0.08, seg=5))
         scr(a, p + n * 0.22, n)
     # a swing on the long branch
     sx, sy = cx + 1.0, cy - 0.14
     sw = Shape().box((sx - 0.32, sy - 0.15, GZ + 0.62), (sx + 0.32, sy + 0.15, GZ + 0.7), 0.015)
+    swing = part('swing', 'wood_light', sw, min_cx=0.6)
+    ropes = Shape()
     for x in (-0.26, 0.26):
-        sw.cyl(V(sx + x, sy, GZ + 1.6), 0.018, 1.86, seg=6)
-    swing = part('swing', 'wood_light', sw, min_cx=0.2)
+        ropes.cyl(V(sx + x, sy, GZ + 1.6), 0.018, 1.86, seg=6)
+    deco(swing, 'rope', ropes)  # decoration, so they don't block the trunk's screws
     scr(swing, V(sx, sy, GZ + 0.7))
 
 
-def bench(x, y, rot=0.0, name='bench'):
+def bench(x, y, rot=0.0, name='bench', min_cx=0.0):
     fr = frame(V(x, y, GZ), V(math.cos(rot), math.sin(rot), 0), V(-math.sin(rot), math.cos(rot), 0), UP)
     sh = Shape()
     sh.box((-0.55, -0.16, 0.26), (0.55, 0.16, 0.32), 0.015, fr)
@@ -345,7 +347,7 @@ def bench(x, y, rot=0.0, name='bench'):
         sh.box((a - 0.05, -0.13, -0.012), (a + 0.05, 0.13, 0.27), 0.012, fr)
         sh.box((a - 0.04, 0.12, 0.3), (a + 0.04, 0.17, 0.72), 0.01, fr)
     sh.box((-0.55, 0.13, 0.5), (0.55, 0.18, 0.66), 0.012, fr)
-    b = part(name, 'wood', sh)
+    b = part(name, 'wood', sh, min_cx=min_cx)
     for a in (-0.3, 0.3):
         scr(b, fr @ V(a, -0.04, 0.32))
     return b
@@ -412,12 +414,12 @@ def woodpile():
             sh.cyl(V(x, (y0 + y1) / 2, z), 0.105, y1 - y0 - 0.02 * i, axis=(0, 1, 0), seg=10)
             for s in (-1, 1):
                 ends.cyl(V(x, (y0 + y1) / 2 + s * ((y1 - y0 - 0.02 * i) / 2 + 0.002), z), 0.085, 0.01, axis=(0, 1, 0), seg=10)
-    p = part('woodpile', 'wood_dark', sh)
+    p = part('woodpile', 'wood_dark', sh, min_cx=0.7)
     deco(p, 'wood_light', ends)
     for y in (y0 + 0.4, y1 - 0.4):
         scr(p, V(x0 + 0.34, y, GZ + 0.1 + 2 * 0.19 + 0.105))
     blk = Shape().cyl(V(3.75, -0.7, GZ + 0.2), 0.26, 0.42, seg=16)
-    b = part('chopping_block', 'wood', blk)
+    b = part('chopping_block', 'wood', blk, min_cx=0.9)
     deco(b, 'wood_light', Shape().cyl(V(3.75, -0.7, GZ + 0.41), 0.22, 0.01, seg=16))
     axe = Shape().box((3.74, -0.78, GZ + 0.38), (3.76, -0.62, GZ + 0.47), 0.003)
     deco(b, 'iron', axe)
@@ -432,7 +434,7 @@ def wheelbarrow():
     sh.prism([fr @ V(-0.45, -0.3, 0.28), fr @ V(0.35, -0.3, 0.28), fr @ V(0.45, -0.3, 0.62), fr @ V(-0.5, -0.3, 0.62)], fr.to_3x3() @ V(0, 0.6, 0))
     sh.box((-1.05, -0.24, 0.42), (0.4, -0.18, 0.48), 0.01, fr).box((-1.05, 0.18, 0.42), (0.4, 0.24, 0.48), 0.01, fr)
     sh.box((-0.4, -0.2, -0.012), (-0.34, -0.14, 0.3), 0.01, fr).box((-0.4, 0.14, -0.012), (-0.34, 0.2, 0.3), 0.01, fr)
-    p = part('wheelbarrow', 'wood', sh)
+    p = part('wheelbarrow', 'wood', sh, min_cx=0.8)
     deco(p, 'wood_dark', Shape().cyl(fr @ V(0.5, 0, 0.2), 0.2, 0.06, axis=fr.to_3x3() @ V(0, 1, 0), seg=16))
     deco(p, 'soil', Shape().blob(fr @ V(0, 0, 0.6), (0.42, 0.26, 0.07), seg=12, rings=6))
     scr(p, fr @ V(-0.25, 0, 0.66))
@@ -471,18 +473,18 @@ def garden():
     well()
     vegetable_bed()
     tree()
-    bench(-1.0, -3.6, 0.0, 'garden_bench')
-    barrel(-3.25, -1.1, GZ, 0.3, 0.62, 'water_butt')
+    bench(-1.0, -3.6, 0.0, 'garden_bench', min_cx=0.6)
+    barrel(-3.25, -1.1, GZ, 0.3, 0.62, 'water_butt', min_cx=0.4)
     coop()
-    hen(-3.55, 1.95, 0.7)
-    hen(-2.95, 3.25, 2.6, min_cx=0.35)
+    hen(-3.55, 1.95, 0.7, min_cx=0.3)
+    hen(-2.95, 3.25, 2.6, min_cx=0.9)
     woodpile()
     wheelbarrow()
-    flower_pot(-0.35, -2.25, ('flower_a', 'flower_b'))
-    flower_pot(2.05, -2.25, ('flower_c', 'flower_b'), min_cx=0.25)
-    flower_pot(4.2, -3.75, ('flower_a', 'flower_c'), min_cx=0.6)
-    rock(-4.3, -0.8, 0.3)
-    rock(1.4, 3.75, 0.26, min_cx=0.45)
+    flower_pot(-0.35, -2.25, ('flower_a', 'flower_b'), min_cx=0.2)
+    flower_pot(2.05, -2.25, ('flower_c', 'flower_b'), min_cx=0.5)
+    flower_pot(4.2, -3.75, ('flower_a', 'flower_c'), min_cx=1.0)
+    rock(-4.3, -0.8, 0.3, min_cx=0.4)
+    rock(1.4, 3.75, 0.26, min_cx=1.1)
 
 
 # ===================================================================== the house =====================================================================
@@ -529,15 +531,14 @@ def window(f, a, zc, host, flowers=False, shutters=True, min_cx=0.0):
             a0, a1 = (a - w / 2 - 0.44, a - w / 2 - 0.02) if s < 0 else (a + w / 2 + 0.02, a + w / 2 + 0.44)
             ss = Shape()
             f.box(ss, a0, a1, zc - h / 2 + 0.01, zc + h / 2 + 0.01, -0.012, 0.05, 0.01)
-            sp = part(f'shutter{f.k}_{f.side}', 'shutter', ss, min_cx=min_cx)
+            sp = deco(win, 'shutter', ss)  # part of the window: fewer, bigger parts keep the house near 200 screws
             bat = Shape()
             for z in (zc - h / 2 + 0.12, zc + h / 2 - 0.1):
                 f.box(bat, a0 + 0.03, a1 - 0.03, z - 0.035, z + 0.035, 0.04, 0.075, 0.008)
             for g in (1, 2):
                 ag = a0 + (a1 - a0) * g / 3
                 f.box(bat, ag - 0.006, ag + 0.006, zc - h / 2 + 0.03, zc + h / 2 - 0.01, 0.045, 0.054, 0.0)
-            deco(sp, 'timber', bat)
-            scr(sp, f.p((a0 + a1) / 2, zc - 0.15, 0.05), f.n)
+            deco(win, 'timber', bat)
     if flowers:
         z0 = F[f.k] + 0.03
         fb = Shape()
@@ -638,21 +639,9 @@ def timber_face(k, side, windows, mid_posts=(), flowers=False):
     sills = Shape()
     for b0, b1 in zip([p + 0.2 for p in posts], [p - 0.2 for p in posts[1:]]):
         win = [a for a in windows if b0 < a < b1]
-        # the head beam spans the bay, with a screw at each end
-        bs = Shape()
-        f.box(bs, b0 + 0.006, b1 - 0.006, z1 - 0.26, z1, -0.012, 0.12, 0.015)
-        bp = part(f'head{k}_{side}', 'timber', bs)
-        for a in (b0 + 0.35, b1 - 0.35):
-            scr(bp, f.p(a, z1 - 0.2, 0.12), f.n)
-        # the sill beam: a part beside a window (under it, it's part of the wall: the flower box and shutters crowd it)
-        pieces = [(b0, b1)] if not win else [(b0, win[0] - 0.76), (win[0] + 0.76, b1)] if b1 - b0 > 2.6 else []
-        for s0, s1 in pieces:
-            bs = Shape()
-            f.box(bs, s0 + 0.006, s1 - 0.006, z0, z0 + 0.26, -0.012, 0.12, 0.015)
-            bp = part(f'sill{k}_{side}', 'timber', bs)
-            scr(bp, f.p((s0 + s1) / 2, z0 + 0.17, 0.12), f.n)
-        if win and not pieces:
-            f.box(sills, b0 + 0.006, b1 - 0.006, z0, z0 + 0.26, -0.012, 0.12, 0.015)
+        # the head and sill beams span the bay, as part of the wall
+        f.box(sills, b0 + 0.006, b1 - 0.006, z1 - 0.26, z1, -0.012, 0.12, 0.015)
+        f.box(sills, b0 + 0.006, b1 - 0.006, z0, z0 + 0.26, -0.012, 0.12, 0.015)
         if win:
             a = win[0]
             window(f, a, z0 + 0.7, wall, flowers=flowers)
@@ -824,9 +813,9 @@ def roof():
             barge.box((u0, v0 - 0.05, -0.05), (u1, v0 + 0.03, 0.14), 0.01, fr)
             deco(deck, 'timber', barge)
             for r in range(rows):
-                for q in range(2):
-                    a0 = u0 + (u1 - u0) * q / 2 + 0.004
-                    a1 = u0 + (u1 - u0) * (q + 1) / 2 - 0.004
+                for q in range(1):  # one strip of tiles per row and half: fewer, bigger parts
+                    a0 = u0 + 0.004
+                    a1 = u1 - 0.004
                     b0 = v0 + r * rh + 0.012
                     b1 = b0 + rh - 0.024
                     tile = Shape()
@@ -842,9 +831,9 @@ def roof():
                     t = part(f'tiles_{nm}{half}{r}{q}', 'roof', tile, min_cx=0.0)
                     um = (a0 + a1) / 2
                     vm = (b0 + b1) / 2
-                    for du in (-0.32, 0.32):
+                    for du in (-0.75, 0.0, 0.75):
                         crest = a0 + period * round(((um + du) - a0) / period)
-                        scr_on(t, fr @ V(crest, vm, 0.32), n)
+                        scr_on(t, fr @ V(crest, vm, 0.32), n, min_cx=0.0 if du else 0.8)
                     anchor(deck, fr @ V(um, vm, 0.12), n)
     # the ridge
     sh = Shape()

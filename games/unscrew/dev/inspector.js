@@ -189,7 +189,7 @@ function play(){stopRun();const e=entryOf(I.name)||ENTRIES[0],entry=[e.name,e.ge
   pickReal=(d,l,salt)=>salt==='demo'?gamePickReal(d,l,salt):entry;
   Object.assign(G,{mode:e.mode,diff:I.diff,level:I.level,score:0,hearts:3});panel.hidden=true;back.hidden=false;startLevel()}
 function open(){stopRun();state='inspect';LS=null;closeModal();
-  ['#hud','#tools','#viewBtn','#menu','#loading'].forEach(s=>$(s).hidden=true);$('#fx').innerHTML='';
+  ['#hud','#tools','#viewBtn','#flipBtn','#menu','#loading'].forEach(s=>$(s).hidden=true);$('#fx').innerHTML='';
   panel.hidden=false;back.hidden=true;build()}
 back.onclick=open;
 
