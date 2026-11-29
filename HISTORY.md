@@ -19,6 +19,22 @@ Template: copy this to the top for a new day
 -
 -->
 
+## 2026-11-29
+
+**Done**
+- **Unscrew realism: a corvette**, the first space model made in Blender (`blender/unscrew/corvette.py`): an original warship with a hammerhead bow. It floats, so it comes apart from every side, the bottom too. Inside: the bridge under a glass canopy, crew quarters with a mess, the medbay, engineering, storage, a cargo hold over the loading ramp, a hangar with two fighters, and the engine room with the reactor. 110 parts, about 170 to 250 screws, every part kept. See [docs/UNSCREW-BLENDER.md](docs/UNSCREW-BLENDER.md#the-corvette).
+- **Screws on the bottom by default in realism mode**: `finalize()` keeps screws facing down there (the 3D view still drops them). A flip button looks from below, and the first level with a screw underneath says so.
+- **About 200 screws instead of 400 to 500** on the house: shutters and beams joined their window or wall, one tile strip per roof row, fewer apples and fence panels, more garden detail for the harder levels. A realism model now sets its screws per difficulty (`screws` in `real/real.js`, replacing `capMul`): the house 180/200/225/250, the corvette 170/200/230/260.
+- **Looking around big models**: double-tap to zoom in on a spot (beside the model: all of it again), pinch and the wheel zoom towards the fingers, closer zoom, panning to the ends of a long model, a view button that frames what's left, a per-model starting view, and a starting view that frames long models closer.
+
+**Decided**
+- Realism models aim at about 200 screws on normal, a little fewer on easy and more on expert. Every part keeps one screw, so that means fewer than about 200 parts.
+- Realism models use their bottoms too, from now on.
+
+**Next**
+- Play the corvette and the lighter house on a phone: is 200 the right size, and does double-tap feel right?
+- More space models in realism (a space station, a shuttle), and a sloped bow or crew figures for the corvette.
+
 ## 2026-11-27
 
 **Done**

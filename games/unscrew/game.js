@@ -4,12 +4,14 @@ const SCREW_COLORS=[
   {hex:'#1f7bff',id:'blue'},{hex:'#14c8e6',id:'cyan'},{hex:'#ff7a12',id:'orange'},{hex:'#e8283a',id:'red'},{hex:'#f3f5f9',id:'white'}];
 const GLASS=['#ff9db8','#ffcf70','#8fd3ff','#b8a4ff','#8ee3b0','#ffb37a','#9fe6e0','#f5a3e0'];
 
+// The view a level starts from (and the view button goes back to): az around, pol from straight above. A model may set its own
+const VIEW0={az:0.75,pol:1.02};
 function cfgFor(diff,level){
   const D={easy:{K:3,B:5,C0:4,Cmax:6,minPer:1,maxPer:2,swapF:.6,win:6,margin:2,mult:1,cap:80,cx0:.1,hidPref:.25},
     normal:{K:3,B:5,C0:5,Cmax:8,minPer:1,maxPer:3,swapF:1.4,win:10,margin:1,mult:1.5,cap:140,cx0:.45,hidPref:.55},
     hard:{K:3,B:4,C0:7,Cmax:9,minPer:2,maxPer:3,swapF:2.5,win:14,margin:1,mult:2,cap:190,cx0:.85,hidPref:.85},
     expert:{K:2,B:5,C0:8,Cmax:9,minPer:2,maxPer:4,swapF:3,win:16,margin:1,mult:3,cap:240,cx0:1.15,hidPref:1}}[diff];
-  return{...D,C:Math.min(D.Cmax,D.C0+Math.floor((level-1)/3)),cx:Math.min(1.6,D.cx0+(level-1)/12)};
+  return{...D,diff,C:Math.min(D.Cmax,D.C0+Math.floor((level-1)/3)),cx:Math.min(1.6,D.cx0+(level-1)/12)};
 }
 
 /* ----- 3D: the models live in models/ (kit.js, one file per category, order.js builds GENS3D) ----- */
@@ -81,7 +83,7 @@ function finalize(R,cfg,mode){
   for(const p of R.shuffle(rem.slice())){
     const others=all.filter(m=>m!==p.ray),vs=[];
     for(const s of p.slots){const wp=p.mesh.localToWorld(s.p.clone()),wn=s.n.clone().applyQuaternion(p.mesh.quaternion).normalize();
-      if(wn.y<-0.3||wp.y<0.1)continue;const[t1,t2]=basis(wn);let state=null,ok=true;
+      if((mode!=='real'&&wn.y<-0.3)||wp.y<0.1)continue;/* realism uses the bottom too: screws facing down */const[t1,t2]=basis(wn);let state=null,ok=true;
       for(const[a,b]of[[0,0],[rr,0],[-rr,0],[0,rr],[0,-rr]]){
         o.copy(wp).addScaledVector(wn,h0).addScaledVector(t1,a).addScaledVector(t2,b);rc.set(o,wn);rc.near=0;rc.far=1000;
         const hits=rc.intersectObjects(others,false),c0=new Map(),c1=new Map();let near=false,stat=false;
@@ -95,7 +97,7 @@ function finalize(R,cfg,mode){
     for(const s of vs.filter(s=>s.force).concat(rest)){if(!s.force&&mine.length>=k)break;if(close(s.p,s.n))continue;
       const sc={part:p,p:s.p,n:s.n,scale:S,force:s.force,hid:s.hid};mine.push(sc);chosen.push(sc)}
     p.screws=mine}
-  let total=chosen.length;const cap=Math.round(cfg.cap*(BLD.capMul||1)); // a big model may allow more (real.js)
+  let total=chosen.length;const cap=BLD.cap?BLD.cap[['easy','normal','hard','expert'].indexOf(cfg.diff)]:cfg.cap; // a realism model sets its own (screws in real.js)
   if(total>cap){const pool=R.shuffle(chosen.slice()).sort((a,b)=>(a.force+a.hid*2)-(b.force+b.hid*2));
     for(const c of pool){if(total<=cap)break;if(c.part.screws.length<=1)continue;c.part.screws.splice(c.part.screws.indexOf(c),1);total--}}
   const kill=p=>{if(p.dead)return;p.dead=true;BLD.group.remove(p.mesh);disposeTree(p.mesh)};
@@ -123,7 +125,7 @@ function finalize(R,cfg,mode){
   const liveParts=parts.filter(p=>!p.dead);liveParts.forEach(p=>{p.left=p.screws.length;p.alive=true});
   const bb=new THREE.Box3();liveParts.forEach(p=>bb.expandByObject(p.mesh));
   const sph=bb.getBoundingSphere(new THREE.Sphere());
-  return{group:BLD.group,parts:liveParts,screws:order,queue,center:sph.center,radius:sph.radius,bbox:bb,mode,S,bounds:BLD.bounds}}
+  return{group:BLD.group,parts:liveParts,screws:order,queue,center:sph.center,radius:sph.radius,bbox:bb,mode,S,bounds:BLD.bounds,view:BLD.view||VIEW0}}
 function buildLevel(mode,diff,level,cfg,salt=''){
   for(let attempt=0;attempt<10;attempt++){
     const R=rng(`${mode}|${diff}|${level}|${salt}|${attempt}`);BLD={group:new THREE.Group(),parts:[]};let name='plates';
@@ -280,13 +282,35 @@ let CUR=null,LS=null,state='menu',anims=[];
 const G={mode:'3d',diff:'normal',level:1,score:0,hearts:3,replay:false};
 // The camera orbits the object all the way round: az horizontally, pol from straight above (0) to straight below (PI).
 // The model itself never turns, so screw positions, raycasts and the sun's shadows stay in world space.
-const orbit={az:0.75,pol:1.02,dist:14,fit:14,target:V(),auto:false,tw:null};
+// fit: the distance that frames the model from its starting view; far: the one that frames it from every side.
+const orbit={az:0.75,pol:1.02,dist:14,fit:14,far:14,target:V(),auto:false,tw:null};
 // Moving the view sideways (two fingers, or the right mouse button / shift and drag): the point it turns around moves
 // across the screen, so a zoomed-in player can reach every corner of a big model. It stays within the model.
 function panView(dx,dy){if(!CUR||CUR.mode==='2d')return;const k=2*orbit.dist*Math.tan(persp.fov*Math.PI/360)/innerHeight;
   const r=V(1,0,0).applyQuaternion(persp.quaternion),u=V(0,1,0).applyQuaternion(persp.quaternion);
-  orbit.target.addScaledVector(r,-dx*k).addScaledVector(u,dy*k);const off=orbit.target.clone().sub(CUR.center),m=CUR.radius*0.85;
-  if(off.length()>m)orbit.target.copy(CUR.center).addScaledVector(off.normalize(),m);orbit.auto=false;if(orbit.tw)orbit.tw.target=null}
+  orbit.target.addScaledVector(r,-dx*k).addScaledVector(u,dy*k);clampTarget(orbit.target);orbit.auto=false;if(orbit.tw)orbit.tw.target=null}
+// The point the view turns around stays inside the model's box, so the far end of a long model can be the middle of the screen
+function clampTarget(t){const b=CUR.bbox;return t.set(Math.min(b.max.x,Math.max(b.min.x,t.x)),Math.min(b.max.y,Math.max(b.min.y,t.y)),Math.min(b.max.z,Math.max(b.min.z,t.z)))}
+// Zoom to distance d, keeping the point under (sx, sy) on the screen where it is (the mouse wheel, the middle of a pinch)
+const _zp=new THREE.Plane(),_zq=V();
+function zoomAt(d,sx,sy){const d0=orbit.dist,d1=clampDist(d);
+  if(sx!=null&&CUR&&CUR.mode!=='2d'&&d0>0){applyOrbit();persp.updateMatrixWorld();ndc.set(sx/innerWidth*2-1,-(sy/innerHeight)*2+1);pickRay.setFromCamera(ndc,persp);
+    _zp.setFromNormalAndCoplanarPoint(V().subVectors(persp.position,orbit.target).normalize(),orbit.target);
+    if(pickRay.ray.intersectPlane(_zp,_zq))clampTarget(orbit.target.addScaledVector(_zq.sub(orbit.target),1-d1/d0))}
+  orbit.dist=d1;orbit.auto=false;if(orbit.tw){orbit.tw.dist=null;orbit.tw.target=null}}
+// Double-tap the model: the view turns around that spot and comes closer. Double-tap beside it: back to the whole model.
+let lastTap=null;
+function surfaceTap(x,y){const now=performance.now(),l=lastTap;lastTap={x,y,t:now};if(!l||now-l.t>400||Math.hypot(x-l.x,y-l.y)>40)return;lastTap=null;focusAt(x,y)}
+function focusAt(x,y){if(!CUR||CUR.mode==='2d')return;ndc.set(x/innerWidth*2-1,-(y/innerHeight)*2+1);pickRay.setFromCamera(ndc,camera);
+  const h=pickRay.intersectObjects(CUR.parts.filter(p=>p.alive).map(p=>p.ray),false)[0];if(!h)return resetView();
+  orbit.auto=false;orbit.tw={target:clampTarget(h.point.clone()),dist:clampDist(Math.min(orbit.dist*0.7,orbit.fit*0.55))}}
+// What's left of the model: the view button frames that, so the last parts of a big model aren't small in a corner
+// Each part's box (only the parts still there with live), which frames a model closer than one box around all of it
+function partBoxes(live){const out=[];CUR.parts.forEach(p=>{if(live&&(!p.alive||p.static))return;out.push(p.bb3||(p.bb3=new THREE.Box3().setFromObject(p.mesh)))});return out}
+function resetView(){if(!CUR||CUR.mode==='2d')return;let bs=partBoxes(true);if(!bs.length)bs=partBoxes(false);const v=CUR.view,bb=new THREE.Box3();bs.forEach(b=>bb.union(b));
+  orbit.tw={az:v.az,pol:v.pol,target:bb.getCenter(V()),dist:clampDist(Math.min(orbit.fit,frameDist(bs,v,bb.getCenter(V()))))};orbit.auto=false}
+// Look from below, or back from above
+function flipView(){if(!CUR||CUR.mode==='2d')return;const p=orbit.pol,q=Math.abs(p-Math.PI/2)<0.35?(p<Math.PI/2?2.2:0.95):Math.PI-p;orbit.tw={pol:q};orbit.auto=false}
 const POL_MIN=0.06,POL_MAX=Math.PI-0.06;
 
 function look(s){if(s.state!=='in')return;const g=s.group,xr=LS&&LS.xrayUntil>performance.now();
@@ -323,8 +347,17 @@ function fitCamera(reset){if(!CUR)return;const W=innerWidth,H=innerHeight;render
     ortho.left=-W*wpp/2;ortho.right=W*wpp/2;ortho.top=H*wpp/2;ortho.bottom=-H*wpp/2;ortho.position.set(0,40,0);ortho.up.set(0,0,-1);ortho.lookAt(0,0,0);
     ortho.setViewOffset(W,H,W/2-xc,H/2-yc,W,H);ortho.updateProjectionMatrix()}
   else{camera=persp;persp.aspect=W/H;persp.setViewOffset(W,H,W/2-xc,H/2-yc,W,H);persp.updateProjectionMatrix();
-    const tv=Math.tan(persp.fov*Math.PI/360),ev=Math.atan(tv*ah/H),eh=Math.atan(tv*(W/H)*aw/W);const fit=CUR.radius/Math.sin(Math.min(ev,eh))*0.98;
-    const k=orbit.dist/orbit.fit;orbit.fit=fit;if(reset){orbit.dist=fit;orbit.az=0.75;orbit.pol=1.02}else orbit.dist=fit*Math.min(1.6,Math.max(0.3,k))}}
+    const tv=Math.tan(persp.fov*Math.PI/360),ev=Math.atan(tv*ah/H),eh=Math.atan(tv*(W/H)*aw/W);VIEW_TAN.v=Math.tan(ev);VIEW_TAN.h=Math.tan(eh);
+    // The model's box as seen from its starting view, which frames a long model much closer than its bounding sphere
+    // (In the menu the model spins, so it's framed from every side there.)
+    const far=CUR.radius/Math.sin(Math.min(ev,eh))*0.98,fit=state==='play'?Math.min(far,frameDist(partBoxes(false),CUR.view)):far;
+    const k=orbit.dist/orbit.fit;orbit.fit=fit;orbit.far=far;
+    if(reset){orbit.tw=null;orbit.dist=fit;orbit.az=CUR.view.az;orbit.pol=CUR.view.pol;orbit.target.copy(CUR.center)}else orbit.dist=clampDist(fit*k)}}
+// The distance at which boxes bs fill the free part of the screen, seen from view {az,pol}, looking at c (the model's centre)
+const VIEW_TAN={v:0.3,h:0.3};
+function frameDist(bs,v,c=CUR.center){const d=V(Math.sin(v.pol)*Math.sin(v.az),Math.cos(v.pol),Math.sin(v.pol)*Math.cos(v.az)),r=V(0,1,0).cross(d).normalize(),u=d.clone().cross(r);let D=0;
+  for(const bb of bs)for(let i=0;i<8;i++){const q=V(i&1?bb.max.x:bb.min.x,i&2?bb.max.y:bb.min.y,i&4?bb.max.z:bb.min.z).sub(c);const z=q.dot(d);
+    D=Math.max(D,z+Math.abs(q.dot(r))/VIEW_TAN.h,z+Math.abs(q.dot(u))/VIEW_TAN.v)}return D*1.04}
 function applyOrbit(){const sp=Math.sin(orbit.pol),t=orbit.target;persp.position.set(t.x+orbit.dist*sp*Math.sin(orbit.az),t.y+orbit.dist*Math.cos(orbit.pol),t.z+orbit.dist*sp*Math.cos(orbit.az));persp.lookAt(t)}
 addEventListener('resize',()=>{fitCamera(false)});
 
@@ -338,18 +371,20 @@ canvas.addEventListener('pointermove',e=>{const pv=ptrs.get(e.pointerId);if(!pv)
   const is3=CUR&&CUR.mode!=='2d';
   if(ptrs.size===1&&down){if(!down.moved&&Math.hypot(e.clientX-down.x,e.clientY-down.y)>7)down.moved=true;
     if(down.moved&&is3){if(down.pan)panView(dx,dy);else{orbit.az-=dx*0.009;orbit.pol=Math.min(POL_MAX,Math.max(POL_MIN,orbit.pol-dy*0.007));orbit.auto=false;orbit.tw=null}}}
-  else if(ptrs.size===2&&is3){const[a,b]=[...ptrs.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);if(d>10)orbit.dist=clampDist(dist0*pinch0/d);
-    const m=midOf();if(mid)panView(m.x-mid.x,m.y-mid.y);mid=m}});
+  else if(ptrs.size===2&&is3){const[a,b]=[...ptrs.values()];const d=Math.hypot(a.x-b.x,a.y-b.y),m=midOf();if(d>10)zoomAt(dist0*pinch0/d,m.x,m.y);
+    if(mid)panView(m.x-mid.x,m.y-mid.y);mid=m}});
 function endPtr(e){const tap=down&&!down.moved&&ptrs.size===1&&e.type==='pointerup';ptrs.delete(e.pointerId);if(tap)onTap(e.clientX,e.clientY);if(!ptrs.size)down=null}
 canvas.addEventListener('pointerup',endPtr);canvas.addEventListener('pointercancel',endPtr);
-canvas.addEventListener('wheel',e=>{if(!CUR||CUR.mode==='2d')return;e.preventDefault();orbit.dist=clampDist(orbit.dist*(1+Math.sign(e.deltaY)*0.08))},{passive:false});
-const clampDist=d=>Math.min(orbit.fit*1.6,Math.max(orbit.fit*0.3,d));
+canvas.addEventListener('wheel',e=>{if(!CUR||CUR.mode==='2d')return;e.preventDefault();zoomAt(orbit.dist*(1+Math.sign(e.deltaY)*0.1),e.clientX,e.clientY)},{passive:false});
+canvas.addEventListener('dblclick',e=>{if(state==='play'&&LS&&!LS.target)e.preventDefault()});
+// As close as about four units (a screw then fills a good part of a phone screen), and out far enough to see it from every side
+const clampDist=d=>Math.min(Math.max(orbit.fit*1.6,orbit.far*1.2),Math.max(Math.min(orbit.fit*0.3,Math.max(4,orbit.fit*0.18)),d));
 function onTap(x,y){if(state!=='play'||!LS||LS.done||LS.paused)return;
   ndc.set(x/innerWidth*2-1,-(y/innerHeight)*2+1);pickRay.setFromCamera(ndc,camera);
   if(LS.target==='hammer'){const h=pickRay.intersectObjects(LS.meshes,false)[0];if(h)hammerHit(h.object.userData.part);return}
-  const hits=pickRay.intersectObjects(LS.screws.filter(s=>s.state==='in'&&!s.hidden).map(s=>s.hit),false);if(!hits.length)return;
-  if(CUR.mode==='2d')return tapScrew(hits[0].object.userData.screw);
-  const ph=pickRay.intersectObjects(LS.meshes,false)[0];if(!ph||hits[0].distance<=ph.distance+0.12)tapScrew(hits[0].object.userData.screw)}
+  const hits=pickRay.intersectObjects(LS.screws.filter(s=>s.state==='in'&&!s.hidden).map(s=>s.hit),false);
+  if(CUR.mode==='2d'){if(hits.length)tapScrew(hits[0].object.userData.screw);return}
+  const ph=pickRay.intersectObjects(LS.meshes,false)[0];if(hits.length&&(!ph||hits[0].distance<=ph.distance+0.12)){lastTap=null;tapScrew(hits[0].object.userData.screw)}else surfaceTap(x,y)}
 addEventListener('keydown',e=>{if(e.key==='Escape'&&state==='play'&&$('#modal').hidden)nav.open()});
 
 /* --- screen helpers --- */
@@ -392,7 +427,7 @@ function renderTools(){const el=$('#tools');if(!el.children.length){el.innerHTML
   el.querySelectorAll('.tool').forEach(b=>{const id=b.dataset.tool,price=toolPrice(id);b.querySelector('.badge').hidden=true;
     b.querySelector('small').innerHTML=`${COIN}${price}`;b.disabled=!canUse(id);b.classList.toggle('on',!!LS&&LS.target===id);
     b.setAttribute('aria-label',`${TOOLS[id].name}: ${_t('priceN',{n:price})}`)});
-  $('#viewBtn').hidden=!(state==='play'&&CUR&&CUR.mode!=='2d')}
+  $('#viewBtn').hidden=$('#flipBtn').hidden=!(state==='play'&&CUR&&CUR.mode!=='2d')}
 
 /* --- level flow --- */
 function nextBox(){return LS.qi<LS.queue.length?{c:LS.queue[LS.qi++],n:0,arrived:0,state:'ready'}:null}
@@ -412,6 +447,8 @@ function startLevel(){
     for(let i=0;i<cfg.K;i++)LS.boxes.push(nextBox());
     renderTop();renderBoxes();renderRail();renderTools();$('#loading').hidden=true;orbit.auto=false;orbit.tw=null;
     requestAnimationFrame(()=>fitCamera(true));
+    // Realism models use their undersides too: say so once, the first time a level has a screw facing down
+    if(!save.tipBottom&&lv.screws.some(s=>s.n.y<-0.3)){save.tipBottom=true;persist();setTimeout(()=>{if(LS&&LS.lv===lv)toast(_t('tip.bottom'),4500)},900)}
     if(!G.replay){save.runs[key()]={level:G.level,score:G.score,hearts:G.hearts};persist()}},30),
     ()=>{if(tk!==startTk||state!=='play')return;toast(_t('real.fail'),3000);showMenu()})}
 function addScore(v){if(!LS)return;LS.levelScore+=Math.round(v*LS.cfg.mult);renderScore();if(G.replay)return;const b=save.best[key()]||{score:0,level:0};if(runScore()>b.score){b.score=runScore();save.best[key()]=b}}
@@ -495,7 +532,7 @@ function fallPart(p){const m=p.mesh,is2=CUR.mode==='2d',mats=[];m.traverse(o=>{i
   const vel=dir.multiplyScalar(2.4).add(V(0,3.4,0)),spin=V(Math.random()-.5,Math.random()-.5,Math.random()-.5).multiplyScalar(6);
   anims.push(dt=>{t+=dt;vel.y-=16*dt;m.position.addScaledVector(vel,dt);m.rotation.x+=spin.x*dt;m.rotation.y+=spin.y*dt;m.rotation.z+=spin.z*dt;
     if(t>0.8)mats.forEach(([mm,o])=>mm.opacity=o*Math.max(0,1-(t-0.8)/0.6));if(t>1.4){m.parent&&m.parent.remove(m);return false}})}
-$('#viewBtn').onclick=()=>{if(!CUR||CUR.mode==='2d')return;orbit.tw={az:0.75,pol:1.02,target:CUR.center.clone()};orbit.dist=orbit.fit};
+$('#viewBtn').onclick=resetView;$('#flipBtn').onclick=flipView;
 
 /* --- modals --- */
 function modal(title,body,actions){$('#mTitle').textContent=title;$('#mBody').innerHTML=body;const a=$('#mActions');a.innerHTML='';
@@ -601,14 +638,19 @@ function buildDemo(){const m=save.sel.mode,tk=++demoTk;
   const go=()=>{if(tk!==demoTk||state!=='menu')return;const lv=buildLevel(m,'normal',m==='2d'?6:1,cfgFor('normal',3),'demo');setCurrent(lv);spawnScrews(lv);
     orbit.auto=m!=='2d'&&!reduceMotion;requestAnimationFrame(()=>fitCamera(true))};
   whenReady(m).then(go,()=>{if(tk===demoTk)toast(_t('real.fail'),3000)})}
-function showMenu(){state='menu';LS=null;closeModal();placeNav();$('#hud').hidden=true;$('#tools').hidden=true;$('#viewBtn').hidden=true;$('#menu').hidden=false;$('#loading').hidden=true;$('#fx').innerHTML='';renderMenu();buildDemo()}
+function showMenu(){state='menu';LS=null;closeModal();placeNav();$('#hud').hidden=true;$('#tools').hidden=true;$('#viewBtn').hidden=$('#flipBtn').hidden=true;$('#menu').hidden=false;$('#loading').hidden=true;$('#fx').innerHTML='';renderMenu();buildDemo()}
 
 /* --- loop --- */
 let last=performance.now();
 function frame(now){const dt=Math.min(0.05,(now-last)/1000);last=now;
   if(orbit.auto)orbit.az+=dt*0.22;
-  if(orbit.tw){let da=orbit.tw.az-orbit.az;da=Math.atan2(Math.sin(da),Math.cos(da));orbit.az+=da*Math.min(1,dt*6);orbit.pol+=(orbit.tw.pol-orbit.pol)*Math.min(1,dt*6);
-    const tt=orbit.tw.target;if(tt)orbit.target.lerp(tt,Math.min(1,dt*6));if(Math.abs(da)<0.002&&Math.abs(orbit.tw.pol-orbit.pol)<0.002&&(!tt||orbit.target.distanceTo(tt)<0.005))orbit.tw=null}
+  // A view moving by itself (view button, flip, double-tap): each of az, pol, target and dist is optional
+  if(orbit.tw){const w=orbit.tw,k=Math.min(1,dt*6);let busy=false;
+    if(w.az!=null){let da=w.az-orbit.az;da=Math.atan2(Math.sin(da),Math.cos(da));orbit.az+=da*k;busy=busy||Math.abs(da)>0.002}
+    if(w.pol!=null){orbit.pol+=(w.pol-orbit.pol)*k;busy=busy||Math.abs(w.pol-orbit.pol)>0.002}
+    if(w.target){orbit.target.lerp(w.target,k);busy=busy||orbit.target.distanceTo(w.target)>0.005}
+    if(w.dist!=null){orbit.dist+=(w.dist-orbit.dist)*k;busy=busy||Math.abs(w.dist-orbit.dist)>0.01}
+    if(!busy)orbit.tw=null}
   if(camera===persp){applyOrbit();fadeBase()}
   if(anims.length)anims=anims.filter(a=>a(dt)!==false);
   renderer.render(scene,camera);requestAnimationFrame(frame)}
