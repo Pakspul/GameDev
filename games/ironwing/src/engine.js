@@ -142,7 +142,7 @@ export class World {
     e.calls = 0;
     const fire = ev.fire !== undefined ? ev.fire : D.fire;
     e.guns.length = 0;
-    if (fire) for (const f of Array.isArray(fire) ? fire : [fire]) e.guns.push(newGun(f, 0.3 + this.rand() * 0.7));
+    if (fire) for (const f of Array.isArray(fire) ? fire : [fire]) e.guns.push(newGun(f, 0.3 + this.rand() * 0.7, D.shot));
     if (!D.missile && !D.secret) this.spawned++;
     return e;
   }

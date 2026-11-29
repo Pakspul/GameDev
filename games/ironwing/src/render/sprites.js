@@ -12,7 +12,7 @@ const TAU = Math.PI * 2;
 // ---- Blender sprites ---------------------------------------------------------------------------------------
 /** The sprites rendered in Blender, by name (blender/ironwing/<name>.py renders sprites/<name>.png). Each PNG
  *  is the whole box of its DEFS entry (width × height field units), drawn the same way up as the code drawing. */
-export const ART = ["jet", "dart"];
+export const ART = ["jet", "dart", "wasp", "pl10"];
 const art = { on: true, img: new Map(), v: 0 };
 /** Load the Blender sprites (once, at the start). A PNG that doesn't load leaves its code drawing in place; after
  *  `wait` ms the game goes on without the ones still loading (they're used from the next build on). */
@@ -625,6 +625,29 @@ function edart(c) { // along +x
   const g = c.createLinearGradient(-5, 0, 6, 0); g.addColorStop(0, "#b0108a"); g.addColorStop(0.6, "#ff5ad9"); g.addColorStop(1, "#ffffff");
   c.fillStyle = g; c.fill();
 }
+/** The J-20's PL-10 missile, nose up (the renderer turns it along its flight). From Blender (pl10.py); this is
+ *  the code drawing for the switch. */
+function pl10(c) {
+  for (const s of [-1, 1]) { poly(c, [s * 0.7, 2.6, s * 2.5, 4.9, s * 2.5, 5.6, s * 0.7, 5.4]); c.fillStyle = "#c9ccd2"; c.fill(); c.strokeStyle = "#101318"; c.lineWidth = 0.4; c.stroke(); }
+  c.beginPath(); c.roundRect(-0.85, -5.5, 1.7, 11, 0.85); metal(c, 3, ["#ffffff", "#e4e6ea", "#80868f"], "#101318", 0.5);
+  c.fillStyle = "#b8402e"; c.fillRect(-0.85, -3.4, 1.7, 0.8);
+  c.beginPath(); c.ellipse(0, -4.6, 0.85, 1, 0, 0, TAU); c.fillStyle = "#3c4552"; c.fill();
+}
+/** What comes out of a PL-10, for a missile flying up: the motor's flame at the top (at the nozzle) and a trail of
+ *  white smoke below it, fading. The renderer stretches it as the missile gets going. */
+function pl10fire(c) {
+  const g = c.createLinearGradient(0, -12, 0, 12);
+  g.addColorStop(0, "rgba(245,244,238,.75)"); g.addColorStop(1, "rgba(225,224,218,0)");
+  c.beginPath(); c.moveTo(-0.8, -11.2); c.lineTo(0.8, -11.2); c.lineTo(2.4, 12); c.lineTo(-2.4, 12); c.closePath(); c.fillStyle = g; c.fill();
+  glow(c, 0, -10, 3.8, "rgba(255,236,170,1)", "rgba(255,110,30,0)");
+  glow(c, 0, -10.8, 1.6, "#ffffff", "rgba(255,255,255,0)");
+}
+/** A soft red-pink glow under a PL-10, so it reads as an enemy bullet on any ground, as the orbs do. */
+function pl10glow(c) {
+  c.save(); c.scale(1, 1.6);
+  glow(c, 0, 0, 6.8, "rgba(255,46,126,.55)", "rgba(255,46,126,0)");
+  c.restore();
+}
 function big(c) {
   circle(c, 0, 0, 8.6); c.fillStyle = "#1a0630"; c.fill();
   const g = c.createRadialGradient(-1.2, -1.2, 0, 0, 0, 7.4);
@@ -672,7 +695,7 @@ function capsule(col, mark) {
 
 // name, width, height (field units), draw, with a shadow
 const DEFS = [
-  ["dart", 22, 24, dart, true], ["wasp", 30, 24, wasp, true], ["drone", 18, 18, drone, true], ["diver", 20, 26, diver, true],
+  ["dart", 22, 24, dart, true], ["wasp", 30, 27, wasp, true], ["drone", 18, 18, drone, true], ["diver", 20, 26, diver, true],
   ["brute", 48, 44, brute, true], ["warden", 64, 64, warden, true],
   ["turret", 30, 30, turret], ["barrel", 34, 8, barrel], ["tank", 28, 26, tank], ["bunker", 38, 38, bunker],
   ["sam", 30, 30, sam], ["sam2", 32, 32, sam2], ["samtruck", 30, 22, samtruck],
@@ -687,7 +710,7 @@ const DEFS = [
   ["bulwark", 248, 138, bulwark, true], ["sentry", 172, 100, sentry, true], ["hive", 214, 124, hive, true], ["crawler", 264, 154, crawler, true],
   ["bturret", 32, 32, bturret], ["plate", 38, 38, plate], ["core", 46, 46, core], ["bbarrel", 40, 10, (c) => { c.scale(1.2, 1.3); barrel(c); }],
   ["podgun", 10, 16, podgun, true], ["hunter", 10, 22, hunter, true], ["guard", 12, 12, guard, true],
-  ["orb", 12, 12, orb], ["dartb", 14, 8, edart], ["big", 18, 18, big],
+  ["orb", 12, 12, orb], ["dartb", 14, 8, edart], ["big", 18, 18, big], ["pl10", 6, 14, pl10], ["pl10fire", 8, 24, pl10fire], ["pl10glow", 14, 22, pl10glow],
   ["needle", 4, 16, streak("#6fe9ff", 3, 15)], ["fan", 10, 10, pellet("rgba(150,240,255,.9)", 2.8)], ["lance", 12, 36, streak("#bfe6ff", 7, 34)],
   ["missile", 6, 24, missile("#ffb347")], ["swarm", 6, 24, missile("#6fe9ff")], ["tail", 4, 12, streak("#8ff0ff", 3, 11)], ["twin", 6, 14, streak("#d6f2ff", 4.5, 13)],
   ["sweep", 4, 12, streak("#8ff0ff", 3, 11)], ["flak", 10, 10, pellet("rgba(255,244,190,.95)", 3)], ["pod", 3, 12, streak("#a8f4ff", 2.2, 11)],

@@ -450,7 +450,7 @@ I18n.add({
     "intel.fire.secret": "doesn't fight back", "intel.fire.none": "no guns", "intel.fire.ram": "flies into you",
 
     "intel.dart": "Su-57", "intel.dart.what": "A stealth fighter that comes in formations. Weak on its own: shoot down a whole formation for a power-up.",
-    "intel.wasp": "J-20", "intel.wasp.what": "A long, heavy stealth fighter with canards, firing spreads of three. Get to the side of it rather than in front.",
+    "intel.wasp": "J-20", "intel.wasp.what": "A long, heavy stealth fighter with canards. It has no gun: it fires PL-10 missiles, three at a time, straight at where you are. Get to the side of it rather than in front.",
     "intel.drone": "Shahed-136", "intel.drone.what": "A small one-way attack drone in big swarms. It has no guns and flies straight into you. One hit brings it down.",
     "intel.diver": "F-22", "intel.diver.what": "A fast stealth fighter that comes up from behind you: red arrows at the bottom of the screen show where. Rear guns deal with it best.",
     "intel.brute": "AC-130", "intel.brute.what": "A slow four-engined gunship that fires rings of bullets. Slip through the gaps in a ring and keep shooting.",
@@ -506,7 +506,7 @@ I18n.add({
     "intel.fire.secret": "vecht niet terug", "intel.fire.none": "geen kanonnen", "intel.fire.ram": "vliegt op je in",
 
     "intel.dart": "Su-57", "intel.dart.what": "Een stealthjager die in formaties komt. Alleen zwak: schiet een hele formatie neer voor een power-up.",
-    "intel.wasp": "J-20", "intel.wasp.what": "Een lange, zware stealthjager met canards, die waaiers van drie schiet. Ga er schuin naast zitten in plaats van ervoor.",
+    "intel.wasp": "J-20", "intel.wasp.what": "Een lange, zware stealthjager met canards. Hij heeft geen kanon: hij vuurt PL-10-raketten af, drie tegelijk, recht op waar jij bent. Ga er schuin naast zitten in plaats van ervoor.",
     "intel.drone": "Shahed-136", "intel.drone.what": "Een kleine kamikazedrone in grote zwermen. Hij heeft geen kanonnen en vliegt recht op je in. Eén treffer is genoeg.",
     "intel.diver": "F-22", "intel.diver.what": "Een snelle stealthjager die van achteren komt: rode pijlen onder in beeld laten zien waar. Achterkanonnen helpen het best.",
     "intel.brute": "AC-130", "intel.brute.what": "Een traag gevechtsvliegtuig met vier motoren dat ringen van kogels schiet. Glip door de gaten in een ring en blijf schieten.",

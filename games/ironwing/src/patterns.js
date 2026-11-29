@@ -4,14 +4,26 @@
 // enemies fire more often.
 import { PATTERNS, W } from "./config.js";
 
-export function newGun(name, delay = 1) {
+/** A pattern with another bullet (a CONFIG.bullet key), made once and kept. */
+const WITH_KIND = new Map();
+function withKind(name, kind) {
+  const P = PATTERNS[name];
+  if (!kind || kind === P.kind) return P;
+  const key = name + "/" + kind;
+  if (!WITH_KIND.has(key)) WITH_KIND.set(key, { ...P, kind });
+  return WITH_KIND.get(key);
+}
+
+/** A gun firing pattern `name`. `kind` replaces the pattern's own bullet (a unit's `shot`: the J-20's missiles);
+ *  the gun keeps the pattern it fires (`P`), so nothing new is made while playing. */
+export function newGun(name, delay = 1, kind = null) {
   if (!PATTERNS[name]) throw new Error("unknown pattern " + name);
-  return { name, t: delay, left: 0, gap: 0, spin: 0, run: 0 };
+  return { name, P: withKind(name, kind), t: delay, left: 0, gap: 0, spin: 0, run: 0 };
 }
 
 /** Advance one gun by dt; fires from (x, y) when it's due. */
 export function tickGun(w, g, x, y, dt) {
-  const P = PATTERNS[g.name];
+  const P = g.P;
   if (P.type === "spiral") {
     g.run = (g.run + dt) % (P.run + P.rest);
     if (g.run > P.run) return;

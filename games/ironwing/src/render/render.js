@@ -215,10 +215,11 @@ export class Renderer {
     this.drawFx(w, t);
     // Enemy bullets, on top of everything
     const Bl = w.bullets;
-    const orb = S.get("orb"), big = S.get("big"), dart = S.get("dartb");
+    const orb = S.get("orb"), big = S.get("big"), dart = S.get("dartb"), pl10 = S.get("pl10"), fire = S.get("pl10fire"), halo = S.get("pl10glow");
     for (let i = 0; i < Bl.n; i++) {
       const b = Bl.items[i];
-      if (b.kind === "dart") { c.save(); c.translate(b.x, b.y); c.rotate(Math.atan2(b.vy, b.vx)); c.drawImage(dart.cv, -dart.w / 2, -dart.h / 2, dart.w, dart.h); c.restore(); }
+      if (b.kind === "pl10") this.drawPl10(b, pl10, fire, halo, t);
+      else if (b.kind === "dart") { c.save(); c.translate(b.x, b.y); c.rotate(Math.atan2(b.vy, b.vx)); c.drawImage(dart.cv, -dart.w / 2, -dart.h / 2, dart.w, dart.h); c.restore(); }
       else { const sp = b.kind === "big" ? big : orb; c.drawImage(sp.cv, b.x - sp.w / 2, b.y - sp.h / 2, sp.w, sp.h); }
     }
     // The hit dot: where you really are
@@ -278,6 +279,17 @@ export class Renderer {
     if (e.def.rotor) this.stamp("rotor", e.x, e.y, t * 31 + e.id, e.def.rotor);
     if (e.flash > 0) this.flashAt(e.x, e.y, e.r);
     if (bar && (e.def.mini || e.type === "brute")) this.healthBar(e.x, e.y - e.r - 6, e.r * 1.4, e.hp / e.max);
+  }
+
+  /** The J-20's missile: a red-pink glow (an enemy bullet, on any ground), its flame and smoke behind it (longer as
+   *  it gets going, flickering), then the missile, turned along its flight. Its hit box is an orb's, round its middle. */
+  drawPl10(b, sp, fire, halo, t) {
+    const c = this.ctx, k = Math.min(1, 0.35 + b.t * 1.6) * (0.9 + 0.1 * Math.sin(t * 47 + b.x));
+    c.save(); c.translate(b.x, b.y); c.rotate(Math.atan2(b.vy, b.vx) + Math.PI / 2);
+    c.drawImage(halo.cv, -halo.w / 2, -halo.h / 2 + 1, halo.w, halo.h);
+    c.drawImage(fire.cv, -fire.w / 2, 5.1, fire.w, fire.h * k);
+    c.drawImage(sp.cv, -sp.w / 2, -sp.h / 2, sp.w, sp.h);
+    c.restore();
   }
 
   stamp(name, x, y, rot, scale = 1) {
