@@ -111,7 +111,7 @@ export class Specimen extends Renderer {
   extent(S) {
     const id = this.page.id, D = ENEMIES[id], sp = S.get(D.shape);
     let w = sp ? sp.w / 2 : D.r, h = sp ? sp.h / 2 : D.r;
-    if (id === "heli") { w = Math.max(w, 17); h = Math.max(h, 17); }
+    if (D.rotor) { const R = 17 * D.rotor; w = Math.max(w, R); h = Math.max(h, R); }
     const turned = Math.abs(Math.sin(heading(id))) > 0.5 && !flies(id) && (D.rail || D.sea || D.water);
     if (turned) [w, h] = [h, w];
     return { w: Math.max(w, D.r), h: Math.max(h, D.r) + (DROP[id] || 0) };

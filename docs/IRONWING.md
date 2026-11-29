@@ -18,7 +18,7 @@ The screen scrolls slowly over a planet surface: canyons, bases, rivers, a city.
 
 ## What's built
 
-Milestones M0 (grey box) and M1 (the ship) are done, with most of M2 (the Sahara's levels, sounds and saving) and steps W1–W9 of [Worlds and regions](#worlds-and-regions-plan): Earth is complete. Shapes are still drawn in code, except the jet fighter and the Su-57 (the Dart): the first units made in Blender (step I3, started), with the style sheet the others will follow. Earth's aircraft are becoming [real aircraft](#earths-aircraft-real-ones-plan), one at a time.
+Milestones M0 (grey box) and M1 (the ship) are done, with most of M2 (the Sahara's levels, sounds and saving) and steps W1–W9 of [Worlds and regions](#worlds-and-regions-plan): Earth is complete. Shapes are still drawn in code, except the jet fighter and the Su-57 (the Dart): the first units made in Blender (step I3, started), with the style sheet the others will follow. Earth's aircraft carry [real aircraft names](#earths-aircraft-real-ones-plan) and get their Blender models one at a time.
 
 | Part | Where | Notes |
 |---|---|---|
@@ -368,19 +368,26 @@ A render takes about 8 seconds (the preview about 15 more).
 
 ### Earth's aircraft: real ones (plan)
 
-*Planned 2026-11-28; the Su-57 is built.* Earth's units should look like units from Earth: real aircraft from above, made in Blender one at a time, each taking the place of a made-up shape. The enemy type keeps its id (`dart`, `wasp`, …), its numbers and how it fights, so levels, saves and tests don't change; what changes is the picture and the name in Intel. Everything wears the enemy army's markings (red chevrons and tail tips), never a real air force's insignia.
+*Planned 2026-11-28; the Su-57 is built. Every aircraft named 2026-11-29.* Earth's units should look like units from Earth: real aircraft from above, made in Blender one at a time, each taking the place of a made-up shape. The enemy type keeps its id (`dart`, `wasp`, …), its numbers and how it fights, so levels, saves and tests don't change; what changes is the picture and the name in Intel (`intel.<id>` in `strings.js`, the same in both languages). Everything wears the enemy army's markings (red chevrons and tail tips), never a real air force's insignia.
 
-| Unit (id) | Becomes | Why this one | |
+Every aircraft in Intel has its real name now; the pictures follow one by one. Names: the designation for planes and drones, the designation and the name for helicopters (AH-64 Apache, AH-6 Little Bird).
+
+| Unit (id) | Becomes | Why this one | Model |
 |---|---|---|---|
 | Dart (`dart`) | **Su-57** | the first, light formation fighter | built: `blender/ironwing/su57.py`, grey-blue camouflage |
-| Wasp (`wasp`) | **J-20** | a long, heavy canard fighter for the one that fires spreads | |
-| Diver (`diver`) | **F-22** | fast, comes from behind | |
-| Jet fighter (`jet`, `parked`) | **F-35A** | takes off from a runway (the A is the one that does) | now a made-up Blender jet |
-| Helicopter (`heli`) | **AH-64 Apache** | the base's gunship | |
-| new: a light helicopter | **AH-6 Little Bird** with rocket pods | small and fast, in pairs; a new unit with its own numbers | |
+| Wasp (`wasp`) | **J-20** | a long, heavy canard fighter for the one that fires spreads (the code drawing already has canards) | code drawing |
+| Drone (`drone`) | **Shahed-136** | a small one-way attack drone that comes in swarms and flies into you; radar posts call them in | code drawing (it spins; the model should point where it flies, a delta from above) |
+| Diver (`diver`) | **F-22** | fast, comes from behind | code drawing |
+| Brute (`brute`) | **AC-130** | the slow, heavy gunship; the code drawing already has four engines | code drawing |
+| Warden (`warden`) | **Mi-26** | the mini-boss: the biggest helicopter there is, armed. It spins now; as a Mi-26 the body faces you and its eight-blade rotor turns (the code drawing has eight pods in a ring) | code drawing |
+| Jet fighter (`jet`, `parked`) | **F-35A** | takes off from a runway (the A is the one that does) | a made-up Blender jet (`jet.py`) |
+| Helicopter (`heli`) | **AH-64 Apache** | the base's gunship | code drawing |
+| Little Bird (`littlebird`), new | **AH-6 Little Bird** with rocket pods | small and light, always in pairs; fires quick bursts | code drawing, dark, with the heli's rotor at 0.62 × its size |
 | later regions, harder levels | **F-47** and **GCAP** (sixth generation) | the next step up: new units, or the stronger versions of the fighters above | |
 
-Not decided yet: the Drone, the Brute and the Warden (the mini-boss spins, so it can't simply become a plane), and the bosses (there's an idea for those). Open: whether the jet fighter should fly more (now it only takes off from army bases).
+**The Little Bird** (`littlebird`, 2026-11-29) is a unit of its own: 4 hp, r 9, 9 credits, `burst3`, and `rotor: 0.62` in `ENEMIES` (a unit with `rotor` gets the main rotor drawn spinning on top; the Apache has `rotor: 1`). Two air blocks in `blocks.js` bring it, in every region: `littlebirds` (three pairs sweeping across, from threat 0.6) and `littlebird-hold` (two pairs that come down and hover, from 1.2). Not in the hand-made levels or on army bases. Three pairs rather than two: with two, the generated levels got a little easier and the calibration test (the autopilot clears at most one of three levels at three times its power) failed.
+
+Not decided yet: the bosses (there's an idea for those). Open: whether the jet fighter should fly more (now it only takes off from army bases).
 
 How each one is made: the steps in [Units from Blender](#units-from-blender). A script per aircraft named after it (`su57.py`) renders the sprite of its unit (`dart.png`). Proportions from the real aircraft's length and span, scaled so its length is about twice the hit radius `r`. From above, a type is told apart by its outline, so that's what each model gets right first: the wings, the tails, the engines and the nose.
 
@@ -512,3 +519,4 @@ Under `ironwing.v1`: campaign progress, credits, the ship (parts and levels), ar
 | 2026-11-28 | Earth's aircraft become real aircraft, one at a time (see [the plan](#earths-aircraft-real-ones-plan)): fifth generation (Su-57, J-20, F-22, F-35A), sixth (F-47, GCAP) and two helicopters (AH-64 Apache, AH-6 Little Bird with rocket pods). The Dart is the first: now a Su-57, in grey-blue camouflage with the army's red chevrons. Bosses stay as they are for now. |
 | 2026-11-28 | The first Blender unit: the jet fighter, with the style sheet (`blender/ironwing/kit.py`) and the PNG loading in `sprites.js`. It came before the SAM site, the tank and the hangar. A switch in the menu drawer shows the code drawings again, for comparing in Intel. Markings are the army's own (red chevrons), no real national insignia. |
 | 2026-11-28 | Intel, a unit manual in the game (buttons, no URL parameters): chapters per region, a page per unit with a moving picture close up and at real size, and Watch it fly, a live flight with only that unit. It's for players, and it's where new Blender art gets checked. Rules (chapters open with their region, units you haven't met as shapes) come later; `save.seen` is recorded from the start. Blender art starts with units and buildings: a style sheet, then the SAM site, the tank and the hangar. |
+| 2026-11-29 | Every aircraft gets its real name in Intel: J-20 (Wasp), Shahed-136 (Drone), F-22 (Diver), AC-130 (Brute), Mi-26 (Warden), F-35A (jet fighter), AH-64 Apache (helicopter), next to the Su-57. The Little Bird (AH-6) is a new unit, in pairs, drawn in code until its Blender model. Ids stay, so levels and saves don't change. |

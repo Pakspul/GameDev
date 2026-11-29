@@ -158,6 +158,9 @@ export const ENEMIES = {
   wasp:   { hp: 6,   r: 12, credit: 8,  fire: "aimed3", shape: "wasp" },
   drone:  { hp: 1.5, r: 8,  credit: 2,  fire: null,     shape: "drone" },
   diver:  { hp: 5,   r: 11, credit: 10, fire: null,     shape: "diver", behind: true },
+  // A light helicopter (the AH-6 Little Bird): small, in pairs, rocket pods that fire quick bursts. `rotor`: its
+  // main rotor is drawn spinning on top, at that size of the heli's.
+  littlebird: { hp: 4, r: 9, credit: 9, fire: "burst3", shape: "littlebird", rotor: 0.62 },
   brute:  { hp: 45,  r: 22, credit: 40, fire: "ring10", shape: "brute" },
   turret: { hp: 12,  r: 13, credit: 15, fire: "burst3", shape: "turret", ground: true },
   tank:   { hp: 16,  r: 13, credit: 18, fire: "aimed",  shape: "tank", ground: true, speed: 20 },
@@ -179,7 +182,7 @@ export const ENEMIES = {
   hangar:   { hp: 40, r: 19, credit: 70, fire: null, shape: "hangar", ground: true, base: true, secret: true },
   parked:   { hp: 8,  r: 11, credit: 45, fire: null, shape: "jet", ground: true, base: true, secret: true },
   jet:      { hp: 7,  r: 12, credit: 16, fire: "aimed", shape: "jet", ground: true, base: true, takeoff: "jet" },
-  heli:     { hp: 14, r: 13, credit: 24, fire: "aimed3", shape: "heli", ground: true, base: true, takeoff: "heli" },
+  heli:     { hp: 14, r: 13, credit: 24, fire: "aimed3", shape: "heli", ground: true, base: true, takeoff: "heli", rotor: 1 },
   // The North Pole. A hovercraft slides across ice and water at `speed`, turns back at the field's edges and
   // drifts up the map at `drift`. An icebreaker sails a lead of open water (levels/ice.js) at `sail`; where
   // there's no lead it isn't spawned.

@@ -153,6 +153,7 @@ const MAROON = ["#e2a3bd", "#7a2b4b", "#220c16"];
 const CONCRETE = ["#e1d9c6", "#9a917f", "#3d382f"];
 const SAND = ["#f0dca4", "#a88d55", "#3e321b"];
 const TEAL = ["#bff0e3", "#3f8f80", "#0f2b27"];
+const NIGHT = ["#a9aeb8", "#474b55", "#121419"];
 
 function dart(c) {
   poly(c, [0, 10, 10.5, -7, 6, -8.5, 3, -5, 0, -9, -3, -5, -6, -8.5, -10.5, -7]);
@@ -263,6 +264,17 @@ function heli(c) {
   c.beginPath(); c.ellipse(0, 2.5, 5.4, 9.5, 0, 0, TAU); metal(c, 9, KHAKI);
   glass(c, 0, 7.5, 2.8, 3.2, "#9fd8ff");
   lines(c, [-5, 0, 5, 0, -4.4, -4, 4.4, -4]);
+}
+function littlebird(c) {
+  // The AH-6 from above: an egg-shaped cabin with its glass nose (down), a thin tail boom with a small tail plane,
+  // and a rocket pod on a short pylon on each side. Dark, as the real ones are. Its rotor is the heli's, smaller.
+  c.beginPath(); c.roundRect(-0.9, -10.5, 1.8, 10, 0.8); metal(c, 5, NIGHT, "#08090b", 0.6);        // tail boom
+  c.beginPath(); c.roundRect(-3.4, -11, 6.8, 1.8, 0.8); metal(c, 4, NIGHT, "#08090b", 0.5);         // tail plane
+  c.beginPath(); c.roundRect(-6.6, 0.4, 13.2, 1.6, 0.7); metal(c, 7, GREY, "#08090b", 0.5);         // pylons
+  for (const x of [-6, 6]) { c.beginPath(); c.roundRect(x - 1.3, -1.8, 2.6, 5.6, 1.2); metal(c, 3, OLIVE, "#08090b", 0.5); }
+  c.beginPath(); c.ellipse(0, 3, 3.8, 6.2, 0, 0, TAU); metal(c, 7, NIGHT, "#08090b");
+  glass(c, 0, 5.8, 2.3, 2.4, "#9fd8ff");
+  c.fillStyle = "#b8402e"; c.fillRect(-2.6, -11, 1.2, 1.8); c.fillRect(1.4, -11, 1.2, 1.8);       // the army's red tips
 }
 function rotor(c) {
   // The main rotor from above: a faint disc and two blades.
@@ -668,7 +680,7 @@ const DEFS = [
   ["dam", 368, 176, dam], ["sluice", 38, 34, sluice],
   ["samrack", 26, 10, rack(1, true)], ["samrackE", 26, 10, rack(1, false)], ["samrack2", 26, 16, rack(2, true)], ["samrack2E", 26, 16, rack(2, false)],
   ["emissile", 10, 22, emissile, true],
-  ["jet", 26, 30, jet, true], ["heli", 24, 36, heli, true], ["rotor", 34, 34, rotor], ["fueltank", 22, 22, fueltank],
+  ["jet", 26, 30, jet, true], ["heli", 24, 36, heli, true], ["littlebird", 16, 24, littlebird, true], ["rotor", 34, 34, rotor], ["fueltank", 22, 22, fueltank],
   ["radar", 26, 26, radarBase], ["dish", 30, 14, dish], ["hangar", 38, 42, hangar],
   ["hover", 32, 24, hover], ["icebreaker", 72, 26, icebreaker], ["hatch", 26, 26, hatch], ["submarine", 112, 254, submarine, true],
   ["loco", 36, 20, loco], ["gunwagon", 32, 18, gunwagon], ["armorwagon", 32, 18, armorwagon], ["gunboat", 34, 16, gunboat],
