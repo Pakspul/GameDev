@@ -157,7 +157,8 @@ export const ENEMIES = {
   dart:   { hp: 3,   r: 11, credit: 5,  fire: "aimed",  shape: "dart" },
   // shot: the bullet its guns fire instead of the pattern's own (the J-20 fires PL-10 missiles: CONFIG.bullet.pl10)
   wasp:   { hp: 6,   r: 12, credit: 8,  fire: "aimed3", shape: "wasp", shot: "pl10" },
-  drone:  { hp: 1.5, r: 8,  credit: 2,  fire: null,     shape: "drone" },
+  // prop: a pusher propeller drawn that far behind its middle (the Shahed-136)
+  drone:  { hp: 1.5, r: 8,  credit: 2,  fire: null,     shape: "drone", prop: 7.9 },
   diver:  { hp: 5,   r: 11, credit: 10, fire: null,     shape: "diver", behind: true },
   // A light helicopter (the AH-6 Little Bird): small, in pairs, rocket pods that fire quick bursts. `rotor`: its
   // main rotor is drawn spinning on top, at that size of the heli's.

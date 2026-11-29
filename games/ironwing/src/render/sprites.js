@@ -12,7 +12,7 @@ const TAU = Math.PI * 2;
 // ---- Blender sprites ---------------------------------------------------------------------------------------
 /** The sprites rendered in Blender, by name (blender/ironwing/<name>.py renders sprites/<name>.png). Each PNG
  *  is the whole box of its DEFS entry (width × height field units), drawn the same way up as the code drawing. */
-export const ART = ["jet", "dart", "wasp", "pl10"];
+export const ART = ["jet", "dart", "wasp", "pl10", "drone"];
 const art = { on: true, img: new Map(), v: 0 };
 /** Load the Blender sprites (once, at the start). A PNG that doesn't load leaves its code drawing in place; after
  *  `wait` ms the game goes on without the ones still loading (they're used from the next build on). */
@@ -179,6 +179,13 @@ function drone(c) {
   for (let i = 0; i < 4; i++) { const a = (i / 4) * TAU + 0.4; circle(c, Math.cos(a) * 6.2, Math.sin(a) * 6.2, 1); c.fillStyle = "#3a3d47"; c.fill(); }
   glow(c, 0, 0, 3.4, "#ff6a5c", "rgba(120,0,0,.2)");
   circle(c, -0.8, -0.8, 0.9); c.fillStyle = "#fff"; c.fill();
+}
+/** A pusher propeller seen from above, edge on and spinning: a blurred bar (the Shahed's, behind its tail). */
+function prop(c) {
+  c.save(); c.scale(1, 0.3);
+  glow(c, 0, 0, 3.8, "rgba(40,42,48,.75)", "rgba(40,42,48,0)");
+  c.restore();
+  c.fillStyle = "rgba(25,26,30,.8)"; c.fillRect(-3.3, -0.25, 6.6, 0.5);
 }
 function diver(c) {
   poly(c, mirror([0, 12, 2.8, 6, 3.4, -2, 9, -6, 9, -10, 3, -8, 2, -12]));
@@ -695,7 +702,7 @@ function capsule(col, mark) {
 
 // name, width, height (field units), draw, with a shadow
 const DEFS = [
-  ["dart", 22, 24, dart, true], ["wasp", 30, 27, wasp, true], ["drone", 18, 18, drone, true], ["diver", 20, 26, diver, true],
+  ["dart", 22, 24, dart, true], ["wasp", 30, 27, wasp, true], ["drone", 18, 18, drone, true], ["prop", 8, 3, prop], ["diver", 20, 26, diver, true],
   ["brute", 48, 44, brute, true], ["warden", 64, 64, warden, true],
   ["turret", 30, 30, turret], ["barrel", 34, 8, barrel], ["tank", 28, 26, tank], ["bunker", 38, 38, bunker],
   ["sam", 30, 30, sam], ["sam2", 32, 32, sam2], ["samtruck", 30, 22, samtruck],

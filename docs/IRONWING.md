@@ -18,7 +18,7 @@ The screen scrolls slowly over a planet surface: canyons, bases, rivers, a city.
 
 ## What's built
 
-Milestones M0 (grey box) and M1 (the ship) are done, with most of M2 (the Sahara's levels, sounds and saving) and steps W1–W9 of [Worlds and regions](#worlds-and-regions-plan): Earth is complete. Shapes are still drawn in code, except the jet fighter, the Su-57 (the Dart) and the J-20 (the Wasp, with its PL-10 missiles): the first units made in Blender (step I3, started), with the style sheet the others will follow. Earth's aircraft carry [real aircraft names](#earths-aircraft-real-ones-plan) and get their Blender models one at a time.
+Milestones M0 (grey box) and M1 (the ship) are done, with most of M2 (the Sahara's levels, sounds and saving) and steps W1–W9 of [Worlds and regions](#worlds-and-regions-plan): Earth is complete. Shapes are still drawn in code, except the jet fighter, the Su-57 (the Dart), the J-20 (the Wasp, with its PL-10 missiles) and the Shahed-136 (the Drone): the first units made in Blender (step I3, started), with the style sheet the others will follow. Earth's aircraft carry [real aircraft names](#earths-aircraft-real-ones-plan) and get their Blender models one at a time.
 
 | Part | Where | Notes |
 |---|---|---|
@@ -347,6 +347,7 @@ The jet fighter came first (before the SAM site, the tank and the hangar), as th
 | `blender/ironwing/jet.blend` | The model as a Blender file, to shape by hand (desktop, Blender MCP). Once it's shaped by hand, the .blend is the source: render it, don't run `jet.py` again |
 | `blender/ironwing/su57.py`, `su57.blend` | The Dart as a Su-57 (see [Earth's aircraft](#earths-aircraft-real-ones-plan)); renders `sprites/dart.png`, 22 × 24 units |
 | `blender/ironwing/j20.py`, `j20.blend` | The Wasp as a J-20: canards ahead of and above a cranked delta wing, no tailplanes, caret intakes, outward-leaning tails, gold canopy, dark grey camouflage; renders `sprites/wasp.png`, 30 × 27 units (as wide as the code drawing) |
+| `blender/ironwing/shahed.py`, `shahed.blend` | The Drone as a Shahed-136: a cropped delta wing almost the whole length of a slim body, fins at the wingtips, the warhead (red) in the nose, the engine in the tail; renders `sprites/drone.png`, 18 × 18 units. Its pusher propeller is drawn in code (`prop`) |
 | `blender/ironwing/pl10.py`, `pl10.blend` | What the J-20 fires: a PL-10 missile, nose up; renders `sprites/pl10.png`, 6 × 14 units (far bigger than to scale, so it reads) |
 | `games/ironwing/sprites/<name>.png` | The rendered sprites the game loads |
 
@@ -378,7 +379,7 @@ Every aircraft in Intel has its real name now; the pictures follow one by one. N
 |---|---|---|---|
 | Dart (`dart`) | **Su-57** | the first, light formation fighter | built: `blender/ironwing/su57.py`, grey-blue camouflage |
 | Wasp (`wasp`) | **J-20** | a long, heavy canard fighter for the one that fires spreads (the code drawing already has canards) | built: `blender/ironwing/j20.py`, dark grey camouflage; fires PL-10 missiles (`pl10.py`) |
-| Drone (`drone`) | **Shahed-136** | a small one-way attack drone that comes in swarms and flies into you; radar posts call them in | code drawing (it spins; the model should point where it flies, a delta from above) |
+| Drone (`drone`) | **Shahed-136** | a small one-way attack drone that comes in swarms and flies into you; radar posts call them in | built: `blender/ironwing/shahed.py`, light grey with a red warhead; points where it flies (it no longer spins), a blurred pusher propeller behind it |
 | Diver (`diver`) | **F-22** | fast, comes from behind | code drawing |
 | Brute (`brute`) | **AC-130** | the slow, heavy gunship; the code drawing already has four engines | code drawing |
 | Warden (`warden`) | **Mi-26** | the mini-boss: the biggest helicopter there is, armed. It spins now; as a Mi-26 the body faces you and its eight-blade rotor turns (the code drawing has eight pods in a ring) | code drawing |
@@ -390,6 +391,8 @@ Every aircraft in Intel has its real name now; the pictures follow one by one. N
 **The Little Bird** (`littlebird`, 2026-11-29) is a unit of its own: 4 hp, r 9, 9 credits, `burst3`, and `rotor: 0.62` in `ENEMIES` (a unit with `rotor` gets the main rotor drawn spinning on top; the Apache has `rotor: 1`). Two air blocks in `blocks.js` bring it, in every region: `littlebirds` (three pairs sweeping across, from threat 0.6) and `littlebird-hold` (two pairs that come down and hover, from 1.2). Not in the hand-made levels or on army bases. Three pairs rather than two: with two, the generated levels got a little easier and the calibration test (the autopilot clears at most one of three levels at three times its power) failed.
 
 **What a unit fires can look real too** (2026-11-29, the J-20 first). A unit's `shot` in `ENEMIES` names the bullet its guns fire instead of its pattern's own (`newGun(name, delay, kind)` in `patterns.js` keeps that pattern with the gun, made once). The J-20 has no gun, so `wasp` has `shot: "pl10"`: its spreads of three are PL-10 missiles. `CONFIG.bullet.pl10` has an orb's hit radius and damage, so nothing about the fight changes, only the look. The renderer (`drawPl10` in `render.js`) turns the missile along its flight and draws, all from sprites: a red-pink glow under it (so it reads as an enemy bullet on any ground, as the orbs do), the motor's flame and a white smoke trail that grows as it gets going (`pl10fire`, drawn in code), and the missile itself (`pl10.png` from Blender, or the code drawing). The next units can do the same: a cannon's tracer, a helicopter's rockets.
+
+**Propellers** (the Shahed first): a unit's `prop` in `ENEMIES` is how far behind its middle the renderer draws a pusher propeller (sprite `prop`, drawn in code: seen from above it's edge on, a blurred bar), flickering. Rotors that turn flat (`rotor`) are drawn on top, turning.
 
 Not decided yet: the bosses (there's an idea for those). Open: whether the jet fighter should fly more (now it only takes off from army bases).
 
@@ -525,3 +528,4 @@ Under `ironwing.v1`: campaign progress, credits, the ship (parts and levels), ar
 | 2026-11-28 | Intel, a unit manual in the game (buttons, no URL parameters): chapters per region, a page per unit with a moving picture close up and at real size, and Watch it fly, a live flight with only that unit. It's for players, and it's where new Blender art gets checked. Rules (chapters open with their region, units you haven't met as shapes) come later; `save.seen` is recorded from the start. Blender art starts with units and buildings: a style sheet, then the SAM site, the tank and the hangar. |
 | 2026-11-29 | Every aircraft gets its real name in Intel: J-20 (Wasp), Shahed-136 (Drone), F-22 (Diver), AC-130 (Brute), Mi-26 (Warden), F-35A (jet fighter), AH-64 Apache (helicopter), next to the Su-57. The Little Bird (AH-6) is a new unit, in pairs, drawn in code until its Blender model. Ids stay, so levels and saves don't change. |
 | 2026-11-29 | The J-20 made in Blender (`j20.py`, `sprites/wasp.png`), and what it fires: PL-10 missiles (`pl10.py`) with a flame, a smoke trail and a red glow, instead of round bullets. A unit's `shot` in config.js sets its bullet's look; the hit box and damage stay an orb's. |
+| 2026-11-29 | The Shahed-136 made in Blender (`shahed.py`, `sprites/drone.png`). The Drone stops spinning and points where it flies, with a blurred pusher propeller behind it (`prop` in config.js). |

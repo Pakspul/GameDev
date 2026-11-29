@@ -273,10 +273,16 @@ export class Renderer {
   }
   /** One enemy in the air. `bar`: show the health bar of a big one. */
   drawAir(e, t, bar = true) {
-    const rot = e.type === "drone" || e.type === "warden" ? t * (e.type === "drone" ? 3 : 0.6) : e.ang - Math.PI / 2;
+    const rot = e.type === "warden" ? t * 0.6 : e.ang - Math.PI / 2;
     if (e.def.missile) this.flame(e, t);
     this.stamp(e.def.shape, e.x, e.y, rot, e.def.takeoff ? 0.9 + 0.1 * e.lift : 1);
     if (e.def.rotor) this.stamp("rotor", e.x, e.y, t * 31 + e.id, e.def.rotor);
+    if (e.def.prop) { // a pusher propeller behind the tail, flickering
+      const c = this.ctx, d = e.def.prop;
+      c.globalAlpha = 0.65 + 0.35 * Math.sin(t * 83 + e.id);
+      this.stamp("prop", e.x - Math.cos(e.ang) * d, e.y - Math.sin(e.ang) * d, rot, 1);
+      c.globalAlpha = 1;
+    }
     if (e.flash > 0) this.flashAt(e.x, e.y, e.r);
     if (bar && (e.def.mini || e.type === "brute")) this.healthBar(e.x, e.y - e.r - 6, e.r * 1.4, e.hp / e.max);
   }
