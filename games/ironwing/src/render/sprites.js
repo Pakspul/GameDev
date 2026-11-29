@@ -12,7 +12,7 @@ const TAU = Math.PI * 2;
 // ---- Blender sprites ---------------------------------------------------------------------------------------
 /** The sprites rendered in Blender, by name (blender/ironwing/<name>.py renders sprites/<name>.png). Each PNG
  *  is the whole box of its DEFS entry (width × height field units), drawn the same way up as the code drawing. */
-export const ART = ["jet", "dart", "wasp", "pl10", "drone", "diver"];
+export const ART = ["jet", "dart", "wasp", "pl10", "drone", "diver", "heli", "littlebird", "hydra"];
 const art = { on: true, img: new Map(), v: 0 };
 /** Load the Blender sprites (once, at the start). A PNG that doesn't load leaves its code drawing in place; after
  *  `wait` ms the game goes on without the ones still loading (they're used from the next build on). */
@@ -283,12 +283,19 @@ function littlebird(c) {
   glass(c, 0, 5.8, 2.3, 2.4, "#9fd8ff");
   c.fillStyle = "#b8402e"; c.fillRect(-2.6, -11, 1.2, 1.8); c.fillRect(1.4, -11, 1.2, 1.8);       // the army's red tips
 }
-function rotor(c) {
-  // The main rotor from above: a faint disc and two blades.
-  circle(c, 0, 0, 15.5); c.fillStyle = "rgba(30,32,28,.1)"; c.fill();
-  c.strokeStyle = "rgba(24,24,20,.62)"; c.lineWidth = 1.7;
-  c.beginPath(); c.moveTo(-15.5, 0); c.lineTo(15.5, 0); c.moveTo(0, -15.5); c.lineTo(0, 15.5); c.stroke();
-  circle(c, 0, 0, 2); metal(c, 2, GREY, "#120c0a", 0.4);
+/** A main rotor from above, turning: a faint disc, and `n` tapered blades each with a fainter blur behind it. The
+ *  renderer turns it over the helicopter's mast (the middle of its sprite). */
+function rotorOf(n) {
+  return (c) => {
+    circle(c, 0, 0, 15.5); c.fillStyle = "rgba(30,32,28,.1)"; c.fill();
+    for (let i = 0; i < n; i++) {
+      c.save(); c.rotate((i / n) * TAU);
+      poly(c, [1.5, 0, 15.5, 0, 15.3, 2.6, 1.5, 1.2]); c.fillStyle = "rgba(24,24,20,.13)"; c.fill();
+      poly(c, [1.5, -0.75, 15.4, -0.5, 15.5, 0.5, 1.5, 0.75]); c.fillStyle = "rgba(24,24,20,.68)"; c.fill();
+      c.restore();
+    }
+    circle(c, 0, 0, 1.4); metal(c, 1.4, ["#b8bcc4", "#5f636c", "#1e2026"], "#120c0a", 0.4);
+  };
 }
 function fueltank(c) {
   // A round tank seen from above: a lit dome, a ring, a hatch and a red warning band.
@@ -640,17 +647,24 @@ function pl10(c) {
   c.fillStyle = "#b8402e"; c.fillRect(-0.85, -3.4, 1.7, 0.8);
   c.beginPath(); c.ellipse(0, -4.6, 0.85, 1, 0, 0, TAU); c.fillStyle = "#3c4552"; c.fill();
 }
-/** What comes out of a PL-10, for a missile flying up: the motor's flame at the top (at the nozzle) and a trail of
+/** The helicopters' Hydra 70 rocket, nose up. From Blender (hydra.py); this is the code drawing for the switch. */
+function hydra(c) {
+  for (const s of [-1, 1]) { poly(c, [s * 0.5, 2.6, s * 1.5, 3.4, s * 1.5, 4, s * 0.5, 3.9]); c.fillStyle = "#9a9ea6"; c.fill(); }
+  c.beginPath(); c.roundRect(-0.6, -4, 1.2, 8, 0.6); metal(c, 2, ["#ffffff", "#d8d6cc", "#7a786e"], "#101318", 0.4);
+  c.fillStyle = "#66673a"; c.fillRect(-0.6, -4, 1.2, 2.8);
+  c.fillStyle = "#e2c23a"; c.fillRect(-0.6, -2.2, 1.2, 0.35);
+}
+/** What comes out of a missile or rocket flying up: the motor's flame at the top (at the nozzle) and a trail of
  *  white smoke below it, fading. The renderer stretches it as the missile gets going. */
-function pl10fire(c) {
+function rocketfire(c) {
   const g = c.createLinearGradient(0, -12, 0, 12);
   g.addColorStop(0, "rgba(245,244,238,.75)"); g.addColorStop(1, "rgba(225,224,218,0)");
   c.beginPath(); c.moveTo(-0.8, -11.2); c.lineTo(0.8, -11.2); c.lineTo(2.4, 12); c.lineTo(-2.4, 12); c.closePath(); c.fillStyle = g; c.fill();
   glow(c, 0, -10, 3.8, "rgba(255,236,170,1)", "rgba(255,110,30,0)");
   glow(c, 0, -10.8, 1.6, "#ffffff", "rgba(255,255,255,0)");
 }
-/** A soft red-pink glow under a PL-10, so it reads as an enemy bullet on any ground, as the orbs do. */
-function pl10glow(c) {
+/** A soft red-pink glow under a missile or rocket, so it reads as an enemy bullet on any ground, as the orbs do. */
+function rocketglow(c) {
   c.save(); c.scale(1, 1.6);
   glow(c, 0, 0, 6.8, "rgba(255,46,126,.55)", "rgba(255,46,126,0)");
   c.restore();
@@ -710,14 +724,14 @@ const DEFS = [
   ["dam", 368, 176, dam], ["sluice", 38, 34, sluice],
   ["samrack", 26, 10, rack(1, true)], ["samrackE", 26, 10, rack(1, false)], ["samrack2", 26, 16, rack(2, true)], ["samrack2E", 26, 16, rack(2, false)],
   ["emissile", 10, 22, emissile, true],
-  ["jet", 26, 30, jet, true], ["heli", 24, 36, heli, true], ["littlebird", 16, 24, littlebird, true], ["rotor", 34, 34, rotor], ["fueltank", 22, 22, fueltank],
+  ["jet", 26, 30, jet, true], ["heli", 24, 42, heli, true], ["littlebird", 16, 26, littlebird, true], ["rotor", 34, 34, rotorOf(4)], ["rotor5", 34, 34, rotorOf(5)], ["fueltank", 22, 22, fueltank],
   ["radar", 26, 26, radarBase], ["dish", 30, 14, dish], ["hangar", 38, 42, hangar],
   ["hover", 32, 24, hover], ["icebreaker", 72, 26, icebreaker], ["hatch", 26, 26, hatch], ["submarine", 112, 254, submarine, true],
   ["loco", 36, 20, loco], ["gunwagon", 32, 18, gunwagon], ["armorwagon", 32, 18, armorwagon], ["gunboat", 34, 16, gunboat],
   ["bulwark", 248, 138, bulwark, true], ["sentry", 172, 100, sentry, true], ["hive", 214, 124, hive, true], ["crawler", 264, 154, crawler, true],
   ["bturret", 32, 32, bturret], ["plate", 38, 38, plate], ["core", 46, 46, core], ["bbarrel", 40, 10, (c) => { c.scale(1.2, 1.3); barrel(c); }],
   ["podgun", 10, 16, podgun, true], ["hunter", 10, 22, hunter, true], ["guard", 12, 12, guard, true],
-  ["orb", 12, 12, orb], ["dartb", 14, 8, edart], ["big", 18, 18, big], ["pl10", 6, 14, pl10], ["pl10fire", 8, 24, pl10fire], ["pl10glow", 14, 22, pl10glow],
+  ["orb", 12, 12, orb], ["dartb", 14, 8, edart], ["big", 18, 18, big], ["pl10", 6, 14, pl10], ["hydra", 4, 10, hydra], ["rocketfire", 8, 24, rocketfire], ["rocketglow", 14, 22, rocketglow],
   ["needle", 4, 16, streak("#6fe9ff", 3, 15)], ["fan", 10, 10, pellet("rgba(150,240,255,.9)", 2.8)], ["lance", 12, 36, streak("#bfe6ff", 7, 34)],
   ["missile", 6, 24, missile("#ffb347")], ["swarm", 6, 24, missile("#6fe9ff")], ["tail", 4, 12, streak("#8ff0ff", 3, 11)], ["twin", 6, 14, streak("#d6f2ff", 4.5, 13)],
   ["sweep", 4, 12, streak("#8ff0ff", 3, 11)], ["flak", 10, 10, pellet("rgba(255,244,190,.95)", 3)], ["pod", 3, 12, streak("#a8f4ff", 2.2, 11)],

@@ -57,7 +57,7 @@ export class World {
 
     const P = C.pools;
     this.shots = new Pool(P.shots, () => ({ kind: "", x: 0, y: 0, vx: 0, vy: 0, dmg: 0, r: 0, pierce: false, hits: new Int32Array(8), hn: 0, home: 0, accel: 0, vmax: 0, tid: 0, tref: null, fuse: 0, blast: 0 }));
-    this.bullets = new Pool(P.bullets, () => ({ x: 0, y: 0, vx: 0, vy: 0, r: 0, dmg: 0, kind: "", t: 0 }));
+    this.bullets = new Pool(P.bullets, () => ({ x: 0, y: 0, vx: 0, vy: 0, r: 0, dmg: 0, kind: "", look: "", t: 0 }));
     this.enemies = new Pool(P.enemies, () => ({ id: 0, type: "", def: null, x: 0, y: 0, hp: 0, max: 0, r: 0, ground: false, path: null, pt: 0, vx: 0, ang: 0, guns: [], form: null, credit: 0, drop: null, flash: 0, alive: false, behind: false, t: 0, gun: 0, vy: 0, fuel: 0, puff: 0, lt: 0, warn: false, fired: 9, bid: 0, ph: 0, lift: 0, guided: false, hy: 0, lead: null, lm: 0 }));
     this.pickups = new Pool(P.pickups, () => ({ x: 0, y: 0, vx: 0, vy: 0, kind: "", value: 0, mag: false, t: 0 }));
     this.fx = new Pool(P.fx, () => ({ x: 0, y: 0, vx: 0, vy: 0, life: 0, max: 0, size: 0, c: 0, kind: 0 }));
@@ -93,11 +93,12 @@ export class World {
     s.pierce = false; s.hn = 0; s.home = 0; s.accel = 0; s.vmax = 0; s.tid = 0; s.tref = null; s.fuse = 0; s.blast = 0;
     return s;
   }
-  addBullet(x, y, vx, vy, kind) {
+  /** An enemy bullet: its size and damage from `kind` (CONFIG.bullet); `look`, if any, only how it's drawn. */
+  addBullet(x, y, vx, vy, kind, look = "") {
     const b = this.bullets.add();
     if (!b) return null;
     const K = C.bullet[kind];
-    b.x = x; b.y = y; b.vx = vx; b.vy = vy; b.kind = kind; b.r = K.r; b.dmg = K.dmg * this.hitDmg; b.t = 0;
+    b.x = x; b.y = y; b.vx = vx; b.vy = vy; b.kind = kind; b.look = look || ""; b.r = K.r; b.dmg = K.dmg * this.hitDmg; b.t = 0;
     return b;
   }
   addFx(x, y, vx, vy, life, size, c, kind = 0) {

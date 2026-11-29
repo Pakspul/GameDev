@@ -1,6 +1,7 @@
 """What the J-20 (Ironwing's Wasp) fires: a PL-10 short-range air-to-air missile (docs/IRONWING.md, "Earth's
 aircraft"). The real J-20 has no gun; its missiles sit in internal bays. In the game they fly straight, in the
-Wasp's spreads of three, with the hit box and damage of an ordinary bullet ("pl10" in config.js CONFIG.bullet).
+Wasp's spreads of three, with the hit box and damage of an ordinary bullet (the look comes from `shot: "pl10"` in
+config.js ENEMIES; render.js ROCKETS).
 
 Builds the missile with the style sheet in kit.py, saves blender/ironwing/pl10.blend and renders the sprite
 games/ironwing/sprites/pl10.png (6 x 14 field units). Nose UP in the picture (Blender +Y), like the player's

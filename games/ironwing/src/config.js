@@ -44,7 +44,7 @@ export const CONFIG = {
   shieldFloor: 0.4,        // the shield only recharges while the energy store is above this fraction
   shieldEnergy: 1.4,       // energy per shield point
   contact: { player: 14, enemy: 10 },   // ramming an enemy: damage to you, damage to it
-  bullet: { orb: { r: 4, dmg: 5 }, dart: { r: 3.5, dmg: 5 }, big: { r: 7, dmg: 9 }, pl10: { r: 4, dmg: 5 } },  // pl10: the J-20's missile, an orb in all but its look
+  bullet: { orb: { r: 4, dmg: 5 }, dart: { r: 3.5, dmg: 5 }, big: { r: 7, dmg: 9 } },
   powerMax: 10,            // a power-up raises the front gun by one level until the end of the level, up to this
   repair: { shield: 12, hull: 8 },
   credit: { small: 5, big: 25 },
@@ -155,14 +155,15 @@ export const START_CREDITS = 150;
 // hp is multiplied by the level's `hp`; credit is what it drops. ground: sits on the map and moves with it.
 export const ENEMIES = {
   dart:   { hp: 3,   r: 11, credit: 5,  fire: "aimed",  shape: "dart" },
-  // shot: the bullet its guns fire instead of the pattern's own (the J-20 fires PL-10 missiles: CONFIG.bullet.pl10)
+  // shot: what its bullets look like, a real weapon instead of an orb or a dart (render.js ROCKETS: "pl10", "hydra");
+  // their size and damage stay the pattern's, so a shot changes nothing in the fight
   wasp:   { hp: 6,   r: 12, credit: 8,  fire: "aimed3", shape: "wasp", shot: "pl10" },
   // prop: a pusher propeller drawn that far behind its middle (the Shahed-136)
   drone:  { hp: 1.5, r: 8,  credit: 2,  fire: null,     shape: "drone", prop: 7.9 },
   diver:  { hp: 5,   r: 11, credit: 10, fire: null,     shape: "diver", behind: true },
   // A light helicopter (the AH-6 Little Bird): small, in pairs, rocket pods that fire quick bursts. `rotor`: its
-  // main rotor is drawn spinning on top, at that size of the heli's.
-  littlebird: { hp: 4, r: 9, credit: 9, fire: "burst3", shape: "littlebird", rotor: 0.62 },
+  // main rotor is drawn turning on top, at that size of the heli's; `blades`: 5 (sprite "rotor5"), else 4 ("rotor").
+  littlebird: { hp: 4, r: 9, credit: 9, fire: "burst3", shape: "littlebird", rotor: 0.62, blades: 5, shot: "hydra" },
   brute:  { hp: 45,  r: 22, credit: 40, fire: "ring10", shape: "brute" },
   turret: { hp: 12,  r: 13, credit: 15, fire: "burst3", shape: "turret", ground: true },
   tank:   { hp: 16,  r: 13, credit: 18, fire: "aimed",  shape: "tank", ground: true, speed: 20 },
@@ -184,7 +185,7 @@ export const ENEMIES = {
   hangar:   { hp: 40, r: 19, credit: 70, fire: null, shape: "hangar", ground: true, base: true, secret: true },
   parked:   { hp: 8,  r: 11, credit: 45, fire: null, shape: "jet", ground: true, base: true, secret: true },
   jet:      { hp: 7,  r: 12, credit: 16, fire: "aimed", shape: "jet", ground: true, base: true, takeoff: "jet" },
-  heli:     { hp: 14, r: 13, credit: 24, fire: "aimed3", shape: "heli", ground: true, base: true, takeoff: "heli", rotor: 1 },
+  heli:     { hp: 14, r: 13, credit: 24, fire: "aimed3", shape: "heli", ground: true, base: true, takeoff: "heli", rotor: 0.94, shot: "hydra" },
   // The North Pole. A hovercraft slides across ice and water at `speed`, turns back at the field's edges and
   // drifts up the map at `drift`. An icebreaker sails a lead of open water (levels/ice.js) at `sail`; where
   // there's no lead it isn't spawned.

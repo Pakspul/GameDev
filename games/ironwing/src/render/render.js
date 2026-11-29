@@ -10,6 +10,14 @@ import { Terrain } from "./background.js";
 import { weatherOf } from "./regions/index.js";
 
 const TAU = Math.PI * 2;
+/** What a bullet with a `look` (a unit's `shot` in config.js) is drawn as: its sprite (nose up), how big its glow
+ *  and flame are, and where its nozzle is (units behind its middle). */
+const ROCKETS = {
+  pl10: { sprite: "pl10", scale: 1, tail: 5.1 },     // the J-20's PL-10 missile
+  hydra: { sprite: "hydra", scale: 0.7, tail: 3.7 },  // the helicopters' Hydra 70 rocket
+};
+/** A helicopter's main rotor sprite: five blades or four. */
+const rotorOf = (D) => (D.blades === 5 ? "rotor5" : "rotor");
 const SPARK = ["255,236,170", "120,110,100", "", "140,235,255", "255,120,190", "210,210,215"];
 /** The dust a SAM launch kicks up, in the colour of the region's ground. */
 const DUST = { sahara: "236,212,160", europe: "152,122,90", mountains: "176,170,162", northpole: "238,242,248" };
@@ -215,10 +223,10 @@ export class Renderer {
     this.drawFx(w, t);
     // Enemy bullets, on top of everything
     const Bl = w.bullets;
-    const orb = S.get("orb"), big = S.get("big"), dart = S.get("dartb"), pl10 = S.get("pl10"), fire = S.get("pl10fire"), halo = S.get("pl10glow");
+    const orb = S.get("orb"), big = S.get("big"), dart = S.get("dartb");
     for (let i = 0; i < Bl.n; i++) {
       const b = Bl.items[i];
-      if (b.kind === "pl10") this.drawPl10(b, pl10, fire, halo, t);
+      if (b.look) this.drawRocket(b, ROCKETS[b.look], t);
       else if (b.kind === "dart") { c.save(); c.translate(b.x, b.y); c.rotate(Math.atan2(b.vy, b.vx)); c.drawImage(dart.cv, -dart.w / 2, -dart.h / 2, dart.w, dart.h); c.restore(); }
       else { const sp = b.kind === "big" ? big : orb; c.drawImage(sp.cv, b.x - sp.w / 2, b.y - sp.h / 2, sp.w, sp.h); }
     }
@@ -276,7 +284,7 @@ export class Renderer {
     const rot = e.type === "warden" ? t * 0.6 : e.ang - Math.PI / 2;
     if (e.def.missile) this.flame(e, t);
     this.stamp(e.def.shape, e.x, e.y, rot, e.def.takeoff ? 0.9 + 0.1 * e.lift : 1);
-    if (e.def.rotor) this.stamp("rotor", e.x, e.y, t * 31 + e.id, e.def.rotor);
+    if (e.def.rotor) this.stamp(rotorOf(e.def), e.x, e.y, t * 31 + e.id, e.def.rotor);
     if (e.def.prop) { // a pusher propeller behind the tail, flickering
       const c = this.ctx, d = e.def.prop;
       c.globalAlpha = 0.65 + 0.35 * Math.sin(t * 83 + e.id);
@@ -287,13 +295,15 @@ export class Renderer {
     if (bar && (e.def.mini || e.type === "brute")) this.healthBar(e.x, e.y - e.r - 6, e.r * 1.4, e.hp / e.max);
   }
 
-  /** The J-20's missile: a red-pink glow (an enemy bullet, on any ground), its flame and smoke behind it (longer as
-   *  it gets going, flickering), then the missile, turned along its flight. Its hit box is an orb's, round its middle. */
-  drawPl10(b, sp, fire, halo, t) {
-    const c = this.ctx, k = Math.min(1, 0.35 + b.t * 1.6) * (0.9 + 0.1 * Math.sin(t * 47 + b.x));
+  /** A missile or rocket (a bullet with a `look`, see ROCKETS): a red-pink glow under it (an enemy bullet, on any
+   *  ground), its flame and smoke behind it (longer as it gets going, flickering), then the body, turned along its
+   *  flight. Its hit box is still its bullet's, round its middle. */
+  drawRocket(b, L, t) {
+    const S = this.sprites, sp = S.get(L.sprite), fire = S.get("rocketfire"), halo = S.get("rocketglow");
+    const c = this.ctx, k = Math.min(1, 0.35 + b.t * 1.6) * (0.9 + 0.1 * Math.sin(t * 47 + b.x)), z = L.scale;
     c.save(); c.translate(b.x, b.y); c.rotate(Math.atan2(b.vy, b.vx) + Math.PI / 2);
-    c.drawImage(halo.cv, -halo.w / 2, -halo.h / 2 + 1, halo.w, halo.h);
-    c.drawImage(fire.cv, -fire.w / 2, 5.1, fire.w, fire.h * k);
+    c.drawImage(halo.cv, (-halo.w / 2) * z, (-halo.h / 2 + 1) * z, halo.w * z, halo.h * z);
+    c.drawImage(fire.cv, (-fire.w / 2) * z, L.tail, fire.w * z, fire.h * k * z);
     c.drawImage(sp.cv, -sp.w / 2, -sp.h / 2, sp.w, sp.h);
     c.restore();
   }
@@ -340,7 +350,7 @@ export class Renderer {
       case "hangar": this.stamp("hangar", e.x, e.y, rot); break;
       case "heli":
         this.stamp("heli", e.x, e.y, rot, 0.9 + 0.1 * e.lift);
-        this.stamp("rotor", e.x, e.y, e.ph ? t * (12 + 20 * e.lift) + e.id : 0.6 + e.id, e.ph ? 1 : 0.95);
+        this.stamp(rotorOf(e.def), e.x, e.y, e.ph ? t * (12 + 20 * e.lift) + e.id : 0.6 + e.id, e.def.rotor * (e.ph ? 1 : 0.95));
         break;
       case "jet": case "parked": this.stamp("jet", e.x, e.y, rot, 0.9); break;
       default: this.stamp(e.def.shape, e.x, e.y, 0);
