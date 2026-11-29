@@ -15,6 +15,7 @@
     "slots:validate": "node scripts/slots-validate.mjs",
     "slots:verify": "node scripts/slots-sim.mjs --verify",
     "unscrew:models": "node scripts/unscrew-models.mjs",
+    "unscrew:shot": "node scripts/unscrew-shot.mjs",
     "test:wallbreaker": "node scripts/run-tests.mjs tests/wallbreaker",
     "wallbreaker:puzzles": "node scripts/wallbreaker-puzzles.mjs",
     "wallbreaker:sim": "node scripts/wallbreaker-sim.mjs",

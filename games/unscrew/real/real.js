@@ -15,6 +15,7 @@
 // screws: the most screws a level has on easy, normal, hard and expert (instead of the difficulty's cap in cfgFor()). Every part
 //   keeps at least one screw, so a model with more parts than that has more screws: keep the parts below these numbers.
 // view: where the camera starts, {az, pol} in radians (game.js, VIEW0), e.g. side-on for a long model.
+// look: its own light and backdrop (LOOKS in game.js): 'space' for ships. Without it, the studio of the 2D and 3D views.
 // Every realism model may use its bottom: finalize() keeps screws facing down (it drops them in 3D).
 const REAL_MODELS=[
   {name:'owl',cat:'animals',file:'real/owl.glb',palettes:[null,
@@ -27,13 +28,13 @@ const REAL_MODELS=[
     {plaster:'#f0cfc6',timber:'#5a3a2a',shutter:'#e9e1cf',frame:'#5a3a2a',roof:'#69707c',roof_dark:'#4c525c',brick:'#8b8f96'},
     {plaster:'#d7e6ea',timber:'#3a2a22',shutter:'#b8463c',roof:'#c8744c',roof_dark:'#965232',leaves:'#d98a3a',leaves_light:'#e8b04a'}]},
   // The corvette: a hammerhead bow, two decks with a bridge, medbay, cargo hold and a hangar with fighters. It floats, screws all round
-  {name:'corvette',cat:'space',file:'real/corvette.glb',screws:[170,200,230,260],view:{az:0.5,pol:0.85},palettes:[null,
+  {name:'corvette',cat:'space',file:'real/corvette.glb',screws:[170,200,230,260],view:{az:0.5,pol:0.85},look:'space',palettes:[null,
     {hull:'#e9e6df',hull_dark:'#a7a39a',accent:'#2f6fb5',frame:'#5b6470',fighter:'#dfe3e8',fighter_b:'#2f6fb5'},
     {hull:'#d8c7a6',hull_dark:'#9c8664',accent:'#7a4a2c',frame:'#6b5a48',glow:'#ffb35c',fighter:'#e2d3b4',fighter_b:'#a5562e'},
     {hull:'#7d848e',hull_dark:'#535a63',accent:'#ff8a1f',frame:'#3e444b',glow:'#ff7a3d',window:'#ffd9a8',fighter:'#8a9099',fighter_b:'#ff8a1f'}]},
   // The alien carrier: a big curved warship with crescent wings; inside a bridge, barracks, an armoury, hangar decks with
   // fighters, skimmers and dropships, and a crystal reactor. Bigger than the corvette, for more detail. It floats, screws all round
-  {name:'carrier',cat:'space',file:'real/carrier.glb',screws:[170,200,230,260],view:{az:0.5,pol:0.9},palettes:[null,
+  {name:'carrier',cat:'space',file:'real/carrier.glb',screws:[170,200,230,260],view:{az:0.5,pol:0.9},look:'space',palettes:[null,
     {hull:'#d8ccb4',hull_light:'#ece3d0',hull_dark:'#8a7c64',trim:'#c9a14a',frame:'#5c5140',deck:'#6e6452',deck_dark:'#4a4234',glow:'#ff9a3c',light:'#ffd47a',plasma:'#ffb35c',reactor:'#ffd9a0',
       fighter:'#d8ccb4',fighter_b:'#c9a14a',skimmer:'#b9ab90',skimmer_b:'#e6d3a5',dropship:'#a8987a',dropship_b:'#d8ccb4'},
     {hull:'#2f6b55',hull_light:'#4c9677',hull_dark:'#1c3d31',trim:'#cfd86a',frame:'#24372f',deck:'#3a5047',deck_dark:'#25332d',glow:'#c8ff4d',light:'#fff07a',plasma:'#d6ff6b',reactor:'#eaffb0',
@@ -73,7 +74,7 @@ function paintMat(m,pal){const c=m.clone();if(pal&&pal[m.name]){c.color.copy(srg
 // The generator for a realism model, called like any 3D generator: gen(R, cfg) fills BLD
 function realGen(m){return(R,cfg)=>{
   const parts=REAL.parts[m.name];if(!parts)throw new Error(`Unscrew: ${m.file} isn't loaded yet (REAL.load())`);
-  const pal=m.palettes?R.pick(m.palettes):null,keep=o=>!(+o.userData.minCx>cfg.cx);BLD.cap=m.screws||null;BLD.view=m.view||null;
+  const pal=m.palettes?R.pick(m.palettes):null,keep=o=>!(+o.userData.minCx>cfg.cx);BLD.cap=m.screws||null;BLD.view=m.view||null;BLD.look=m.look||null;
   for(const t of parts){if(t.minCx>cfg.cx)continue;
     const mesh=new THREE.Mesh(t.geo,paintMat(t.mat,pal));mesh.position.copy(t.pos);mesh.quaternion.copy(t.quat);mesh.scale.copy(t.scale);mesh.name=t.name;
     const p=regPart(mesh,t.proxy||t.geo,{static:t.static});p.label=t.name;

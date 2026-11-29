@@ -1,0 +1,120 @@
+# Unscrew model quality
+
+How to make a realism model look like a believable object instead of something built from primitives, and how to check it. Worked out on the alien carrier on 29 November 2026 (before and after are under [The carrier as an example](#the-carrier-as-an-example)). The aim isn't AAA or photo-realism: it's a convincing model that the bright screws stand out on, and that still runs on a phone.
+
+The tools are in `blender/unscrew/unscrew_kit.py` (`bevel`, `Details`, `bake_shading`), `games/unscrew/game.js` (`LOOKS`) and `scripts/unscrew-shot.mjs`. The rules a model has to follow to play well are in [UNSCREW-BLENDER.md](UNSCREW-BLENDER.md#what-makes-a-model-play-well); this doc is only about how it looks.
+
+## Why a model looks amateur
+
+What gave the carrier its "made by an intern" feel, roughly in order of how much each one counted:
+
+1. **No scale.** One smooth body with a few big windows: nothing small tells the eye how big the thing is, so a warship reads as a bath toy. Size comes from many small, repeated details: rows of tiny windows, hatches, vents.
+2. **Detail at one size, spread evenly.** A line on every seam, panels all the same size. Good hard-surface design has calm areas, medium shapes and a few spots of dense detail.
+3. **Detail stuck on instead of built in.** Glowing strips lying on the hull where real armour has grooves.
+4. **Razor-sharp edges.** No edge catches a highlight. The strongest "made by a computer" signal.
+5. **One flat colour per part.** No darkening where parts meet, no worn edges, no dirt.
+6. **Light that doesn't suit it.** A glossy spaceship in a bright photo studio over a pale background looks like plastic, however good the mesh.
+
+## The method
+
+Do the steps in this order: each makes the next easier to judge. Take screenshots after every step (see [Checking it](#checking-it)).
+
+### 1. Design before modelling
+
+- **Write a short brief** in the model's section of [UNSCREW-BLENDER.md](UNSCREW-BLENDER.md): what it is, how big it is in real life, what makes it look the way it does. Look at real references (aircraft carriers, submarines, industrial machinery, concept art) for how panels, hatches and lights are laid out.
+- **Silhouette first.** The outline alone, as a black shape, should say what it is. Get the big shapes right before any detail.
+- **Plan where detail goes:** roughly 60% calm surface, 30% medium shapes, 10% dense detail, in places that make sense (around engines, hatches, the bridge, along the decks). Detail spread evenly reads as camouflage.
+- **Plan the scale cues:** what's small and repeated (windows, hatches, rungs, rivets) and how big a person would be next to it.
+
+### 2. Rounded edges: `K.bevel(obj, width)`
+
+A Bevel modifier that rounds every edge sharper than 35° (applied at export). The carrier's panels use 0.035. Keep the width below a third of the thinnest wall, and leave proxies alone. `Shape.box()` already chamfers its edges (`bev`), and `Shape.cyl()` can (`bev=`).
+
+Screws are checked against the bevelled mesh, so run the screw report afterwards (`npm run unscrew:models -- real:<name> --drops`). On the carrier nothing changed.
+
+### 3. Grooves, not glowing lines
+
+Leave a real gap between panels (the carrier: 0.5° around the hull, 0.008 along it). With the bevel and the baked shading, each seam becomes a dark groove, as on real armour. Glow goes where light would be (windows, engines, weapons, a few accents), not on every seam.
+
+### 4. Surface detail: `K.Details`
+
+A collector for small decoration on any curved surface, given as `surf(a, b) -> (point, normal)` (a hull at length and angle, a wing at span and chord):
+
+| Call | What it makes |
+|---|---|
+| `scatter(host, surf, a0, a1, b0, b1, count, mats, avoid=..., keep=..., vent_mats=..., clusters=1)` | Access hatches (and a share of vents) gathered around one or two random spots per panel, sized in steps of 0.1 like standard parts, clear of screws and of whatever `keep()` rules out |
+| `window_row(host, lit, dark, surf, a0, a1, b)` | A row of small windows, about 30% of them dark. A ship that's lit everywhere looks fake |
+| `vent(host, frame, slat, surf, a, b, la, lb)` | A grille: a dark frame with slats |
+| `patch(host, mat, surf, a0, a1, b0, b1)` | One thin plate lying on the surface (a flap line, a stripe) |
+| `flush()` | Builds the meshes: everything of one material on one part is one mesh |
+
+What makes it work:
+- **Batching.** Hundreds of details cost one draw call per part and material, not one each. The carrier's 550 or so detail pieces are 111 meshes, and it ended up with only 27 more meshes than before, because the glowing seams it lost were meshes too.
+- **Keep clear of screws.** Pass `avoid=K.screw_points()` and call it after the screws are placed: a hatch under a screw head looks wrong. Decoration blocks no screw rays, so the puzzle doesn't change.
+- **Mostly the panel's own colour.** A hatch shows by its relief and the shading baked around it. Contrasting hatches everywhere look like camouflage. Use palette keys only, so palettes keep working.
+- **Seeded.** `Details(seed=...)` places the same details every build.
+
+### 5. Materials
+
+- **Painted metal is rough:** roughness about 0.45 to 0.55, metalness about 0.3. Below 0.4 it looks like glossy plastic.
+- **Glow sparingly.** It reads much better on a dark backdrop, and less is more.
+- **Material names are palette keys.** Add a new one only if every palette in `real.js` gives it a colour, or it keeps its Blender colour in every palette.
+
+### 6. Baked shading: `K.bake_shading()`
+
+Bakes light and wear into every mesh's vertex colours, which the game multiplies with the material colour (so palettes still work):
+- **Ambient occlusion over a short distance** (0.32): darker where pieces meet and in grooves. It's short on purpose: a room inside a hull would otherwise be pitch dark when the hull comes off.
+- **Lighter convex edges:** worn paint catching the light.
+- **Blotchy grime** from noise, so no surface is one flat colour.
+
+Call it last, just before saving and exporting: it applies every modifier first. Glowing materials are left alone. It takes about 10 seconds for the carrier.
+
+**It needs vertices to work with.** Shading is stored per vertex, so a big face gets only its corners' values. The carrier's panels went from a vertex every 0.3 along the hull to every 0.2 (and every 4° around it instead of 6°). Make large curved surfaces about that fine. Small flat boxes are fine as they are.
+
+### 7. The light: `look` in `real.js`
+
+A realism model can bring its own light and backdrop: `look:'space'` (the carrier and the corvette) gives a starry sky without a ground, darker reflections, a stronger warm key light, a cool rim light from behind, and more light from below when the camera is underneath. Without `look`, a model gets the studio of the 2D and 3D views. The looks are in `LOOKS` in `game.js`. A new one (a forest floor, a workshop) is a new entry there and, for its backdrop, a `body.look-<name>` rule in `style.css`. Text that sits on the backdrop itself (level, score, progress) must stay readable on it: see the `look-space` rules in `style.css`.
+
+Not done yet: tone mapping (three.js r128 doesn't recompile shared materials when it changes, so switching it per level needs care) and bloom (a glow that spills).
+
+## Budgets
+
+Per model, loaded the first time someone picks realism:
+
+| | Aim | The carrier, before | The carrier, after |
+|---|---|---|---|
+| File | at most about 5.5 MB | 2.4 MB | 5.1 MB |
+| Triangles | at most about 120,000 | 70,000 | 117,000 |
+| Meshes (draw calls before screws) | at most about 400 | 371 | 398 |
+
+The vertex colours and the finer panels are most of the growth. Mesh compression (meshopt, with its decoder in the game) would shrink files a lot; `bpy` doesn't include it, so it would be a separate step after export.
+
+## Checking it
+
+1. **Screenshots as the game draws it:** `npm run unscrew:shot -- real:<name>` saves levels 1 to 4 (different palettes) without screws into `shots/` (not committed). `--screws` adds the screws, `--zoom` closer shots, `--phone` one level as a phone shows it, HUD and all, `--levels 1,7` other levels. It starts its own server.
+2. **Look from every side:** the inspector (`npm run dev`, then `games/unscrew/index.html?models=real:<name>`) and the flip button for the underside.
+3. **Compare with the step before**, and with references, against the list below.
+4. **Run the checks:** `node tests/unscrew.mjs` and `npm run unscrew:models -- real:<name> --drops` (the share of parts kept should stay the same).
+
+The checklist:
+- [ ] The silhouette reads as what it is.
+- [ ] There are small, repeated details for scale.
+- [ ] Detail is clustered; there are calm areas.
+- [ ] Edges are rounded and catch the light.
+- [ ] Seams are grooves; glow only where light would be.
+- [ ] No surface is one flat colour (baked shading on, fine enough meshes).
+- [ ] Materials aren't glossy plastic.
+- [ ] It works in every palette.
+- [ ] Screws stand out against it and nothing sits under a screw head.
+- [ ] Budgets kept; screw report unchanged.
+
+## The carrier as an example
+
+What changed in `carrier.py`:
+- The panels are bevelled (`BEV`), finer (`dy=0.2, dt=4`) and further apart. The glowing seam on every panel, the gold trim band across every section, the glowing dots on the blisters and the glowing strips on the wings are gone.
+- `details()`: hatches and vents on every panel and wing plate, a flap line along each wing's trailing edge, and two rows of small windows along each side of the four middle sections.
+- The turret platforms got a mount and a hatch, so they aren't bare boxes on the levels without guns.
+- The hull materials are rougher (0.5) and less metallic (0.3).
+- `K.bake_shading()` before export, and `look:'space'` in `real.js`.
+
+Next ideas: the same steps for the corvette (it already has the space look), the house and the owl (they need their own look, not space); textures (a shared hard-surface texture sheet with normal and roughness maps; export now leaves out texture coordinates); tone mapping and bloom for the space look; mesh compression; detail inside the carrier.
