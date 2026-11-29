@@ -155,7 +155,7 @@ export const START_CREDITS = 150;
 // hp is multiplied by the level's `hp`; credit is what it drops. ground: sits on the map and moves with it.
 export const ENEMIES = {
   dart:   { hp: 3,   r: 11, credit: 5,  fire: "aimed",  shape: "dart" },
-  // shot: what its bullets look like, a real weapon instead of an orb or a dart (render.js ROCKETS: "pl10", "hydra");
+  // shot: what its bullets look like, a real weapon instead of an orb or a dart (render.js LOOKS: "pl10", "hydra", "gau22");
   // their size and damage stay the pattern's, so a shot changes nothing in the fight
   wasp:   { hp: 6,   r: 12, credit: 8,  fire: "aimed3", shape: "wasp", shot: "pl10" },
   // prop: a pusher propeller drawn that far behind its middle (the Shahed-136)
@@ -184,7 +184,7 @@ export const ENEMIES = {
   radar:    { hp: 22, r: 14, credit: 30, fire: null, shape: "radar", ground: true, base: true, radar: true },
   hangar:   { hp: 40, r: 19, credit: 70, fire: null, shape: "hangar", ground: true, base: true, secret: true },
   parked:   { hp: 8,  r: 11, credit: 45, fire: null, shape: "jet", ground: true, base: true, secret: true },
-  jet:      { hp: 7,  r: 12, credit: 16, fire: "aimed", shape: "jet", ground: true, base: true, takeoff: "jet" },
+  jet:      { hp: 7,  r: 12, credit: 16, fire: "aimed", shape: "jet", ground: true, base: true, takeoff: "jet", shot: "gau22" },
   heli:     { hp: 14, r: 13, credit: 24, fire: "aimed3", shape: "heli", ground: true, base: true, takeoff: "heli", rotor: 0.94, shot: "hydra" },
   // The North Pole. A hovercraft slides across ice and water at `speed`, turns back at the field's edges and
   // drifts up the map at `drift`. An icebreaker sails a lead of open water (levels/ice.js) at `sail`; where

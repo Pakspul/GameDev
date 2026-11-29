@@ -10,11 +10,13 @@ import { Terrain } from "./background.js";
 import { weatherOf } from "./regions/index.js";
 
 const TAU = Math.PI * 2;
-/** What a bullet with a `look` (a unit's `shot` in config.js) is drawn as: its sprite (nose up), how big its glow
- *  and flame are, and where its nozzle is (units behind its middle). */
-const ROCKETS = {
+/** What a bullet with a `look` (a unit's `shot` in config.js) is drawn as. A missile or rocket: its sprite (nose up),
+ *  how big its glow and flame are, and where its nozzle is (units behind its middle). A tracer: one glowing sprite,
+ *  its bright head on the bullet. */
+const LOOKS = {
   pl10: { sprite: "pl10", scale: 1, tail: 5.1 },     // the J-20's PL-10 missile
   hydra: { sprite: "hydra", scale: 0.7, tail: 3.7 },  // the helicopters' Hydra 70 rocket
+  gau22: { sprite: "tracer", tracer: true, head: 4.2 }, // the F-35A's 25 mm cannon round
 };
 /** A helicopter's main rotor sprite: five blades or four. */
 const rotorOf = (D) => (D.blades === 5 ? "rotor5" : "rotor");
@@ -226,7 +228,7 @@ export class Renderer {
     const orb = S.get("orb"), big = S.get("big"), dart = S.get("dartb");
     for (let i = 0; i < Bl.n; i++) {
       const b = Bl.items[i];
-      if (b.look) this.drawRocket(b, ROCKETS[b.look], t);
+      if (b.look) { const L = LOOKS[b.look]; if (L.tracer) this.drawTracer(b, L); else this.drawRocket(b, L, t); }
       else if (b.kind === "dart") { c.save(); c.translate(b.x, b.y); c.rotate(Math.atan2(b.vy, b.vx)); c.drawImage(dart.cv, -dart.w / 2, -dart.h / 2, dart.w, dart.h); c.restore(); }
       else { const sp = b.kind === "big" ? big : orb; c.drawImage(sp.cv, b.x - sp.w / 2, b.y - sp.h / 2, sp.w, sp.h); }
     }
@@ -295,7 +297,15 @@ export class Renderer {
     if (bar && (e.def.mini || e.type === "brute")) this.healthBar(e.x, e.y - e.r - 6, e.r * 1.4, e.hp / e.max);
   }
 
-  /** A missile or rocket (a bullet with a `look`, see ROCKETS): a red-pink glow under it (an enemy bullet, on any
+  /** A cannon round (a bullet with a tracer `look`, see LOOKS): its glowing streak along its flight, the bright head
+   *  on the bullet. */
+  drawTracer(b, L) {
+    const sp = this.sprites.get(L.sprite), c = this.ctx;
+    c.save(); c.translate(b.x, b.y); c.rotate(Math.atan2(b.vy, b.vx) + Math.PI / 2);
+    c.drawImage(sp.cv, -sp.w / 2, -sp.h / 2 + L.head, sp.w, sp.h);
+    c.restore();
+  }
+  /** A missile or rocket (a bullet with a `look`, see LOOKS): a red-pink glow under it (an enemy bullet, on any
    *  ground), its flame and smoke behind it (longer as it gets going, flickering), then the body, turned along its
    *  flight. Its hit box is still its bullet's, round its middle. */
   drawRocket(b, L, t) {

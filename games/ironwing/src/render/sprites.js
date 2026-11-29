@@ -654,6 +654,16 @@ function hydra(c) {
   c.fillStyle = "#66673a"; c.fillRect(-0.6, -4, 1.2, 2.8);
   c.fillStyle = "#e2c23a"; c.fillRect(-0.6, -2.2, 1.2, 0.35);
 }
+/** A 25 mm cannon round in flight (the F-35A's GAU-22/A), flying up: a white-hot head on an orange streak that
+ *  fades behind it, in a red-pink glow so it reads as an enemy bullet. It's light, not a thing: drawn in code. */
+function tracer(c) {
+  c.save(); c.scale(1, 2.2); glow(c, 0, 0, 4.8, "rgba(255,46,126,.7)", "rgba(255,46,126,0)"); c.restore();
+  const g = c.createLinearGradient(0, -6, 0, 9);
+  g.addColorStop(0, "#ffffff"); g.addColorStop(0.2, "#ffd27a"); g.addColorStop(0.55, "rgba(255,122,40,.9)"); g.addColorStop(1, "rgba(255,60,20,0)");
+  c.beginPath(); c.roundRect(-1.5, -6, 3, 15, 1.5); c.fillStyle = g; c.fill();
+  c.beginPath(); c.ellipse(0, -4.2, 1.15, 2, 0, 0, TAU); c.fillStyle = "#ffffff"; c.fill();
+  c.strokeStyle = "rgba(120,10,40,.55)"; c.lineWidth = 0.5; c.stroke();
+}
 /** What comes out of a missile or rocket flying up: the motor's flame at the top (at the nozzle) and a trail of
  *  white smoke below it, fading. The renderer stretches it as the missile gets going. */
 function rocketfire(c) {
@@ -731,7 +741,7 @@ const DEFS = [
   ["bulwark", 248, 138, bulwark, true], ["sentry", 172, 100, sentry, true], ["hive", 214, 124, hive, true], ["crawler", 264, 154, crawler, true],
   ["bturret", 32, 32, bturret], ["plate", 38, 38, plate], ["core", 46, 46, core], ["bbarrel", 40, 10, (c) => { c.scale(1.2, 1.3); barrel(c); }],
   ["podgun", 10, 16, podgun, true], ["hunter", 10, 22, hunter, true], ["guard", 12, 12, guard, true],
-  ["orb", 12, 12, orb], ["dartb", 14, 8, edart], ["big", 18, 18, big], ["pl10", 6, 14, pl10], ["hydra", 4, 10, hydra], ["rocketfire", 8, 24, rocketfire], ["rocketglow", 14, 22, rocketglow],
+  ["orb", 12, 12, orb], ["dartb", 14, 8, edart], ["big", 18, 18, big], ["pl10", 6, 14, pl10], ["hydra", 4, 10, hydra], ["tracer", 10, 20, tracer], ["rocketfire", 8, 24, rocketfire], ["rocketglow", 14, 22, rocketglow],
   ["needle", 4, 16, streak("#6fe9ff", 3, 15)], ["fan", 10, 10, pellet("rgba(150,240,255,.9)", 2.8)], ["lance", 12, 36, streak("#bfe6ff", 7, 34)],
   ["missile", 6, 24, missile("#ffb347")], ["swarm", 6, 24, missile("#6fe9ff")], ["tail", 4, 12, streak("#8ff0ff", 3, 11)], ["twin", 6, 14, streak("#d6f2ff", 4.5, 13)],
   ["sweep", 4, 12, streak("#8ff0ff", 3, 11)], ["flak", 10, 10, pellet("rgba(255,244,190,.95)", 3)], ["pod", 3, 12, streak("#a8f4ff", 2.2, 11)],
