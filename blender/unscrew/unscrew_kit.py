@@ -218,9 +218,9 @@ class Shape:
         m = Matrix.Translation(Vector(center)) @ ax.to_track_quat('Z', 'Y').to_matrix().to_4x4()
         vs = bmesh.ops.create_cone(self.bm, cap_ends=True, cap_tris=False, segments=seg, radius1=r,
                                    radius2=r if r2 is None else r2, depth=h, matrix=m)['verts']
-        self._chamfer(vs, bev)
         if smooth:
             self._smooth(vs, ax)
+        self._chamfer(vs, bev)   # after smoothing: the bevel replaces the corner vertices
         return self
 
     def blob(self, center, radii, seg=16, rings=8, shape=None):
@@ -482,10 +482,268 @@ def scatter_screws(obj, center, n=60, spacing=0.75, keep=lambda p, nrm: True, mi
     return out
 
 
+def slab_into(bm, outer, inner, smooth=True):
+    """Add a closed slab between two grids of points (outer[i][j], inner[i][j]) to bm: its two faces smooth,
+    its four walls flat."""
+    O = [[bm.verts.new(p) for p in row] for row in outer]
+    I = [[bm.verts.new(p) for p in row] for row in inner]
+    na, nb = len(O), len(O[0])
+    faces = []
+    for i in range(na - 1):
+        for j in range(nb - 1):
+            f = bm.faces.new((O[i][j], O[i + 1][j], O[i + 1][j + 1], O[i][j + 1]))
+            g = bm.faces.new((I[i][j], I[i][j + 1], I[i + 1][j + 1], I[i + 1][j]))
+            f.smooth = g.smooth = smooth
+            faces += [f, g]
+    for i in range(na - 1):
+        for j in (0, nb - 1):
+            faces.append(bm.faces.new((O[i][j], I[i][j], I[i + 1][j], O[i + 1][j])))
+    for j in range(nb - 1):
+        for i in (0, na - 1):
+            faces.append(bm.faces.new((O[i][j], O[i][j + 1], I[i][j + 1], I[i][j])))
+    bmesh.ops.recalc_face_normals(bm, faces=faces)
+    return bm
+
+
+# ----- surface detail: hatches, vents, windows, lights -----
+class Details:
+    """Small decoration on parts' surfaces, the detail that gives a model its scale: access hatches, vents, rows
+    of windows, lights. Everything of one material on one part (and one minCx) is batched into one mesh, so
+    hundreds of details cost a draw call per material, not one each. Call flush() once at the end.
+
+    A surface is a function surf(a, b) -> (point, outward normal) over a parameter rectangle, so details follow
+    any curved body: a hull at (y, angle), a wing at (span, chord). Sizes are in game units; the local scale of
+    a and b is measured on the surface. Decoration blocks no screw rays, but a detail under a screw head looks
+    wrong: pass the screws' positions as avoid (screw_points())."""
+
+    def __init__(self, seed=1):
+        import random
+        self.rng = random.Random(seed)
+        self.bms = {}
+
+    def _bm(self, host, mat, min_cx):
+        if isinstance(mat, str):
+            mat = bpy.data.materials[mat]
+        key = (host.name, mat.name, round(min_cx, 2))
+        if key not in self.bms:
+            self.bms[key] = (host, mat, min_cx, bmesh.new())
+        return self.bms[key][3]
+
+    @staticmethod
+    def scale(surf, a, b, d=1e-3):
+        """Units per step of a and of b at (a, b)."""
+        pa = (surf(a + d, b)[0] - surf(a - d, b)[0]).length / (2 * d)
+        pb = (surf(a, b + d)[0] - surf(a, b - d)[0]).length / (2 * d)
+        return pa, pb
+
+    def patch(self, host, mat, surf, a0, a1, b0, b1, lift=0.0, thick=0.012, na=None, nb=None, min_cx=0.0):
+        """A thin plate lying on the surface between a0..a1 and b0..b1, from lift - 0.004 to lift + thick."""
+        sa, sb = self.scale(surf, (a0 + a1) / 2, (b0 + b1) / 2)
+        na = na or max(1, min(8, math.ceil(abs(a1 - a0) * sa / 0.3)))
+        nb = nb or max(1, min(8, math.ceil(abs(b1 - b0) * sb / 0.3)))
+        A = [a0 + (a1 - a0) * k / na for k in range(na + 1)]
+        B = [b0 + (b1 - b0) * k / nb for k in range(nb + 1)]
+        P = [[surf(a, b) for b in B] for a in A]
+        outer = [[p + n * (lift + thick) for p, n in row] for row in P]
+        inner = [[p + n * (lift - 0.004) for p, n in row] for row in P]
+        slab_into(self._bm(host, mat, min_cx), outer, inner, smooth=False)
+
+    def vent(self, host, frame_mat, slat_mat, surf, a, b, la, lb, slats=4, min_cx=0.0):
+        """A grille: a dark frame la x lb (units) centred on (a, b), slats across it along b."""
+        sa, sb = self.scale(surf, a, b)
+        da, db = la / 2 / sa, lb / 2 / sb
+        self.patch(host, frame_mat, surf, a - da, a + da, b - db, b + db, thick=0.01, min_cx=min_cx)
+        gap = 2 * da / (slats + 1)
+        for k in range(slats):
+            ak = a - da + gap * (k + 1)
+            self.patch(host, slat_mat, surf, ak - gap * 0.22, ak + gap * 0.22, b - db * 0.86, b + db * 0.86,
+                       lift=0.006, thick=0.014, na=1, nb=1, min_cx=min_cx)
+
+    def window_row(self, host, lit_mat, dark_mat, surf, a0, a1, b, size=(0.07, 0.05), step=0.13, dark=0.3,
+                   avoid=(), clear=0.24, min_cx=0.0):
+        """A row of small windows along a at b: most lit, some dark (a real ship is never lit everywhere)."""
+        sa, sb = self.scale(surf, (a0 + a1) / 2, b)
+        da, db = size[0] / 2 / sa, size[1] / 2 / sb
+        a = a0
+        while a <= a1:
+            p = surf(a, b)[0]
+            if all((p - q).length > clear for q in avoid):
+                m = dark_mat if self.rng.random() < dark else lit_mat
+                self.patch(host, m, surf, a - da, a + da, b - db, b + db, thick=0.008, na=1, nb=1, min_cx=min_cx)
+            a += step / sa
+
+    def scatter(self, host, surf, a0, a1, b0, b1, count, mats, sizes=((0.2, 0.6), (0.2, 0.4)), avoid=(),
+                clear=0.22, keep=lambda a, b: True, vents=0.25, vent_mats=None, tries=40, clusters=1, spread=0.45,
+                module=0.1, min_cx=0.0):
+        """Up to count access hatches (or vents, a share of them) on the rectangle, apart from each other, clear of
+        the avoid points by clear, and where keep(a, b) holds. They gather around a few random spots (clusters,
+        spread in units), leaving the rest of the surface calm: detail spread evenly reads as camouflage. Sizes
+        are rounded to module, as real hatches come in standard sizes. clusters=0 spreads them evenly."""
+        rng, placed = self.rng, []
+        centres = [(rng.uniform(a0, a1), rng.uniform(b0, b1)) for _ in range(clusters)]
+        q = (lambda x: max(module, round(x / module) * module)) if module else (lambda x: x)
+        for _ in range(count):
+            for _ in range(tries):
+                la, lb = q(rng.uniform(*sizes[0])), q(rng.uniform(*sizes[1]))
+                if centres:
+                    ca, cb = rng.choice(centres)
+                    sa, sb = self.scale(surf, ca, cb)
+                    a = min(a1, max(a0, rng.gauss(ca, spread / sa)))
+                    b = min(b1, max(b0, rng.gauss(cb, spread / sb)))
+                else:
+                    a, b = rng.uniform(a0, a1), rng.uniform(b0, b1)
+                sa, sb = self.scale(surf, a, b)
+                da, db = la / 2 / sa, lb / 2 / sb
+                if a - da < a0 or a + da > a1 or b - db < b0 or b + db > b1 or not keep(a, b):
+                    continue
+                if any(abs(a - pa) < da + qa + 0.06 / sa and abs(b - pb) < db + qb + 0.06 / sb for pa, pb, qa, qb in placed):
+                    continue
+                corners = [surf(a + x * da, b + y * db)[0] for x in (-1, 0, 1) for y in (-1, 0, 1)]
+                if any(min((c - q).length for c in corners) < clear for q in avoid):
+                    continue
+                placed.append((a, b, da, db))
+                if vent_mats and rng.random() < vents:
+                    self.vent(host, vent_mats[0], vent_mats[1], surf, a, b, la, lb, slats=max(3, int(la / 0.09)), min_cx=min_cx)
+                else:
+                    self.patch(host, rng.choice(mats), surf, a - da, a + da, b - db, b + db, min_cx=min_cx)
+                break
+        return placed
+
+    def flush(self):
+        out = []
+        for (hn, mn, mc), (host, mat, min_cx, bm) in self.bms.items():
+            o = mesh_obj(f'{hn}-{mn}-detail', bm, mat, smooth=False)
+            out.append(decor(o, host, min_cx))
+        self.bms = {}
+        return out
+
+
+def screw_points():
+    """Where every screw slot is, in world space (to keep details clear of them)."""
+    bpy.context.view_layer.update()
+    return [o.matrix_world.translation.copy() for o in bpy.context.scene.objects if o.name.startswith('screw')]
+
+
+def bevel(obj, width=0.03, segments=2, angle=35.0):
+    """Round off obj's sharp edges (those bending more than angle degrees), so they catch the light like real,
+    machined edges: the most visible difference between a model and a primitive. A modifier, applied at export
+    (and by bake_shading). Keep width below a third of the thinnest wall; leave proxies alone."""
+    b = obj.modifiers.new('bevel', 'BEVEL')
+    b.width = width
+    b.segments = segments
+    b.limit_method = 'ANGLE'
+    b.angle_limit = math.radians(angle)
+    b.profile = 0.6
+    b.harden_normals = True
+    b.use_clamp_overlap = True
+    return obj
+
+
+# ----- baked shading -----
+SHADE = 'shade'   # the colour attribute bake_shading() writes; export_glb() exports it as the mesh's vertex colours
+
+
+def _glows(obj):
+    m = obj.active_material
+    if m is None or not m.use_nodes:
+        return False
+    b = m.node_tree.nodes.get('Principled BSDF')
+    return b is not None and b.inputs['Emission Strength'].default_value > 0
+
+
+def _hemisphere(n):
+    """n directions spread evenly over the half sphere around +Z, denser towards +Z (cosine weighted)."""
+    golden = math.pi * (3 - math.sqrt(5))
+    out = []
+    for i in range(n):
+        r = math.sqrt((i + 0.5) / n)
+        a = golden * i
+        out.append(Vector((r * math.cos(a), r * math.sin(a), math.sqrt(max(0.0, 1 - r * r)))))
+    return out
+
+
+def bake_shading(ao_dist=0.32, ao_rays=20, ao=0.6, edge=0.16, grime=0.14, grime_scale=1.3, base=0.86, seed=0):
+    """Bake light and wear into every mesh's vertex colours, which the game multiplies with the material colour
+    (so palettes keep working): darker where pieces meet and in grooves (ambient occlusion over a short distance,
+    so a room inside a hull isn't darkened by the hull around it), lighter on outer edges (worn paint catching the
+    light), and blotchy grime so no surface is one flat colour. Glowing materials stay as they are.
+    Run it last, just before export: it applies every modifier, so the vertex colours match what's exported.
+    The finer a mesh, the finer the shading: a big flat face gets only its corners' values."""
+    from mathutils.bvhtree import BVHTree
+    from mathutils import noise
+    dg = bpy.context.evaluated_depsgraph_get()
+    meshes = [o for o in bpy.context.scene.objects if o.type == 'MESH' and not o.name.endswith('_proxy')]
+    # apply modifiers (subdivision, bevels), so what's baked is what's exported
+    for o in meshes:
+        if o.modifiers:
+            me = bpy.data.meshes.new_from_object(o.evaluated_get(dg), preserve_all_data_layers=True, depsgraph=dg)
+            mats = list(o.data.materials)
+            o.modifiers.clear()
+            o.data = me
+            for i, m in enumerate(mats):
+                if i < len(me.materials):
+                    me.materials[i] = m
+    bpy.context.view_layer.update()
+    # one ray tree over the whole model, in world space
+    verts, polys = [], []
+    for o in meshes:
+        mw = o.matrix_world
+        k = len(verts)
+        verts.extend(mw @ v.co for v in o.data.vertices)
+        polys.extend([k + i for i in p.vertices] for p in o.data.polygons)
+    tree = BVHTree.FromPolygons(verts, polys, epsilon=0.0)
+    dirs = _hemisphere(ao_rays)
+    off = Vector((seed * 17.3, seed * 5.1, seed * 9.7))
+    for o in meshes:
+        me = o.data
+        if SHADE in me.color_attributes:
+            me.color_attributes.remove(me.color_attributes[SHADE])
+        attr = me.color_attributes.new(SHADE, 'BYTE_COLOR', 'CORNER')
+        if _glows(o):
+            for c in attr.data:
+                c.color = (1, 1, 1, 1)
+            continue
+        mw, nm = o.matrix_world, o.matrix_world.to_3x3().inverted().transposed()
+        # how convex each vertex is: the mean bend of its edges (positive outwards)
+        bm = bmesh.new()
+        bm.from_mesh(me)
+        bm.verts.ensure_lookup_table()
+        convex = [0.0] * len(bm.verts)
+        for v in bm.verts:
+            angs = [e.calc_face_angle_signed(0.0) for e in v.link_edges if len(e.link_faces) == 2]
+            if angs:
+                convex[v.index] = max(angs)
+        bm.free()
+        cache = {}
+        cn = me.corner_normals
+        for li, loop in enumerate(me.loops):
+            n = (nm @ cn[li].vector).normalized()
+            key = (loop.vertex_index, round(n.x, 2), round(n.y, 2), round(n.z, 2))
+            if key not in cache:
+                p = mw @ me.vertices[loop.vertex_index].co
+                q = n.to_track_quat('Z', 'Y')
+                occ = 0.0
+                for d in dirs:
+                    hit = tree.ray_cast(p + n * 0.004, q @ d, ao_dist)
+                    if hit[0] is not None:
+                        occ += (1 - hit[3] / ao_dist) ** 0.7
+                occ /= len(dirs)
+                wear = min(1.0, max(0.0, convex[loop.vertex_index]) / (math.pi / 2))
+                g = noise.fractal(p * grime_scale + off, 0.6, 2.2, 3)
+                dirt = 1 - grime * min(1.0, max(0.0, 0.5 + 0.7 * g))
+                k = base * (1 - ao * occ) * dirt + edge * wear * (1 - occ)
+                k = min(1.0, max(0.0, k))
+                cache[key] = (k, k, k, 1.0)
+            attr.data[li].color = cache[key]
+        me.color_attributes.active_color = attr
+
+
 # ----- export -----
 def export_glb(path):
-    """Export the scene for the game: modifiers applied, custom properties as extras, Y up."""
+    """Export the scene for the game: modifiers applied, custom properties as extras, Y up, and the baked
+    shading (bake_shading) as vertex colours where a mesh has it."""
     bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', export_extras=True, export_apply=True,
                               export_yup=True, export_texcoords=False, export_normals=True,
                               export_materials='EXPORT', export_cameras=False, export_lights=False,
-                              export_animations=False, export_skins=False, export_morph=False)
+                              export_animations=False, export_skins=False, export_morph=False,
+                              export_vertex_color='NAME', export_vertex_color_name=SHADE)
