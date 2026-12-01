@@ -53,11 +53,20 @@ function load(...files) {
 
 // 2 + 3. Every game with an economy.js.
 const games = readdirSync(join(ROOT, "games"), { withFileTypes: true }).filter((d) => d.isDirectory() && existsSync(join(ROOT, "games", d.name, "economy.js"))).map((d) => d.name);
+// A game with variants in folders of its own (Sortery) keeps an economy per variant: games/sortery/water/economy.js
+// registers "water". Its page sits one folder deeper, so it loads the shared rules from ../../../shared/.
+const DIRS = {};
+for (const g of readdirSync(join(ROOT, "games"), { withFileTypes: true })) {
+  if (!g.isDirectory()) continue;
+  for (const v of readdirSync(join(ROOT, "games", g.name), { withFileTypes: true }))
+    if (v.isDirectory() && existsSync(join(ROOT, "games", g.name, v.name, "economy.js")) && existsSync(join(ROOT, "games", g.name, v.name, "index.html"))) { games.push(v.name); DIRS[v.name] = `${g.name}/${v.name}`; }
+}
+const dirOf = (g) => DIRS[g] || g;
 if (!games.length) fail("no games/*/economy.js found");
 for (const g of games) {
   const before = failures;
   const extra = g === "outbound" ? ["games/outbound/levels.js"] : [];
-  const ctx = load(...extra, `games/${g}/economy.js`);
+  const ctx = load(...extra, `games/${dirOf(g)}/economy.js`);
   const E = ctx.Economy.games[g];
   if (!E) { fail(`${g}: economy.js does not call Economy.register("${g}", ...)`); continue; }
 
@@ -86,10 +95,11 @@ for (const g of games) {
     for (const t of tiers) if (!(t in all)) fail(`outbound: reward for tier ${t}, which doesn't exist`);
   }
   // The page must load the rules, then the game's numbers, then the game.
-  const html = readFileSync(join(ROOT, "games", g, "index.html"), "utf8");
+  const html = readFileSync(join(ROOT, "games", dirOf(g), "index.html"), "utf8");
   const at = (src) => html.indexOf(`<script src="${src}"></script>`);
-  const a = at("../../shared/js/economy.js"), b = at("economy.js"), c = html.search(/<script[^>]*src="game\.js"/); // classic or module
-  if (a < 0 || b < 0 || !(a < b && b < c)) fail(`${g}: index.html must load ../../shared/js/economy.js, then economy.js, then game.js`);
+  const shared = DIRS[g] ? "../../../shared/js/economy.js" : "../../shared/js/economy.js";
+  const a = at(shared), b = at("economy.js"), c = html.search(/<script[^>]*src="game\.js"/); // classic or module
+  if (a < 0 || b < 0 || !(a < b && b < c)) fail(`${g}: index.html must load ${shared}, then economy.js, then game.js`);
   if (failures === before) console.log(`✓ ${g}: ${tiers.length} tiers, ${Object.keys(E.items).length} kinds of help, starts with ${E.start}`);
 }
 

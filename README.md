@@ -9,7 +9,7 @@ Most "free" mobile games make you watch an ad after every level, until you spend
 | Game | What it is |
 |---|---|
 | **Jade Pavilion** | Mahjong solitaire on a lantern-lit 3D table |
-| **Nuts & Bolts** | Screw nuts from bolt to bolt until every colour is sorted |
+| **Sortery** *(new)* | Give every colour a home of its own, in two variants: **Nuts & Bolts** (screw nuts from bolt to bolt, in 3D) and **Water** (pour coloured water from bottle to bottle). See [docs/SORTERY.md](docs/SORTERY.md) |
 | **Outbound** | Every arrow leaves the way it points; find the order that clears the board (2D and 3D shapes) |
 | **Unscrew** | Take 3D objects apart screw by screw |
 | **Graphite** | Pencil-and-paper logic puzzles: Sudoku, Nonogram, Star Battle, Calcudoku and Takuzu, endlessly generated, each with exactly one solution |
@@ -21,7 +21,7 @@ Most "free" mobile games make you watch an ad after every level, until you spend
 | **Inkfield** *(prototype)* | Draw loops to claim land, cut the others' trails, be the last one on the board (against computer players). See [docs/INKFIELD.md](docs/INKFIELD.md) |
 | **Camper Crew** *(prototype, dev only)* | Action: you're the only crew on a self-driving camper. Steer through bends, refuel, cook and patch leaks to reach camp before sunset |
 
-Jade Pavilion, Nuts & Bolts, Outbound, Unscrew, Coin Dozer and Camper Crew are built with [three.js](https://threejs.org) (Coin Dozer adds the [Rapier](https://rapier.rs) physics engine); Graphite, Wallbreaker and Starflip are plain 2D canvas, Loopline is 2D canvas with a three.js view for its 3D mode, and Crystal Reels is plain DOM and SVG with synthesised sound (no libraries, no assets). They all run in any modern browser, work fully offline, and are being packaged as one Android app (iPhone later).
+Jade Pavilion, Sortery's Nuts & Bolts, Outbound, Unscrew, Coin Dozer and Camper Crew are built with [three.js](https://threejs.org) (Coin Dozer adds the [Rapier](https://rapier.rs) physics engine); Graphite, Wallbreaker and Starflip are plain 2D canvas, Loopline is 2D canvas with a three.js view for its 3D mode, and Crystal Reels is plain DOM and SVG with synthesised sound (no libraries, no assets). They all run in any modern browser, work fully offline, and are being packaged as one Android app (iPhone later).
 
 ## Quick start
 

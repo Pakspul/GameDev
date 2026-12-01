@@ -83,7 +83,7 @@ Currency is earned by playing and only by playing. It can never be bought, doubl
 
 The tables below come from the `economy.js` files. If you change a number there, update the table too. Prices are for the first use in a level.
 
-### Nuts & Bolts: washers ([`economy.js`](../games/nuts-and-bolts/economy.js))
+### Sortery · Nuts & Bolts: washers ([`economy.js`](../games/sortery/nuts-and-bolts/economy.js))
 
 | | Easy | Medium | Hard | Expert |
 |---|---|---|---|---|
@@ -92,6 +92,18 @@ The tables below come from the `economy.js` files. If you change a number there,
 | Spare bolt (boost), one per level | 50 | 90 | 150 | 240 |
 
 The daily is a Hard level: 150 for 3 stars, plus 15 per streak day up to +75. Players start with 90. Stars: within par 3, help −1, more than 1.5× par another −1.
+
+### Sortery · Water: drops ([`economy.js`](../games/sortery/water/economy.js))
+
+The same numbers as Nuts & Bolts, because a level of each takes about as long. Each Sortery variant has its own wallet and shop. A shared wallet would mean changing Nuts & Bolts' save.
+
+| | Easy | Medium | Hard | Expert |
+|---|---|---|---|---|
+| 3-star clear pays | 24 | 45 | 75 | 120 |
+| Hint (peek) | 12 | 25 | 40 | 60 |
+| Vial (boost), holds one layer, one per level | 50 | 90 | 150 | 240 |
+
+The daily is a Hard level, like Nuts & Bolts'. Players start with 90. Backdrops cost 200–800 drops and glassware 250–650, inside the range of rule 8.
 
 ### Unscrew: coins ([`economy.js`](../games/unscrew/economy.js))
 

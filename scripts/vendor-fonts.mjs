@@ -2,7 +2,7 @@
 // Downloads each game's Google Fonts into games/<slug>/fonts/ so the games work offline
 // (an app on a phone in airplane mode must never depend on a CDN).
 //
-// Source of truth per game: games/<slug>/fonts/google-fonts.txt — one Google Fonts CSS URL per line.
+// Source of truth per game: games/<slug>/fonts/google-fonts.txt (or games/<slug>/<variant>/fonts/) — one Google Fonts CSS URL per line.
 // Output: games/<slug>/fonts/fonts.css + the .woff2 files it references.
 //
 // Only the "latin" and "latin-ext" slices are kept (that covers English, Dutch and other
@@ -25,6 +25,11 @@ const only = process.argv[2];
 const games = (await readdir(join(ROOT, "games"), { withFileTypes: true }))
   .filter((d) => d.isDirectory() && (!only || d.name === only))
   .map((d) => d.name);
+// A game with variants in their own folders (Sortery: games/sortery/water/) keeps fonts per variant.
+for (const g of games.slice()) {
+  for (const d of await readdir(join(ROOT, "games", g), { withFileTypes: true }))
+    if (d.isDirectory() && existsSync(join(ROOT, "games", g, d.name, "fonts"))) games.push(g + "/" + d.name);
+}
 
 for (const slug of games) {
   const dir = join(ROOT, "games", slug, "fonts");

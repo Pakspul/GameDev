@@ -7,6 +7,7 @@
 //   - a game that doesn't render a canvas
 //   - a missing translation (every page runs once per language; see shared/js/i18n.js)
 //   - a game without the shared back button and menu (shared/js/gamenav.js), or without its keep-screen-on switch
+//   - every variant page of a game with variants (games/<game>/<variant>/index.html)
 //   - Unscrew's realism mode not loading its Blender models, or not starting a level; free play not starting the chosen model
 // Screenshots land in test-results/ so you can eyeball every game in a few seconds.
 //
@@ -46,6 +47,9 @@ for (const lang of LANGS) {
 
 const slugs = (await readdir(join(DIR, "games"), { withFileTypes: true })).filter((d) => d.isDirectory()).map((d) => d.name);
 const pages = [{ name: "hub", path: "index.html" }, ...slugs.map((s) => ({ name: s, path: `games/${s}/index.html` }))];
+// A game with variants in folders of its own (Sortery: games/sortery/water/) gets each variant's page tested too.
+for (const s of slugs) for (const d of await readdir(join(DIR, "games", s), { withFileTypes: true }))
+  if (d.isDirectory() && existsSync(join(DIR, "games", s, d.name, "index.html"))) pages.push({ name: `${s}-${d.name}`, path: `games/${s}/${d.name}/index.html` });
 let failures = 0;
 
 for (const lang of LANGS) for (const { name, path } of pages) {

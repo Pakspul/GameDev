@@ -19,6 +19,32 @@ Template: copy this to the top for a new day
 -
 -->
 
+## 2026-12-01
+
+**Done**
+- **Sortery**, a new game that groups the sorting puzzles as variants of one game, like Graphite's puzzle types. Its hub card replaces Nuts & Bolts' and opens the variant played last. A switch in each variant's lobby opens the other. See [docs/SORTERY.md](docs/SORTERY.md).
+- **Nuts & Bolts** became Sortery's first variant (`games/sortery/nuts-and-bolts/`) without changing how it plays:
+  - Its generator and solver moved to `games/sortery/core.js` with an unchanged body.
+  - Fingerprints taken before the move prove every level and daily puzzle is the same.
+  - Its board looks pixel-identical before and after.
+  - Its saves (`nutsbolts:*`) are untouched.
+- **Water**, the second variant (`games/sortery/water/`): pour coloured water between glass bottles until every colour has a bottle of its own.
+  - Its own page, shell and 2D-canvas renderer, sharing nothing with Nuts & Bolts but the rules.
+  - Five level types on four difficulties: Classic, Tall bottles, Flasks, Labelled, Murky. A daily puzzle.
+  - Drops as currency, a vial as the spare, six backdrops and four glass styles in the shop.
+  - Pouring tilts the bottle with the liquid staying level. Finished bottles get a cork.
+- Tests: `tests/sortery/rules.test.mjs` (fingerprints, and every Water level solvable when the solver's moves are replayed) and `tests/sortery/e2e.mjs` (real taps in a phone browser). `tests/smoke.mjs` and `tests/economy.mjs` now also find variant folders, and `scripts/vendor-fonts.mjs` vendors fonts per variant (Water uses Fredoka).
+
+**Decided**
+- The working title *Decanter* (BACKLOG #1) became the Water variant of **Sortery**.
+- Each variant keeps its own currency and shop for now: one shared wallet would mean changing Nuts & Bolts' saves.
+- A new player lands in Nuts & Bolts, the variant that was already in the app; the lobby's switch shows Water right below the daily.
+
+**Next**
+- Play Water on a real phone: is the pour speed right, do the bottles feel big enough on Expert (13 bottles)?
+- Decide whether Water ships in the next release build. It is in it now, because Sortery isn't marked experimental.
+- Maybe a third variant: Ball Sort.
+
 ## 2026-11-29
 
 **Done**

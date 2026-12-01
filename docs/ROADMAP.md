@@ -62,7 +62,7 @@ Good candidates share three traits: **the store versions are notoriously ad-heav
 | **Sliding-car parking puzzle** (slide blocks to free the exit) | Same "free the right piece first" logic as Outbound, and just as ad-heavy in the stores | Outbound's solver approach; Unscrew's 3D toy look |
 | **Minesweeper on 3D shapes** | Classic logic, fresh twist | Outbound's surface generator (cube and shape surfaces with neighbours) |
 | **Pipe / flow connect** | Calm, generated, great on touch | Outbound's grid and path partitioning (`partition`, `step`) |
-| **Water / ball sort** | A sibling of Nuts & Bolts | Nuts & Bolts' generator and solver almost one-to-one |
+| **Water / ball sort** | Water is done (1 December 2026) as a variant of Sortery, see [SORTERY.md](SORTERY.md). Ball sort could be the next variant | Sortery's `core.js` |
 | **Nonograms (picross)**, also as a 3D carving variant | Endless generated puzzles, satisfying reveal | Seeded RNG, Unscrew's 3D object shapes as pictures |
 | **Untangle** (drag points until no lines cross) | Pure touch, tiny code | Touch input and tweens |
 | **Hexa stack sort** | Trending ad-heavy genre | Nuts & Bolts' stacking logic in a hex grid |

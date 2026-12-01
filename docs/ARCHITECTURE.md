@@ -15,7 +15,7 @@ How the repository is organised, why, and how to improve it step by step without
 │   │   ├── levels.js        Level generator (pure logic, no rendering)
 │   │   ├── game.js          Rendering, input, UI, saving
 │   │   └── fonts/           Self-hosted fonts + their licences
-│   ├── nuts-and-bolts/
+│   ├── sortery/             One game, two variants in folders of their own: nuts-and-bolts/ (three.js) and water/ (2D canvas, render.js); core.js holds the shared rules, generator and solver, variants.js the switch between them; see SORTERY.md
 │   ├── outbound/
 │   ├── unscrew/             models/ holds the 3D models: kit.js (building blocks), one file per category, order.js (level order); real/ the realism mode's Blender models (real.js, .glb files); dev/inspector.js is the model inspector (?models, left out of builds)
 │   ├── graphite/            levels/ holds one generator per puzzle type; worker.js runs them off the main thread
@@ -45,6 +45,7 @@ How the repository is organised, why, and how to improve it step by step without
 ├── tests/smoke.mjs          npm test: opens every game in a headless phone browser
 ├── tests/puzzles.mjs        npm test: Graphite's generators give unique puzzles, and the same ones every time
 ├── tests/economy.mjs        npm test: every game's prices and rewards follow docs/ECONOMY.md
+├── tests/sortery/           npm test: Sortery's levels are fixed (Nuts & Bolts' exactly as before Sortery) and every Water level is solvable (rules.test.mjs in Node), e2e.mjs in a phone browser
 ├── tests/unscrew.mjs        npm test: every Unscrew model is loaded, in the fixed level order, and named in every language; realism .glb files follow the part rules
 ├── tests/bubbleworks/       npm test: Bubbleworks' rules, powers, modes and levels (rules.test.mjs in Node), e2e.mjs in a phone browser
 ├── tests/loopline/          npm test: Loopline's rules for every mode, every level of every track solvable and pinned (rules.test.mjs in Node), e2e.mjs in a phone browser
@@ -77,7 +78,7 @@ Each game's inline `<script>` blocks became external classic `<script src>` file
 | Game | Language | JS lines | Rendering | Saves under (localStorage) | Notable |
 |---|---|---|---|---|---|
 | Jade Pavilion | English + Dutch | ~610 | three.js 3D table | `jade-pavilion-v1` | Seeded generator, daily challenge, table themes |
-| Nuts & Bolts | English + Dutch | ~1,320 | three.js + 2D canvas particles | `nutsbolts:*` | Solver runs in a Web Worker (built from a Blob), washers currency |
+| Sortery | English + Dutch | ~2,900 (core ~300, Nuts & Bolts ~1,160, Water ~1,350) | Nuts & Bolts: three.js + 2D canvas particles; Water: 2D canvas, frame loop only while something moves | `nutsbolts:*` (Nuts & Bolts, unchanged), `sortery.water:*`, `sortery.variant` | Two variants on one set of rules (`core.js`); generator and solver in a Web Worker (built from a Blob); washers and drops. See [SORTERY.md](SORTERY.md) |
 | Outbound | English + Dutch | ~2,650 | 2D canvas, three.js loaded on demand for 3D modes | `outbound.*` | Three level generators (flat, box, shapes), light/dark theme, haptics, shop |
 | Unscrew | English + Dutch | ~1,120 (of which ~650 in `models/`) | three.js 3D objects | `unscrew.v2` | 2D plates + 3D object generators (see [UNSCREW-MODELS.md](UNSCREW-MODELS.md)), a realism mode with models made in Blender (see [UNSCREW-BLENDER.md](UNSCREW-BLENDER.md), and [UNSCREW-MODEL-QUALITY.md](UNSCREW-MODEL-QUALITY.md) for how to make them look good), free play (any model on any difficulty, outside the run), coins and shop |
 | Graphite | English + Dutch | ~2,200 | 2D canvas, redraws only on change | `graphite.v1` | Five logic puzzle types, generators in a Web Worker, logic-based hints, five dailies |
@@ -139,7 +140,7 @@ Every game has the same two corner buttons, from `shared/js/gamenav.js` (`GameNa
 
 **Keep screen on** is automatic and needs nothing from a game: `shared/js/platform.js` asks the browser for a Screen Wake Lock in every game (not on the hub), so the phone doesn't sleep mid-round. It is on by default; the switch in the drawer (added by `gamenav.js`, hidden where the browser has no Wake Lock) turns it off, and the choice is remembered for all games (`localStorage` key `arcade.keepAwake`). The browser drops the lock when the page is hidden, so it is requested again on return and on the first tap. Code that wants to read or set it uses `Platform.keepAwake` (`supported`, `enabled()`, `set(on)`).
 
-The game decides where the two buttons go: into its own top bar (Graphite, Outbound, Nuts & Bolts, Crystal Reels, the head of each Wallbreaker menu screen, and the HUD of Unscrew, Camper Crew and Wallbreaker) or into a bar of their own fixed to the top corners (`GameNav.bar(nav)`, for screens without a header). The look comes from `--gn-*` variables that each game sets in its `style.css` (listed at the top of `shared/css/gamenav.css`); a game may restyle `.gnav-btn` further, as Nuts & Bolts does with its hex buttons. `npm test` fails for a game without both buttons.
+The game decides where the two buttons go: into its own top bar (Graphite, Outbound, both Sortery variants, Crystal Reels, the head of each Wallbreaker menu screen, and the HUD of Unscrew, Camper Crew and Wallbreaker) or into a bar of their own fixed to the top corners (`GameNav.bar(nav)`, for screens without a header). The look comes from `--gn-*` variables that each game sets in its `style.css` (listed at the top of `shared/css/gamenav.css`); a game may restyle `.gnav-btn` further, as Nuts & Bolts does with its hex buttons. `npm test` fails for a game without both buttons.
 
 ### A game's own menu: the same layout in every game
 
