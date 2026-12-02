@@ -29,6 +29,8 @@ The concrete, tickable list lives in **[TODO.md](../TODO.md)**, and what has bee
 
 The ideas below are sorted into a pick-list of ten puzzle games plus a chaotic single-player action game in **[BACKLOG.md](BACKLOG.md)**.
 
+**New: Tenfold**, ten of a kind merge into one of the next number, as Chips (coin sort: columns and a Deal button) and Honeycomb (Hexa Sort: stacks on a hex board). Endless runs and a daily. Playable; needs a playtest on a real phone for balance. See [TENFOLD.md](TENFOLD.md).
+
 **Planned: Emberholm**, a single-player open-world RPG for phones in landscape (quests, levels, loot, crafting, survival in a Nordic world). Plan and milestones in [EMBERHOLM.md](EMBERHOLM.md).
 
 **Idea stored: Pileup**, a crash-junction game in landscape: a short run-up, a boost into busy traffic, then steering the wreck in slow motion for chain reactions. three.js r186 + Rapier, cars from Blender with breakable parts. Nothing built yet; plan in [PILEUP.md](PILEUP.md).
@@ -65,7 +67,8 @@ Good candidates share three traits: **the store versions are notoriously ad-heav
 | **Water / ball sort** | Water is done (1 December 2026) as a variant of Sortery, see [SORTERY.md](SORTERY.md). Ball sort could be the next variant | Sortery's `core.js` |
 | **Nonograms (picross)**, also as a 3D carving variant | Endless generated puzzles, satisfying reveal | Seeded RNG, Unscrew's 3D object shapes as pictures |
 | **Untangle** (drag points until no lines cross) | Pure touch, tiny code | Touch input and tweens |
-| **Hexa stack sort** | Trending ad-heavy genre | Nuts & Bolts' stacking logic in a hex grid |
+| **Hexa stack sort** | Done (2 December 2026) as Honeycomb, a variant of Tenfold, see [TENFOLD.md](TENFOLD.md) | Nuts & Bolts' stacking logic in a hex grid |
+| **Coin sort** (merge-sort columns) | Done (2 December 2026) as Chips, the other variant of Tenfold | Tenfold's `src/core.js` |
 | **Word game in Dutch and English** | Few good ad-free Dutch word games exist | Needs open word lists; daily seed like the others |
 
 **For the whole collection**
