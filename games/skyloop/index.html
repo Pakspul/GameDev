@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#1b4f7a">
+<title>Skyloop</title>
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="../../shared/css/gamenav.css">
+<link rel="stylesheet" href="../../shared/css/gamelobby.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="state-menu">
+
+<canvas id="cv" role="img" data-i18n-attr="aria-label:scene"></canvas>
+
+<!-- Top: coins and what they come in at, the airfield and its goal -->
+<header id="hud">
+  <div class="hud-row">
+    <div class="wallet" id="wallet">
+      <i class="coin" aria-hidden="true"></i>
+      <div class="wallet-txt"><b id="coins">0</b><small id="rate"></small></div>
+    </div>
+  </div>
+  <div class="field" id="field">
+    <span class="field-name" id="fieldName"></span>
+    <span class="field-air" id="fieldAir"></span>
+    <span class="field-goal" id="fieldGoal"></span>
+  </div>
+</header>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<!-- Bottom: turbo, buy, shop -->
+<nav id="tools" data-i18n-attr="aria-label:tools" hidden>
+  <button type="button" class="tool" id="turboBtn">
+    <span class="ring" aria-hidden="true"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" class="track"/><circle cx="20" cy="20" r="17" class="fill" id="turboRing"/></svg>
+      <svg class="ico" viewBox="0 0 24 24" fill="currentColor"><path d="M13.5 2L5 13.5h6L9.5 22 19 10h-6.2z"/></svg></span>
+    <span class="cap" id="turboCap" data-i18n="turbo"></span>
+  </button>
+  <button type="button" class="buy" id="buyBtn">
+    <img id="buyImg" alt="">
+    <span class="buy-txt"><small id="buyWhat"></small><b id="buyPrice"></b></span>
+  </button>
+  <button type="button" class="tool" id="shopBtn">
+    <span class="ring plain" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5L6 4h12l2 5.5"/><path d="M4 9.5h16v2a3 3 0 0 1-5.3 1.9A3 3 0 0 1 12 14.5a3 3 0 0 1-2.7-1.1A3 3 0 0 1 4 11.5z"/><path d="M5.5 14v6h13v-6"/></svg></span>
+    <span class="cap" data-i18n="hangar"></span>
+  </button>
+</nav>
+
+<!-- Start screen -->
+<section id="menu" class="overlay" aria-label="Skyloop">
+  <div class="card">
+    <h1 class="logo"><span class="mark" aria-hidden="true"><svg viewBox="0 0 48 48"><ellipse cx="24" cy="24" rx="20" ry="13" fill="none" stroke="currentColor" stroke-width="3.5" stroke-dasharray="6 4"/><path d="M24 6l3 9h9l-8 4 1 6-5-3-5 3 1-6-8-4h9z" fill="#ffd23f" stroke="#1b2a3a" stroke-width="1.5" stroke-linejoin="round"/></svg></span><span>Sky<span class="hi">loop</span></span></h1>
+    <p class="lead" data-i18n="lead"></p>
+    <div class="lobby" id="lobby"></div>
+  </div>
+</section>
+
+<!-- The hangar: every plane, and the shop -->
+<section id="shop" class="overlay sheet" data-i18n-attr="aria-label:hangar" hidden>
+  <div class="card wide">
+    <div class="sheet-head">
+      <div><h2 data-i18n="hangar"></h2><p class="muted" id="shopNote"></p></div>
+      <button type="button" class="close" id="shopClose" data-i18n-attr="aria-label:close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <ol class="planes" id="shopList"></ol>
+  </div>
+</section>
+
+<!-- One card for news: welcome back, a new airfield, the last plane, start over -->
+<section id="card" class="overlay" role="dialog" aria-modal="true" aria-labelledby="cardTitle" hidden>
+  <div class="card narrow">
+    <img id="cardArt" alt="">
+    <span id="cardEyebrow" class="eyebrow"></span>
+    <h2 id="cardTitle"></h2>
+    <p id="cardBig" class="big"></p>
+    <p id="cardText"></p>
+    <button type="button" class="primary" id="cardMain"></button>
+    <button type="button" class="secondary" id="cardAlt"></button>
+  </div>
+</section>
+
+<script src="../../shared/js/platform.js"></script>
+<script src="../../shared/js/i18n.js"></script>
+<script src="../../shared/js/gamenav.js"></script>
+<script src="../../shared/js/gamelobby.js"></script>
+<script src="strings.js"></script>
+<script type="module" src="game.js"></script>
+</body>
+</html>
