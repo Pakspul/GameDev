@@ -19,6 +19,17 @@ Template: copy this to the top for a new day
 -
 -->
 
+## 2026-12-03
+
+**Done**
+- **Ironwing is public**: no longer in `EXPERIMENTAL` in `scripts/build.mjs`, so it is in release builds (website and app) with its hub card, marked as a prototype.
+
+**Decided**
+- Ironwing goes public before M3, as a prototype. Its level selector and Intel without rules stay for now.
+
+**Next**
+- Before a store release: check the real aircraft names and shapes, and the name "Ironwing" ([IRONWING.md](docs/IRONWING.md)).
+
 ## 2026-12-01
 
 **Done**
