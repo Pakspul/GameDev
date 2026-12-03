@@ -2,7 +2,7 @@
 
 *Working title.* A merge game for phones, played in portrait. Twelve stands on an apron, a loop round them. Drag a plane onto the same plane and they become one plane of the next tier. Your best planes fly the loop by themselves, and every lap pays coins. Coins buy new planes. Thirty planes, from a wooden glider to a starliner, and seven airfields on the way.
 
-**Status: prototype, playable (3 December 2026).** The rules, the balance, the screen and the tests are done. **The planes are cheap drawings made in code**, ready to be replaced one at a time with Blender renders (see [Models from Blender](#models-from-blender)). It is experimental: in `npm run dev` and the test build, left out of release builds (`EXPERIMENTAL` in `scripts/build.mjs`).
+**Status: prototype, playable (3 December 2026).** The rules, the balance, the screen and the tests are done. **The planes are cheap drawings made in code**, ready to be replaced one at a time with Blender renders (see [Models from Blender](#models-from-blender)). It is in release builds (published with the rest of the arcade since 3 December 2026, so it can be tried on a phone), with a Prototype tag on its hub card.
 
 The genre is merge idle games, like the store screenshot this idea came from (Merge Planes, seen 3 December 2026). That game is a reference for the genre only. The name, planes, airfields, look and numbers are our own (see [ROADMAP.md](ROADMAP.md#game-ideas)).
 

@@ -29,7 +29,7 @@ The concrete, tickable list lives in **[TODO.md](../TODO.md)**, and what has bee
 
 The ideas below are sorted into a pick-list of ten puzzle games plus a chaotic single-player action game in **[BACKLOG.md](BACKLOG.md)**.
 
-**New: Skyloop** (working title), a merge game in portrait: drag two planes together for a better one, the best ones fly a loop round the apron and earn coins. 30 planes from glider to starliner, seven airfields, no ads and no notifications; away time pays half for up to 8 hours. Playable prototype with planes drawn in code, to be replaced by Blender renders. Experimental for now. See [SKYLOOP.md](SKYLOOP.md).
+**New: Skyloop** (working title), a merge game in portrait: drag two planes together for a better one, the best ones fly a loop round the apron and earn coins. 30 planes from glider to starliner, seven airfields, no ads and no notifications; away time pays half for up to 8 hours. Playable prototype with planes drawn in code, to be replaced by Blender renders; published for playtesting on a phone. See [SKYLOOP.md](SKYLOOP.md).
 
 **New: Tenfold**, ten of a kind merge into one of the next number, as Chips (coin sort: columns and a Deal button) and Honeycomb (Hexa Sort: stacks on a hex board). Endless runs and a daily. Playable; needs a playtest on a real phone for balance. See [TENFOLD.md](TENFOLD.md).
 
