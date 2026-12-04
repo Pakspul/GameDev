@@ -22,6 +22,7 @@ Template: copy this to the top for a new day
 ## 2026-12-04
 
 **Done**
+- **Ironwing's card in the hub is a still from the game.** A zeppelin firing broadsides over Europe's army base, helicopters and jets, SAM missiles trailing smoke and the ship's swarm of missiles, staged with the real engine by `npm run ironwing:cover`. See docs/IRONWING.md, "The hub's card".
 - **Ironwing: a zeppelin over Europe.** A rigid airship made in Blender (`blender/ironwing/zeppelin.py`) that drifts slowly down the screen, firing broadsides out of both flanks from four cannons a side and a machine gun from its nose. It has a long hit box (a capsule) and goes down in five explosions. It's in about half of Europe's generated levels, from Europe 2, and has a page in Intel. See docs/IRONWING.md, "The zeppelin".
 - **Ironwing: the rear gun became a secondary weapon that fires ahead.** Wing guns, rockets and flak, each about half a front gun. Old saves keep their gun at the same level and worth.
 
