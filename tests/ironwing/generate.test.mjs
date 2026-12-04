@@ -134,7 +134,7 @@ test("power: the starting ship is 1, every upgrade adds some, levels past 10 kee
   let prev = 1;
   for (let lv = 2; lv <= MAX_LV; lv++) { const p = Shop.shipPower(plain(lv)); assert.ok(p > prev, `level ${lv}: ${p}`); prev = p; }
   assert.ok(Shop.shipPower(Shop.fullShip(START_SHIP, 10)) > Shop.shipPower(plain(10)), "better parts, more power");
-  assert.ok(Shop.shipPower({ ...plain(1), rear: { id: "tail", lv: 1 } }) > 1, "a rear gun adds");
+  assert.ok(Shop.shipPower({ ...plain(1), second: { id: "wings", lv: 1 } }) > 1, "a secondary gun adds");
   for (let lv = 10; lv < MAX_LV; lv++) assert.ok(Shop.upPrice("needle", lv + 1) / Shop.upPrice("needle", lv) > 1.22, `prices past 10 grow faster than power at ${lv}`);
   const s = Shop.fullShipFor(START_SHIP, 30);
   assert.ok(Shop.shipPower(s) >= 30 && Shop.shipPower(Shop.fullShip(START_SHIP, s.front.lv - 1)) < 30, "the selector's full ship for a threat");

@@ -767,7 +767,7 @@ const armsEl = { live: null, measured: null, slider: null, lv: null, chart: null
 /** A number for the page: whole from 100 up, else up to `d` decimals. */
 const num = (v, d = 1) => (Math.abs(v) >= 100 ? fmt(v) : (Math.round(v * 10 ** d) / 10 ** d).toLocaleString(I18n.lang));
 /** The level a weapon has on your ship (the higher pod), or 0. */
-const ownLv = (id) => ["front", "rear", "podL", "podR", "special"].reduce((m, k) => (save.ship[k] && save.ship[k].id === id ? Math.max(m, save.ship[k].lv) : m), 0);
+const ownLv = (id) => ["front", "second", "podL", "podR", "special"].reduce((m, k) => (save.ship[k] && save.ship[k].id === id ? Math.max(m, save.ship[k].lv) : m), 0);
 /** The level the page shows: the one picked, else the one on your ship, else 1. */
 const armLv = (id) => intelUI.lvs[id] || ownLv(id) || 1;
 

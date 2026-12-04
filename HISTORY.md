@@ -19,6 +19,17 @@ Template: copy this to the top for a new day
 -
 -->
 
+## 2026-12-04
+
+**Done**
+- **Ironwing: the rear gun became a secondary weapon that fires ahead.** Wing guns, rockets and flak, each about half a front gun. Old saves keep their gun at the same level and worth.
+
+**Decided**
+- Little comes from behind, so a rear gun rarely had anything to shoot; more firepower ahead is worth more. Flak counts double in the ship's power, because a burst hits a group.
+
+**Next**
+- Playtest the three secondaries on the phone: is each worth its price, and does flak feel too strong?
+
 ## 2026-12-03
 
 **Done**

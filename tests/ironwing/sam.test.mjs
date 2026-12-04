@@ -161,7 +161,7 @@ test("a destroyed ground enemy leaves a decal at its map position, for the rest 
 });
 
 test("the autopilot steers clear of missiles: it gets through Glass Canyon's first SAM site with a full ship", () => {
-  const ship = { front: { id: "needle", lv: 6 }, rear: null, podL: null, podR: null, gen: { id: "reactor", lv: 6 }, shield: { id: "lattice", lv: 6 }, hull: { id: "frame", lv: 6 }, special: { id: "pulse", lv: 4 } };
+  const ship = { front: { id: "needle", lv: 6 }, second: null, podL: null, podR: null, gen: { id: "reactor", lv: 6 }, shield: { id: "lattice", lv: 6 }, hull: { id: "frame", lv: 6 }, special: { id: "pulse", lv: 4 } };
   const lvl = { ...LEVELS.glasscanyon, script: LEVELS.glasscanyon.script.filter((e) => e.ground === "sam" || e.say), length: 2000, boss: null };
   const w = new World({ level: lvl, ship, seed: 3 });
   let launches = 0, hits = 0;

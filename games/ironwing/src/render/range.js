@@ -79,7 +79,7 @@ export class FiringRange extends Renderer {
     if (w.stats.special) w.stats.special.lv = L;
     if (w.guard.L) w.guard.L = L;
     if (w.guard.R) w.guard.R = L;
-    for (const k of ["front", "rear", "podL", "podR"]) if (w.stats[k]) w.stats[k].lv = L;
+    for (const k of ["front", "second", "podL", "podR"]) if (w.stats[k]) w.stats[k].lv = L;
     w.level.hp = +armourFor(o.armour, L).toFixed(3);
     this.buckets.fill(0); this.sec = -1;
   }

@@ -3,7 +3,7 @@
 // All numbers come from PARTS (config.js); this file only shapes them.
 import { PARTS } from "./config.js";
 
-const UP = -Math.PI / 2, DOWN = Math.PI / 2;
+const UP = -Math.PI / 2;
 
 /** Energy one volley costs. */
 export function volleyEnergy(id, lv) {
@@ -79,26 +79,27 @@ export function fireGun(w, id, lv, x, y, side = 0) {
       return true;
     }
     case "arc": return w.arc(x, y - 10, n, d, P.range, P.jump, P.falloff);
-    case "tail": {
+    case "wings": { // pairs from the wing tips, each pair further out and turned out a little more
       for (let k = 0; k < n; k++) {
         const s = k % 2 ? 1 : -1, row = Math.floor(k / 2);
-        const a = DOWN + s * (0.32 + row * 0.22);
-        w.addShot("tail", x + s * 6, y + 8, Math.cos(a) * P.speed, Math.sin(a) * P.speed, d, 3);
+        const a = UP + s * row * 0.035;
+        w.addShot("wing", x + s * (P.gap + row * 6), y - 2, Math.cos(a) * P.speed, Math.sin(a) * P.speed, d, 3);
       }
       return true;
     }
-    case "sweep": {
+    case "rockets": { // from under the wings in turn, slow off the rail, then fast
       for (let k = 0; k < n; k++) {
-        const s = k % 2 ? 1 : -1, row = Math.floor(k / 2);
-        const a = (s > 0 ? 0 : Math.PI) + s * -0.12 * (row - 0.5);
-        w.addShot("sweep", x + s * 10, y + row * 8 - 4, Math.cos(a) * P.speed, Math.sin(a) * P.speed, d, 3);
+        const s = (k + (w.rocketFlip ? 1 : 0)) % 2 ? 1 : -1, row = Math.floor(k / 2);
+        const r = w.addShot("rocket", x + s * (9 + row * 6), y + 2, 0, -P.speed, d, 4);
+        if (r) { r.accel = P.accel; r.vmax = P.vmax; }
       }
+      w.rocketFlip = !w.rocketFlip;
       return true;
     }
-    case "flak": {
+    case "flak": { // shells ahead that burst on a timer or on a hit
       for (let k = 0; k < n; k++) {
-        const a = DOWN + (n === 1 ? 0 : (k - (n - 1) / 2) * 0.7) + (w.rand() - 0.5) * 0.2;
-        const s = w.addShot("flak", x, y + 8, Math.cos(a) * P.speed, Math.sin(a) * P.speed, d, 4);
+        const a = UP + (n === 1 ? 0 : (k - (n - 1) / 2) * 0.32) + (w.rand() - 0.5) * 0.12;
+        const s = w.addShot("flak", x, y - 10, Math.cos(a) * P.speed, Math.sin(a) * P.speed, d, 4);
         if (s) { s.fuse = P.fuse; s.blast = P.blast[i]; }
       }
       return true;
