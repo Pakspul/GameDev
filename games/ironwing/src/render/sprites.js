@@ -15,7 +15,9 @@ const TAU = Math.PI * 2;
 export const ART = ["jet", "dart", "wasp", "pl10", "drone", "diver", "heli", "littlebird", "hydra", "brute", "warden",
   "tank", "tankT", "ttank", "ttankT", "samtruck", "samtruckR", "samtruckRE", "loco", "locoT", "gunwagon", "gunwagonT", "armorwagon",
   "gunboat", "gunboatT", "hover", "hoverT", "icebreaker", "icebreakerT", "gondola",
-  "s8", "emissile", "missile", "rocket"];
+  "s8", "emissile", "missile", "rocket",
+  "turret", "turretT", "bunker", "bunkerT", "sam", "sam2", "samrack", "samrackE", "samrack2", "samrack2E",
+  "radar", "dish", "fueltank", "hangar", "radarpost", "radardish"];
 const art = { on: true, img: new Map(), v: 0 };
 /** Load the Blender sprites (once, at the start). A PNG that doesn't load leaves its code drawing in place; after
  *  `wait` ms the game goes on without the ones still loading (they're used from the next build on). */
@@ -812,6 +814,7 @@ const DEFS = [
   ["hoverT", 20, 10, turretOf(0, null, 4, 0.5), true], ["locoT", 30, 12, turretOf(4.6, FIELDTOP, 5, 0.65), true],
   ["gunwagonT", 32, 14, turretOf(6.2, FIELDTOP, 6, 0.65, 3), true], ["gunboatT", 28, 10, turretOf(3.6, GREY, 6, 0.5), true],
   ["icebreakerT", 30, 10, turretOf(0, null, 6, 0.62), true],
+  ["turretT", 40, 14, turretOf(0, null, 7, 0.8), true], ["bunkerT", 36, 14, turretOf(0, null, 9, 0.6), true], // the gun nest's and the bunker's guns
   ["bulwark", 248, 138, bulwark, true], ["sentry", 172, 100, sentry, true], ["hive", 214, 124, hive, true], ["crawler", 264, 154, crawler, true],
   ["bturret", 32, 32, bturret], ["plate", 38, 38, plate], ["core", 46, 46, core], ["bbarrel", 40, 10, (c) => { c.scale(1.2, 1.3); barrel(c); }],
   ["podgun", 10, 16, podgun, true], ["hunter", 10, 22, hunter, true], ["guard", 12, 12, guard, true],
