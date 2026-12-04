@@ -140,7 +140,7 @@ export class SaharaGround {
     c.fillStyle = "#1e120a"; c.fill();
   }
   base(c, f, m0, m1, Y) { paintBase(c, f, m0, m1, Y, this.seed + 44); }
-  armybase(c, f, m0, m1, Y) { paintArmyBase(c, f, m0, m1, Y); }
+  armybase(c, f, m0, m1, Y) { paintArmyBase(c, f, m0, m1, Y, "224,198,150"); }
   flats(c, f, m0, m1, Y) {
     const seed = this.seed + 55;
     const a = Math.max(f.from, m0 - 2), b = Math.min(f.to, m1 + 2);

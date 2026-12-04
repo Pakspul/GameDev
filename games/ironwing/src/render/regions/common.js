@@ -3,6 +3,7 @@
 // on every device and joins up across strips.
 import { hashUnit } from "../../rng.js";
 import { baseLayout } from "../../levels/bases.js";
+import { baseArt, paintArmyBaseArt, paintPads, tex, stamp } from "./armybase.js";
 
 const TAU = Math.PI * 2;
 
@@ -47,12 +48,16 @@ export function paintBase(c, f, m0, m1, Y, seed) {
   const a = Math.max(f.from, m0 - 2), b = Math.min(f.to, m1 + 2);
   if (b <= a) return;
   c.fillStyle = "rgba(90,70,40,.3)"; c.fillRect(f.x - 4, Y(b) - (b === f.to ? 4 : 0), f.w + 8, b - a + (b === f.to ? 4 : 0) + (a === f.from ? 4 : 0));
-  c.fillStyle = "#a9a294"; c.fillRect(f.x, Y(b), f.w, b - a);
-  c.strokeStyle = "rgba(60,55,45,.35)"; c.lineWidth = 0.6;
-  c.beginPath();
-  for (let x = f.x + 32; x < f.x + f.w; x += 32) { c.moveTo(x, Y(b)); c.lineTo(x, Y(a)); }
-  for (let m = Math.ceil(f.from / 32) * 32; m < b; m += 32) if (m > a) { c.moveTo(f.x, Y(m)); c.lineTo(f.x + f.w, Y(m)); }
-  c.stroke();
+  const art = baseArt(); // with the Blender switch on: textured concrete, and stamps for the buildings
+  if (art) { c.fillStyle = tex(c, "concrete", Y); c.fillRect(f.x, Y(b), f.w, b - a); }
+  else {
+    c.fillStyle = "#a9a294"; c.fillRect(f.x, Y(b), f.w, b - a);
+    c.strokeStyle = "rgba(60,55,45,.35)"; c.lineWidth = 0.6;
+    c.beginPath();
+    for (let x = f.x + 32; x < f.x + f.w; x += 32) { c.moveTo(x, Y(b)); c.lineTo(x, Y(a)); }
+    for (let m = Math.ceil(f.from / 32) * 32; m < b; m += 32) if (m > a) { c.moveTo(f.x, Y(m)); c.lineTo(f.x + f.w, Y(m)); }
+    c.stroke();
+  }
   // Hazard stripes along the ends.
   for (const end of [f.from, f.to]) {
     if (end < m0 - 6 || end > m1 + 6) continue;
@@ -68,7 +73,11 @@ export function paintBase(c, f, m0, m1, Y, seed) {
       const h = hashUnit(seed, x, m);
       const px = x + 4 + hashUnit(seed, 1, x, m) * 8, pm = m + 10 + hashUnit(seed, 2, x, m) * 8;
       if (pm < f.from + 14 || pm + 32 > f.to - 6) continue;
-      if (h < 0.42) building(c, px, Y(pm + 26), 22 + h * 30, 18 + hashUnit(seed, 3, x, m) * 12);
+      if (h < 0.42 && art) {
+        const w = 22 + h * 30, bh = 18 + hashUnit(seed, 3, x, m) * 12, cx = px + w / 2, cm = pm + 26 - bh / 2;
+        if (w > 34) stamp(c, { name: "barracks", x: cx, m: cm }, m0, m1, Y);
+        else for (const k of [-4, 4]) stamp(c, { name: hashUnit(seed, 4, x, m, k) < 0.5 ? "contR" : "contS", x: cx, m: cm + k }, m0, m1, Y);
+      } else if (h < 0.42) building(c, px, Y(pm + 26), 22 + h * 30, 18 + hashUnit(seed, 3, x, m) * 12);
       else if (h < 0.6) { tankFarm(c, px + 14, Y(pm + 14), 9); }
       else if (h < 0.72) pad(c, px + 14, Y(pm + 14));
     }
@@ -80,8 +89,11 @@ export function paintBase(c, f, m0, m1, Y, seed) {
 // and under everything that stands on it (baseLayout's parts) its own pad: a helipad, a bund around the fuel
 // tanks, a gun pit, a radar pad, a hangar slab, a plane's stand. The things themselves are enemies, drawn by
 // the renderer, so what's painted here stays when they're destroyed (and their wrecks are painted over it).
-export function paintArmyBase(c, f, m0, m1, Y) {
+// With the Blender switch on (and its pictures loaded) the base is armybase.js's, with textures and stamps;
+// `drift` is the region's ground ("r,g,b") that drifts over its edges there.
+export function paintArmyBase(c, f, m0, m1, Y, drift) {
   if (m1 < f.from - 24 || m0 > f.to + 24) return;
+  if (baseArt()) { paintArmyBaseArt(c, f, m0, m1, Y, drift); return; }
   const lay = baseLayout(f), L = f.to - f.from, x0 = f.x, x1 = f.x + f.w, seed = f.seed;
   // Its ground and a soft edge.
   c.fillStyle = "rgba(40,34,24,.28)"; c.fillRect(x0 - 4, Y(f.to) - 4, f.w + 8, L + 8);
@@ -117,30 +129,7 @@ export function paintArmyBase(c, f, m0, m1, Y) {
   for (const [end, dir] of [[R.m0, 1], [R.m1, -1]]) for (let k = 0; k < 6; k++) c.fillRect(R.x0 + 4 + k * 3.9, Y(end + dir * 3) - (dir > 0 ? 9 : 0), 2, 9);
   for (let m = R.m0 + 22; m < R.m1 - 22; m += 22) c.fillRect(rc - 0.7, Y(m + 10), 1.4, 10);
   c.fillStyle = "rgba(20,20,18,.25)"; c.fillRect(rc - 4, Y(R.m1 - 14), 2, 60); c.fillRect(rc + 2, Y(R.m1 - 14), 2, 60);
-  // A pad under everything that stands on the base.
-  for (const p of lay.parts) {
-    const y = Y(p.m);
-    if (p.pad === "helipad") {
-      c.beginPath(); c.arc(p.x, y, 14, 0, TAU); c.fillStyle = "#6e6b63"; c.fill();
-      c.strokeStyle = "rgba(235,235,230,.85)"; c.lineWidth = 1.2; c.beginPath(); c.arc(p.x, y, 11.5, 0, TAU); c.stroke();
-      c.strokeStyle = "#e2b83a"; c.lineWidth = 1.6; c.beginPath();
-      c.moveTo(p.x - 4.5, y - 6); c.lineTo(p.x - 4.5, y + 6); c.moveTo(p.x + 4.5, y - 6); c.lineTo(p.x + 4.5, y + 6); c.moveTo(p.x - 4.5, y); c.lineTo(p.x + 4.5, y); c.stroke();
-    } else if (p.pad === "bund") {
-      c.fillStyle = "rgba(60,54,44,.3)"; c.fillRect(p.x - 13, y - 13, 26, 26);
-      c.strokeStyle = "#8d877a"; c.lineWidth = 1.6; c.strokeRect(p.x - 12, y - 12, 24, 24);
-    } else if (p.pad === "pit") {
-      c.beginPath(); c.arc(p.x, y, 15, 0, TAU); c.fillStyle = "rgba(60,50,36,.35)"; c.fill();
-    } else if (p.pad === "radarpad") {
-      c.beginPath(); c.arc(p.x, y, 17, 0, TAU); c.fillStyle = "#a8a395"; c.fill();
-      c.strokeStyle = "rgba(60,55,45,.5)"; c.lineWidth = 0.8; c.stroke();
-    } else if (p.pad === "slab") {
-      c.fillStyle = "#8f8a7b"; c.fillRect(p.x - 21, y - 22, 42, 44);
-      c.fillStyle = "rgba(226,184,58,.7)"; c.fillRect(p.x - 21, y - 22, 42, 1.4); c.fillRect(p.x - 21, y + 20.6, 42, 1.4);
-    } else if (p.pad === "stand") {
-      c.strokeStyle = "rgba(226,184,58,.8)"; c.lineWidth = 1; c.beginPath();
-      c.moveTo(p.x - 12, y); c.lineTo(p.x + 12, y); c.moveTo(p.x, y - 9); c.lineTo(p.x, y + 9); c.stroke();
-    }
-  }
+  paintPads(c, lay, Y);
   // The fence with its posts, and the gate at the near end: a striped boom and a guard hut.
   c.strokeStyle = "rgba(55,58,60,.85)"; c.lineWidth = 0.9;
   const g0 = lay.gate - 18, g1 = lay.gate + 18, yb = Y(f.from + 3), yt = Y(f.to - 3);

@@ -377,7 +377,8 @@ The jet fighter came first (before the SAM site, the tank and the hangar), as th
 | `blender/ironwing/rocket.py`, `rocket.blend` | What your rockets fire: an unguided 70 mm rocket after the CRV7, nose up, light grey with a steel-blue warhead and the ship's orange band; renders `sprites/rocket.png`, 4 × 12 units |
 | `blender/ironwing/abrams.py`, `leopard2.py`, `osa.py`, `train.py`, `shmel.py`, `gondola.py`, `griffon.py`, `papanin.py` | Earth's vehicles, each with a `.blend` (the train one per car): see [Earth's vehicles](#earths-vehicles-real-ones) |
 | `blender/ironwing/zu23.py`, `bunker.py`, `sam.py`, `p37.py`, `fueltank.py`, `shelter.py`, `radarpost.py` | Earth's buildings, each with a `.blend` (`sam.py` makes `sam.blend` and `sam2.blend`): see [Earth's buildings](#earths-buildings-real-ones) |
-| `games/ironwing/sprites/<name>.png` | The rendered sprites the game loads |
+| `blender/ironwing/ground.py`, `basedecor.py` | The ground's textures and stamps: see [The ground in the units' style](#the-ground-in-the-units-style-plan) |
+| `games/ironwing/sprites/<name>.png` | The rendered sprites the game loads (the ground's in `sprites/ground/`) |
 
 ```
 python3.13 -m venv .blender-venv && .blender-venv/bin/pip install bpy==5.3.0 pillow   # once
@@ -505,6 +506,52 @@ Tracers come in four calibres, all drawn in code (`tracerOf` in `sprites.js`; li
 All smoke (explosions too) is now a soft puff (sprite `puff`) instead of a flat disc.
 
 **Still open:** the bosses' fire (they're still made-up machines), the lance, arc gun and specials (energy weapons, not ammunition), and whether the experiment stays: compare it on a phone, especially that enemy fire still reads on every region's ground with many bullets on the screen.
+
+### The ground in the units' style (plan)
+
+*Planned 2026-12-04.* Every unit and building now looks like a small rendered model, but the ground under them is still flat vector drawing, and next to the units that shows. The Mountains already fit (shaded from a height field with the units' light); the Sahara, the army bases and the North Pole don't yet: the sand's 16-unit tiles show as a checkerboard, dunes are outlined arcs that look like ripples on water, and a base is a grey rectangle with a grid on it, its buildings standing on it like stickers.
+
+**What it may cost.** The ground is painted once per 256-unit strip into a cached canvas (`render/background.js`), and a frame only draws about three strips. So a richer ground costs nothing per frame; it costs a little more once every few seconds, when a strip is painted (the next one ahead of time). The limits:
+
+1. **Download:** the game is about 2.6 MB of its 3 MB budget (sprites 1.9 MB). No big painted pictures: small tileable textures and small stamps only, about 0.3–0.5 MB for all of Earth.
+2. **Paint time per strip:** measured before and after (`?ground=…` in a phone-sized browser), so a strip never causes a hitch.
+3. **Readability first** (pillar 2): the ground stays calmer than what you shoot and what shoots at you: muted colours, low contrast, detail smaller than a bullet. The enemies on a base must still be the first thing you see.
+
+**Three tools, from cheap to rich:**
+
+- **A. Better painting in code** (0 KB): dunes shaded from a height field like the Mountains, the sand's tiles broken up by noise, a canyon with depth.
+- **B. Textures from Blender** (about 20–60 KB each): a few tileable materials rendered with the units' light at 4 pixels a unit (concrete, asphalt, gravel; later sand, snow, ice), used as pattern fills by the painters instead of flat colours.
+- **C. Stamps from Blender:** small props rendered from above with their shadow baked in, drawn into the strip once: decoration, not enemies, so they cost nothing per frame and can't be shot. Rocks, palms and wrecks; on bases barriers, watchtowers, trucks, containers, tents.
+
+The Blender switch in the menu drawer covers the ground too: off, the ground is the code drawing as before (also what's drawn when a texture fails to load).
+
+**Steps:**
+
+1. **The army base in the Sahara**, with B and C: textured concrete, asphalt and gravel instead of flat fills and grid lines; sand drifting over its edges, so it lies in the desert; HESCO barriers with watchtowers at the corners and a gatehouse instead of the thin fence; earth walls around the fuel tanks; life on the apron as decoration (trucks, a fuel bowser, containers, tents, barracks, a control tower and windsock by the runway); runway lights. Everything placed from `baseLayout()`, so bases still differ and the pads and the things on them line up. Screenshots before and after against the same level (The Furnace).
+2. **The Sahara's ground** (A, then B): dunes, sand, rocks and scrub as stamps, the canyon and mesas with depth.
+3. **The North Pole** (B: snow and ice), then Europe and the Mountains only where they look out of place next to the others.
+
+#### As built (2026-12-04): the army base
+
+Step 1 is built. The base got a layout of its own besides the new art. It used to be one big square of concrete with a grid on it and the units scattered over it. Now it's laid out like a real air base: concrete only where aircraft move (a band along the runway, a lane to each hangar's doors, the radar's pad), everything else packed gravel with roads, and the barracks, tents, motor pool and stores standing on the gravel along the roads.
+
+| File | What it is |
+|---|---|
+| `blender/ironwing/ground.py` | The textures: `concrete` (128 units, slabs of 32 with faint joints, blotches, stains, a few hairline cracks), `asphalt` (64: fine aggregate, patches, sealed cracks), `gravel` (64: dust with 380 small stones that cast tiny shadows). The noises come from `tile_noise` in kit.py: the field position put on a flat torus in four dimensions, so they repeat without a seam; slabs and stones at a tile's edge are built again one tile over. WebP, 2–5 KB each |
+| `blender/ironwing/basedecor.py`, `basedecor.blend` | The stamps, rendered at `GPX` = 4 pixels a unit with their shadow: `hescoH`/`hescoV` (four HESCO baskets, along an end and along a side), `tower` (watchtower), `gatehouse`, `berm` (the earth wall round the fuel tanks, open towards the gate), `truck` (after the Ural-4320), `bowser`, `jeep` (after the UAZ-469), `contR`/`contS` (containers), `tent`, `barracks`, `ctower` (control tower), `windsock`, `crates`, `net` (a lorry under a camouflage net). PNG with a palette, 1–4 KB each. About 2 units a metre |
+| `blender/ironwing/kit.py` | New for the ground: `tile_noise`, node helpers (`math_node`, `ramp_node`, `mix_node`, `toned` with `obj_color`: one material, a different shade per slab or stone), `render_texture` and `render_stamp`. A stamp is rendered twice, alone and over a shadow catcher; the shadow is taken from the second, made dark brown at `STAMP_SHADOW` (0.55, about the units' drop shadows) and put under the first, without the catcher's faint haze. No outline: the ground's things stay calmer than the units |
+| `games/ironwing/sprites/ground/` | What they render, 84 KB in all. Listed in `GROUND_ART` in `sprites.js`, loaded with the units' sprites; `groundArt(name)` gives a picture while the Blender switch is on |
+| `src/render/regions/armybase.js` | The base with the art. `plan()` works out once per base where everything goes, from `baseLayout()`: the concrete, the roads, and every stamp, each kept off the runway, the taxiway and the roads and clear of everything that stands on the base (`CLEAR`, by type), and of each other. Candidates are tried in order, so a small base gets fewer things, never things on top of each other. The painter fills with the textures as patterns lined up with the map (so they join across strips), paints the markings, runway lights (green at the near end, red at the far one) and the region's ground drifting over the edges, then the stamps, far ones first |
+
+**The Blender switch** covers the ground: off (or while the textures haven't loaded) the base is the code drawing as before (`paintArmyBase` in common.js). `Terrain` repaints its strips when the switch changes or a picture comes in late (`artVersion()`). The Sahara's small `base` feature gets the concrete texture and stamps for its buildings too.
+
+**Cost:** a base strip still takes about 10 ms to paint with the CPU slowed four times (11 ms before); nothing per frame. The game grew by 84 KB.
+
+**Each region** passes its own ground's colour for the drift (`paintArmyBase(..., drift)`). The gravel, the baskets and the earth walls are the desert's in every region for now: in Europe that passes, on the North Pole's ice it looks out of place. Snowy versions belong to step 3.
+
+**Test:** `bases.test.mjs` places the decoration on 144 shapes of base (every width, length, side and number of things on it) and checks that nothing lands on the runway, a road or a unit, that the tanks are inside their wall and the gate is open, and that even the smallest base has its gatehouse, control tower, barracks, lorries, tents and a watchtower.
+
+**What the base taught:** a joint between slabs has to be almost the slab's colour, or the apron turns into a grid again; a large plain area needs a layout more than it needs detail (the gravel and the roads did more than any prop); the shadow catcher leaves a faint haze over the whole picture, which shows as a box on the ground unless it's taken out.
 
 ## Sound and music
 
@@ -644,4 +691,5 @@ Under `ironwing.v1`: campaign progress, credits, the ship (parts and levels), ar
 | 2026-12-04 | Earth's vehicles made in Blender after real ones: the M1A2 Abrams (tank), 9K33 Osa (SAM truck), an armoured train (shunter, BMP-2 gun car, armoured boxcar), the Shmel gunboat, the Leopard 2A4 with a dozer blade (tunnel tank), a gondola-lift cabin, the Griffon 2000TD (hovercraft) and the Project 23550 icebreaker. Turrets are sprites of their own that turn with the gun (`TURRETS` in render.js); vehicles get a small drop shadow. Intel names the real ones. |
 | 2026-12-04 | The rear gun becomes a secondary weapon that fires ahead: little ever came from behind, so a rear gun rarely had anything to shoot. The slot is `second` (was `rear`); its guns are wing guns (was the tail gun), rockets (was the side sweep) and flak, now bursting ahead. Prices and levels stay, so an old save's rear gun turns into its new one at the same worth (`cleanShip`). Each is still about half a front gun on one target. Flak's bursts hit groups, so the ship's power counts flak × 2 (`splash`), or generated levels would be too easy for a flak ship (the calibration test caught this). Divers still come from behind; once past you, every gun reaches them. |
 | 2026-12-04 | Ammunition after the real weapons (an experiment, see [Ammunition](#ammunition-real-ones-experiment)): every armed unit of Earth fires its real weapon's rounds (tracers by calibre, 76 mm and 120 mm shells, the Mi-26's S-8 rockets) with muzzle flashes at the barrel; the 9M33, your missiles and your rockets made in Blender; your rounds turned along their flight; flak bursts as a fireball and black puffs. Only the look changes: hit boxes, damage and the world's dice stay, so every test plays out as before. |
+| 2026-12-04 | The ground in the units' style (plan, see [the section](#the-ground-in-the-units-style-plan)): textures and stamps from Blender, painted into the ground's strips once, so nothing costs more per frame; the ground stays calmer than the units. The army base first: concrete only where aircraft move and gravel with roads elsewhere, a HESCO wall with watchtowers, an earth wall round the fuel tanks, barracks, tents, a motor pool, stores and a control tower as decoration. Then the Sahara's ground, then the North Pole. |
 | 2026-12-04 | Earth's buildings made in Blender after real ones: a ZU-23-2 in sandbags (gun nest), a concrete pillbox with a BTR-80 turret (bunker), fixed 9M33 launch positions (both SAM sites), the P-37 (base radar), a fuel tank, a hardened aircraft shelter (hangar) and a mountain radar post. The gun nest's and the bunker's guns are turret sprites now (`TURRETS`), with their own tracer looks (`zu23n`, `kpvt`); Intel names the ZU-23-2 and the P-37. Wrecks stay drawn in code. |
