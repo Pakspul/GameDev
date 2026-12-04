@@ -172,9 +172,9 @@ export const ENEMIES = {
   // main rotor is drawn turning on top, at that size of the heli's; `blades`: 5 or 8 (sprite "rotor5", "rotor8"), else 4 ("rotor").
   littlebird: { hp: 4, r: 9, credit: 9, fire: "burst3", shape: "littlebird", rotor: 0.62, blades: 5, shot: "hydra" },
   brute:  { hp: 45,  r: 22, credit: 40, fire: "ring10", shape: "brute", shot: "gau23", props: [[5.8, 10.6, 0.7], [-5.8, 10.6, 0.7], [11.2, 10.6, 0.7], [-11.2, 10.6, 0.7]] },
-  turret: { hp: 12,  r: 13, credit: 15, fire: "burst3", shape: "turret", ground: true, shot: "zu23" },
+  turret: { hp: 12,  r: 13, credit: 15, fire: "burst3", shape: "turret", ground: true, shot: "zu23n" },
   tank:   { hp: 16,  r: 13, credit: 18, fire: "aimed",  shape: "tank", ground: true, speed: 20, shot: "m256" },
-  bunker: { hp: 34,  r: 18, credit: 30, fire: "fan5",   shape: "bunker", ground: true, shot: "pkm" },
+  bunker: { hp: 34,  r: 18, credit: 30, fire: "fan5",   shape: "bunker", ground: true, shot: "kpvt" },
   // facing "down": always faces down the screen, at you, also when it backs away (the Mi-26, under its rotor)
   warden: { hp: 240, r: 30, credit: 160, fire: ["spiral3", "aimed3"], shape: "warden", mini: true, rotor: 1.65, blades: 8, facing: "down", shot: ["gsh23", "s8"] },
   // SAM sites: no bullets, but a launcher that warns (turns to you, a light blinks for `warn` s), then fires

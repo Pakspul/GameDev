@@ -17,6 +17,7 @@ three-quarter view to look at the model itself).
 For ground vehicles (drawn along +X, the way they drive; their left side is +Y, the top of the picture):
 box(), prism() (armour with sloped faces: a lower and an upper outline), part() (everything built inside it
 belongs to one part, such as a turret, so it can be rendered as a sprite of its own), wheel(), at_pivot().
+For buildings: sandbag(), sandbag_ring().
 """
 import math
 import os
@@ -418,3 +419,34 @@ def save_blend(name):
     path = os.path.join(ROOT, 'blender', 'ironwing', name + '.blend')
     bpy.ops.wm.save_as_mainfile(filepath=path, compress=True)
     print('saved', os.path.relpath(path, ROOT))
+
+
+# ---- Buildings ----------------------------------------------------------------------------------------------
+def sandbag(name, x, y, ang, size, material, z=0.0):
+    """One sandbag lying on the ground (or on the course below it, at height z): a soft pillow `size` = (length,
+    width, height), its length along the angle `ang` (radians, from +X)."""
+    l, w, h = size
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1)
+    for v in bm.verts:
+        v.co = Vector((v.co.x * l, v.co.y * w, v.co.z * h + h / 2))
+    o = obj(name, bm, material, True)
+    mod = o.modifiers.new('round', 'BEVEL')  # a soft brick, not an egg: flat on top, round at the edges
+    mod.width = min(w, h) * 0.42
+    mod.segments = 4
+    o.location = (x, y, z)
+    o.rotation_euler = (0, 0, ang)
+    return o
+
+
+def sandbag_ring(name, r, n, size, material, courses=2, gap=None, z=0.0):
+    """A ring of sandbags `courses` high around the origin, n to a course, each course turned half a bag.
+    `gap`: (from, to) angles in radians with no bags (a way in)."""
+    out = []
+    for k in range(courses):
+        for i in range(n):
+            a = math.tau * (i + 0.5 * (k % 2)) / n
+            if gap and gap[0] <= (a % math.tau) <= gap[1]:
+                continue
+            out.append(sandbag(name, r * math.cos(a), r * math.sin(a), a + math.pi / 2, size, material, z + k * size[2] * 0.85))
+    return out

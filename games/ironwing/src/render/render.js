@@ -23,10 +23,12 @@ const LOOKS = {
   gau23: { sprite: "tracer", tracer: true, head: 4.2 }, // the AC-130's 30 mm cannon round
   gsh30: { sprite: "tracer", tracer: true, head: 4.2 }, // the Su-57's 30 mm GSh-30-1
   gsh23: { sprite: "tracer", tracer: true, head: 4.2 }, // the Mi-26's 23 mm gun pods
-  zu23: { sprite: "tracer", tracer: true, head: 4.2, hide: 9 },   // the train's ZU-23-2 and the gun turret's 23 mm
+  zu23: { sprite: "tracer", tracer: true, head: 4.2, hide: 9 },   // the train's ZU-23-2
+  zu23n: { sprite: "tracer", tracer: true, head: 4.2, hide: 14 }, // the gun nest's ZU-23-2, drawn larger
   "2a42": { sprite: "tracer", tracer: true, head: 4.2, hide: 13 }, // the BMP-2 turret's 30 mm on the train
   m2: { sprite: "tracerS", tracer: true, head: 3.2, hide: 4 },    // the Griffon's 12.7 mm machine gun
-  pkm: { sprite: "tracerS", tracer: true, head: 3.2 },            // the bunker's and the gondola's machine guns
+  pkm: { sprite: "tracerS", tracer: true, head: 3.2 },            // the gondola's machine gun
+  kpvt: { sprite: "tracerS", tracer: true, head: 3.2, hide: 12 }, // the bunker's BTR-80 turret, 14.5 mm
   d56t: { sprite: "tracerM", tracer: true, head: 5.5, hide: 6 },  // the Shmel's PT-76 turret, 76 mm
   ak176: { sprite: "tracerM", tracer: true, head: 5.5 },          // the icebreaker's 76 mm guns
   m256: { sprite: "tracerL", tracer: true, head: 9, hide: 18 },   // the Abrams' 120 mm
@@ -37,7 +39,8 @@ const LOOKS = {
 const MUZZLES = {
   tank: [19.5, 1.25], tunneltank: [19.5, 1.25], hover: [5.4, 0.45], loco: [11, 0.7], gunwagon: [14.5, 0.75],
   gunboat: [7.6, 0.9], icebreaker: [8.7, 0.9],
-  turret: [19.8, 0.8], bunker: [18.6, 0.6], gondola: [11.2, 0.45], // the game's barrel sprite
+  turret: [16.5, 0.8], bunker: [14.4, 0.6], // the gun nest's ZU-23-2 and the bunker's KPVT (Blender, and their code drawings)
+  gondola: [11.2, 0.45], // the game's barrel sprite
   dart: [2.6, 10, 0.5], jet: [-3.2, 8, 0.5], // aircraft: [x, y] on the sprite (nose down), size
 };
 const FLASH = 0.07;
@@ -54,6 +57,7 @@ const SHOTS = {
 const TURRETS = {
   tank: ["tankT", -1], tunneltank: ["ttankT", -3.5], samtruck: ["samtruckR", 0], hover: ["hoverT", 2.35],
   loco: ["locoT", 7.2], gunwagon: ["gunwagonT", 0], gunboat: ["gunboatT", 13.6], icebreaker: ["icebreakerT", 22.3, -8.7],
+  turret: ["turretT", 0], bunker: ["bunkerT", 0], // buildings: the gun nest's ZU-23-2, the bunker's BTR-80 turret
 };
 const rotorOf = (D) => (D.blades && D.blades !== 4 ? "rotor" + D.blades : "rotor");
 const SPARK = ["255,236,170", "120,110,100", "", "140,235,255", "255,120,190", "210,210,215"];
@@ -305,10 +309,10 @@ export class Renderer {
     else if (e.type === "radarpost") { this.stamp("radarpost", e.x, e.y, 0); this.stamp("radardish", e.x, e.y, t * 1.6 + e.id); }
     else if (e.type === "gondola") { this.shadow("gondola", e.x + 12, e.y + 26, 0); this.stamp("gondola", e.x, e.y + 9, 0); this.stamp("barrel", e.x + Math.cos(e.gun) * 4, e.y + 18 + Math.sin(e.gun) * 4, e.gun, 0.45); this.muzzle(e, e.x, e.y + 18, e.gun); } // hangs below the cable
     else if (e.type === "tunneltank" || e.type === "tank") { this.vehicle(e.def.shape, e); this.turret(e); }
+    else if (TURRETS[e.type]) { this.stamp(e.type, e.x, e.y, 0); this.turret(e); } // a gun nest, a bunker
     else {
       this.stamp(e.type, e.x, e.y, 0);
-      if (e.type === "turret") this.stamp("barrel", e.x + Math.cos(e.gun) * 7, e.y + Math.sin(e.gun) * 7, e.gun, 0.8);
-      else this.stamp("barrel", e.x + Math.cos(e.gun) * 9, e.y + Math.sin(e.gun) * 9, e.gun, 0.6);
+      this.stamp("barrel", e.x + Math.cos(e.gun) * 9, e.y + Math.sin(e.gun) * 9, e.gun, 0.6);
       this.muzzle(e, e.x, e.y, e.gun);
     }
     if (e.flash > 0) this.flashAt(e.x, e.y, e.r);
