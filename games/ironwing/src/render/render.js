@@ -10,14 +10,43 @@ import { Terrain } from "./background.js";
 import { weatherOf } from "./regions/index.js";
 
 const TAU = Math.PI * 2;
-/** What a bullet with a `look` (a unit's `shot` in config.js) is drawn as. A missile or rocket: its sprite (nose up),
- *  how big its glow and flame are, and where its nozzle is (units behind its middle). A tracer: one glowing sprite,
- *  its bright head on the bullet. */
+/** What a bullet with a `look` (a unit's `shot` in config.js: its real weapon) is drawn as. A missile or rocket: its
+ *  sprite (nose up), how big its glow and flame are, and where its nozzle is (units behind its middle). A tracer: one
+ *  glowing sprite by calibre (sprites.js), its bright head `head` units above the sprite's middle, on the bullet;
+ *  `hide`: the first units of its flight aren't drawn, while the round is still inside the barrel (a turret's gun
+ *  is longer than the distance from the vehicle's middle, where the bullet starts). */
 const LOOKS = {
   pl10: { sprite: "pl10", scale: 1, tail: 5.1 },     // the J-20's PL-10 missile
   hydra: { sprite: "hydra", scale: 0.7, tail: 3.7 },  // the helicopters' Hydra 70 rocket
+  s8: { sprite: "s8", scale: 0.75, tail: 4.3 },       // the Mi-26's S-8 80 mm rocket
   gau22: { sprite: "tracer", tracer: true, head: 4.2 }, // the F-35A's 25 mm cannon round
   gau23: { sprite: "tracer", tracer: true, head: 4.2 }, // the AC-130's 30 mm cannon round
+  gsh30: { sprite: "tracer", tracer: true, head: 4.2 }, // the Su-57's 30 mm GSh-30-1
+  gsh23: { sprite: "tracer", tracer: true, head: 4.2 }, // the Mi-26's 23 mm gun pods
+  zu23: { sprite: "tracer", tracer: true, head: 4.2, hide: 9 },   // the train's ZU-23-2 and the gun turret's 23 mm
+  "2a42": { sprite: "tracer", tracer: true, head: 4.2, hide: 13 }, // the BMP-2 turret's 30 mm on the train
+  m2: { sprite: "tracerS", tracer: true, head: 3.2, hide: 4 },    // the Griffon's 12.7 mm machine gun
+  pkm: { sprite: "tracerS", tracer: true, head: 3.2 },            // the bunker's and the gondola's machine guns
+  d56t: { sprite: "tracerM", tracer: true, head: 5.5, hide: 6 },  // the Shmel's PT-76 turret, 76 mm
+  ak176: { sprite: "tracerM", tracer: true, head: 5.5 },          // the icebreaker's 76 mm guns
+  m256: { sprite: "tracerL", tracer: true, head: 9, hide: 18 },   // the Abrams' 120 mm
+  rh120: { sprite: "tracerL", tracer: true, head: 9, hide: 18 },  // the Leopard 2's 120 mm
+};
+/** Muzzle flashes: where a vehicle's gun ends (units from its turret ring, as measured on the Blender turrets) and
+ *  how big its flash is. A flash shows for FLASH seconds after a volley (patterns.js `g.shot`). */
+const MUZZLES = {
+  tank: [19.5, 1.25], tunneltank: [19.5, 1.25], hover: [5.4, 0.45], loco: [11, 0.7], gunwagon: [14.5, 0.75],
+  gunboat: [7.6, 0.9], icebreaker: [8.7, 0.9],
+  turret: [19.8, 0.8], bunker: [18.6, 0.6], gondola: [11.2, 0.45], // the game's barrel sprite
+  dart: [2.6, 10, 0.5], jet: [-3.2, 8, 0.5], // aircraft: [x, y] on the sprite (nose down), size
+};
+const FLASH = 0.07;
+/** Your own shots that aren't plain rounds: a missile or rocket from Blender with its flame and smoke trail, as the
+ *  enemy's but without the red-pink glow. scale: of the sprite; tail: where its nozzle is (units behind its middle). */
+const SHOTS = {
+  missile: { sprite: "missile", scale: 1, tail: 6.6 },
+  swarm: { sprite: "missile", scale: 0.7, tail: 4.6 },
+  rocket: { sprite: "rocket", scale: 1, tail: 5 },
 };
 /** A helicopter's main rotor sprite: "rotor" (four blades), "rotor5", "rotor8". */
 /** Vehicles whose gun turns on a turret of its own: [its sprite, where its ring is: units ahead of the hull's
@@ -36,7 +65,7 @@ export class Renderer {
     this.cv = canvas;
     this.ctx = canvas.getContext("2d");
     this.sprites = new Sprites();
-    this.terrain = null; this.level = null;
+    this.terrain = null; this.level = null; this.now = 0;
     this.top = 0; this.bottom = 0;           // css px kept free above and below the field
     this.field = { x: 0, y: 0, w: 0, h: 0, s: 1 };
     this.dpr = 1;
@@ -145,6 +174,7 @@ export class Renderer {
       c.restore(); this.drawFrame(); return;
     }
     const t = w.t;
+    this.now = t; // the world's time, for muzzle flashes
 
     // What destroyed ground enemies left behind, painted into the ground once.
     if (this.decalWorld !== w) { this.decalWorld = w; this.decalN = 0; this.terrain.clearDecals(); }
@@ -209,12 +239,12 @@ export class Renderer {
     const Sh = w.shots;
     for (let i = 0; i < Sh.n; i++) {
       const o = Sh.items[i];
-      const name = o.kind === "hunter" ? "hunterShot" : o.kind;
-      const rot = o.kind === "fan" || o.kind === "flak" || o.kind === "hunter" ? 0 : Math.atan2(o.vy, o.vx) + Math.PI / 2;
-      this.stamp(name, o.x, o.y, rot);
+      if (SHOTS[o.kind]) continue;
+      this.stamp(o.kind === "hunter" ? "hunterShot" : o.kind, o.x, o.y, Math.atan2(o.vy, o.vx) + Math.PI / 2);
     }
     c.globalAlpha = 1;
     c.globalCompositeOperation = "source-over";
+    for (let i = 0; i < Sh.n; i++) { const o = Sh.items[i], L = SHOTS[o.kind]; if (L) this.drawOwnRocket(o, L, t); }
 
     // The ship, its pods and engine flames
     if (s.alive) this.drawShip(w, s, t);
@@ -273,12 +303,13 @@ export class Renderer {
       if (e.guns.length) this.turret(e);
     }
     else if (e.type === "radarpost") { this.stamp("radarpost", e.x, e.y, 0); this.stamp("radardish", e.x, e.y, t * 1.6 + e.id); }
-    else if (e.type === "gondola") { this.shadow("gondola", e.x + 12, e.y + 26, 0); this.stamp("gondola", e.x, e.y + 9, 0); this.stamp("barrel", e.x + Math.cos(e.gun) * 4, e.y + 18 + Math.sin(e.gun) * 4, e.gun, 0.45); } // hangs below the cable
+    else if (e.type === "gondola") { this.shadow("gondola", e.x + 12, e.y + 26, 0); this.stamp("gondola", e.x, e.y + 9, 0); this.stamp("barrel", e.x + Math.cos(e.gun) * 4, e.y + 18 + Math.sin(e.gun) * 4, e.gun, 0.45); this.muzzle(e, e.x, e.y + 18, e.gun); } // hangs below the cable
     else if (e.type === "tunneltank" || e.type === "tank") { this.vehicle(e.def.shape, e); this.turret(e); }
     else {
       this.stamp(e.type, e.x, e.y, 0);
       if (e.type === "turret") this.stamp("barrel", e.x + Math.cos(e.gun) * 7, e.y + Math.sin(e.gun) * 7, e.gun, 0.8);
       else this.stamp("barrel", e.x + Math.cos(e.gun) * 9, e.y + Math.sin(e.gun) * 9, e.gun, 0.6);
+      this.muzzle(e, e.x, e.y, e.gun);
     }
     if (e.flash > 0) this.flashAt(e.x, e.y, e.r);
   }
@@ -300,6 +331,11 @@ export class Renderer {
       for (const [px, py, k] of D.props) this.stamp("prop", e.x + px * cs - py * sn, e.y + px * sn + py * cs, rot, k);
       c.globalAlpha = 1;
     }
+    const M = MUZZLES[e.type];
+    if (M && M.length > 2 && e.guns.length) { // an aircraft's gun: on its sprite, firing along its nose
+      const cs = Math.cos(rot), sn = Math.sin(rot);
+      this.muzzle(e, e.x + M[0] * cs - M[1] * sn, e.y + M[0] * sn + M[1] * cs, rot + Math.PI / 2);
+    }
     if (e.flash > 0) this.flashAt(e.x, e.y, e.r);
     if (bar && (e.def.mini || e.type === "brute")) this.healthBar(e.x, e.y - e.r - 6, e.r * 1.4, e.hp / e.max);
   }
@@ -307,6 +343,7 @@ export class Renderer {
   /** A cannon round (a bullet with a tracer `look`, see LOOKS): its glowing streak along its flight, the bright head
    *  on the bullet. */
   drawTracer(b, L) {
+    if (L.hide && b.t * Math.hypot(b.vx, b.vy) < L.hide) return; // still in the barrel
     const sp = this.sprites.get(L.sprite), c = this.ctx;
     c.save(); c.translate(b.x, b.y); c.rotate(Math.atan2(b.vy, b.vx) + Math.PI / 2);
     c.drawImage(sp.cv, -sp.w / 2, -sp.h / 2 + L.head, sp.w, sp.h);
@@ -322,6 +359,19 @@ export class Renderer {
     c.drawImage(halo.cv, (-halo.w / 2) * z, (-halo.h / 2 + 1) * z, halo.w * z, halo.h * z);
     c.drawImage(fire.cv, (-fire.w / 2) * z, L.tail, fire.w * z, fire.h * k * z);
     c.drawImage(sp.cv, -sp.w / 2, -sp.h / 2, sp.w, sp.h);
+    c.restore();
+  }
+
+  /** One of your missiles or rockets (SHOTS): its flame and smoke trail (longer as it gets going), then the body,
+   *  turned along its flight. No glow: only enemy fire glows red-pink. */
+  drawOwnRocket(o, L, t) {
+    const S = this.sprites, sp = S.get(L.sprite), fire = S.get("rocketfire"), c = this.ctx, z = L.scale;
+    const v = Math.hypot(o.vx, o.vy), k = Math.min(1.25, 0.45 + v / (o.vmax || v || 1)) * (0.9 + 0.1 * Math.sin(t * 47 + o.x));
+    c.save(); c.translate(o.x, o.y); c.rotate(Math.atan2(o.vy, o.vx) + Math.PI / 2);
+    c.globalCompositeOperation = "lighter"; c.globalAlpha = 0.8;
+    c.drawImage(fire.cv, (-fire.w / 2) * z, L.tail, fire.w * z, fire.h * k * z * 1.2);
+    c.globalCompositeOperation = "source-over"; c.globalAlpha = 1;
+    c.drawImage(sp.cv, (-sp.w / 2) * z, (-sp.h / 2) * z, sp.w * z, sp.h * z);
     c.restore();
   }
 
@@ -344,11 +394,26 @@ export class Renderer {
     const T = TURRETS[e.type];
     if (!T) return;
     const [name, ...at] = T, ca = Math.cos(e.ang), sa = Math.sin(e.ang);
-    for (const d of at) {
+    at.forEach((d, k) => {
       const x = e.x + ca * d, y = e.y + sa * d;
       this.drop(name, x, y, e.gun, 0.8);
       this.stamp(name, x, y, e.gun);
-    }
+      this.muzzle(e, x, y, e.gun, k);
+    });
+  }
+  /** A gun's muzzle flash, for a few frames after its gun `k` fired: at its muzzle, `MUZZLES` units from (x, y) along
+   *  `ang`. */
+  muzzle(e, x, y, ang, k = 0) {
+    const M = MUZZLES[e.type], g = e.guns[k] || e.guns[0];
+    if (!M || !g) return;
+    const age = this.now - g.shot;
+    if (age < 0 || age > FLASH) return;
+    const d = M.length > 2 ? 0 : M[0], z = M[M.length - 1], c = this.ctx;
+    c.globalCompositeOperation = "lighter";
+    c.globalAlpha = 1 - age / FLASH;
+    this.stamp("muzzle", x + Math.cos(ang) * (d + 7 * z), y + Math.sin(ang) * (d + 7 * z), ang, z * (1 + (age / FLASH) * 0.3));
+    c.globalAlpha = 1;
+    c.globalCompositeOperation = "source-over";
   }
   /** A sprite's shadow close by (something on the ground, or a turret on its hull), `k` units down and right. */
   drop(name, x, y, rot, k) {
@@ -595,7 +660,7 @@ export class Renderer {
   }
 
   drawFx(w, t) {
-    const c = this.ctx, F = w.fx;
+    const c = this.ctx, F = w.fx, puff = this.sprites.get("puff");
     c.globalCompositeOperation = "lighter";
     for (let i = 0; i < F.n; i++) {
       const p = F.items[i], k = p.life / p.max;
@@ -604,10 +669,16 @@ export class Renderer {
         c.strokeStyle = p.c === 3 ? `rgba(140,235,255,${k * 0.8})` : p.c === 1 ? `rgba(255,220,150,${k * 0.7})` : `rgba(255,230,160,${k * 0.9})`;
         c.lineWidth = 1 + 3 * k; c.stroke();
         if (p.c === 0) { c.fillStyle = `rgba(255,200,120,${k * k * 0.5})`; c.fill(); }
-      } else if (p.c === 1) { // smoke: not additive
+      } else if (p.kind === 3) { // a fireball (a flak burst): white-hot, then orange, growing a little as it fades
+        const r = p.size * (1.3 - k * 0.5), g = c.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
+        g.addColorStop(0, `rgba(255,250,225,${k})`); g.addColorStop(0.45, `rgba(255,170,60,${k * 0.85})`); g.addColorStop(1, "rgba(200,60,10,0)");
+        c.fillStyle = g; c.beginPath(); c.arc(p.x, p.y, r, 0, TAU); c.fill();
+      } else if (p.c === 1) { // smoke: not additive, a soft puff that grows as it fades
         c.globalCompositeOperation = "source-over";
-        c.fillStyle = `rgba(60,52,46,${k * 0.45})`;
-        c.beginPath(); c.arc(p.x, p.y, p.size * (1.6 - k * 0.6), 0, TAU); c.fill();
+        c.globalAlpha = k * 0.6;
+        const r = p.size * (1.6 - k * 0.6) * 1.35;
+        c.drawImage(puff.cv, p.x - r, p.y - r, r * 2, r * 2);
+        c.globalAlpha = 1;
         c.globalCompositeOperation = "lighter";
       } else {
         c.fillStyle = `rgba(${SPARK[p.c] || SPARK[0]},${k})`;

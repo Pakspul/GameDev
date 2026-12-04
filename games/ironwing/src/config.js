@@ -158,9 +158,11 @@ export const START_CREDITS = 150;
 // ---- Enemies ------------------------------------------------------------------------------------------------
 // hp is multiplied by the level's `hp`; credit is what it drops. ground: sits on the map and moves with it.
 export const ENEMIES = {
-  dart:   { hp: 3,   r: 11, credit: 5,  fire: "aimed",  shape: "dart" },
-  // shot: what its bullets look like, a real weapon instead of an orb or a dart (render.js LOOKS: "pl10", "hydra", "gau22", "gau23");
-  // their size and damage stay the pattern's, so a shot changes nothing in the fight
+  dart:   { hp: 3,   r: 11, credit: 5,  fire: "aimed",  shape: "dart", shot: "gsh30" },
+  // shot: what its bullets look like, its real weapon instead of an orb or a dart (render.js LOOKS: missiles and rockets
+  // "pl10", "hydra", "s8"; tracers by calibre "pkm", "m2", "gsh23", "zu23", "gau22", "gau23", "gsh30", "2a42", "d56t",
+  // "ak176", "m256", "rh120"); one for all its guns, or a list with one per gun. Their size and damage stay the
+  // pattern's, so a shot changes nothing in the fight
   wasp:   { hp: 6,   r: 12, credit: 8,  fire: "aimed3", shape: "wasp", shot: "pl10" },
   // props: propellers, drawn turning (edge on, a blurred bar) at [x, y, size] on its sprite, nose down (the Shahed-136's
   // behind its tail, the AC-130's in front of its four engines)
@@ -170,11 +172,11 @@ export const ENEMIES = {
   // main rotor is drawn turning on top, at that size of the heli's; `blades`: 5 or 8 (sprite "rotor5", "rotor8"), else 4 ("rotor").
   littlebird: { hp: 4, r: 9, credit: 9, fire: "burst3", shape: "littlebird", rotor: 0.62, blades: 5, shot: "hydra" },
   brute:  { hp: 45,  r: 22, credit: 40, fire: "ring10", shape: "brute", shot: "gau23", props: [[5.8, 10.6, 0.7], [-5.8, 10.6, 0.7], [11.2, 10.6, 0.7], [-11.2, 10.6, 0.7]] },
-  turret: { hp: 12,  r: 13, credit: 15, fire: "burst3", shape: "turret", ground: true },
-  tank:   { hp: 16,  r: 13, credit: 18, fire: "aimed",  shape: "tank", ground: true, speed: 20 },
-  bunker: { hp: 34,  r: 18, credit: 30, fire: "fan5",   shape: "bunker", ground: true },
+  turret: { hp: 12,  r: 13, credit: 15, fire: "burst3", shape: "turret", ground: true, shot: "zu23" },
+  tank:   { hp: 16,  r: 13, credit: 18, fire: "aimed",  shape: "tank", ground: true, speed: 20, shot: "m256" },
+  bunker: { hp: 34,  r: 18, credit: 30, fire: "fan5",   shape: "bunker", ground: true, shot: "pkm" },
   // facing "down": always faces down the screen, at you, also when it backs away (the Mi-26, under its rotor)
-  warden: { hp: 240, r: 30, credit: 160, fire: ["spiral3", "aimed3"], shape: "warden", mini: true, rotor: 1.65, blades: 8, facing: "down" },
+  warden: { hp: 240, r: 30, credit: 160, fire: ["spiral3", "aimed3"], shape: "warden", mini: true, rotor: 1.65, blades: 8, facing: "down", shot: ["gsh23", "s8"] },
   // SAM sites: no bullets, but a launcher that warns (turns to you, a light blinks for `warn` s), then fires
   // `n` missiles; `every` is the time between launches (scaled by difficulty like a gun's volleys).
   sam:      { hp: 20, r: 13, credit: 22, fire: null, shape: "sam", ground: true, launcher: { every: 3.4, warn: 0.8, n: 1, first: 1.1 } },
@@ -195,23 +197,23 @@ export const ENEMIES = {
   // The North Pole. A hovercraft slides across ice and water at `speed`, turns back at the field's edges and
   // drifts up the map at `drift`. An icebreaker sails a lead of open water (levels/ice.js) at `sail`; where
   // there's no lead it isn't spawned.
-  hover:      { hp: 9,  r: 12, credit: 14, fire: "aimed", shape: "hover", ground: true, speed: 62, hover: true, drift: 14 },
-  icebreaker: { hp: 80, r: 24, credit: 70, fire: ["aimed3", "burst3"], shape: "icebreaker", ground: true, water: true, sail: 16 },
+  hover:      { hp: 9,  r: 12, credit: 14, fire: "aimed", shape: "hover", ground: true, speed: 62, hover: true, drift: 14, shot: "m2" },
+  icebreaker: { hp: 80, r: 24, credit: 70, fire: ["aimed3", "burst3"], shape: "icebreaker", ground: true, water: true, sail: 16, shot: "ak176" },
   // Europe. An armoured train (`rail`): a script line { ground: "loco", cars } brings the locomotive and its cars
   // down the railway that runs there (track.js), at `train.speed` map units a second towards you. Gunboats (`sea`)
   // keep to the open water of a coast and sail slowly up it.
-  loco:       { hp: 70, r: 15, credit: 50, fire: "aimed3", shape: "loco", ground: true, rail: true },
-  gunwagon:   { hp: 34, r: 14, credit: 26, fire: "burst3", shape: "gunwagon", ground: true, rail: true },
+  loco:       { hp: 70, r: 15, credit: 50, fire: "aimed3", shape: "loco", ground: true, rail: true, shot: "zu23" },
+  gunwagon:   { hp: 34, r: 14, credit: 26, fire: "burst3", shape: "gunwagon", ground: true, rail: true, shot: "2a42" },
   armorwagon: { hp: 52, r: 14, credit: 40, fire: null, shape: "armorwagon", ground: true, rail: true },
-  gunboat:    { hp: 24, r: 13, credit: 28, fire: "aimed3", shape: "gunboat", ground: true, sea: true },
+  gunboat:    { hp: 24, r: 13, credit: 28, fire: "aimed3", shape: "gunboat", ground: true, sea: true, shot: "d56t" },
   // The Mountains (W8). A tunnel tank waits in a tunnel's lower mouth and drives out towards you at `drive` (on
   // top of the ground's own movement); the level puts it at the mouth (its event's `y`). A radar post on a
   // summit calls drones down on where you are: every `call.every` seconds while it's on the screen, at most
   // `call.max` times, so shooting it first pays. A gondola rides a cableway across the map at `cable` units a
   // second, along the cable's slope (its event's `slope`), and fires down at you.
-  tunneltank: { hp: 22, r: 13, credit: 24, fire: "aimed", shape: "ttank", ground: true, drive: 26 },
+  tunneltank: { hp: 22, r: 13, credit: 24, fire: "aimed", shape: "ttank", ground: true, drive: 26, shot: "rh120" },
   radarpost:  { hp: 26, r: 14, credit: 32, fire: null, shape: "radarpost", ground: true, call: { every: 6.5, first: 2.2, max: 3, wave: "drone", path: "dive", n: 4, gap: 0.2 } },
-  gondola:    { hp: 14, r: 11, credit: 20, fire: "aimed", shape: "gondola", ground: true, cable: 30 },
+  gondola:    { hp: 14, r: 11, credit: 20, fire: "aimed", shape: "gondola", ground: true, cable: 30, shot: "pkm" },
 };
 /** The armoured train: its cars behind the locomotive, in order, how far apart (map units) and how fast. */
 export const TRAIN = { cars: ["gunwagon", "armorwagon", "gunwagon", "armorwagon", "gunwagon"], gap: 34, speed: 22 };

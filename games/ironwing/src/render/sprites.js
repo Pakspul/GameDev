@@ -14,7 +14,8 @@ const TAU = Math.PI * 2;
  *  is the whole box of its DEFS entry (width × height field units), drawn the same way up as the code drawing. */
 export const ART = ["jet", "dart", "wasp", "pl10", "drone", "diver", "heli", "littlebird", "hydra", "brute", "warden",
   "tank", "tankT", "ttank", "ttankT", "samtruck", "samtruckR", "samtruckRE", "loco", "locoT", "gunwagon", "gunwagonT", "armorwagon",
-  "gunboat", "gunboatT", "hover", "hoverT", "icebreaker", "icebreakerT", "gondola"];
+  "gunboat", "gunboatT", "hover", "hoverT", "icebreaker", "icebreakerT", "gondola",
+  "s8", "emissile", "missile", "rocket"];
 const art = { on: true, img: new Map(), v: 0 };
 /** Load the Blender sprites (once, at the start). A PNG that doesn't load leaves its code drawing in place; after
  *  `wait` ms the game goes on without the ones still loading (they're used from the next build on). */
@@ -633,8 +634,9 @@ function guard(c) {
 }
 
 // ---- Bullets and shots ----------------------------------------------------------------------------------------
-// Enemy bullets: hot pink, magenta and violet with a dark rim and a white core, never a colour of the ground.
-// The ship's own shots are cyan and pale, and drawn a little see-through.
+// Enemy bullets: hot pink, magenta and violet with a dark rim and a white core, never a colour of the ground; a real
+// weapon's rounds (tracers, rockets, missiles) keep a red-pink glow for the same reason. The ship's own shots are
+// cool and pale (white heads on pale cyan streaks), drawn a little see-through, and never glow red.
 function orb(c) {
   circle(c, 0, 0, 5.2); c.fillStyle = "#2a0614"; c.fill();
   const g = c.createRadialGradient(-0.8, -0.8, 0, 0, 0, 4.2);
@@ -662,15 +664,64 @@ function hydra(c) {
   c.fillStyle = "#66673a"; c.fillRect(-0.6, -4, 1.2, 2.8);
   c.fillStyle = "#e2c23a"; c.fillRect(-0.6, -2.2, 1.2, 0.35);
 }
-/** A 25 mm cannon round in flight (the F-35A's GAU-22/A), flying up: a white-hot head on an orange streak that
- *  fades behind it, in a red-pink glow so it reads as an enemy bullet. It's light, not a thing: drawn in code. */
-function tracer(c) {
-  c.save(); c.scale(1, 2.2); glow(c, 0, 0, 4.8, "rgba(255,46,126,.7)", "rgba(255,46,126,0)"); c.restore();
-  const g = c.createLinearGradient(0, -6, 0, 9);
-  g.addColorStop(0, "#ffffff"); g.addColorStop(0.2, "#ffd27a"); g.addColorStop(0.55, "rgba(255,122,40,.9)"); g.addColorStop(1, "rgba(255,60,20,0)");
-  c.beginPath(); c.roundRect(-1.5, -6, 3, 15, 1.5); c.fillStyle = g; c.fill();
-  c.beginPath(); c.ellipse(0, -4.2, 1.15, 2, 0, 0, TAU); c.fillStyle = "#ffffff"; c.fill();
-  c.strokeStyle = "rgba(120,10,40,.55)"; c.lineWidth = 0.5; c.stroke();
+/** The Mi-26's S-8 rocket, nose up. From Blender (s8.py); this is the code drawing for the switch. */
+function s8(c) {
+  for (const s of [-1, 1]) { poly(c, [s * 0.5, 3.1, s * 1.7, 4.6, s * 1.7, 5, s * 0.5, 4.3]); c.fillStyle = "#5a5e56"; c.fill(); }
+  c.beginPath(); c.roundRect(-0.65, -4.5, 1.3, 9, 0.65); metal(c, 2, ["#b5bba6", "#7c8270", "#3a3d32"], "#101318", 0.4);
+  c.fillStyle = "#7f7a4c"; c.beginPath(); c.moveTo(-0.65, -1.8); c.lineTo(0, -4.6); c.lineTo(0.65, -1.8); c.closePath(); c.fill();
+  c.fillStyle = "#b8402e"; c.fillRect(-0.65, -1.9, 1.3, 0.4);
+}
+/** A cannon round in flight, flying up: what you see of a real one is its tracer, so it's light, not a thing, and
+ *  drawn in code. A white-hot head (its middle `head` units above the sprite's middle; the renderer puts it on the
+ *  bullet) on an orange streak that fades behind it, in a red-pink glow so it reads as an enemy bullet.
+ *  The calibre sets the size: a machine gun's thin short spark, a 23 to 30 mm cannon's (the F-35A's 25 mm), a
+ *  76 mm shell's fat bright one, a 120 mm tank round's long white streak (it flies fast and burns bright). */
+function tracerOf({ len, w, head, glowR, hot = "#ffd27a", tail = "rgba(255,122,40,.9)" }) {
+  return (c) => {
+    const top = -head - w * 1.4;
+    c.save(); c.translate(0, -head + len * 0.22); c.scale(1, (len * 0.5) / glowR + 0.6); glow(c, 0, 0, glowR, "rgba(255,46,126,.85)", "rgba(255,46,126,0)"); c.restore();
+    // A dark rim round the streak, fading with it, as the orbs have: it reads on sand and snow too.
+    const rim = c.createLinearGradient(0, top - 0.8, 0, top + len);
+    rim.addColorStop(0, "rgba(58,4,24,.95)"); rim.addColorStop(0.5, "rgba(58,4,24,.6)"); rim.addColorStop(1, "rgba(58,4,24,0)");
+    c.beginPath(); c.roundRect(-w / 2 - 0.85, top - 0.85, w + 1.7, len + 0.85, w / 2 + 0.85); c.fillStyle = rim; c.fill();
+    c.save(); c.translate(0, -head); c.scale(1, 1.5); glow(c, 0, 0, w * 1.15, "rgba(255,60,130,.95)", "rgba(255,60,130,0)"); c.restore();
+    const g = c.createLinearGradient(0, top, 0, top + len);
+    g.addColorStop(0, "#ffffff"); g.addColorStop(0.18, hot); g.addColorStop(0.55, tail); g.addColorStop(1, "rgba(255,60,20,0)");
+    c.beginPath(); c.roundRect(-w / 2, top, w, len, w / 2); c.fillStyle = g; c.fill();
+    c.beginPath(); c.ellipse(0, -head, w * 0.4, w * 0.7, 0, 0, TAU); c.fillStyle = "#ffffff"; c.fill();
+    c.strokeStyle = "rgba(120,10,40,.55)"; c.lineWidth = 0.5; c.stroke();
+  };
+}
+/** A gun's muzzle flash, pointing along +x from the muzzle (at the sprite's left middle): a white-hot core, a tongue
+ *  of flame ahead and two side jets (a muzzle brake), drawn for a few frames after a shot. Not a bullet: no glow. */
+function muzzle(c) {
+  c.translate(-7, 0);
+  glow(c, 1.5, 0, 6, "rgba(255,220,150,.55)", "rgba(255,140,40,0)");
+  const tongue = (a, l, w) => {
+    c.save(); c.rotate(a);
+    const g = c.createLinearGradient(0, 0, l, 0);
+    g.addColorStop(0, "#ffffff"); g.addColorStop(0.35, "rgba(255,224,140,.95)"); g.addColorStop(1, "rgba(255,110,30,0)");
+    c.beginPath(); c.moveTo(0, -w); c.quadraticCurveTo(l * 0.5, -w * 1.1, l, 0); c.quadraticCurveTo(l * 0.5, w * 1.1, 0, w); c.closePath();
+    c.fillStyle = g; c.fill(); c.restore();
+  };
+  tongue(0, 13, 2.2); tongue(1.45, 5, 1.3); tongue(-1.45, 5, 1.3);
+  glow(c, 0.8, 0, 2.2, "#ffffff", "rgba(255,255,255,0)");
+}
+/** A round from your own guns, flying up: a white head on a pale streak, cool colours and no glow, so it never looks
+ *  like an enemy's tracer (warm, in a red-pink glow). `head` above the middle is on the shot. */
+function roundOf({ len, w, head, col }) {
+  return (c) => {
+    const top = -head - w;
+    const g = c.createLinearGradient(0, top, 0, top + len);
+    g.addColorStop(0, "#ffffff"); g.addColorStop(0.2, col); g.addColorStop(1, "rgba(120,200,255,0)");
+    c.beginPath(); c.roundRect(-w / 2, top, w, len, w / 2); c.fillStyle = g; c.fill();
+    c.beginPath(); c.ellipse(0, -head, w * 0.42, w * 0.8, 0, 0, TAU); c.fillStyle = "#ffffff"; c.fill();
+  };
+}
+/** A flak shell from your ship, flying up: a short warm-white spark (its time fuse burning) on a pale streak. */
+function flakShell(c) {
+  roundOf({ len: 9, w: 2.6, head: 3.2, col: "rgba(255,246,214,.95)" })(c);
+  glow(c, 0, -3.2, 2.4, "rgba(255,250,225,.8)", "rgba(255,240,200,0)");
 }
 /** What comes out of a missile or rocket flying up: the motor's flame at the top (at the nozzle) and a trail of
  *  white smoke below it, fading. The renderer stretches it as the missile gets going. */
@@ -701,15 +752,24 @@ function streak(col, w, h) {
     c.fillStyle = g; c.fill();
   };
 }
-function pellet(col, r) {
-  return (c) => { glow(c, 0, 0, r * 1.8, col); circle(c, 0, 0, r * 0.6); c.fillStyle = "#ffffff"; c.fill(); };
+/** Your seekers' missile, nose up, body only (the renderer draws its flame and smoke). From Blender (seeker.py);
+ *  this is the code drawing for the switch. The swarm's missiles are the same sprite, smaller. */
+function missile(c) {
+  for (const y of [4.5, -4.4]) {
+    const big = y > 0;
+    poly(c, mirror([0.6, y - (big ? 1.6 : 0.8), big ? 2.2 : 1.6, y + (big ? 0 : -0.1), big ? 2.2 : 1.6, y + (big ? 0.7 : 0.3), 0.6, y + 0.8]));
+    c.fillStyle = "#b8c0cc"; c.fill(); c.strokeStyle = "#10131a"; c.lineWidth = 0.4; c.stroke();
+  }
+  c.beginPath(); c.roundRect(-0.65, -6.5, 1.3, 13, 0.65); metal(c, 2, ["#ffffff", "#e4e8ee", "#7e8796"], "#10131a", 0.45);
+  c.fillStyle = "#e0662e"; c.fillRect(-0.65, -3.8, 1.3, 0.55);
+  c.beginPath(); c.ellipse(0, -5.8, 0.62, 0.75, 0, 0, TAU); c.fillStyle = "#24384a"; c.fill();
 }
-function missile(tail) {
-  return (c) => { // nose up
-    c.beginPath(); c.moveTo(0, 6); c.lineTo(0, 11); c.strokeStyle = tail; c.lineWidth = 2.6; c.stroke();
-    c.beginPath(); c.roundRect(-1.6, -6, 3.2, 11, 1.6); metal(c, 4, ["#ffffff", "#a8b0c0", "#3a404c"], "#10131a", 0.5);
-    c.fillStyle = "#e0662e"; c.fillRect(-1.6, -6, 3.2, 2);
-  };
+/** Your ship's rocket, nose up, body only. From Blender (rocket.py); this is the code drawing for the switch. */
+function rocket70(c) {
+  for (const s of [-1, 1]) { poly(c, [s * 0.5, 3.6, s * 1.4, 4.2, s * 1.4, 4.7, s * 0.5, 4.8]); c.fillStyle = "#8d9bb3"; c.fill(); }
+  c.beginPath(); c.roundRect(-0.6, -2.4, 1.2, 7.4, 0.5); metal(c, 2, ["#ffffff", "#c9ced8", "#5d6676"], "#10131a", 0.4);
+  c.fillStyle = "#5d6a80"; c.beginPath(); c.moveTo(-0.6, -2.4); c.lineTo(0, -5); c.lineTo(0.6, -2.4); c.closePath(); c.fill();
+  c.fillStyle = "#e0662e"; c.fillRect(-0.6, -2.4, 1.2, 0.4);
 }
 
 // ---- Pickups ------------------------------------------------------------------------------------------------
@@ -755,11 +815,20 @@ const DEFS = [
   ["bulwark", 248, 138, bulwark, true], ["sentry", 172, 100, sentry, true], ["hive", 214, 124, hive, true], ["crawler", 264, 154, crawler, true],
   ["bturret", 32, 32, bturret], ["plate", 38, 38, plate], ["core", 46, 46, core], ["bbarrel", 40, 10, (c) => { c.scale(1.2, 1.3); barrel(c); }],
   ["podgun", 10, 16, podgun, true], ["hunter", 10, 22, hunter, true], ["guard", 12, 12, guard, true],
-  ["orb", 12, 12, orb], ["dartb", 14, 8, edart], ["big", 18, 18, big], ["pl10", 6, 14, pl10], ["hydra", 4, 10, hydra], ["tracer", 10, 20, tracer], ["rocketfire", 8, 24, rocketfire], ["rocketglow", 14, 22, rocketglow],
-  ["needle", 4, 16, streak("#6fe9ff", 3, 15)], ["fan", 10, 10, pellet("rgba(150,240,255,.9)", 2.8)], ["lance", 12, 36, streak("#bfe6ff", 7, 34)],
-  ["missile", 6, 24, missile("#ffb347")], ["swarm", 6, 24, missile("#6fe9ff")], ["wing", 4, 12, streak("#8ff0ff", 3, 11)], ["twin", 6, 14, streak("#d6f2ff", 4.5, 13)],
-  ["rocket", 6, 24, missile("#ffe08a")], ["flak", 10, 10, pellet("rgba(255,244,190,.95)", 3)], ["pod", 3, 12, streak("#a8f4ff", 2.2, 11)],
-  ["hunterShot", 8, 8, pellet("rgba(125,255,190,.95)", 2.4)],
+  ["orb", 12, 12, orb], ["dartb", 14, 8, edart], ["big", 18, 18, big], ["pl10", 6, 14, pl10], ["hydra", 4, 10, hydra], ["s8", 4, 11, s8], ["rocketfire", 8, 24, rocketfire], ["rocketglow", 14, 22, rocketglow],
+  // Enemy tracers by calibre (render.js LOOKS), and the muzzle flash.
+  ["tracerS", 7, 16, tracerOf({ len: 9, w: 1.7, head: 3.2, glowR: 3.4, hot: "#ffe3a0" })],
+  ["tracer", 10, 20, tracerOf({ len: 15, w: 3, head: 4.2, glowR: 4.8 })],
+  ["tracerM", 12, 26, tracerOf({ len: 19, w: 3.8, head: 5.5, glowR: 5.6, hot: "#fff0b8" })],
+  ["tracerL", 12, 40, tracerOf({ len: 32, w: 3.2, head: 9, glowR: 5.4, hot: "#fff6dc", tail: "rgba(255,200,120,.85)" })],
+  ["muzzle", 22, 14, muzzle], ["puff", 20, 20, (c) => glow(c, 0, 0, 10, "rgba(48,42,38,1)", "rgba(48,42,38,0)")],
+  // Your own shots (render.js SHOTS): rounds as cool streaks, flak shells, missiles and rockets from Blender.
+  ["needle", 4, 18, roundOf({ len: 15, w: 2.4, head: 5, col: "rgba(160,236,255,.9)" })], ["fan", 5, 10, roundOf({ len: 7, w: 2.6, head: 2, col: "rgba(170,240,255,.9)" })],
+  ["lance", 12, 36, streak("#bfe6ff", 7, 34)],
+  ["missile", 5, 15, missile], ["wing", 3, 14, roundOf({ len: 11, w: 1.8, head: 4, col: "rgba(150,236,255,.9)" })],
+  ["twin", 5, 18, roundOf({ len: 14, w: 3, head: 5, col: "rgba(214,242,255,.95)" })],
+  ["rocket", 4, 12, rocket70], ["flak", 6, 12, flakShell], ["pod", 3, 12, roundOf({ len: 10, w: 1.6, head: 3.6, col: "rgba(168,244,255,.9)" })],
+  ["hunterShot", 4, 12, roundOf({ len: 10, w: 2.2, head: 3.6, col: "rgba(125,255,190,.95)" })],
   ["credit", 12, 12, coin(5, ["#fff6c0", "#e8b52c", "#6a4806"])], ["creditBig", 16, 16, coin(7, ["#ffffff", "#ffd23f", "#8a5a00"])],
   ["power", 24, 24, capsule("rgb(40,180,255)", "P")], ["shield", 24, 24, capsule("rgb(60,140,255)", "S")], ["hull", 24, 24, capsule("rgb(60,190,110)", "+")],
 ];
