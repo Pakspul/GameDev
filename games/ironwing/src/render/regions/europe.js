@@ -401,7 +401,7 @@ export class EuropeGround {
     }
   }
   base(c, f, m0, m1, Y) { paintBase(c, f, m0, m1, Y, this.seed + 44); }
-  armybase(c, f, m0, m1, Y) { paintArmyBase(c, f, m0, m1, Y); }
+  armybase(c, f, m0, m1, Y) { paintArmyBase(c, f, m0, m1, Y, "150,138,98"); }
 }
 EuropeGround.FEATURES = ["road", "river", "rail", "village", "wood", "coast", "base", "armybase"];
 

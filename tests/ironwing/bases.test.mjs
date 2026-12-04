@@ -147,3 +147,36 @@ test("generated levels get army bases from their block's threat; The Furnace has
   assert.equal(F.map.features.filter((g) => g.type === "armybase").length, 1);
   assert.ok(F.map.features.some((g) => g.type === "canyon"), "the canyon before it stays");
 });
+
+// The base's ground with the Blender art (render/regions/armybase.js): decoration placed from the layout.
+test("a base's decoration fits on every shape of base: off the runway, the roads and everything on it", async () => {
+  const { basePlan, STAMPS, CLEAR } = await import("../../games/ironwing/src/render/regions/armybase.js");
+  const { GROUND_ART } = await import("../../games/ironwing/src/render/sprites.js");
+  const have = new Set(GROUND_ART.map((f) => f.replace(/\.\w+$/, "")));
+  const FREE = new Set(["hescoH", "hescoV", "berm", "gatehouse", "tower"]); // the wall and what's built into it
+  for (const w of [200, 260, 300, 340]) for (const len of [420, 520, 640]) for (const seed of [1, 2, 7, 8]) for (const n of [0, 1, 2]) {
+    const f = baseFeature({ at: 0, base: "army", x: (W - w) / 2, w, len, sam: n, heli: n, jets: n, seed }, 1);
+    const lay = baseLayout(f), P = basePlan(f), tag = `w${w} len${len} seed${seed} n${n}`;
+    assert.deepEqual(basePlan({ ...f }), P, `${tag}: the same every time`);
+    const names = P.stamps.map((s) => s.name);
+    for (const s of P.stamps) {
+      assert.ok(have.has(s.name) && STAMPS[s.name], `${tag}: ${s.name} has a picture`);
+      assert.ok(s.x >= f.x && s.x <= f.x + f.w && s.m >= f.from && s.m <= f.to, `${tag}: ${s.name} on the base`);
+      if (FREE.has(s.name)) continue;
+      const S = STAMPS[s.name], r = [s.x - S[4] / 2, s.m - S[5] / 2, s.x + S[4] / 2, s.m + S[5] / 2];
+      const R = lay.runway;
+      assert.ok(r[2] <= R.x0 || r[0] >= R.x1 || r[3] <= R.m0 - 20 || r[1] >= R.m1 + 20, `${tag}: ${s.name} off the runway`);
+      for (const q of P.roads) assert.ok(r[2] <= q[0] || r[0] >= q[2] || r[3] <= q[1] || r[1] >= q[3], `${tag}: ${s.name} off the road`);
+      for (const p of lay.parts) {
+        const dx = Math.max(r[0] - p.x, 0, p.x - r[2]), dm = Math.max(r[1] - p.m, 0, p.m - r[3]);
+        assert.ok(Math.hypot(dx, dm) >= (CLEAR[p.type] || 16), `${tag}: ${s.name} clear of the ${p.type}`);
+      }
+    }
+    // The tanks stand inside their earth wall; the wall leaves the gate open.
+    const berm = P.stamps.find((s) => s.name === "berm");
+    for (const p of lay.parts.filter((p) => p.type === "fueltank")) assert.ok(Math.abs(p.x - berm.x) < 20 && Math.abs(p.m - berm.m) < 20, `${tag}: tank in its wall`);
+    for (const s of P.stamps.filter((s) => s.name === "hescoH" && s.m < f.from + 10)) assert.ok(Math.abs(s.x - lay.gate) >= 18 + 6, `${tag}: the gate is open`);
+    // Every base has life on it, also the smallest.
+    for (const want of ["gatehouse", "ctower", "barracks", "truck", "tent", "tower"]) assert.ok(names.includes(want), `${tag}: has a ${want}`);
+  }
+});

@@ -18,18 +18,28 @@ export const ART = ["jet", "dart", "wasp", "pl10", "drone", "diver", "heli", "li
   "s8", "emissile", "missile", "rocket",
   "turret", "turretT", "bunker", "bunkerT", "sam", "sam2", "samrack", "samrackE", "samrack2", "samrack2E",
   "radar", "dish", "fueltank", "hangar", "radarpost", "radardish"];
+/** The ground's pictures from Blender (blender/ironwing/ground.py and basedecor.py): tileable textures (.webp) and
+ *  stamps (.png), in sprites/ground/, used by the ground painters (render/regions/armybase.js) through groundArt. */
+export const GROUND_ART = ["concrete.webp", "asphalt.webp", "gravel.webp",
+  "hescoH.png", "hescoV.png", "tower.png", "gatehouse.png", "berm.png", "truck.png", "bowser.png", "jeep.png", "contR.png", "contS.png",
+  "tent.png", "barracks.png", "ctower.png", "windsock.png", "crates.png", "net.png"];
 const art = { on: true, img: new Map(), v: 0 };
 /** Load the Blender sprites (once, at the start). A PNG that doesn't load leaves its code drawing in place; after
  *  `wait` ms the game goes on without the ones still loading (they're used from the next build on). */
 export function loadArt(wait = 2500) {
-  const one = (name) => new Promise((done) => {
+  const one = (name, file) => new Promise((done) => {
     const im = new Image();
     im.onload = () => { art.img.set(name, im); art.v++; done(); };
     im.onerror = () => done();
-    im.src = new URL(`../../sprites/${name}.png`, import.meta.url).href;
+    im.src = new URL(`../../sprites/${file}`, import.meta.url).href;
   });
-  return Promise.race([Promise.all(ART.map(one)), new Promise((done) => setTimeout(done, wait))]);
+  const all = ART.map((n) => one(n, n + ".png")).concat(GROUND_ART.map((f) => one("ground/" + f.replace(/\.\w+$/, ""), "ground/" + f)));
+  return Promise.race([Promise.all(all), new Promise((done) => setTimeout(done, wait))]);
 }
+/** A picture of the ground from Blender by name ("concrete", "truck"), or null: not loaded, or the switch is off. */
+export const groundArt = (name) => (art.on && art.img.get("ground/" + name)) || null;
+/** Goes up whenever a picture loads or the switch changes: what was drawn with the pictures is out of date. */
+export const artVersion = () => art.v;
 /** Blender sprites on (true) or the code drawings (false), for comparing them in Intel. Sprites are rebuilt at
  *  their next build(). */
 export function useArt(on) { if (art.on !== on) { art.on = on; art.v++; } }

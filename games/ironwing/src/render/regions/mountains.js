@@ -310,7 +310,7 @@ export class MountainsGround {
     }
   }
   base(c, f, m0, m1, Y) { paintBase(c, f, m0, m1, Y, this.seed + 44); }
-  armybase(c, f, m0, m1, Y) { paintArmyBase(c, f, m0, m1, Y); }
+  armybase(c, f, m0, m1, Y) { paintArmyBase(c, f, m0, m1, Y, "150,146,132"); }
 }
 MountainsGround.FEATURES = ["road", "tunnel", "cable", "peak", "lake", "dam", "base", "armybase"];
 

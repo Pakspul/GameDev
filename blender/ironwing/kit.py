@@ -450,3 +450,204 @@ def sandbag_ring(name, r, n, size, material, courses=2, gap=None, z=0.0):
                 continue
             out.append(sandbag(name, r * math.cos(a), r * math.sin(a), a + math.pi / 2, size, material, z + k * size[2] * 0.85))
     return out
+
+
+# ---- Ground: textures and stamps (docs/IRONWING.md, "The ground in the units' style") ------------------------
+# The ground is painted by the game into cached strips, never per frame. What comes from Blender for it is small:
+# tileable textures the painters fill with, and stamps (props seen from above with their shadow) they draw once.
+# Both at GPX pixels a unit: the strips are about 2 to 4 pixels a unit on a phone, and nothing of the ground is
+# shown close up, so the units' 20 would only cost download.
+GROUND = os.path.join(SPRITES, 'ground')
+GPX = 4
+
+
+def obj_color(o, tone):
+    """A grey tone in the object's colour (read by the Object Info node in materials made with `toned`)."""
+    o.color = (tone, tone, tone, 1)
+    return o
+
+
+def tile_noise(nt, period, size, detail=2.0, rough=0.5, shift=0.0, kind='noise'):
+    """A noise that repeats every `period` field units in X and Y, so a texture tiles without a seam: the field
+    position is put on a torus in four dimensions (a flat one: no stretching). `size` is about the size of its
+    features in field units. kind 'noise' gives Noise's Fac (0..1), 'edge' Voronoi's distance to the nearest edge
+    (cracks), 'cell' Voronoi's random colour per cell. `shift` gives another noise of the same kind."""
+    N = nt.nodes
+    geo = N.new('ShaderNodeNewGeometry')
+    sep = N.new('ShaderNodeSeparateXYZ')
+    nt.links.new(geo.outputs['Position'], sep.inputs[0])
+    r = period / (math.tau * size)
+
+    def trig(axis, fn):
+        a = N.new('ShaderNodeMath'); a.operation = 'MULTIPLY'; a.inputs[1].default_value = math.tau / period
+        nt.links.new(sep.outputs[axis], a.inputs[0])
+        b = N.new('ShaderNodeMath'); b.operation = fn
+        nt.links.new(a.outputs[0], b.inputs[0])
+        c = N.new('ShaderNodeMath'); c.operation = 'MULTIPLY_ADD'; c.inputs[1].default_value = r; c.inputs[2].default_value = shift
+        nt.links.new(b.outputs[0], c.inputs[0])
+        return c.outputs[0]
+
+    vec = N.new('ShaderNodeCombineXYZ')
+    nt.links.new(trig('X', 'COSINE'), vec.inputs[0])
+    nt.links.new(trig('X', 'SINE'), vec.inputs[1])
+    nt.links.new(trig('Y', 'COSINE'), vec.inputs[2])
+    w = trig('Y', 'SINE')
+    if kind == 'noise':
+        t = N.new('ShaderNodeTexNoise')
+        t.noise_dimensions = '4D'
+        t.inputs['Scale'].default_value = 1.0
+        t.inputs['Detail'].default_value = detail
+        t.inputs['Roughness'].default_value = rough
+        nt.links.new(vec.outputs[0], t.inputs['Vector']); nt.links.new(w, t.inputs['W'])
+        return t.outputs['Fac']
+    t = N.new('ShaderNodeTexVoronoi')
+    t.voronoi_dimensions = '4D'
+    t.inputs['Scale'].default_value = 1.0
+    if kind == 'edge':
+        t.feature = 'DISTANCE_TO_EDGE'
+    nt.links.new(vec.outputs[0], t.inputs['Vector']); nt.links.new(w, t.inputs['W'])
+    return t.outputs['Distance'] if kind == 'edge' else t.outputs['Color']
+
+
+def math_node(nt, op, a, b=None, clamp=False):
+    """A Math node: `a` and `b` are sockets or numbers."""
+    n = nt.nodes.new('ShaderNodeMath')
+    n.operation = op
+    n.use_clamp = clamp
+    for i, v in enumerate((a, b)):
+        if v is None:
+            continue
+        if isinstance(v, (int, float)):
+            n.inputs[i].default_value = v
+        else:
+            nt.links.new(v, n.inputs[i])
+    return n.outputs[0]
+
+
+def ramp_node(nt, fac, stops, interp='LINEAR'):
+    """A colour ramp from `fac`: stops = [(position, hex colour or PALETTE key, alpha=1), ...]."""
+    r = nt.nodes.new('ShaderNodeValToRGB')
+    r.color_ramp.interpolation = interp
+    els = r.color_ramp.elements
+    while len(els) < len(stops):
+        els.new(0.5)
+    for e, s in zip(els, stops):
+        e.position = s[0]
+        e.color = (*srgb(PALETTE.get(s[1], s[1])), s[2] if len(s) > 2 else 1)
+    nt.links.new(fac, r.inputs['Fac'])
+    return r.outputs['Color']
+
+
+def mix_node(nt, fac, a, b, blend='MIX'):
+    """Mix two colours (sockets or hex colours) by `fac` (a socket or a number)."""
+    m = nt.nodes.new('ShaderNodeMix')
+    m.data_type = 'RGBA'
+    m.blend_type = blend
+    for key, v in (('Factor', fac), ('A', a), ('B', b)):
+        sock = m.inputs[key] if key == 'Factor' else m.inputs[6 if key == 'A' else 7]
+        if isinstance(v, str):
+            sock.default_value = (*srgb(PALETTE.get(v, v)), 1)
+        elif isinstance(v, (int, float)):
+            sock.default_value = v
+        else:
+            nt.links.new(v, sock)
+    return m.outputs[2]
+
+
+def toned(nt, color):
+    """`color` (a socket) times the object's grey tone (obj_color): one material, a slightly different shade on
+    every slab or pebble."""
+    info = nt.nodes.new('ShaderNodeObjectInfo')
+    return mix_node(nt, 1.0, color, info.outputs['Color'], 'MULTIPLY')
+
+
+def plane(name, x0, x1, y0, y1, material, z=0.0):
+    bm = bmesh.new()
+    vs = [bm.verts.new((x, y, z)) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))]
+    bm.faces.new(vs)
+    return obj(name, bm, material)
+
+
+def _save_ground(path, fmt):
+    """Store a ground picture small: an opaque texture as WebP, a stamp as a PNG with a palette."""
+    try:
+        from PIL import Image
+    except ImportError:
+        print('no Pillow: left as rendered')
+        return path
+    im = Image.open(path)
+    if fmt == 'webp':
+        out = path[:-4] + '.webp'
+        im.convert('RGB').save(out, 'WEBP', quality=82, method=6)
+        os.remove(path)
+        return out
+    im.convert('RGBA').quantize(colors=256, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE).save(path, optimize=True)
+    return path
+
+
+STAMP_SHADOW = 0.55    # how dark a stamp's shadow is, against the shadow catcher's: about the units' drop shadows
+
+
+def _with_shadow(path, shadow_path):
+    """The prop (path) over its shadow alone: the shadow catcher's picture made black, its alpha scaled to
+    STAMP_SHADOW, and the catcher's faint haze where there is no shadow taken out."""
+    from PIL import Image
+    prop = np.asarray(Image.open(path).convert('RGBA'), dtype=np.float32) / 255
+    full = np.asarray(Image.open(shadow_path).convert('RGBA'), dtype=np.float32) / 255
+    os.remove(shadow_path)
+    sa = np.clip((full[..., 3] - 0.06) / 0.94, 0, 1) * STAMP_SHADOW
+    shadow = np.zeros_like(full)
+    shadow[..., :3] = (0.12, 0.09, 0.05)
+    shadow[..., 3] = sa
+    pa = prop[..., 3:4]
+    oa = pa + shadow[..., 3:4] * (1 - pa)
+    rgb = (prop[..., :3] * pa + shadow[..., :3] * shadow[..., 3:4] * (1 - pa)) / np.maximum(oa, 1e-6)
+    out = np.dstack([rgb, oa])
+    Image.fromarray((np.clip(out, 0, 1) * 255 + 0.5).astype(np.uint8), 'RGBA').save(path)
+
+
+def render_texture(name, size):
+    """Render the scene from above into sprites/ground/<name>.webp: an opaque, tileable texture of size x size field
+    units around the origin. Build the scene so it repeats every `size` units (tile_noise, things at the edges
+    copied to the other side)."""
+    sc = bpy.context.scene
+    top_camera(sc, size, size)
+    sc.render.resolution_x = sc.render.resolution_y = round(size * GPX)
+    sc.render.film_transparent = False
+    os.makedirs(GROUND, exist_ok=True)
+    path = os.path.join(GROUND, name + '.png')
+    sc.render.filepath = path
+    bpy.ops.render.render(write_still=True)
+    out = _save_ground(path, 'webp')
+    print('texture', os.path.relpath(out, ROOT), f'{sc.render.resolution_x}x{sc.render.resolution_y}', os.path.getsize(out), 'bytes')
+    return out
+
+
+def render_stamp(name, w, h, hide=(), ground=True):
+    """Render the scene from above into sprites/ground/<name>.png (w x h field units around the origin): the prop
+    with the shadow it casts on the ground (a shadow catcher), on a clear background, no outline: the ground's
+    things must stay calmer than the units. `hide`: objects left out."""
+    sc = bpy.context.scene
+    top_camera(sc, w, h)
+    sc.render.resolution_x = round(w * GPX)
+    sc.render.resolution_y = round(h * GPX)
+    sc.render.film_transparent = True
+    hidden = [o for o in sc.objects if o.name in hide]
+    for o in hidden:
+        o.hide_render = True
+    os.makedirs(GROUND, exist_ok=True)
+    path = os.path.join(GROUND, name + '.png')
+    sc.render.filepath = path
+    bpy.ops.render.render(write_still=True)          # the prop alone
+    if ground:
+        catcher = plane('_catcher', -w, w, -h, h, mat('_catcher', '#808080'), z=0.0)
+        catcher.is_shadow_catcher = True
+        sc.render.filepath = path[:-4] + '_shadow.png'
+        bpy.ops.render.render(write_still=True)      # the prop with its shadow
+        bpy.data.objects.remove(catcher)
+        _with_shadow(path, sc.render.filepath)
+    for o in hidden:
+        o.hide_render = False
+    _save_ground(path, 'png')
+    print('stamp', os.path.relpath(path, ROOT), f'{sc.render.resolution_x}x{sc.render.resolution_y}', os.path.getsize(path), 'bytes')
+    return path
