@@ -19,10 +19,11 @@ function withLook(name, look) {
  *  nothing new is made while playing. */
 export function newGun(name, delay = 1, look = null) {
   if (!PATTERNS[name]) throw new Error("unknown pattern " + name);
-  return { name, P: withLook(name, look), t: delay, left: 0, gap: 0, spin: 0, run: 0 };
+  return { name, P: withLook(name, look), t: delay, left: 0, gap: 0, spin: 0, run: 0, shot: -9 };
 }
 
-/** Advance one gun by dt; fires from (x, y) when it's due. */
+/** Advance one gun by dt; fires from (x, y) when it's due. `g.shot` keeps the world time of its last shot, for the
+ *  renderer's muzzle flash (it changes nothing in the fight). */
 export function tickGun(w, g, x, y, dt) {
   const P = g.P;
   if (P.type === "spiral") {
@@ -31,12 +32,13 @@ export function tickGun(w, g, x, y, dt) {
   }
   if (g.left > 0) {
     g.gap -= dt;
-    if (g.gap <= 0) { g.left--; g.gap += P.gap; aimed(w, P, x, y, 1, 0); }
+    if (g.gap <= 0) { g.left--; g.gap += P.gap; g.shot = w.t; aimed(w, P, x, y, 1, 0); }
     return;
   }
   g.t -= dt;
   if (g.t > 0) return;
   g.t += (P.every * w.diff.every) / w.fireRate;
+  g.shot = w.t;
   const n = Math.max(1, Math.round(P.n * w.diff.count));
   switch (P.type) {
     case "aimed": aimed(w, P, x, y, n, P.spread || 0); break;

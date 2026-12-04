@@ -371,6 +371,10 @@ The jet fighter came first (before the SAM site, the tank and the hangar), as th
 | `blender/ironwing/mi26.py`, `mi26.blend` | The Warden as a Mi-26: a huge long body with a glazed nose, two engines on top, sponsons, the army's stub wings with a gun pod and a rocket pod each side, a long boom with tailplane, fin and edge-on tail rotor; khaki and olive; renders `sprites/warden.png`, 64 × 70 units, mast in the middle (the eight-blade rotor drawn by the game, `rotor8`) |
 | `blender/ironwing/hydra.py`, `hydra.blend` | What both helicopters fire: a Hydra 70 rocket, nose up, olive warhead with its yellow band; renders `sprites/hydra.png`, 4 × 10 units |
 | `blender/ironwing/pl10.py`, `pl10.blend` | What the J-20 fires: a PL-10 missile, nose up; renders `sprites/pl10.png`, 6 × 14 units (far bigger than to scale, so it reads) |
+| `blender/ironwing/s8.py`, `s8.blend` | What the Mi-26's rocket pods fire: an S-8 80 mm rocket, nose up, grey-green with the army's red band, its long fins open; renders `sprites/s8.png`, 4 × 11 units (see [Ammunition](#ammunition-real-ones-experiment)) |
+| `blender/ironwing/9m33.py`, `9m33.blend` | What the SAM sites and the Osa launch: a 9M33 missile, nose down, white with canards, big tail wings and a red band; renders `sprites/emissile.png`, 10 × 22 units |
+| `blender/ironwing/seeker.py`, `seeker.blend` | What your seekers and the swarm fire: a heat-seeking missile after the AIM-9, nose up, white with the ship's orange band; renders `sprites/missile.png`, 5 × 15 units (the swarm draws it at 0.7) |
+| `blender/ironwing/rocket.py`, `rocket.blend` | What your rockets fire: an unguided 70 mm rocket after the CRV7, nose up, light grey with a steel-blue warhead and the ship's orange band; renders `sprites/rocket.png`, 4 × 12 units |
 | `blender/ironwing/abrams.py`, `leopard2.py`, `osa.py`, `train.py`, `shmel.py`, `gondola.py`, `griffon.py`, `papanin.py` | Earth's vehicles, each with a `.blend` (the train one per car): see [Earth's vehicles](#earths-vehicles-real-ones) |
 | `games/ironwing/sprites/<name>.png` | The rendered sprites the game loads |
 
@@ -445,6 +449,39 @@ How each one is made: the steps in [Units from Blender](#units-from-blender). A 
 The note on real names before a store release ([Earth's aircraft](#earths-aircraft-real-ones-plan)) holds for the vehicles too: only `intel.<id>` in `strings.js` would change.
 
 **What the vehicles taught:** a desert-tan tank on sand reads by its outline and the shadow, not its colour; flat-shaded ends on cylinders (hatches, cupolas) — smooth ones look like balls from above (`cyl` in kit.py now does this); a white machine vanishes on the North Pole's ice, so arctic grey-blue; small guns on big ships have to be drawn larger than real.
+
+### Ammunition: real ones (experiment)
+
+*Built 2026-12-04, as an experiment.* The bullets and rockets were drawn before the units came from Blender: every enemy fired the same pink orbs and violet darts, and your ship fired cyan dashes and pellets. Now that the units are real, what they fire follows the real weapon. As with the units, only the look changes: every bullet keeps its pattern's hit box and damage (`kind`), and the engine makes no new random draws, so levels, the autopilot and every test play out exactly as before.
+
+**Enemy fire.** Every armed unit of Earth has a `shot` in `ENEMIES` (a list for a unit whose guns differ), drawn by `LOOKS` in `render.js`:
+
+| Unit | Real weapon | Look |
+|---|---|---|
+| Su-57 (`dart`) | GSh-30-1, 30 mm | `gsh30`: cannon tracer, muzzle flash at the nose |
+| Mi-26 (`warden`) | 23 mm gun pods (its spiral), S-8 rockets (its aimed spreads) | `gsh23` tracers, `s8` rockets (Blender) |
+| M1A2 Abrams (`tank`), Leopard 2A4 (`tunneltank`) | 120 mm smoothbore | `m256`, `rh120`: a long white-hot streak, a big muzzle flash with side jets |
+| Shmel (`gunboat`), Project 23550 (`icebreaker`) | 76 mm (PT-76's D-56T, AK-176MA) | `d56t`, `ak176`: a fat bright shell tracer |
+| Armoured train: loco, gun wagon | ZU-23-2, the BMP-2's 2A42 30 mm | `zu23`, `2a42`: cannon tracers |
+| Gun turret (`turret`), bunker, gondola | 23 mm cannon, machine guns | `zu23`, `pkm` |
+| Griffon (`hover`) | 12.7 mm machine gun | `m2`: a thin short tracer |
+| F-35A, AC-130, J-20, Apache, Little Bird | (unchanged) | `gau22`, `gau23`, `pl10`, `hydra` |
+| SAM sites, Osa | 9M33 | the missile itself (`emissile`) now from Blender |
+
+Tracers come in four calibres, all drawn in code (`tracerOf` in `sprites.js`; light needs no model): `tracerS` (machine guns), `tracer` (23 to 30 mm), `tracerM` (76 mm), `tracerL` (120 mm). Each has a red-pink glow **and a dark rim** like the orbs, because without the rim the first try faded into the Sahara's sand (pillar 2). A look's `hide` leaves the first units of a round's flight undrawn: bullets start at the vehicle's middle, and a tank's gun is 19 units long, so without it the round would show over the turret.
+
+**Muzzle flashes.** A gun remembers when it last fired (`g.shot` in `patterns.js`, the world's time; nothing else reads it). For 0.07 s after a volley the renderer draws a flash (`muzzle`: a white core, a tongue of flame and two side jets) at the gun's muzzle: `MUZZLES` in `render.js` says how far that is from a turret's ring (measured on the Blender turret sprites) and how big the flash is; aircraft give a point on their sprite instead.
+
+**Your ship's fire.** Your ship is our own design, so its weapons are generic real ones in its own colours (white, steel, its orange band), and they never glow red-pink, so they can't be taken for enemy fire:
+
+- **Rounds** (needle, fan, twin, wing guns, gun pod, hunter pod): a white head on a pale cool streak, every one turned along its flight (the fan's and the hunter's were round pellets).
+- **Seekers and the swarm**: a heat-seeking missile from Blender (`seeker.py`), the swarm's drawn at 0.7, with the motor's flame and a smoke trail that grows as it speeds up (`SHOTS` and `drawOwnRocket` in `render.js`).
+- **Rockets**: an unguided 70 mm rocket from Blender (`rocket.py`), with flame and smoke.
+- **Flak**: the shell is a warm spark on a pale streak (its fuse); the burst is a short fireball (fx kind 3) and three black puffs that hang a moment and drift (`flakBurst` in `engine.js`, placed without the world's dice).
+
+All smoke (explosions too) is now a soft puff (sprite `puff`) instead of a flat disc.
+
+**Still open:** the bosses' fire (they're still made-up machines), the lance, arc gun and specials (energy weapons, not ammunition), and whether the experiment stays: compare it on a phone, especially that enemy fire still reads on every region's ground with many bullets on the screen.
 
 ## Sound and music
 
@@ -583,3 +620,4 @@ Under `ironwing.v1`: campaign progress, credits, the ship (parts and levels), ar
 | 2026-12-04 | Intel gets a second part, Weapons: every gun, pod and special with a live firing range (the real engine, only that weapon, any level 1–50, the level changing in the same flight), its numbers and costs per level, a chart of its strength per level, and Fly it. For working on the weapons: what an upgrade adds, seen and measured. Also from the hangar (Try it) and the menu drawer. |
 | 2026-12-04 | Earth's vehicles made in Blender after real ones: the M1A2 Abrams (tank), 9K33 Osa (SAM truck), an armoured train (shunter, BMP-2 gun car, armoured boxcar), the Shmel gunboat, the Leopard 2A4 with a dozer blade (tunnel tank), a gondola-lift cabin, the Griffon 2000TD (hovercraft) and the Project 23550 icebreaker. Turrets are sprites of their own that turn with the gun (`TURRETS` in render.js); vehicles get a small drop shadow. Intel names the real ones. |
 | 2026-12-04 | The rear gun becomes a secondary weapon that fires ahead: little ever came from behind, so a rear gun rarely had anything to shoot. The slot is `second` (was `rear`); its guns are wing guns (was the tail gun), rockets (was the side sweep) and flak, now bursting ahead. Prices and levels stay, so an old save's rear gun turns into its new one at the same worth (`cleanShip`). Each is still about half a front gun on one target. Flak's bursts hit groups, so the ship's power counts flak × 2 (`splash`), or generated levels would be too easy for a flak ship (the calibration test caught this). Divers still come from behind; once past you, every gun reaches them. |
+| 2026-12-04 | Ammunition after the real weapons (an experiment, see [Ammunition](#ammunition-real-ones-experiment)): every armed unit of Earth fires its real weapon's rounds (tracers by calibre, 76 mm and 120 mm shells, the Mi-26's S-8 rockets) with muzzle flashes at the barrel; the 9M33, your missiles and your rockets made in Blender; your rounds turned along their flight; flak bursts as a fireball and black puffs. Only the look changes: hit boxes, damage and the world's dice stay, so every test plays out as before. |

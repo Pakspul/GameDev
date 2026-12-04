@@ -143,7 +143,8 @@ export class World {
     e.calls = 0;
     const fire = ev.fire !== undefined ? ev.fire : D.fire;
     e.guns.length = 0;
-    if (fire) for (const f of Array.isArray(fire) ? fire : [fire]) e.guns.push(newGun(f, 0.3 + this.rand() * 0.7, D.shot));
+    // A unit's `shot` is the look of its bullets: one for all its guns, or one per gun (the Mi-26's gun pods and rockets).
+    if (fire) (Array.isArray(fire) ? fire : [fire]).forEach((f, k) => e.guns.push(newGun(f, 0.3 + this.rand() * 0.7, Array.isArray(D.shot) ? D.shot[k] : D.shot)));
     if (!D.missile && !D.secret) this.spawned++;
     return e;
   }
@@ -694,6 +695,14 @@ export class World {
     const r = o.blast;
     this.addFx(o.x, o.y, 0, 0, 0.25, r, 1, 2);
     this.sparks(o.x, o.y, 5, 0, 80, 0.25);
+    // A real flak burst: a short fireball, then a black puff that hangs a moment. Placed without the world's dice
+    // (this.rand), so a level plays out the same as before the look changed.
+    this.addFx(o.x, o.y, 0, 0, 0.2, r * 0.5, 0, 3);
+    const a0 = (o.x * 7.3 + o.y * 3.1) % 6.283;
+    for (let k = 0; k < 3; k++) {
+      const a = a0 + k * 2.094, d = r * 0.18;
+      this.addFx(o.x + Math.cos(a) * d, o.y + Math.sin(a) * d, Math.cos(a) * 14, Math.sin(a) * 14 + 22, 1.1 - k * 0.15, r * (0.26 - k * 0.04), 1);
+    }
     this.targets((e) => { if ((e.x - o.x) ** 2 + (e.y - o.y) ** 2 < (r + e.r) ** 2) this.damage(e, o.dmg); });
     this.events.push({ type: "flak" });
   }
