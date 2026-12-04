@@ -6,6 +6,7 @@ import { PARTS, SLOTS, partsFor } from "../config.js";
 import { MAX_LV, upPrice, spent, swapCost, canBuy, buy, sell, canSell, canUpgrade, upgrade, downgrade, energyBudget, shipPower, owns } from "../shop.js";
 import { dps, energyPerSecond } from "../weapons.js";
 import { Sprites } from "../render/sprites.js";
+import { isWeapon } from "../armoury.js";
 
 const _t = (k, v) => I18n.t(k, v);
 const CR = '<svg viewBox="0 0 24 24" class="cr" aria-hidden="true"><path d="M12 2l8.7 5v10L12 22l-8.7-5V7z" fill="currentColor"/><path d="M12 7l4 5-4 5-4-5z" fill="rgba(0,0,0,.35)"/></svg>';
@@ -32,8 +33,9 @@ export function partStats(id, lv) {
 }
 
 export class Hangar {
-  constructor(root, { onChange, sound }) {
+  constructor(root, { onChange, sound, onTry = null }) {
     this.root = root; this.onChange = onChange; this.sound = sound;
+    this.onTry = onTry; // a weapon's page in Intel, with its firing range
     this.open = "front";
     this.sprites = new Sprites();
   }
@@ -105,6 +107,7 @@ export class Hangar {
         () => this.act(() => upgrade(st, slot), true, "buy"));
       upB.disabled = cur.lv >= MAX_LV;
       acts.append(down, upB);
+      if (this.onTry && isWeapon(cur.id)) acts.appendChild(button("ghost try", _t("hangar.try"), () => this.onTry(cur.id)));
       if (canSell(st, slot)) acts.appendChild(button("ghost sell", _t("hangar.sellFor", { n: fmt(spent(cur.id, cur.lv)) }), () => this.act(() => sell(st, slot), true, "sell")));
       d.appendChild(acts);
     }
