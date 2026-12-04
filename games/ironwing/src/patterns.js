@@ -19,7 +19,7 @@ function withLook(name, look) {
  *  nothing new is made while playing. */
 export function newGun(name, delay = 1, look = null) {
   if (!PATTERNS[name]) throw new Error("unknown pattern " + name);
-  return { name, P: withLook(name, look), t: delay, left: 0, gap: 0, spin: 0, run: 0, shot: -9 };
+  return { name, P: withLook(name, look), t: delay, left: 0, gap: 0, spin: 0, run: 0, shot: -9, port: 0, at: 0 };
 }
 
 /** Advance one gun by dt; fires from (x, y) when it's due. `g.shot` keeps the world time of its last shot, for the
@@ -32,7 +32,10 @@ export function tickGun(w, g, x, y, dt) {
   }
   if (g.left > 0) {
     g.gap -= dt;
-    if (g.gap <= 0) { g.left--; g.gap += P.gap; g.shot = w.t; aimed(w, P, x, y, 1, 0); }
+    if (g.gap <= 0) {
+      g.left--; g.gap += P.gap; g.shot = w.t;
+      if (P.type === "broadside") port(w, P, g, x, y); else aimed(w, P, x, y, 1, 0);
+    }
     return;
   }
   g.t -= dt;
@@ -43,6 +46,13 @@ export function tickGun(w, g, x, y, dt) {
   switch (P.type) {
     case "aimed": aimed(w, P, x, y, n, P.spread || 0); break;
     case "burst": g.left = n - 1; g.gap = P.gap; aimed(w, P, x, y, 1, 0); break;
+    case "broadside": {
+      // Bow to stern, one port after the other (the rest come through g.left); the tilt swings each volley.
+      const k = Math.min(P.ports.length, Math.max(1, Math.round(P.ports.length * P.n * w.diff.count)));
+      g.spin = g.spin > 0 ? -1 : 1; g.port = 0; g.left = k - 1; g.gap = P.gap;
+      port(w, P, g, x, y);
+      break;
+    }
     case "fan": {
       // Centred on the ship, but never more than half a turn from straight down.
       let a = Math.atan2(w.ship.y - y, w.ship.x - x);
@@ -73,6 +83,14 @@ export function tickGun(w, g, x, y, dt) {
   }
 }
 
+/** One port of a broadside: a shot out of each flank at the port's place along the hull (nose down), and on to
+ *  the next port. `g.port` is the port that fired last (the renderer's muzzle flashes). */
+function port(w, P, g, x, y) {
+  const py = y + P.ports[g.port], a = P.tilt + g.spin * P.sway;
+  shoot(w, P, x + P.side, py, a);
+  shoot(w, P, x - P.side, py, Math.PI - a);
+  g.at = g.port++;
+}
 function shoot(w, P, x, y, a) {
   const sp = P.speed * w.bspeed;
   w.addBullet(x, y, Math.cos(a) * sp, Math.sin(a) * sp, P.kind, P.look);

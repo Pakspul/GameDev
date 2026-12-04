@@ -139,8 +139,9 @@ test("gunboats keep to the open sea of a coast, and only come where there is sea
 });
 
 // ---- Blocks, boss, mission, generated levels -----------------------------------------------------------------------
-test("Europe's blocks use Europe's enemies and say what they need", () => {
-  const own = BLOCKS.filter((b) => b.regions && b.regions.includes("europe") && !b.events.some((e) => e.base)); // army bases fit every Earth region
+test("Europe's blocks on the ground use Europe's enemies and say what they need", () => {
+  // Army bases fit every Earth region; the zeppelin's blocks are in the air (zeppelin.test.mjs).
+  const own = BLOCKS.filter((b) => b.kind === "ground" && b.regions && b.regions.includes("europe") && !b.events.some((e) => e.base));
   assert.ok(own.length >= 4);
   for (const b of own) {
     assert.ok(["rail", "coast"].includes(b.needs), `${b.id}: needs`);
@@ -205,17 +206,21 @@ test("the Harbour Raid is Europe 7: registered, valid, scaled by Europe's threat
 });
 
 test("generated Europe levels bring trains and gunboats, always on rails and on the sea", () => {
-  let own = 0;
+  // Europe's own: a train, gunboats, or (since 2026-12-04) a zeppelin, which takes some of the budget.
+  let own = 0, onMap = 0;
   for (let n = 1; n <= 40; n++) {
     const Lv = L.getLevel("europe-" + n);
     if (Lv.mission) continue;
-    if (Lv.script.some((e) => ENEMIES[e.ground] && (ENEMIES[e.ground].rail || ENEMIES[e.ground].sea))) own++;
+    const map = Lv.script.some((e) => ENEMIES[e.ground] && (ENEMIES[e.ground].rail || ENEMIES[e.ground].sea));
+    if (map) onMap++;
+    if (map || Lv.script.some((e) => e.wave === "zeppelin")) own++;
     for (const ev of Lv.script) {
       const top = ev.at + H + 20;
       if (ev.ground === "loco") assert.ok(railAt(Lv.map.features, top), `europe-${n} @${ev.at}: rails`);
       if (ev.ground === "gunboat") assert.ok(Lv.map.features.some((f) => f.type === "coast" && seaWidth(Lv.seed, f, top) >= 34), `europe-${n} @${ev.at}: sea`);
     }
   }
-  assert.ok(own >= 20, `${own} of 39 levels have Europe's own enemies`);
+  assert.ok(own >= 25, `${own} of 39 levels have Europe's own enemies`);
+  assert.ok(onMap >= 17, `${onMap} of 39 levels have a train or gunboats`);
   for (let n = 6; n <= 30; n++) assert.ok(!L.getLevel("sahara-" + n).script.some((e) => e.ground === "loco" || e.ground === "gunboat"), "never in the Sahara");
 });

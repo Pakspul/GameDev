@@ -390,7 +390,7 @@ await check("Intel: from the lobby, a chapter per region with its units as small
   ok((await page.locator("#intel .intel-group").count()) === 3, "aircraft, vehicles, buildings");
   ok((await page.locator("#intel .intel-unit").count()) === 18, "the Sahara's 18 units");
   await page.locator("#intel .lob-tab", { hasText: "Europe" }).click();
-  ok((await page.locator("#intel .intel-unit").count()) === 4, "Europe's 4");
+  ok((await page.locator("#intel .intel-unit").count()) === 5, "Europe's 5");
   await page.screenshot({ path: join(OUT, "ironwing-intel-list.png") });
 });
 
@@ -408,7 +408,7 @@ await check("Intel: a unit's page moves, shows real size on any ground, and back
   ok(await page.locator("#intel .lob-tab", { hasText: "Mountains" }).isVisible(), "a ground to pick");
   await page.screenshot({ path: join(OUT, "ironwing-intel-real.png") });
   await page.locator("#intel .intel-nav .next").click();
-  ok((await iw(() => Ironwing.intel.page)) === "loco", "next goes round to the start of the chapter");
+  ok((await iw(() => Ironwing.intel.page)) === "zeppelin", "next goes round to the start of the chapter (its aircraft first)");
   await page.locator(".gnav-back").click();
   ok((await iw(() => [Ironwing.state, Ironwing.intel.page])).join() === "intel,", "back: the list");
   await page.locator(".gnav-back").click();
@@ -431,6 +431,25 @@ await check("Intel: Watch it fly flies only that unit over its region, can't be 
   ok((await iw(() => [Ironwing.state, Ironwing.intel.page])).join() === "intel,loco", "back on its page");
   ok((await iw(() => Ironwing.save.credits)) === credits, "no credits kept");
   ok(!(await iw(() => Ironwing.save.seen.includes("loco"))), "a demo doesn't count as met");
+  await iw(() => Ironwing.toMenu());
+});
+
+await check("Europe's zeppelin: its Intel page, and Watch it fly: it drifts down firing broadsides out of both flanks", async () => {
+  await iw(() => Ironwing.showIntel("zeppelin"));
+  ok(await page.locator("#intel h2", { hasText: "Zeppelin" }).isVisible(), "its page");
+  await page.waitForTimeout(250);
+  await page.screenshot({ path: join(OUT, "ironwing-intel-zeppelin.png") });
+  await page.locator(".intel-watch").click();
+  ok((await iw(() => Ironwing.world.level.region)) === "europe", "over Europe");
+  await iw(() => Ironwing.autopilot(false, 4)); // the ship stays put, off to one side of it
+  await page.waitForFunction(() => { const w = Ironwing.world; return w.enemies.items.slice(0, w.enemies.n).some((e) => e.alive && e.type === "zeppelin" && e.y > 200 && e.y < 330); }, null, { timeout: 60000 });
+  await iw(() => Ironwing.autopilot(false, 1));
+  await page.waitForFunction(() => { const B = Ironwing.world.bullets; return B.items.slice(0, B.n).filter((b) => b.look === "l70").length >= 8; }, null, { timeout: 15000 });
+  const sides = await iw(() => { const B = Ironwing.world.bullets; const z = Ironwing.world.enemies.items.find((e) => e.alive && e.type === "zeppelin"); return [...new Set(B.items.slice(0, B.n).filter((b) => b.look === "l70").map((b) => Math.sign(b.x - z.x)))]; });
+  ok(sides.length === 2, "out of both flanks");
+  await page.screenshot({ path: join(OUT, "ironwing-zeppelin.png") });
+  await page.locator(".gnav-back").click();
+  ok((await iw(() => [Ironwing.state, Ironwing.intel.page])).join() === "intel,zeppelin", "back on its page");
   await iw(() => Ironwing.toMenu());
 });
 

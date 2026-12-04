@@ -25,14 +25,14 @@ Milestones M0 (grey box) and M1 (the ship) are done, with most of M2 (the Sahara
 | The world | `src/engine.js` | fixed 60 Hz, pools for shots, bullets, enemies, pickups, sparks and smoke; hits via a uniform grid; formations, ground enemies that move with the map, bosses with parts and phases (also bosses that surface or sit on the ground); SAM sites that warn, then launch missiles; army bases (fuel-tank blasts, a radar that guides its SAM sites, aircraft taking off, secrets); trains on rails, boats at sea, icebreakers on open water, tanks out of tunnels, gondolas on cables; wrecks and craters (`world.decals`) |
 | Every number | `src/config.js` | parts with levels up to 50 (`MAX_LV`; the tables for 1–10 grow ×1.22 a level after that), enemies, bullet patterns, bosses, missiles, difficulty, and the threat curve (`THREAT`). Guns are tuned against one damage curve (`CURVE`): a gun's `mult` says where it sits |
 | Guns and specials | `src/weapons.js` | needle, fan, lance, seekers, arc (front); wing guns, rockets, flak (secondary, also firing ahead); gun, hunter and guard pods; pulse, sunbeam and swarm specials |
-| Bullet patterns | `src/patterns.js` | aimed, burst, fan, ring, spiral, wall with a gap; a level's `fire` makes its enemies fire more often |
+| Bullet patterns | `src/patterns.js` | aimed, burst, fan, ring, spiral, wall with a gap, broadside (the zeppelin's); a level's `fire` makes its enemies fire more often |
 | Paths | `src/paths.js` | Catmull-Rom curves flown at a constant speed, compiled to tables; every `…L` path has an `…R` twin |
 | The hangar | `src/shop.js`, `src/ui/hangar.js` | buy, swap, upgrade, one level down, sell for every credit spent; the energy budget (what the guns use against what the generator makes) and the ship's power (`shipPower`) at the top; levels past 10 show as a number next to the pips |
 | Levels | `src/levels/` | worlds → regions → levels in `index.js` (Earth, Space, the Unknown), with level ids, threat per level, progress, opening regions and earned blueprints. The Sahara's hand-made levels: Dustline, Salt Flats, Glass Canyon, then Red Mesa (harder, pays more) or Old River (easier), then The Furnace. After that `generate.js` builds levels from the hand-made pieces in `blocks.js` (ids like `sahara-6`, `europe-1`); `missions/` holds the hand-made missions that take the place of one generated level; `bases.js` turns one base line into a whole army base; `ground.js` makes each region's map from a seed; `track.js` and `ice.js` say where rails, the sea and open water run |
 | The ground | `src/render/background.js`, `src/render/regions/`, `src/render/decals.js` | cached strips of 256 units; one painter per region (the Sahara: sand, dunes, roads, rivers, canyons, bases, salt flats, mesas; Europe: fields, hedges, woods, villages, rivers with bridges, a railway, the coast; the Mountains: relief with snow, pines, hairpin roads, tunnels, cableways, frozen lakes, a dam; the North Pole: ice, leads of open water, cracks, ridges, floes, icebergs, a research station, falling snow); army bases drawn by a shared painter; wrecks and craters painted into the strips |
 | Sprites | `src/render/sprites.js`, `sprites/`, `blender/ironwing/` | every ship, enemy, bullet and pickup drawn in code once per screen size, with a soft ground shadow for anything that flies; a unit made in Blender uses its rendered PNG instead (`ART`; see [Units from Blender](#units-from-blender)) |
 | Autopilot | `src/bot.js` | a careful beginner (a thumb's speed, a reaction time); the tests use it |
-| Intel | `src/intel.js`, `src/render/specimen.js`, `demoLevel` in `src/levels/generate.js`; `src/armoury.js`, `src/render/range.js` | the unit manual: 26 units in chapters per region, each page with its picture moving (close up, or at real size on any region's ground), stats, where it's found, and Watch it fly (see [Intel](#intel-the-unit-manual)); and Weapons: every gun, pod and special in a live firing range at any level, with its numbers and costs per level and Fly it (see [Intel: weapons](#intel-weapons)) |
+| Intel | `src/intel.js`, `src/render/specimen.js`, `demoLevel` in `src/levels/generate.js`; `src/armoury.js`, `src/render/range.js` | the unit manual: 27 units in chapters per region, each page with its picture moving (close up, or at real size on any region's ground), stats, where it's found, and Watch it fly (see [Intel](#intel-the-unit-manual)); and Weapons: every gun, pod and special in a live firing range at any level, with its numbers and costs per level and Fly it (see [Intel: weapons](#intel-weapons)) |
 | Shell | `game.js` | lobby with difficulty, the open regions (the next one shown locked), the next level with its threat against your ship's power, and the region's endless map; the level, result (next level), hangar; lift to pause, double tap or the button for the special; a performance overlay and a 500-bullet stress test in the menu; the level selector (see [below](#the-level-selector)) |
 
 **Credits:** every credit you pick up is kept, whether you finish the level, lose your hull or leave early. Finished levels can be flown again for more. There is no `economy.js`: ship parts are permanent purchases with their own prices in `config.js`, not paid help (see [ECONOMY.md](ECONOMY.md)).
@@ -181,6 +181,7 @@ Nobody can write endless levels by hand, so levels past the hand-made ones come 
 |---|---|---|
 | Armoured train (`loco`, `gunwagon`, `armorwagon`) | Europe | drives down the railway towards you, car by car; each car pays on its own |
 | Gunboat | Europe | sails up the sea of a coast; gone when the sea runs out |
+| Zeppelin | Europe | drifts slowly down the screen, firing broadsides out of both flanks (see [The zeppelin](#the-zeppelin)) |
 | Tunnel tank | Mountains | drives out of a tunnel's lower mouth |
 | Radar post | Mountains | on a summit; calls 4 drones down on where you are, up to 3 times: shoot it first |
 | Gondola | Mountains | rides a cableway across the map and fires down |
@@ -473,6 +474,29 @@ The note on real names before a store release ([Earth's aircraft](#earths-aircra
 **Kit:** `sandbag()` (a soft brick, flat on top and round at the edges: the first try with a subdivided cube looked like a ring of eggs) and `sandbag_ring()`.
 
 **What the buildings taught:** everything inside a ring of sandbags needs a floor, or the outline is drawn round the inside of the ring too; spots on concrete must be large and faint, or the roof turns to noise; a radar's feed must be smaller and darker than its reflector, or the feed is what you see; a building's parts must stay inside its sprite's box with the outline (0.8 units) around them, so a stair or a pipe that runs off the edge gets cut straight.
+
+### The zeppelin
+
+*Built 2026-12-04.* Europe's own aircraft: a rigid airship that drifts slowly down the screen and keeps firing broadsides from the cannons along its flanks. Made in Blender like the other units, but not after one real type: the hull is after the big rigid airships of the 1930s (6 to 1), armed as the army's.
+
+| What | Where | Notes |
+|---|---|---|
+| The model | `blender/ironwing/zeppelin.py`, `zeppelin.blend` | 138 units long, 24 across: a 28-sided hull (the girders), the rings showing faintly through warm grey fabric, a cross of fins at the tail (red tips), a gun deck along each flank with four casemates whose cannons point straight out, two engine cars on struts aft, a machine-gun platform on top of the nose, the army's red chevron and a red band. Renders `sprites/zeppelin.png`, 54 × 146 units, at 10 pixels a unit instead of 20 (Intel's close up never needs more for a unit this big): 50 KB. Its two pusher propellers are the game's (`props`) |
+| The unit | `ENEMIES.zeppelin` in `config.js` | 130 hp, 95 credits, `facing: "down"` (always nose down, as the Mi-26), guns `broadside` (40 mm tracers, look `l70`) and `aimed` (look `pkm`) |
+| Its hit box | `long` in `ENEMIES`, `dist2` in `engine.js` | a capsule: `r` 13 round a line 56 units either side of its middle, so its nose and tail can be hit and the air beside them can't. Shots, ramming, flak, the bot's caution and the targets on the screen all use it |
+| Where its guns are | `from` in `ENEMIES` | a gun can fire from a place on the sprite (nose down) instead of the middle: the machine gun from its nose platform |
+| Broadsides | `PATTERNS.broadside`, type `broadside` in `patterns.js` | the four `ports` (units along the hull from the middle, bow first) fire one after the other, 0.11 s apart, each one shot out of both flanks (`side`: 19 units out, where the model's muzzles are), angled 0.3 rad down, swung ± 0.12 from one volley to the next; every 2.6 s (a level's `fire` makes it more often). Easy fires three ports. Straight below it you're safe from them, not from the machine gun |
+| Its path | `drift` in `paths.js` | 32 units a second (about as fast as the ground goes by), drifting 36 units sideways: about 25 s on the screen, coming in and going out with its whole length off it |
+| Blocks | `zeppelin`, `zeppelin-escort` (from threat 4, with Little Birds and Darts) in `blocks.js` | Europe only, in the air; about half of Europe's generated levels have one (21 of the first 40; the first at Europe 2) |
+| Drawing | `drawAir` and `broadside` in `render.js` | muzzle flashes at the port that fired, out of both flanks; a hit lights up the whole hull, softly; the health bar over its tail. The code drawing (`zeppelin` in `sprites.js`) with the Blender switch off |
+| Going down | `killEnemy` in `engine.js` | five explosions along its length |
+| Intel | `intel.js`, `strings.js` | Europe's first aircraft; Intel now builds sprites up to 150 units (`BIG` in `specimen.js`), and the close up draws a long unit's hit box as a capsule |
+
+**Balance:** the autopilot, with a ship as strong as the level, cleared ten of Europe's levels with zeppelins twice each, as it does without them, and shot down 25 of the 28; it was hit about 1.3 times a level instead of 0.2. A real danger, not a wall. Because some of Europe's budget now goes to zeppelins, a train or gunboats show up in 19 of the first 39 generated levels instead of 20; `europe.test.mjs` now asks for at least 17 with a train or boats and 25 with any of Europe's own (29 have one).
+
+**Test:** `zeppelin.test.mjs`: Europe only and in the air, the capsule, broadsides from the ports out of both flanks, bow to stern, the machine gun from the nose, the drift (in with its whole length above the screen, out below, about 25 s), five explosions and its pay.
+
+**Open:** "Zeppelin" is a name of a real maker too: check it with the other real names before a store release ([Earth's aircraft](#earths-aircraft-real-ones-plan)), or call it an airship. Playtest on a phone whether its broadsides read against Europe's fields and how it feels to slip past it.
 
 ### Ammunition: real ones (experiment)
 

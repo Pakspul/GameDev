@@ -27,7 +27,8 @@ const LOOKS = {
   zu23n: { sprite: "tracer", tracer: true, head: 4.2, hide: 14 }, // the gun nest's ZU-23-2, drawn larger
   "2a42": { sprite: "tracer", tracer: true, head: 4.2, hide: 13 }, // the BMP-2 turret's 30 mm on the train
   m2: { sprite: "tracerS", tracer: true, head: 3.2, hide: 4 },    // the Griffon's 12.7 mm machine gun
-  pkm: { sprite: "tracerS", tracer: true, head: 3.2 },            // the gondola's machine gun
+  pkm: { sprite: "tracerS", tracer: true, head: 3.2 },            // the gondola's machine gun, the zeppelin's
+  l70: { sprite: "tracerM", tracer: true, head: 5.5 },            // the zeppelin's broadsides, 40 mm
   kpvt: { sprite: "tracerS", tracer: true, head: 3.2, hide: 12 }, // the bunker's BTR-80 turret, 14.5 mm
   d56t: { sprite: "tracerM", tracer: true, head: 5.5, hide: 6 },  // the Shmel's PT-76 turret, 76 mm
   ak176: { sprite: "tracerM", tracer: true, head: 5.5 },          // the icebreaker's 76 mm guns
@@ -42,6 +43,7 @@ const MUZZLES = {
   turret: [16.5, 0.8], bunker: [14.4, 0.6], // the gun nest's ZU-23-2 and the bunker's KPVT (Blender, and their code drawings)
   gondola: [11.2, 0.45], // the game's barrel sprite
   dart: [2.6, 10, 0.5], jet: [-3.2, 8, 0.5], // aircraft: [x, y] on the sprite (nose down), size
+  zeppelin: [0, 62.5, 0.4], // the machine gun on its nose; its broadsides flash at the ports (drawAir)
 };
 const FLASH = 0.07;
 /** Your own shots that aren't plain rounds: a missile or rocket from Blender with its flame and smoke trail, as the
@@ -337,11 +339,33 @@ export class Renderer {
     }
     const M = MUZZLES[e.type];
     if (M && M.length > 2 && e.guns.length) { // an aircraft's gun: on its sprite, firing along its nose
-      const cs = Math.cos(rot), sn = Math.sin(rot);
-      this.muzzle(e, e.x + M[0] * cs - M[1] * sn, e.y + M[0] * sn + M[1] * cs, rot + Math.PI / 2);
+      const cs = Math.cos(rot), sn = Math.sin(rot), k = e.guns.findIndex((g) => g.P && g.P.type !== "broadside");
+      if (k >= 0) this.muzzle(e, e.x + M[0] * cs - M[1] * sn, e.y + M[0] * sn + M[1] * cs, rot + Math.PI / 2, k);
     }
-    if (e.flash > 0) this.flashAt(e.x, e.y, e.r);
-    if (bar && (e.def.mini || e.type === "brute")) this.healthBar(e.x, e.y - e.r - 6, e.r * 1.4, e.hp / e.max);
+    for (const g of e.guns) if (g.P && g.P.type === "broadside") this.broadside(e, g);
+    if (e.flash > 0) {
+      if (!e.long) this.flashAt(e.x, e.y, e.r);
+      else { // a long one lights up along its hull, fainter (a whole white capsule would be a glare)
+        const c = this.ctx, w = e.r * 0.8;
+        c.globalCompositeOperation = "lighter"; c.fillStyle = "rgba(255,255,255,.3)";
+        c.beginPath(); c.roundRect(e.x - w, e.y - e.long - w, 2 * w, 2 * (e.long + w), w); c.fill();
+        c.globalCompositeOperation = "source-over";
+      }
+    }
+    if (bar && (e.def.mini || e.long || e.type === "brute")) this.healthBar(e.x, e.y - e.r - (e.long || 0) - 6, e.r * 1.4, e.hp / e.max);
+  }
+  /** A broadside's muzzle flashes: at the port that fired last, out of both flanks (the zeppelin always faces down). */
+  broadside(e, g) {
+    const age = this.now - g.shot;
+    if (age < 0 || age > FLASH) return;
+    const P = g.P, y = e.y + P.ports[g.at], a = P.tilt + g.spin * P.sway, c = this.ctx;
+    c.globalCompositeOperation = "lighter";
+    c.globalAlpha = 1 - age / FLASH;
+    const z = 0.6 * (1 + (age / FLASH) * 0.3);
+    this.stamp("muzzle", e.x + P.side + Math.cos(a) * 7 * z, y + Math.sin(a) * 7 * z, a, z);
+    this.stamp("muzzle", e.x - P.side - Math.cos(a) * 7 * z, y + Math.sin(a) * 7 * z, Math.PI - a, z);
+    c.globalAlpha = 1;
+    c.globalCompositeOperation = "source-over";
   }
 
   /** A cannon round (a bullet with a tracer `look`, see LOOKS): its glowing streak along its flight, the bright head
