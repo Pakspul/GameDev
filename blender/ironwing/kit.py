@@ -14,6 +14,9 @@
 Helpers: reset(), mat(), loft() (a body from cross sections), slab() (a flat outline with a thickness),
 cyl(), ellipsoid(), mirror_x(), render_sprite() (the sprite PNG with its outline), render_preview() (a
 three-quarter view to look at the model itself).
+For ground vehicles (drawn along +X, the way they drive; their left side is +Y, the top of the picture):
+box(), prism() (armour with sloped faces: a lower and an upper outline), part() (everything built inside it
+belongs to one part, such as a turret, so it can be rendered as a sprite of its own), wheel(), at_pivot().
 """
 import math
 import os
@@ -172,6 +175,9 @@ def cyl(name, a, b, r, material, seg=16, r2=None, smooth=True):
     bm = bmesh.new()
     bmesh.ops.create_cone(bm, cap_ends=True, segments=seg, radius1=r, radius2=r if r2 is None else r2, depth=(b - a).length)
     o = obj(name, bm, material, smooth)
+    for p in o.data.polygons:  # flat ends: a hatch, a muzzle (smooth ones would look like a ball from above)
+        if abs(p.normal.z) > 0.9:
+            p.use_smooth = False
     o.location = (a + b) / 2
     o.rotation_euler = (b - a).to_track_quat('Z', 'Y').to_euler()
     return o
@@ -193,6 +199,76 @@ def mirror_x(o):
     mod.use_axis[0] = True
     o.modifiers.move(len(o.modifiers) - 1, 0)
     return o
+
+
+# ---- Ground vehicles ----------------------------------------------------------------------------------------
+def box(name, xs, ys, zs, material, bevel=0.06):
+    """A block from x0..x1, y0..y1, z0..z1."""
+    (x0, x1), (y0, y1), (z0, z1) = xs, ys, zs
+    lo = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+    return prism(name, [(x, y, z0) for x, y in lo], [(x, y, z1) for x, y in lo], material, bevel)
+
+
+def prism(name, lower, upper, material, bevel=0.06, smooth=False):
+    """A solid between two outlines with as many points each: `lower` and `upper` are lists of (x, y, z),
+    counter-clockwise seen from above. Sloped armour, a glacis, a turret with its cheeks, a ship's hull."""
+    bm = bmesh.new()
+    lo = [bm.verts.new(p) for p in lower]
+    hi = [bm.verts.new(p) for p in upper]
+    bm.faces.new(hi)
+    bm.faces.new(list(reversed(lo)))
+    n = len(lo)
+    for i in range(n):
+        j = (i + 1) % n
+        bm.faces.new((lo[i], lo[j], hi[j], hi[i]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return obj(name, bm, material, smooth, bevel=bevel)
+
+
+def wheel(name, center, r, width, material, seg=20):
+    """A wheel standing on the ground, its axle along Y."""
+    x, y, z = center
+    return cyl(name, (x, y - width / 2, z), (x, y + width / 2, z), r, material, seg=seg)
+
+
+class part:
+    """Everything made inside `with part('turret', pivot) as t:` belongs to t: its objects (t.objs) can be left
+    out of one sprite and rendered alone as another, turned around `pivot` (x, y) by the game."""
+    def __init__(self, name, pivot=(0, 0)):
+        self.name, self.pivot, self.objs = name, pivot, []
+
+    def __enter__(self):
+        self._before = set(bpy.data.objects)
+        return self
+
+    def __exit__(self, *exc):
+        self.objs += [o for o in bpy.data.objects if o not in self._before and o.type == 'MESH']
+        return False
+
+    @property
+    def names(self):
+        return [o.name for o in self.objs]
+
+
+def at_pivot(p, on=True):
+    """Move a part so its pivot is at the middle of the picture (on), or back where it belongs (off)."""
+    dx, dy = (-p.pivot[0], -p.pivot[1]) if on else (p.pivot[0], p.pivot[1])
+    for o in p.objs:
+        if o.parent is None:
+            o.location.x += dx
+            o.location.y += dy
+
+
+def render_part(name, w, h, p, everything):
+    """Render part p alone, its pivot in the middle of a w x h sprite (a turret the game turns)."""
+    keep = set(p.names)
+    at_pivot(p, True)
+    render_sprite(name, w, h, hide=[o.name for o in everything if o.name not in keep])
+    at_pivot(p, False)
+
+
+def meshes():
+    return [o for o in bpy.data.objects if o.type == 'MESH']
 
 
 # ---- Light and camera ---------------------------------------------------------------------------------------
@@ -281,6 +357,20 @@ def _outline(path, px):
     res.file_format = 'PNG'
     res.save()
     bpy.data.images.remove(res)
+    _palette(path)
+
+
+def _palette(path):
+    """Store the sprite with a palette of 256 colours: no visible difference at the game's sizes, and about a
+    ninth of the bytes (the game's download budget, docs/IRONWING.md). Needs Pillow in the venv; without it the
+    PNG stays full colour."""
+    try:
+        from PIL import Image
+    except ImportError:
+        print('no Pillow: full-colour PNG (pip install pillow)')
+        return
+    im = Image.open(path).convert('RGBA')
+    im.quantize(colors=256, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE).save(path, optimize=True)
 
 
 def render_sprite(name, w, h, hide=()):

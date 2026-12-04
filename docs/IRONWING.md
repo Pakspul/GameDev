@@ -18,7 +18,7 @@ The screen scrolls slowly over a planet surface: canyons, bases, rivers, a city.
 
 ## What's built
 
-Milestones M0 (grey box) and M1 (the ship) are done, with most of M2 (the Sahara's levels, sounds and saving) and steps W1–W9 of [Worlds and regions](#worlds-and-regions-plan): Earth is complete. Shapes are still drawn in code, except the Su-57 (the Dart), the F-35A (the jet fighter, with its cannon's tracers), the J-20 (the Wasp, with its PL-10 missiles), the Shahed-136 (the Drone), the F-22 (the Diver), the AH-64 Apache and the AH-6 Little Bird (with their Hydra rockets), the AC-130 (the Brute, with its tracers) and the Mi-26 (the Warden): the first units made in Blender (step I3, started), with the style sheet the others will follow. Earth's aircraft carry [real aircraft names](#earths-aircraft-real-ones-plan) and get their Blender models one at a time.
+Milestones M0 (grey box) and M1 (the ship) are done, with most of M2 (the Sahara's levels, sounds and saving) and steps W1–W9 of [Worlds and regions](#worlds-and-regions-plan): Earth is complete. Shapes are still drawn in code, except the Su-57 (the Dart), the F-35A (the jet fighter, with its cannon's tracers), the J-20 (the Wasp, with its PL-10 missiles), the Shahed-136 (the Drone), the F-22 (the Diver), the AH-64 Apache and the AH-6 Little Bird (with their Hydra rockets), the AC-130 (the Brute, with its tracers) and the Mi-26 (the Warden): the first units made in Blender (step I3, started), with the style sheet the others will follow. Earth's aircraft carry [real aircraft names](#earths-aircraft-real-ones-plan), and so do its vehicles since 2026-12-04 ([Earth's vehicles](#earths-vehicles-real-ones)): the M1A2 Abrams, the 9K33 Osa, the armoured train, the Shmel gunboat, the Leopard 2A4, the gondola, the Griffon hovercraft and the Project 23550 icebreaker, all made in Blender, their turrets turning on their own. Buildings and bosses are still drawn in code.
 
 | Part | Where | Notes |
 |---|---|---|
@@ -354,18 +354,19 @@ The jet fighter came first (before the SAM site, the tank and the hangar), as th
 | `blender/ironwing/mi26.py`, `mi26.blend` | The Warden as a Mi-26: a huge long body with a glazed nose, two engines on top, sponsons, the army's stub wings with a gun pod and a rocket pod each side, a long boom with tailplane, fin and edge-on tail rotor; khaki and olive; renders `sprites/warden.png`, 64 × 70 units, mast in the middle (the eight-blade rotor drawn by the game, `rotor8`) |
 | `blender/ironwing/hydra.py`, `hydra.blend` | What both helicopters fire: a Hydra 70 rocket, nose up, olive warhead with its yellow band; renders `sprites/hydra.png`, 4 × 10 units |
 | `blender/ironwing/pl10.py`, `pl10.blend` | What the J-20 fires: a PL-10 missile, nose up; renders `sprites/pl10.png`, 6 × 14 units (far bigger than to scale, so it reads) |
+| `blender/ironwing/abrams.py`, `leopard2.py`, `osa.py`, `train.py`, `shmel.py`, `gondola.py`, `griffon.py`, `papanin.py` | Earth's vehicles, each with a `.blend` (the train one per car): see [Earth's vehicles](#earths-vehicles-real-ones) |
 | `games/ironwing/sprites/<name>.png` | The rendered sprites the game loads |
 
 ```
-python3.13 -m venv .blender-venv && .blender-venv/bin/pip install bpy==5.3.0   # once
+python3.13 -m venv .blender-venv && .blender-venv/bin/pip install bpy==5.3.0 pillow   # once
 .blender-venv/bin/python blender/ironwing/f35a.py preview.png                   # f35a.blend, sprites/jet.png and a 3/4 view
 ```
 
-A render takes about 8 seconds (the preview about 15 more).
+A render takes about 8 seconds (the preview about 15 more). With Pillow in the venv, `render_sprite` stores the PNG with a palette of 256 colours (since 2026-12-04: no visible difference, a ninth of the bytes); the aircraft before that are full colour.
 
 **In the game:** `ART` in `src/render/sprites.js` lists the units that have a PNG. `loadArt()` loads them before the first picture (game.js waits for it, at most 2.5 s); a PNG that doesn't load leaves the code drawing. `Sprites.make` draws the PNG into the sprite's box where there is one, so everything else (turning to the heading, the shadow from the shape, the dark shape for units not met, the list's small pictures) works unchanged. **Blender sprites** in the menu drawer (on by default, saved as `save.art`) switches back to the code drawings, to compare the two in Intel.
 
-**Adding the next unit:** write a script in `blender/ironwing/` with the kit (named after the unit, or after the real aircraft it becomes: `su57.py` renders `dart.png`), in the box of its `DEFS` entry in `sprites.js` and the same way up as the code drawing; add the name to `ART`; check it in Intel, close up and at real size on every region's ground. Moving parts stay separate sprites (`tank` + `barrel`).
+**Adding the next unit:** write a script in `blender/ironwing/` with the kit (named after the unit, or after the real aircraft it becomes: `su57.py` renders `dart.png`), in the box of its `DEFS` entry in `sprites.js` and the same way up as the code drawing; add the name to `ART`; check it in Intel, close up and at real size on every region's ground. Moving parts stay separate sprites (`tank` + `tankT`). For a vehicle, build what turns inside `with K.part('turret', pivot) as T:` and render it with `K.render_part` (its ring in the middle of its sprite), the hull with `K.render_sprite(..., hide=T.names)`; then add the turret's place to `TURRETS` in `render.js`.
 
 **What the jet taught:** the camouflage needs big blobs (small ones turn to noise at the 2 to 3 pixels per unit of the game); at real size the outline must be about as thick as the code drawings' or the unit fades into the ground; white missiles read well at any size.
 
@@ -404,6 +405,29 @@ Every aircraft of Earth is a real one now. Not decided yet: the bosses (there's 
 How each one is made: the steps in [Units from Blender](#units-from-blender). A script per aircraft named after it (`su57.py`) renders the sprite of its unit (`dart.png`). Proportions from the real aircraft's length and span, scaled so its length is about twice the hit radius `r`. From above, a type is told apart by its outline, so that's what each model gets right first: the wings, the tails, the engines and the nose.
 
 **Before a store release:** real aircraft names and shapes can be protected by their makers (trademarks, and some license their aircraft to games). Check that before Ironwing leaves experimental, or keep the shapes and give them made-up names (only `intel.<id>` in `strings.js` changes).
+
+### Earth's vehicles: real ones
+
+*Built 2026-12-04.* After the aircraft, every vehicle of Earth became a real one, made in Blender with the same style sheet. As with the aircraft the enemy type keeps its id, numbers and behaviour; only the picture and the name in Intel change. Everything wears the army's markings (a red chevron), never a real army's.
+
+| Unit (id) | Becomes | Script | Sprites | Notes |
+|---|---|---|---|---|
+| Tank (`tank`) | **M1A2 Abrams** | `abrams.py` | `tank` 28 × 26, `tankT` 40 × 16 | desert tan; the turret's cheeks, the bustle rack, the cupola's .50 and the CITV |
+| SAM truck (`samtruck`) | **9K33 Osa** | `osa.py` | `samtruck` 30 × 22, `samtruckR`/`samtruckRE` 30 × 14 | the swimming 6 × 6; its turret carries four missiles (three just after a launch), the tracking and search radars |
+| Armoured train (`loco`, `gunwagon`, `armorwagon`) | an armoured train after the Russian ones | `train.py` | `loco` 36 × 20 + `locoT` 26 × 12, `gunwagon` 32 × 18 + `gunwagonT` 30 × 12, `armorwagon` 32 × 18 | a shunter under armour plate with a ZU-23-2 on its hood, a flatcar with a BMP-2 turret behind an armoured wall, an armoured boxcar with gun slits; as wide as real cars on Europe's track (rails 5.4 units apart: 3.45 units a metre), short enough for the 34 units between cars |
+| Gunboat (`gunboat`) | **Project 1204 Shmel** | `shmel.py` | `gunboat` 46 × 14 (was 34 × 16), `gunboatT` 28 × 10 | the river gunboat with a PT-76 tank turret on its bow; long and slim, so its box grew; the wake follows the sprite's length |
+| Tunnel tank (`tunneltank`) | **Leopard 2A4** with a dozer blade | `leopard2.py` | `ttank` 32 × 26, `ttankT` 40 × 16 | NATO green in big blobs; the boxy turret, the blade's striped edge |
+| Armed gondola (`gondola`) | an eight-seat cabin of a gondola lift | `gondola.py` | `gondola` 22 × 26 | the grip on the cable at the top of the sprite, as the code drawing has it; its gun stays the game's barrel |
+| Hovercraft (`hover`) | **Griffon 2000TD** | `griffon.py` | `hover` 32 × 24, `hoverT` 20 × 10 | arctic grey-blue (white vanishes on the ice), the big ducted propeller across the back, a heavy machine gun on the cabin |
+| Icebreaker (`icebreaker`) | **Project 23550** (Ivan Papanin class) | `papanin.py` | `icebreaker` 72 × 26, `icebreakerT` 30 × 10 (drawn twice) | red hull, white superstructure, helicopter deck; its two gun mounts drawn twice their real size, or they wouldn't show |
+
+**Turrets turn on their own.** A vehicle's gun used to be the small `barrel` sprite over a ring in the hull drawing. Now each vehicle with a gun has a turret sprite (`<shape>T`, the Osa's launcher `samtruckR`), its ring in the middle of the picture: the whole turret turns to the ship, gun and all. `TURRETS` in `render.js` says where each ring is (units ahead of the hull's middle, along its heading; two for the icebreaker), matching the models; `vehicle()` and `turret()` draw them. The code drawings were split the same way (`turretOf` in `sprites.js`), so they look as before with the Blender switch off. Vehicles and turrets have a soft shadow just below and to the right (`drop()`), which sets them on the ground and lifts a turret off its hull.
+
+**Scale.** Each vehicle has its own scale (the tanks 3.3 units a metre, the train 3.45, the gunboat 1.6, the icebreaker 0.62), so every one fills about the box of its code drawing and its hit radius; within one picture the proportions are real.
+
+The note on real names before a store release ([Earth's aircraft](#earths-aircraft-real-ones-plan)) holds for the vehicles too: only `intel.<id>` in `strings.js` would change.
+
+**What the vehicles taught:** a desert-tan tank on sand reads by its outline and the shadow, not its colour; flat-shaded ends on cylinders (hatches, cupolas) — smooth ones look like balls from above (`cyl` in kit.py now does this); a white machine vanishes on the North Pole's ice, so arctic grey-blue; small guns on big ships have to be drawn larger than real.
 
 ## Sound and music
 
@@ -539,3 +563,4 @@ Under `ironwing.v1`: campaign progress, credits, the ship (parts and levels), ar
 | 2026-11-29 | The AH-64 Apache and the AH-6 Little Bird made in Blender (`ah64.py`, `ah6.py`), and what they fire: Hydra 70 rockets (`hydra.py`). A unit's `shot` is now only the look of its bullets (`look`), the hit box stays its pattern's. Rotors drawn with tapered, blurred blades; the Little Bird's has five. |
 | 2026-11-29 | The F-35A made in Blender (`f35a.py`, `sprites/jet.png`), in the place of the made-up jet (`jet.py` removed). Its single shots are now 25 mm cannon tracers (`shot: "gau22"`, drawn in code). |
 | 2026-11-29 | The AC-130 and the Mi-26 made in Blender (`ac130.py`, `mi26.py`): every aircraft of Earth is a real one. The AC-130's rings are 30 mm tracers and its four propellers turn (`props`, which replaces the Shahed's `prop`). The Mi-26 stops spinning: it faces you under its own eight-blade rotor (`facing: "down"`, `rotor8`). |
+| 2026-12-04 | Earth's vehicles made in Blender after real ones: the M1A2 Abrams (tank), 9K33 Osa (SAM truck), an armoured train (shunter, BMP-2 gun car, armoured boxcar), the Shmel gunboat, the Leopard 2A4 with a dozer blade (tunnel tank), a gondola-lift cabin, the Griffon 2000TD (hovercraft) and the Project 23550 icebreaker. Turrets are sprites of their own that turn with the gun (`TURRETS` in render.js); vehicles get a small drop shadow. Intel names the real ones. |
