@@ -577,6 +577,14 @@ Step 1 is built. The base got a layout of its own besides the new art. It used t
 
 **What the base taught:** a joint between slabs has to be almost the slab's colour, or the apron turns into a grid again; a large plain area needs a layout more than it needs detail (the gravel and the roads did more than any prop); the shadow catcher leaves a faint haze over the whole picture, which shows as a box on the ground unless it's taken out.
 
+### The hub's card
+
+*Built 2026-12-04.* Ironwing's card in the hub is a still from the game: `games/ironwing/cover.webp` (1080 × 540, 50 KB), under two dark gradients so the card's text stays readable (`.g-iron` in the hub's `index.html`). It shows the whole width of the field, 360 × 180 units, so a phone sees it about as big as in the game.
+
+`npm run ironwing:cover` (`scripts/ironwing-cover.mjs`) stages the scene in a headless browser with the real engine and renderer: Europe 13's army base on its own, a zeppelin timed to drift over it, more Little Birds and Darts than the level has, and a ship with seekers, rockets, hunter pods and the swarm. The staging is the only thing made up: the zeppelin is kept alive and its hull not lit up by every hit, the ship is held beside its nose, a SAM missile comes in from off the picture every 1.1 s, the swarm goes off every 2.4 s, and coins are left out. The world's seed is fixed and the scene is stepped frame by frame, so a run gives the same pictures every time. It writes 48 candidates, 0.1 s apart, cropped round the zeppelin, into `test-results/ironwing-cover/` with a `sheet.html` to look through; `--pick <n>` makes candidate n the cover (now 45: the swarm fanning out, both broadsides, helicopters, a missile trailing smoke, jets on the apron).
+
+**Rerun it** when the art changes (new sprites, the ground, the zeppelin), and look whether 45 is still the best. A change to the engine, the bot or the level generator moves the scene: then look through the sheet again.
+
 ## Sound and music
 
 Sound effects are made in code with WebAudio, like the other games. Music is an open question: a small music generator in code (a pattern player with a few synth voices) fits the 90s style and the repo, or a few short CC0 or self-made tracks as files.
