@@ -20,6 +20,12 @@ const LOOKS = {
   gau23: { sprite: "tracer", tracer: true, head: 4.2 }, // the AC-130's 30 mm cannon round
 };
 /** A helicopter's main rotor sprite: "rotor" (four blades), "rotor5", "rotor8". */
+/** Vehicles whose gun turns on a turret of its own: [its sprite, where its ring is: units ahead of the hull's
+ *  middle along its heading (two for the icebreaker's two guns)]. The places match the Blender models. */
+const TURRETS = {
+  tank: ["tankT", -1], tunneltank: ["ttankT", -3.5], samtruck: ["samtruckR", 0], hover: ["hoverT", 2.35],
+  loco: ["locoT", 7.2], gunwagon: ["gunwagonT", 0], gunboat: ["gunboatT", 13.6], icebreaker: ["icebreakerT", 22.3, -8.7],
+};
 const rotorOf = (D) => (D.blades && D.blades !== 4 ? "rotor" + D.blades : "rotor");
 const SPARK = ["255,236,170", "120,110,100", "", "140,235,255", "255,120,190", "210,210,215"];
 /** The dust a SAM launch kicks up, in the colour of the region's ground. */
@@ -259,17 +265,16 @@ export class Renderer {
     if (e.def.launcher) this.drawSam(e, t);
     else if (e.def.base) this.drawBasePart(e, t);
     else if (e.lead) this.drawBreaker(e, t);
-    else if (e.def.hover) { this.stamp("hover", e.x, e.y, e.ang); this.stamp("barrel", e.x + Math.cos(e.gun) * 4, e.y + Math.sin(e.gun) * 4, e.gun, 0.5); }
+    else if (e.def.hover) { this.vehicle("hover", e); this.turret(e); }
     else if (e.def.rail || e.def.sea) {
       // A train car follows the line; a gunboat sails up the coast with its wake behind it.
       if (e.def.sea) this.wake(e, t);
-      this.stamp(e.type, e.x, e.y, e.ang);
-      if (e.guns.length) this.stamp("barrel", e.x + Math.cos(e.gun) * (e.type === "loco" ? 5 : 6), e.y + Math.sin(e.gun) * 6, e.gun, e.type === "gunboat" ? 0.5 : 0.65);
+      this.vehicle(e.type, e);
+      if (e.guns.length) this.turret(e);
     }
     else if (e.type === "radarpost") { this.stamp("radarpost", e.x, e.y, 0); this.stamp("radardish", e.x, e.y, t * 1.6 + e.id); }
     else if (e.type === "gondola") { this.shadow("gondola", e.x + 12, e.y + 26, 0); this.stamp("gondola", e.x, e.y + 9, 0); this.stamp("barrel", e.x + Math.cos(e.gun) * 4, e.y + 18 + Math.sin(e.gun) * 4, e.gun, 0.45); } // hangs below the cable
-    else if (e.type === "tunneltank") { this.stamp("ttank", e.x, e.y, e.ang); this.stamp("barrel", e.x - 1 + Math.cos(e.gun) * 6, e.y + Math.sin(e.gun) * 6, e.gun, 0.6); }
-    else if (e.type === "tank") { this.stamp("tank", e.x, e.y, e.ang); this.stamp("barrel", e.x - 1 + Math.cos(e.gun) * 6, e.y + Math.sin(e.gun) * 6, e.gun, 0.6); }
+    else if (e.type === "tunneltank" || e.type === "tank") { this.vehicle(e.def.shape, e); this.turret(e); }
     else {
       this.stamp(e.type, e.x, e.y, 0);
       if (e.type === "turret") this.stamp("barrel", e.x + Math.cos(e.gun) * 7, e.y + Math.sin(e.gun) * 7, e.gun, 0.8);
@@ -327,6 +332,33 @@ export class Renderer {
     if (!rot) { c.drawImage(sp.cv, x - w / 2, y - h / 2, w, h); return; }
     c.save(); c.translate(x, y); c.rotate(rot); c.drawImage(sp.cv, -w / 2, -h / 2, w, h); c.restore();
   }
+  /** A vehicle's hull along its heading, on a shadow of its own just below and to the right (the light comes from
+   *  the top left). */
+  vehicle(name, e) {
+    this.drop(name, e.x, e.y, e.ang, 1.1);
+    this.stamp(name, e.x, e.y, e.ang);
+  }
+  /** A vehicle's turret (TURRETS): its own sprite on its ring, turned to the gun, with a small shadow on the hull.
+   *  An icebreaker has two. */
+  turret(e) {
+    const T = TURRETS[e.type];
+    if (!T) return;
+    const [name, ...at] = T, ca = Math.cos(e.ang), sa = Math.sin(e.ang);
+    for (const d of at) {
+      const x = e.x + ca * d, y = e.y + sa * d;
+      this.drop(name, x, y, e.gun, 0.8);
+      this.stamp(name, x, y, e.gun);
+    }
+  }
+  /** A sprite's shadow close by (something on the ground, or a turret on its hull), `k` units down and right. */
+  drop(name, x, y, rot, k) {
+    const sp = this.sprites.get(name);
+    if (!sp || !sp.shadow) return;
+    const c = this.ctx, sh = sp.shadow;
+    c.save(); c.translate(x + k, y + k * 1.3); if (rot) c.rotate(rot);
+    c.drawImage(sh.cv, -sh.w / 2, -sh.h / 2, sh.w, sh.h);
+    c.restore();
+  }
   shadow(name, x, y, rot) {
     const sp = this.sprites.get(name);
     if (!sp || !sp.shadow) return;
@@ -339,8 +371,16 @@ export class Renderer {
    *  and a ring around it, so a launch never comes out of nowhere. */
   drawSam(e, t) {
     const c = this.ctx, two = e.def.launcher.n > 1;
-    this.stamp(e.type, e.x, e.y, e.type === "samtruck" ? e.ang : 0);
-    this.stamp((two ? "samrack2" : "samrack") + (e.fired > 1.3 ? "" : "E"), e.x + Math.cos(e.gun) * 3, e.y + Math.sin(e.gun) * 3, e.gun);
+    const full = e.fired > 1.3 ? "" : "E";
+    if (e.type === "samtruck") { // its own launcher, turned on its ring (TURRETS)
+      this.vehicle("samtruck", e);
+      const d = TURRETS.samtruck[1], x = e.x + Math.cos(e.ang) * d, y = e.y + Math.sin(e.ang) * d;
+      this.drop("samtruckR" + full, x, y, e.gun, 0.8);
+      this.stamp("samtruckR" + full, x, y, e.gun);
+    } else {
+      this.stamp(e.type, e.x, e.y, 0);
+      this.stamp((two ? "samrack2" : "samrack") + full, e.x + Math.cos(e.gun) * 3, e.y + Math.sin(e.gun) * 3, e.gun);
+    }
     if (!e.warn) return;
     const on = Math.floor(t * 9) % 2 === 0, lx = e.x - Math.cos(e.gun) * 7, ly = e.y - Math.sin(e.gun) * 7;
     c.beginPath(); c.arc(e.x, e.y, e.r + 5 + (on ? 1.5 : 0), 0, TAU);
@@ -397,8 +437,8 @@ export class Renderer {
       c.beginPath(); c.moveTo(e.x - ca * 30 - sa * s * 6, e.y - sa * 30 + ca * s * 6);
       c.lineTo(e.x - ca * 58 - sa * s * 15, e.y - sa * 58 + ca * s * 15); c.stroke();
     }
-    this.stamp("icebreaker", e.x, e.y, a);
-    for (const d of [17, -6]) this.stamp("barrel", e.x + ca * d + Math.cos(e.gun) * 6, e.y + sa * d + Math.sin(e.gun) * 6, e.gun, 0.62);
+    this.vehicle("icebreaker", e);
+    this.turret(e);
   }
   /** A boss still under the ice: a dark shape growing clearer, and the ice cracking above it. */
   underIce(B, t) {
@@ -435,12 +475,13 @@ export class Renderer {
   /** A gunboat's wake: two pale lines spreading out behind it, and foam at its bow. */
   wake(e, t) {
     const c = this.ctx, a = e.ang, bx = Math.cos(a), by = Math.sin(a), nx = -by, ny = bx;
+    const sp = this.sprites.get(e.type), L = sp ? sp.w / 2 : 17; // half the boat's length: the wake fits its size
     c.strokeStyle = "rgba(235,245,240,.5)"; c.lineWidth = 1.2;
     c.beginPath();
-    for (const s of [-1, 1]) { c.moveTo(e.x - bx * 10 + nx * s * 4, e.y - by * 10 + ny * s * 4); c.lineTo(e.x - bx * 46 + nx * s * 15, e.y - by * 46 + ny * s * 15); }
+    for (const s of [-1, 1]) { c.moveTo(e.x - bx * L * 0.6 + nx * s * 4, e.y - by * L * 0.6 + ny * s * 4); c.lineTo(e.x - bx * (L * 0.6 + 36) + nx * s * 15, e.y - by * (L * 0.6 + 36) + ny * s * 15); }
     c.stroke();
     c.fillStyle = `rgba(235,245,240,${0.35 + 0.15 * Math.sin(t * 6 + e.id)})`;
-    c.beginPath(); c.arc(e.x + bx * 15, e.y + by * 15, 3, 0, TAU); c.fill();
+    c.beginPath(); c.arc(e.x + bx * L * 0.88, e.y + by * L * 0.88, 3, 0, TAU); c.fill();
   }
   /** A missile's flame, behind it. */
   flame(e, t) {
