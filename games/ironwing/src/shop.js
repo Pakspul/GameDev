@@ -28,10 +28,14 @@ export function cloneShip(ship) {
   for (const k of SLOTS) s[k] = ship[k] ? { id: ship[k].id, lv: ship[k].lv } : null;
   return s;
 }
+/** Saves from before 2026-12-04 had a rear gun: it became the secondary slot, its guns turned to fire ahead
+ *  (same prices, so the ship keeps its worth). */
+const OLD_SECOND = { tail: "wings", sweep: "rockets", flak: "flak" };
 /** A saved ship, checked: unknown parts or levels fall back to the start. */
 export function cleanShip(raw) {
   const s = cloneShip(START_SHIP);
   if (!raw || typeof raw !== "object") return s;
+  if (raw.second == null && raw.rear && OLD_SECOND[raw.rear.id]) raw = { ...raw, second: { id: OLD_SECOND[raw.rear.id], lv: raw.rear.lv } };
   for (const k of SLOTS) {
     const p = raw[k];
     if (p === null && !REQUIRED[k]) s[k] = null;
@@ -40,7 +44,7 @@ export function cleanShip(raw) {
   return s;
 }
 /** The best parts for slots the "full ship" fills itself (generator and shield always; the rest when empty). */
-const BEST = { rear: "flak", podL: "hunter", podR: "hunter", gen: "sun", shield: "bastion" };
+const BEST = { second: "flak", podL: "hunter", podR: "hunter", gen: "sun", shield: "bastion" };
 /** The level selector's "full ship": every slot filled and at level `lv` (10, the last hand-tuned level, unless
  *  asked for more), keeping your own guns. */
 export function fullShip(ship, lv = 10) {
@@ -123,7 +127,7 @@ export function downgrade(st, slot) {
 /** The energy the guns want per second against what the generator makes: the hangar's main trade-off. */
 export function energyBudget(ship) {
   let use = 0;
-  for (const k of ["front", "rear", "podL", "podR"]) if (ship[k]) use += energyPerSecond(ship[k].id, ship[k].lv);
+  for (const k of ["front", "second", "podL", "podR"]) if (ship[k]) use += energyPerSecond(ship[k].id, ship[k].lv);
   const g = PARTS[ship.gen.id];
   return { use, make: g.rate[ship.gen.lv - 1], store: g.cap[ship.gen.lv - 1] };
 }
@@ -134,7 +138,7 @@ export function shipStats(ship) {
   const gi = ship.gen.lv - 1, si = ship.shield.lv - 1;
   const part = (k) => (ship[k] ? { id: ship[k].id, lv: ship[k].lv } : null);
   return {
-    front: part("front"), rear: part("rear"), podL: part("podL"), podR: part("podR"), special: part("special"),
+    front: part("front"), second: part("second"), podL: part("podL"), podR: part("podR"), special: part("special"),
     genRate: g.rate[gi], genCap: g.cap[gi],
     shieldCap: sh.cap[si], shieldRegen: sh.regen[si], shieldDelay: sh.delay,
     hull: hu.hull[ship.hull.lv - 1],
@@ -146,8 +150,9 @@ export { partsFor };
 // ---- Power ----------------------------------------------------------------------------------------------------
 // One number for how strong a ship is, in the same units as a level's threat (config.js THREAT): a ship of
 // power P handles a level of threat P, and the starting ship is power 1. It is the geometric mean of
-//   attack:  damage per second of every gun (all streams hitting) plus the special's damage over its charge
-//            time, slowed by the generator when the guns want more energy than it makes
+//   attack:  damage per second of every gun (all streams hitting; × its `splash` for a gun whose hit hurts a
+//            group, such as flak) plus the special's damage over its charge time, slowed by the generator when
+//            the guns want more energy than it makes
 //   defence: hull + shield, plus a bit for the shield's recharge and for guard pods
 // each as a multiple of the starting ship's. Threat multiplies enemy health (attack answers that) and, past the
 // bullet cap, the damage of every hit (defence answers that), so both halves count the same.
@@ -156,10 +161,10 @@ export { partsFor };
 export const POWER = { k: 1, regen: 4, guard: 0.6 };
 function attack(ship) {
   let want = 0, use = 0;
-  for (const k of ["front", "rear", "podL", "podR"]) {
+  for (const k of ["front", "second", "podL", "podR"]) {
     const p = ship[k];
     if (!p || !PARTS[p.id].rate) continue;
-    want += dps(p.id, p.lv); use += energyPerSecond(p.id, p.lv);
+    want += dps(p.id, p.lv) * (PARTS[p.id].splash || 1); use += energyPerSecond(p.id, p.lv);
   }
   const make = PARTS[ship.gen.id].rate[ship.gen.lv - 1];
   const fed = use > make ? make / use : 1;

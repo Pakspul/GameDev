@@ -7,7 +7,7 @@ import { dps, focusDps, energyPerSecond, volleyEnergy } from "./weapons.js";
 import { spent, upPrice, cloneShip } from "./shop.js";
 
 /** The groups of the chapter, in order: the hangar's slots that hold something that fights. */
-export const ARM_GROUPS = ["front", "rear", "pod", "special"];
+export const ARM_GROUPS = ["front", "second", "pod", "special"];
 /** Every weapon: { id (a PARTS id, and its text key), group }, in the order of PARTS within each group. */
 export const WEAPONS = ARM_GROUPS.flatMap((g) => Object.keys(PARTS).filter((id) => PARTS[id].slot === g).map((id) => ({ id, group: g })));
 export const weaponById = (id) => WEAPONS.find((w) => w.id === id) || null;
@@ -74,7 +74,7 @@ export const TABLE_LEVELS = [...Array.from({ length: 10 }, (_, i) => i + 1), ...
  *  front gun or a special unless that's the weapon. `own` (a ship): use its generator, shield and hull instead. */
 export function rangeShip(id, lv, own = null) {
   const s = cloneShip(own || START_SHIP), P = PARTS[id], L = clampLv(lv);
-  s.front = null; s.rear = null; s.podL = null; s.podR = null; s.special = null;
+  s.front = null; s.second = null; s.podL = null; s.podR = null; s.special = null;
   if (P.slot === "pod") { s.podL = { id, lv: L }; s.podR = { id, lv: L }; }
   else s[P.slot] = { id, lv: L };
   return s;
@@ -105,26 +105,13 @@ const ROUND = [
   { at: 1040, ground: "turret", x: 280 },
 ];
 export const ROUND_LEN = 1150;
-/** More for a rear gun, which only reaches what's behind or beside the ship: divers from behind, formations that
- *  cross the whole screen, tanks that drive across. */
-const REAR = [
-  { at: 60, wave: "diver", path: "riseL", n: 3, gap: 0.6 },
-  { at: 200, wave: "dart", path: "crossL", n: 5, gap: 0.35 },
-  { at: 290, ground: "tank", x: 340, dir: -1 },
-  { at: 560, wave: "diver", path: "rise", x: 180, n: 3, gap: 0.6 },
-  { at: 600, ground: "tank", x: 20, dir: 1 },
-  { at: 820, wave: "diver", path: "riseR", n: 3, gap: 0.6 },
-  { at: 930, wave: "dart", path: "crossR", n: 5, gap: 0.35 },
-  { at: 1000, ground: "tank", x: 340, dir: -1 },
-];
-
 /** The range: a region's ground (levels/ground.js, about 18 minutes long) with rounds of targets all the way, no
  *  boss, no pay. fire: the targets fire back (harmless: the range's ship can't be hit, but a guard pod needs
- *  bullets to block). armour: × the targets' hit points (armourFor). rear: more from behind and across (REAR). */
-export function rangeLevel(ground, { fire = false, armour = 1, rear = false } = {}) {
-  const script = [], round = rear ? [...ROUND, ...REAR].sort((a, b) => a.at - b.at) : ROUND;
+ *  bullets to block). armour: × the targets' hit points (armourFor). */
+export function rangeLevel(ground, { fire = false, armour = 1 } = {}) {
+  const script = [];
   for (let m = 120; m + ROUND_LEN < ground.length - 200; m += ROUND_LEN) {
-    for (const ev of round) script.push(fire ? { ...ev, at: m + ev.at } : { ...ev, at: m + ev.at, fire: null });
+    for (const ev of ROUND) script.push(fire ? { ...ev, at: m + ev.at } : { ...ev, at: m + ev.at, fire: null });
   }
   return { ...ground, id: "range", range: true, script, boss: null, hp: +armour.toFixed(3), pay: 1e-6, fire: 1, dmg: 1 }; // pay: next to nothing (0 would mean 1)
 }
@@ -132,16 +119,13 @@ export function rangeLevel(ground, { fire = false, armour = 1, rear = false } = 
 /** Do the range's targets fire: as asked, and always for a guard pod (it blocks bullets, so it needs some). */
 export const rangeFire = (id, fire) => !!fire || !!PARTS[id].guard;
 
-/** How quickly (per second) the range's ship eases towards where rangeAim wants it: a rear gun has to keep
- *  its place above or beside what it shoots at, so it's quicker. */
-export const rangeEase = (id) => (PARTS[id].slot === "rear" ? 5 : 1.6);
+/** How quickly (per second) the range's ship eases towards where rangeAim wants it. */
+export const rangeEase = () => 1.6;
 /** Where the range's ship wants to be on its own (a World `w` flying weapon `id`): in reach of the nearest target,
- *  below it for a gun that fires ahead, above it for a rear gun (only what's low enough to get above), level with it for the side sweep; with a little
- *  sway so a spread shows. With nothing about, a slow weave near the bottom. */
+ *  below it (every gun fires ahead); with a little sway so a spread shows. With nothing about, a slow weave near the bottom. */
 export function rangeAim(w, id) {
-  const s = w.ship, E = w.enemies, sway = Math.sin(w.t * 0.8) * 26, rear = PARTS[id].slot === "rear";
-  // A rear gun's ship only goes after what's low enough to get above.
-  const fits = (e) => e.alive && !e.def.missile && e.y >= (rear ? 260 : 10) && e.y <= H - 10;
+  const s = w.ship, E = w.enemies, sway = Math.sin(w.t * 0.8) * 26;
+  const fits = (e) => e.alive && !e.def.missile && e.y >= 10 && e.y <= H - 10;
   // Stay on one target until it's down or out of reach, so the ship doesn't dither between two.
   let best = w.rangeAim && w.rangeAim.id === w.rangeAimId && fits(w.rangeAim) ? w.rangeAim : null;
   if (!best) {
@@ -155,15 +139,11 @@ export function rangeAim(w, id) {
     w.rangeAim = best; w.rangeAimId = best ? best.id : 0;
   }
   if (!best) return { x: W / 2 + Math.sin(w.t * 0.45) * 80, y: 520 + Math.sin(w.t * 0.9) * 14 };
-  const clampY = (y, lo, hi) => Math.max(lo, Math.min(hi, y)), side = s.x < best.x ? -1 : 1;
-  if (id === "sweep") return { x: best.x + side * 110, y: clampY(best.y, 120, 570) };
-  // The tail gun fires backwards and out to both sides (about 18° off straight back): stand off to one side.
-  if (id === "tail") return { x: best.x + side * 52, y: clampY(best.y - 160, 120, 570) };
-  if (rear) return { x: best.x + sway, y: clampY(best.y - 170, 120, 570) };
+  const clampY = (y, lo, hi) => Math.max(lo, Math.min(hi, y));
   return { x: best.x + sway, y: clampY(best.y + 190, 330, 570) };
 }
 /** The range's level for weapon `id` (rangeLevel with its own options). */
-export const rangeLevelFor = (ground, id, { fire = false, armour = 1 } = {}) => rangeLevel(ground, { fire: rangeFire(id, fire), armour, rear: PARTS[id].slot === "rear" });
+export const rangeLevelFor = (ground, id, { fire = false, armour = 1 } = {}) => rangeLevel(ground, { fire: rangeFire(id, fire), armour });
 /** Make a World a firing range: no ramming (targets fly through the ship, so only the weapon does damage), and
  *  as much energy as the guns want unless `own` (the ship's own generator). */
 export function asRange(w, own = false) {

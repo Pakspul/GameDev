@@ -90,8 +90,8 @@ const fan = gun(lin(5, 7), [3, 3, 5, 5, 5, 7, 7, 7, 9, 9]);
 const lance = gun(lin(2.2, 3.6), [1, 1, 1, 1, 2, 2, 2, 2, 3, 3]);
 const seek = gun(lin(2.4, 3.4), [1, 1, 2, 2, 2, 3, 3, 4, 4, 4]);
 const arc = gun(lin(4, 6), [2, 2, 3, 3, 4, 4, 5, 5, 6, 6]);
-const tail = gun(lin(4, 6), [2, 2, 2, 2, 4, 4, 4, 4, 6, 6]);
-const sweep = gun(lin(3.5, 5.5), [2, 2, 2, 4, 4, 4, 4, 6, 6, 6]);
+const wings = gun(lin(4, 6), [2, 2, 2, 2, 4, 4, 4, 4, 6, 6]);
+const rockets = gun(lin(2, 3.4), [1, 1, 2, 2, 2, 2, 3, 3, 4, 4]);
 const flak = gun(lin(1.1, 2), [1, 1, 1, 2, 2, 2, 2, 3, 3, 3]);
 const podgun = gun(lin(5, 8), [1, 1, 1, 1, 2, 2, 2, 2, 2, 2]);
 const hunter = gun(lin(2.6, 4.4), [1, 1, 1, 1, 1, 1, 2, 2, 2, 2]);
@@ -106,10 +106,14 @@ export const PARTS = {
   arc: { slot: "front", price: 1000, up: 90, eff: 0.7, mult: 0.8, ...arc, dmg: perHit(arc.rate, ONE, 0.8), range: 240, jump: 120, falloff: 0.7, hits: 1.6 },
   // Blueprint parts (`bp`: the region whose bosses drop the blueprint): can't be bought before that. Europe:
   twin: { slot: "front", bp: "europe", price: 1400, up: 95, eff: 0.52, mult: 1.15, ...twin, dmg: perHit(twin.rate, twin.n, 1.15), speed: 760 },
-  // Rear guns: about half a front gun, aimed where the front gun can't reach
-  tail: { slot: "rear", price: 250, up: 35, eff: 0.6, mult: 0.45, ...tail, dmg: perHit(tail.rate, tail.n, 0.45), speed: 640 },
-  sweep: { slot: "rear", price: 300, up: 40, eff: 0.6, mult: 0.45, ...sweep, dmg: perHit(sweep.rate, sweep.n, 0.45), speed: 560 },
-  flak: { slot: "rear", price: 500, up: 55, eff: 0.6, mult: 0.5, ...flak, dmg: perHit(flak.rate, flak.n, 0.5), speed: 300, fuse: 0.5, blast: hold(lin(34, 56)) },
+  // Secondary guns: about half a front gun, firing ahead next to it. Wing guns: streams from the wing tips, wider
+  // apart as they grow (`gap`: the first pair's distance from the middle). Rockets: from under the wings in turn,
+  // launched slow (`speed`), speeding up by `accel` to `vmax`; few, heavy hits. Flak: shells that burst after `fuse`
+  // seconds (or on a hit) and hurt everything within `blast`; `splash`: about how many targets a burst catches,
+  // for the ship's power (shop.js), so a flak ship meets levels as hard as it really is.
+  wings: { slot: "second", price: 250, up: 35, eff: 0.6, mult: 0.45, ...wings, dmg: perHit(wings.rate, wings.n, 0.45), speed: 820, gap: 13 },
+  rockets: { slot: "second", price: 300, up: 40, eff: 0.58, mult: 0.5, ...rockets, dmg: perHit(rockets.rate, rockets.n, 0.5), speed: 120, accel: 1100, vmax: 760 },
+  flak: { slot: "second", price: 500, up: 55, eff: 0.6, mult: 0.5, ...flak, dmg: perHit(flak.rate, flak.n, 0.5), speed: 420, fuse: 0.55, blast: hold(lin(34, 56)), splash: 2 },
   // Side pods, one per side: about a third of a front gun each
   podgun: { slot: "pod", price: 200, up: 30, eff: 0.6, mult: 0.3, ...podgun, dmg: perHit(podgun.rate, podgun.n, 0.3), speed: 820 },
   hunter: { slot: "pod", price: 400, up: 45, eff: 0.62, mult: 0.32, ...hunter, dmg: perHit(hunter.rate, hunter.n, 0.32), speed: 600 },
@@ -140,13 +144,13 @@ export const PARTS = {
   swarm: { slot: "special", price: 650, up: 65, charge: hold(lin(22, 13)), n: hold([8, 8, 9, 10, 10, 11, 12, 13, 14, 16]), dmg: grow(lin(9, 22)), speed: 240, accel: 600, turn: 7 },
 };
 
-export const SLOTS = ["front", "rear", "podL", "podR", "gen", "shield", "hull", "special"];
+export const SLOTS = ["front", "second", "podL", "podR", "gen", "shield", "hull", "special"];
 /** Which parts fit which slot (both pod slots take pods). */
 export const slotKind = (slot) => (slot === "podL" || slot === "podR" ? "pod" : slot);
 export const partsFor = (slot) => Object.keys(PARTS).filter((id) => PARTS[id].slot === slotKind(slot));
 /** The ship you start with. Empty slots are null. */
 export const START_SHIP = {
-  front: { id: "needle", lv: 1 }, rear: null, podL: null, podR: null,
+  front: { id: "needle", lv: 1 }, second: null, podL: null, podR: null,
   gen: { id: "cell", lv: 1 }, shield: { id: "film", lv: 1 }, hull: { id: "frame", lv: 1 }, special: { id: "pulse", lv: 1 },
 };
 export const START_CREDITS = 150;

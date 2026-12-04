@@ -84,7 +84,7 @@ test("costs follow the shop, and the upgrade table shows 1–10 then every fifth
 test("the range's ship carries only that weapon (both pods for a pod), at the level asked", () => {
   for (const { id } of A.WEAPONS) {
     const s = A.rangeShip(id, 12), P = PARTS[id];
-    const held = ["front", "rear", "podL", "podR", "special"].filter((k) => s[k]);
+    const held = ["front", "second", "podL", "podR", "special"].filter((k) => s[k]);
     assert.deepEqual(held, P.slot === "pod" ? ["podL", "podR"] : [P.slot], id);
     for (const k of held) assert.deepEqual(s[k], { id, lv: 12 });
     assert.ok(s.gen && s.shield && s.hull, id + " still flies");
@@ -140,7 +140,7 @@ test("in the range every weapon does something, and more at level 10 than at lev
     const a = fly(id, 1);
     if (PARTS[id].guard) { const b = fly(id, 10); assert.ok(a.blocks > 0 && b.blocks >= a.blocks, `${id} blocks ${a.blocks} → ${b.blocks}`); continue; }
     assert.ok(a.dealt > 0, `${id} Lv 1: ${JSON.stringify(a)}`);
-    if (PARTS[id].slot !== "rear") assert.ok(a.kills > 0, `${id} Lv 1 shoots something down: ${JSON.stringify(a)}`);
+    assert.ok(a.kills > 0, `${id} Lv 1 shoots something down: ${JSON.stringify(a)}`);
     // Against tough targets (×8 hit points), so neither level kills everything it touches with one hit. A special
     // hits everything on the screen, so it runs out of targets sooner.
     const t1 = fly(id, 1, 8), t10 = fly(id, 10, 8), k = PARTS[id].slot === "special" ? 1.2 : 1.5;

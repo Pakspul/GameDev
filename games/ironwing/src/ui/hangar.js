@@ -1,4 +1,4 @@
-// The hangar: the shop between levels. One row per slot (front gun, rear gun, both pods, generator, shield,
+// The hangar: the shop between levels. One row per slot (front gun, secondary, both pods, generator, shield,
 // hull, special); tap a row to see the part's numbers, upgrade it, sell it, or swap it for another. At the
 // top, a picture of the ship and the energy budget: what the guns want against what the generator makes,
 // the main trade-off of the game. The rules are in shop.js; this file only shows them.
@@ -157,8 +157,8 @@ export class Hangar {
     c.fillStyle = g; c.beginPath(); c.arc(0, 0, 26, 0, Math.PI * 2); c.fill();
     const stamp = (name, x, y) => { const o = sp.get(name); if (o) c.drawImage(o.cv, x - o.w / 2, y - o.h / 2, o.w, o.h); };
     for (const [slot, x] of [["podL", -17], ["podR", 17]]) if (ship[slot]) stamp(ship[slot].id, x, 4);
+    if (ship.second) { c.fillStyle = "#8ff0ff"; c.fillRect(-10, -4, 2, 6); c.fillRect(8, -4, 2, 6); } // under the wings
     stamp("ship0", 0, 0);
-    if (ship.rear) { c.fillStyle = "#8ff0ff"; c.fillRect(-1, 15, 2, 5); }
   }
 }
 

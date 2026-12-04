@@ -47,9 +47,9 @@ export class World {
       hit: assist ? C.ship.assistHit : C.ship.hit, charge: C.specialStart,
       podL: { x: W / 2 - 22, y: H + 44, cool: 0 }, podR: { x: W / 2 + 22, y: H + 44, cool: 0 },
     };
-    // The guns, in the order they get energy: front first, then the pods, then the rear.
+    // The guns, in the order they get energy: front first, then the secondary, then the pods.
     this.mounts = [];
-    for (const slot of ["front", "podL", "podR", "rear"]) {
+    for (const slot of ["front", "second", "podL", "podR"]) {
       const p = S[slot];
       if (p && PARTS[p.id].rate) this.mounts.push({ slot, id: p.id, base: p.lv, cd: 0.2 + this.mounts.length * 0.05 });
     }
@@ -80,7 +80,7 @@ export class World {
     this.t = 0; this.scroll = 0; this.status = "flyin"; this.next = 0; this.forms = [];
     this.credits = 0; this.kills = 0; this.spawned = 0; this.power = 0;
     this.boss = null; this.beam = null; this.events = []; this.endT = 0; this.over = false; this.mapEnd = -1; this.short = false;
-    this.uid = 1; this.firedFront = false; this.hitCount = 0; this.seekFlip = false;
+    this.uid = 1; this.firedFront = false; this.hitCount = 0; this.seekFlip = false; this.rocketFlip = false;
     this.met = new Set(); // the enemy types that came into play (Intel's "seen", saved by the shell)
     this.script = level.script;
   }
@@ -678,6 +678,9 @@ export class World {
         }
         v = Math.min(o.vmax, v + o.accel * dt);
         o.vx = Math.cos(a) * v; o.vy = Math.sin(a) * v;
+      } else if (o.accel) { // a rocket: speeds up along its line
+        const v = Math.hypot(o.vx, o.vy), k = Math.min(o.vmax, v + o.accel * dt) / v;
+        o.vx *= k; o.vy *= k;
       }
       o.x += o.vx * dt; o.y += o.vy * dt;
       if (o.fuse) {

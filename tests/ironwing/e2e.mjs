@@ -204,9 +204,9 @@ await check("a test flight saves nothing: level 1 won by the autopilot, then bac
 await check("a link flies straight into a test flight", async () => {
   await page.goto(base + "?ground=sahara&ship=max&god=1&speed=4");
   await page.waitForTimeout(400);
-  const f = await iw(() => ({ state: Ironwing.state, level: Ironwing.level, flight: Ironwing.flight, god: Ironwing.world.god, rear: Ironwing.world.stats.rear && Ironwing.world.stats.rear.lv }));
+  const f = await iw(() => ({ state: Ironwing.state, level: Ironwing.level, flight: Ironwing.flight, god: Ironwing.world.god, second: Ironwing.world.stats.second && Ironwing.world.stats.second.lv }));
   ok(f.state === "play" && f.level === "ground-sahara", "flying the Sahara's ground");
-  ok(f.god && f.flight.speed === 4 && f.rear === 10, "can't be hit, ×4, the full ship");
+  ok(f.god && f.flight.speed === 4 && f.second === 10, "can't be hit, ×4, the full ship");
 });
 
 await check("Europe's ground: a test flight over fields, woods and villages, with bullets that still stand out", async () => {
@@ -439,7 +439,7 @@ await check("Intel's weapons: every gun, pod and special in four groups; a page 
   if (await iw(() => Ironwing.intel.page)) await page.locator(".gnav-back").click(); // Intel opens where you left it
   await page.locator("#intel .lob-tab", { hasText: "Weapons" }).click();
   ok((await iw(() => Ironwing.intel.region)) === "weapons", "the weapons part");
-  ok((await page.locator("#intel .intel-group").count()) === 4, "front, rear, pods, specials");
+  ok((await page.locator("#intel .intel-group").count()) === 4, "front, secondary, pods, specials");
   ok((await page.locator("#intel .arms-item").count()) === 15, "15 weapons");
   ok((await page.locator("#intel .arms-item", { hasText: "On your ship" }).count()) >= 1, "the weapons on your ship are marked");
   await page.locator("#intel .arms-item", { hasText: "Fan cannon" }).click();
