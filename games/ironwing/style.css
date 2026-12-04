@@ -257,3 +257,48 @@ button:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
 .intel-nav .prev { text-align: left; }
 .intel-nav .next { text-align: right; }
 .intel-nav .all { color: var(--muted); }
+
+/* Intel's weapons chapter (game.js armsList, armsPage): cards, the firing range, the level, the numbers, the chart
+   of strength per level and the upgrade path. */
+.arms-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.arms-item { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; padding: 10px 12px; border-radius: 10px; text-align: left;
+  border: 1px solid var(--edge); background: rgba(27, 33, 48, .94); }
+.arms-item b { font: italic 800 1rem/1.1 var(--display); }
+.arms-item small { color: var(--muted); font-size: 12px; }
+.arms-item em { font: normal 700 11px/1.2 var(--font); color: var(--amber); }
+.arms-item em.bp { color: var(--cyan); }
+.arms-cv { display: block; width: 100%; height: min(118vw, 62vh, 560px); border-radius: 12px; border: 1px solid var(--edge); background: #0b0e14; touch-action: none; }
+.arms-measured { margin: 0; font: italic 800 .95rem/1.2 var(--display); color: var(--cyan); font-variant-numeric: tabular-nums; }
+.arms-lv { display: flex; flex-direction: column; gap: 8px; }
+.arms-slider { width: 100%; accent-color: var(--amber); touch-action: pan-y; }
+.arms-yours { align-self: flex-start; min-height: 36px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--edge); background: rgba(27, 33, 48, .94); font: 700 13px/1 var(--font); }
+.arms-yours.on { border-color: var(--amber); color: var(--amber); }
+.arms-live { display: flex; flex-direction: column; gap: 10px; }
+.arms-stats { width: 100%; border-collapse: collapse; font-size: 13.5px; font-variant-numeric: tabular-nums; background: rgba(27, 33, 48, .94); border: 1px solid var(--edge); border-radius: 12px; overflow: hidden; }
+.arms-stats th, .arms-stats td { padding: 6px 8px; text-align: right; white-space: nowrap; }
+.arms-stats thead th { font: 700 11px/1 var(--font); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.arms-stats tbody th { text-align: left; font-weight: 600; color: var(--muted); white-space: normal; }
+.arms-stats tbody tr + tr { border-top: 1px solid rgba(170, 190, 230, .08); }
+.arms-stats td.now { color: var(--ink); font-weight: 800; }
+.arms-stats td { color: var(--muted); }
+.arms-stats td.next em { display: block; font: normal 700 11px/1.1 var(--font); color: var(--green); }
+.arms-cost { margin: 0; font-size: 13.5px; color: var(--muted); }
+.arms-cost .cr { width: 13px; height: 13px; vertical-align: -2px; color: var(--amber); margin-right: 2px; }
+.arms-fig { margin: 0; display: flex; flex-direction: column; gap: 4px; }
+.arms-chart { position: relative; display: flex; align-items: flex-end; gap: 1px; height: 130px; padding: 0 2px; border-bottom: 1px solid var(--edge); touch-action: none; cursor: pointer; }
+.arms-chart i { flex: 1; min-width: 0; border-radius: 3px 3px 0 0; background: rgba(226, 184, 58, .5); pointer-events: none; }
+.arms-chart i.past { background: rgba(226, 184, 58, .3); }
+.arms-chart i.on { background: var(--cyan); }
+.arms-grid-line { position: absolute; left: 0; right: 0; border-top: 1px dashed rgba(170, 190, 230, .16); font: 600 10px/1 var(--font); color: var(--muted); padding: 2px 4px; pointer-events: none; }
+.arms-axis { position: relative; height: 14px; font: 600 11px/1 var(--font); color: var(--muted); }
+.arms-axis span { position: absolute; top: 2px; }
+.arms-axis span:first-child { left: 2px; }
+.arms-axis span:last-child { right: 2px; }
+.arms-table-wrap { overflow-x: auto; border-radius: 12px; border: 1px solid var(--edge); touch-action: pan-x pan-y; }
+.arms-table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; background: rgba(27, 33, 48, .94); }
+.arms-table th, .arms-table td { padding: 6px 8px; text-align: right; white-space: nowrap; }
+.arms-table th { font: 700 10.5px/1.1 var(--font); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.arms-table td:first-child, .arms-table th:first-child { text-align: left; }
+.arms-table tbody tr { cursor: pointer; border-top: 1px solid rgba(170, 190, 230, .08); }
+.arms-table tbody tr:nth-child(11) { border-top: 1px solid var(--edge); }
+.arms-table tbody tr.on { background: rgba(95, 225, 255, .14); color: var(--cyan); font-weight: 800; }
