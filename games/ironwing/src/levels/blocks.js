@@ -129,6 +129,16 @@ export const BLOCKS = [
     { at: 0, wave: "brute", path: "slow", x: 110 },
     { at: 150, wave: "brute", path: "slow", x: 250 },
   ] },
+  // ---- Europe's zeppelin: it drifts down the screen for about 25 s, firing broadsides out of both flanks, so the
+  // next blocks come while it's still there. With escorts from threat 4. ----
+  { id: "zeppelin", kind: "air", regions: ["europe"], cost: 5, len: 600, min: 0, events: [
+    { at: 0, wave: "zeppelin", path: "drift", x: 120 },
+  ] },
+  { id: "zeppelin-escort", kind: "air", regions: ["europe"], cost: 7, len: 640, min: 4, events: [
+    { at: 0, wave: "zeppelin", path: "drift", x: 240 },
+    { at: 160, wave: "littlebird", path: "swoopL", n: 2, gap: 0.3 },
+    { at: 320, wave: "dart", path: "dive", x: 70, n: 3, gap: 0.4 },
+  ] },
   // ---- On the ground ----
   { id: "turrets", kind: "ground", cost: 2, len: 240, min: 0, events: [
     { at: 0, ground: "turret", x: 90 },

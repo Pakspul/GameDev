@@ -206,6 +206,13 @@ export const ENEMIES = {
   gunwagon:   { hp: 34, r: 14, credit: 26, fire: "burst3", shape: "gunwagon", ground: true, rail: true, shot: "2a42" },
   armorwagon: { hp: 52, r: 14, credit: 40, fire: null, shape: "armorwagon", ground: true, rail: true },
   gunboat:    { hp: 24, r: 13, credit: 28, fire: "aimed3", shape: "gunboat", ground: true, sea: true, shot: "d56t" },
+  // Europe's zeppelin: a rigid airship that drifts slowly down the screen (path "drift"), always nose down, firing
+  // broadsides from the cannons along both flanks (PATTERNS.broadside, from bow to stern) and a machine gun on top
+  // of its nose. `long`: its hit box is a capsule, `r` round a line `long` units either side of its middle along its
+  // length (a circle can't cover a body five times as long as it is wide). `from`: where each gun fires from on its
+  // sprite (nose down), here the machine gun's platform; the broadside's ports are in its pattern.
+  zeppelin:   { hp: 130, r: 13, long: 56, credit: 95, fire: ["broadside", "aimed"], shape: "zeppelin", facing: "down", shot: ["l70", "pkm"],
+                from: [null, [0, 57]], props: [[15.5, -31.4, 0.8], [-15.5, -31.4, 0.8]] },
   // The Mountains (W8). A tunnel tank waits in a tunnel's lower mouth and drives out towards you at `drive` (on
   // top of the ground's own movement); the level puts it at the mouth (its event's `y`). A radar post on a
   // summit calls drones down on where you are: every `call.every` seconds while it's on the screen, at most
@@ -231,6 +238,11 @@ export const PATTERNS = {
   ring10:  { type: "ring", every: 1.7, n: 10, speed: 145, kind: "orb" },
   ring16:  { type: "ring", every: 2.1, n: 16, speed: 130, kind: "big" },
   spiral3: { type: "spiral", every: 0.12, n: 3, turn: 0.29, speed: 150, kind: "orb", run: 3, rest: 1.1 },
+  // A broadside: the cannons at `ports` (units along the hull from its middle, nose down: bow first) fire one after
+  // the other, `gap` s apart, each one shot straight out of both flanks (`side` units from the middle), `tilt`
+  // radians down from square, swung by ± `sway` from one volley to the next. n: the share of the ports that fire
+  // (difficulty scales it, never past all of them).
+  broadside: { type: "broadside", every: 2.6, n: 1, ports: [45, 27, 9, -9], side: 19, tilt: 0.3, sway: 0.12, gap: 0.11, speed: 135, kind: "orb" },
   wall:    { type: "wall", every: 3.0, n: 15, gaps: 3, speed: 120, kind: "big" },
   sluice:  { type: "wall", every: 2.6, n: 13, gaps: 2, speed: 100, kind: "big" },  // the dam's gates open
 };

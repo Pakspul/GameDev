@@ -12,7 +12,7 @@ const TAU = Math.PI * 2;
 // ---- Blender sprites ---------------------------------------------------------------------------------------
 /** The sprites rendered in Blender, by name (blender/ironwing/<name>.py renders sprites/<name>.png). Each PNG
  *  is the whole box of its DEFS entry (width × height field units), drawn the same way up as the code drawing. */
-export const ART = ["jet", "dart", "wasp", "pl10", "drone", "diver", "heli", "littlebird", "hydra", "brute", "warden",
+export const ART = ["jet", "dart", "wasp", "pl10", "drone", "diver", "heli", "littlebird", "hydra", "brute", "warden", "zeppelin",
   "tank", "tankT", "ttank", "ttankT", "samtruck", "samtruckR", "samtruckRE", "loco", "locoT", "gunwagon", "gunwagonT", "armorwagon",
   "gunboat", "gunboatT", "hover", "hoverT", "icebreaker", "icebreakerT", "gondola",
   "s8", "emissile", "missile", "rocket",
@@ -230,6 +230,32 @@ function warden(c) {
   }
   circle(c, 0, 0, 10); metal(c, 10, ["#ffd6b8", "#c0533a", "#3e140d"]);
   glow(c, 0, 0, 7, "#fff2b0", "rgba(255,90,0,0)");
+}
+/** The zeppelin (the code drawing, nose down, 54 × 146): the long hull with its rings, the cross of fins at the
+ *  tail, four casemates with their cannons along each flank, the engine cars aft, the red chevron. */
+function zeppelin(c) {
+  const hull = (s) => {
+    c.beginPath(); c.moveTo(0, 69 * s);
+    c.bezierCurveTo(9 * s, 69 * s, 12 * s, 60 * s, 12 * s, 40 * s); c.lineTo(12 * s, -16 * s);
+    c.bezierCurveTo(12 * s, -42 * s, 6 * s, -64 * s, 0, -69 * s);
+    c.bezierCurveTo(-6 * s, -64 * s, -12 * s, -42 * s, -12 * s, -16 * s); c.lineTo(-12 * s, 40 * s);
+    c.bezierCurveTo(-12 * s, 60 * s, -9 * s, 69 * s, 0, 69 * s);
+  };
+  poly(c, mirror([5, -41, 23, -56, 23, -67, 3, -67])); metal(c, 24, KHAKI);
+  c.fillStyle = "#b8402e"; c.fillRect(19.5, -67, 3.5, 11); c.fillRect(-23, -67, 3.5, 11);
+  for (const y of [45, 27, 9, -9]) for (const s of [1, -1]) {
+    c.fillStyle = "#2a2c30"; c.fillRect(s > 0 ? 12 : -19, y - 0.7, 7, 1.4);
+    at(c, s * 12.5, y, () => { c.beginPath(); c.ellipse(0, 0, 3, 3.9, 0, 0, TAU); metal(c, 4, KHAKI); });
+  }
+  for (const s of [1, -1]) at(c, s * 15.5, -26, () => { c.beginPath(); c.ellipse(0, 0, 2.2, 5.4, 0, 0, TAU); metal(c, 5, KHAKI); });
+  hull(1); metal(c, 13, ["#efeee6", "#a8a596", "#3a382f"]);
+  c.save(); hull(1); c.clip();
+  lines(c, Array.from({ length: 13 }, (_, i) => [-12, 60 - i * 10, 12, 60 - i * 10]).flat(), "rgba(0,0,0,.16)", 0.5);
+  c.fillStyle = "#b8402e"; c.fillRect(-12, -36, 24, 3);
+  c.restore();
+  c.fillStyle = "rgba(80,78,70,.8)"; c.fillRect(-0.7, -37, 1.4, 89);
+  poly(c, [0, 44, 5.6, 35.8, 3, 35.8, 0, 40.2, -3, 35.8, -5.6, 35.8]); c.fillStyle = "#b8402e"; c.fill();
+  circle(c, 0, 57, 3); metal(c, 3, GREY);
 }
 function groundBase(c, r, tone = CONCRETE) {
   const pts = [];
@@ -807,7 +833,7 @@ function capsule(col, mark) {
 // name, width, height (field units), draw, with a shadow
 const DEFS = [
   ["dart", 22, 24, dart, true], ["wasp", 30, 27, wasp, true], ["drone", 18, 18, drone, true], ["prop", 8, 3, prop], ["diver", 20, 26, diver, true],
-  ["brute", 48, 44, brute, true], ["warden", 64, 70, warden, true],
+  ["brute", 48, 44, brute, true], ["warden", 64, 70, warden, true], ["zeppelin", 54, 146, zeppelin, true],
   ["turret", 30, 30, turret], ["barrel", 34, 8, barrel], ["tank", 28, 26, tank, true], ["bunker", 38, 38, bunker],
   ["sam", 30, 30, sam], ["sam2", 32, 32, sam2], ["samtruck", 30, 22, samtruck, true],
   ["ttank", 32, 26, ttank, true], ["radarpost", 30, 30, radarpost], ["radardish", 30, 26, radardish], ["gondola", 22, 26, gondola, true],

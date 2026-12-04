@@ -45,7 +45,8 @@ export function botInput(w, input, { speed = 280, react = 0.22 } = {}) {
           if (d < 30) danger += (30 - d) ** 2 * 3;
           continue;
         }
-        const ex = e.x + (e.x - (e.px ?? e.x)), d = Math.hypot(ex - sx, e.y - sy) - e.r - 14;
+        const ey = e.long ? Math.max(e.y - e.long, Math.min(e.y + e.long, sy)) : e.y; // a long one: its nearest point
+        const ex = e.x + (e.x - (e.px ?? e.x)), d = Math.hypot(ex - sx, ey - sy) - e.r - 14;
         if (d < 20) danger += (20 - d) ** 2 * 2;
       }
     }
