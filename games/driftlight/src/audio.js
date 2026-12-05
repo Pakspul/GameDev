@@ -1,6 +1,7 @@
 // Synthesised sounds (WebAudio, no files): a pick on rock for Mine, a blip to build and grow, a chime for
-// research and for something new appearing, a whoosh for a launch, thuds for hits, a sweep for a scan, a hum for
-// Brace, a boom for a drone, fanfares for an arrival and a new outpost. Silent until the first tap.
+// research and for something new appearing, a whoosh for a launch, thuds for hits and rocks, a sweep for a scan, a
+// hum for Brace, a zap for a drone's bolt, a boom for a drone, a sparkle for a find, fanfares for an arrival and a
+// new outpost. Silent until the first tap.
 export class Sound {
   constructor() { this.ctx = null; this.on = true; this.last = {}; }
   unlock() {
@@ -61,6 +62,16 @@ export class Sound {
       case "arrive": case "claim": this.chime([392, 523, 659, 784, 1046], 0.09, "triangle", 0.08); break;
       case "wreck": this.noise(0.8, { gain: 0.16, freq: 250, q: 0.6 }); break;
       case "nope": this.tone(180, 0.1, { type: "square", gain: 0.035 }); break;
+      case "crash": this.noise(0.25, { gain: 0.18, freq: 220, q: 0.8 }); this.tone(90, 0.2, { type: "square", gain: 0.03, to: 50 }); break;
+      case "pass": this.tone(700, 0.12, { type: "sine", gain: 0.02, to: 500 }); break;
+      case "fire": this.tone(1200, 0.12, { type: "sawtooth", gain: 0.015, to: 300 }); break;
+      case "find": this.chime([880, 1175, 1568, 2093], 0.07, "sine", 0.07); break;
+      case "fork": case "route": this.chime([523, 659], 0.1, "triangle", 0.05); break;
+      case "leg": this.noise(0.6, { gain: 0.1, freq: 500, q: 0.5 }); this.tone(140, 0.6, { type: "sawtooth", gain: 0.025, to: 520 }); break;
+      case "mend": this.chime([392, 523, 659], 0.1, "sine", 0.06); break;
+      case "event": this.chime([1046, 784, 1046], 0.1, "sine", 0.05); break;
+      case "project": this.chime([392, 494, 587, 784], 0.08, "triangle", 0.07); break;
+      case "spec": case "fit": case "place": case "answer": this.tone(988, 0.1, { type: "triangle", gain: 0.04 }); break;
     }
   }
 }

@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Driftlight end to end, in a headless phone-sized Chromium, with real taps: the lobby, tapping Mine and building
 // the first mining drones, the stock appearing in the HUD, Rime unfolding, tapping a world on the canvas, the
-// tabs appearing, research, repairing the scout, the star map, a whole expedition (Scan, a derelict, Brace, the
-// result card), building an outpost, keeping everything over a reload, the welcome-back card after time away,
+// tabs appearing, research, repairing the scout, the star map, a whole expedition (steering by touch, an
+// anomaly, a derelict, Brace, the result card), an event and a project, building an outpost, keeping everything over a reload, the welcome-back card after time away,
 // and back to the menu. Serves dist/ (run `npm run build -- --experimental` first; `npm test` does it), or the
 // source with --src.
 //
@@ -115,7 +115,7 @@ await check("the scout: repaired in its tab, and the star map opens", async () =
   ok((await W()).ship.up.hull === 1, "hull upgraded");
 });
 
-await check("an expedition to Kestrel: Scan, a derelict, Brace, and the result card", async () => {
+await check("an expedition to Kestrel: steering by touch into the anomaly's beam, a derelict, Brace, and the result card", async () => {
   await page.locator('#tabs button[data-tab="map"]').click();
   await page.waitForTimeout(250);
   const p = await dl(() => Driftlight.starPoint("kestrel"));
@@ -124,20 +124,36 @@ await check("an expedition to Kestrel: Scan, a derelict, Brace, and the result c
   await page.locator("#panelIn .btn.wide").click();
   ok((await W()).exp?.route === "kestrel", "launched");
   ok(await page.locator("#braceBtn").isVisible(), "expedition controls");
-  let scanned = false, chose = false, braced = false;
-  for (let i = 0; i < 160 && !(await page.locator("#card").isVisible()); i++) {
-    if (!(await page.locator("#scanBtn").isDisabled())) { await page.locator("#scanBtn").click(); scanned = true; }
-    if (await page.locator(".choice .btn").count()) { await page.locator(".choice .btn").last().click(); chose = true; }
+  ok(!(await page.locator("#scanBtn").count()), "no Scan button: the ship scans by flying");
+  const vw = page.viewportSize().width;
+  let steered = false, chose = false, braced = false;
+  for (let i = 0; i < 240 && !(await page.locator("#card").isVisible()); i++) {
+    // Play like a person: line up with a drone, or fly into an anomaly's beam, else keep to the middle.
+    const aim = await dl(() => {
+      const e = Driftlight.world.exp;
+      if (!e || (e.phase !== "fly" && e.phase !== "fight")) return null;
+      const t = e.phase === "fight" ? e.enc[e.cur] : e.scanTarget();
+      const y = t ? e.yOf(t) : 0;
+      return { y: Driftlight.expPageY(y), from: e.y, to: y };
+    });
+    if (aim) {
+      await page.mouse.click(vw * 0.6, aim.y);
+      if (Math.abs(aim.to - aim.from) > 0.5) steered = true;
+    }
+    if (await page.locator(".choice .btn").count()) { await page.locator(".choice .btn").first().click(); chose = true; }
     if (!braced && (await dl(() => Driftlight.world.exp?.rocksNear(2))) && !(await page.locator("#braceBtn").isDisabled())) { await page.locator("#braceBtn").click(); braced = true; }
-    await page.waitForTimeout(250);
+    await page.waitForTimeout(200);
   }
-  ok(scanned, "scanned the anomaly");
+  ok(steered, "steered by touch");
   ok(chose, "chose at the derelict");
   ok(braced, "braced in the rocks");
   ok(await page.locator("#card").isVisible(), "result card");
+  const e = await dl(() => Driftlight.world.exp.toJSON());
+  ok(e.enc.some((n) => n.type === "anomaly" && n.scanned), "scanned the anomaly by flying in its beam");
   await page.screenshot({ path: join(OUT, "driftlight-expedition.png") });
   await page.locator("#cardMain").click();
   await page.waitForTimeout(300);
+  await closeCards();
   const w = await W();
   ok(w.charted.includes("kestrel") && !w.exp, "charted, home");
   ok(w.flags.includes("log:kestrel"), "found the beacon");
@@ -162,6 +178,22 @@ await check("everything is kept over a reload", async () => {
   await page.waitForTimeout(500);
   const after = await W();
   ok(JSON.stringify(after.claimed) === JSON.stringify(before.claimed) && after.research.length === before.research.length && after.ship.up.hull === 1, "same world");
+});
+
+await check("events wait to be answered; projects build stage by stage", async () => {
+  if ((await dl(() => Driftlight.state)) === "menu") await page.locator(".lob-play .lob-go").click(); // after the reload
+  await setWorld({ res: { ...RICH }, total: { ...RICH }, flags: ["rime", "b:drill", "b:refinery", "b:solar", "b:lab", "tab:research", "tab:ship", "tab:map", "charted", "tab:projects", "claimed"], claimed: ["wren"], ship: { repaired: true }, evT: 0.01 });
+  await dl(() => Driftlight.setTab("system"));
+  await page.waitForTimeout(600);
+  await closeCards();
+  ok(await dl(() => !!Driftlight.world.event), "an event came");
+  ok(await page.locator(".event .btn").first().isVisible(), "its answers");
+  await page.locator(".event .btn").last().click();
+  ok(await dl(() => !Driftlight.world.event), "answered");
+  await page.locator('#tabs button[data-tab="projects"]').click();
+  await page.waitForTimeout(200);
+  await page.locator("#panelIn .row .btn").first().click();
+  ok(Object.values((await W()).proj || {}).some((n) => n >= 1), "a project stage built");
 });
 
 await check("time away: a welcome-back card, at half speed", async () => {
