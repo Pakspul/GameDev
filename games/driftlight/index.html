@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0a0d22">
+<title>Driftlight</title>
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="../../shared/css/gamenav.css">
+<link rel="stylesheet" href="../../shared/css/gamelobby.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="state-menu">
+
+<canvas id="cv" role="img" data-i18n-attr="aria-label:scene"></canvas>
+
+<!-- Top: the resources you've found so far, and the latest line of the ship's log -->
+<header id="hud">
+  <div class="hud-row"><div class="stock" id="stock"></div></div>
+  <p id="logline" aria-live="polite"></p>
+</header>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<!-- Bottom: what you look at, and the tabs (they appear as the game unfolds) -->
+<section id="panel" hidden><div id="panelIn"></div></section>
+<nav id="tabs" data-i18n-attr="aria-label:tabs" hidden></nav>
+
+<!-- Start screen -->
+<section id="menu" class="overlay" aria-label="Driftlight">
+  <div class="card">
+    <h1 class="logo"><span class="mark" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="7" fill="#ffd27a"/><circle cx="24" cy="24" r="13" fill="none" stroke="#ffd27a" stroke-opacity=".35" stroke-width="2"/><ellipse cx="24" cy="24" rx="21" ry="9" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="3 4" transform="rotate(-20 24 24)"/><circle cx="43" cy="17" r="3" fill="#8fd8ff"/></svg></span><span>Drift<span class="hi">light</span></span></h1>
+    <p class="lead" data-i18n="lead"></p>
+    <div class="lobby" id="lobby"></div>
+  </div>
+</section>
+
+<!-- One card for news: something new, an arrival, welcome back, the end of this part -->
+<section id="card" class="overlay" role="dialog" aria-modal="true" aria-labelledby="cardTitle" hidden>
+  <div class="card narrow">
+    <span id="cardEyebrow" class="eyebrow"></span>
+    <h2 id="cardTitle"></h2>
+    <div id="cardBig" class="big"></div>
+    <p id="cardText"></p>
+    <button type="button" class="primary" id="cardMain"></button>
+    <button type="button" class="secondary" id="cardAlt"></button>
+  </div>
+</section>
+
+<script src="../../shared/js/platform.js"></script>
+<script src="../../shared/js/i18n.js"></script>
+<script src="../../shared/js/gamenav.js"></script>
+<script src="../../shared/js/gamelobby.js"></script>
+<script src="strings.js"></script>
+<script type="module" src="game.js"></script>
+</body>
+</html>

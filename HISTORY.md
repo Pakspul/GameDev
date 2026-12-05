@@ -22,6 +22,8 @@ Template: copy this to the top for a new day
 ## 2026-12-05
 
 **Done**
+- **What makes idle games fun, written down** in docs/IDLE-IDEAS.md, after Skyloop: the game should keep unfolding, show a horizon, promote you by automating your old job, offer choices between resources, and have an active part that spends what idling earned. Expansion instead of prestige, and a list of idle-game dark patterns with honest alternatives. Two directions kept for later (a workshop in phases, a deeper Skyloop).
+- **New: Driftlight** (working title), the first game built on those notes: an idle game about expansion in space. Part one is playable: Wren and its five worlds, seven buildings, eleven research, the scout with five upgrades, expeditions with six kinds of encounter, three systems to claim, a story that ends at the Rift. Prototype in release builds, with an "Idle" tag on its and Skyloop's hub cards. See docs/DRIFTLIGHT.md.
 - **Unscrew's and Outbound's cards in the hub are stills from the games.** Unscrew shows the realism house, big on the right, as a roof strip lifts off its screws; Outbound shows a 3D arch with arrows sliding out of it. Made with the real games by `npm run unscrew:cover` and `npm run outbound:cover`, the same way as Ironwing's and Sortery's cards. See docs/UNSCREW-BLENDER.md and docs/OUTBOUND.md, "The hub's card".
 - **Sortery's card in the hub is a still from Nuts & Bolts.** A staged board on the right of the card: pink just capped with sparks flying, an orange nut picked up, red and cyan already done. Made with the real game by `npm run sortery:cover`, the same way as Ironwing's card. See docs/SORTERY.md, "The hub's card".
 
