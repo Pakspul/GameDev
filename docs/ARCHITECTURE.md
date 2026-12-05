@@ -44,7 +44,8 @@ How the repository is organised, why, and how to improve it step by step without
 │   ├── vendor-fonts.mjs     npm run fonts: downloads a game's Google Fonts into its fonts/ folder
 │   ├── unscrew-models.mjs   npm run unscrew:models: screws and kept parts per Unscrew 3D model, plus screenshots
 │   ├── unscrew-shot.mjs     npm run unscrew:shot: screenshots of an Unscrew model as the game draws it (docs/UNSCREW-MODEL-QUALITY.md)
-│   └── ironwing-cover.mjs   npm run ironwing:cover: Ironwing's hub card, a still from a staged scene in the game (docs/IRONWING.md)
+│   ├── ironwing-cover.mjs   npm run ironwing:cover: Ironwing's hub card, a still from a staged scene in the game (docs/IRONWING.md)
+│   └── sortery-cover.mjs    npm run sortery:cover: Sortery's hub card, a still from a staged Nuts & Bolts board (docs/SORTERY.md)
 ├── tests/smoke.mjs          npm test: opens every game in a headless phone browser
 ├── tests/puzzles.mjs        npm test: Graphite's generators give unique puzzles, and the same ones every time
 ├── tests/economy.mjs        npm test: every game's prices and rewards follow docs/ECONOMY.md

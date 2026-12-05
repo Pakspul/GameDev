@@ -73,6 +73,14 @@ Every colour has the same symbol as in Nuts & Bolts (`ICONS`, copied, not shared
 
 Ideas: Ball Sort (one ball moves at a time, a small change to `solve`), and Honeycomb from [BACKLOG.md](BACKLOG.md) if its rules fit.
 
+## The hub's card
+
+*Built 2026-12-05.* Sortery's card in the hub is a still from Nuts & Bolts: `games/sortery/cover.webp` (1080 × 540, 33 KB), under two dark gradients so the card's text stays readable (`.g-nuts` in the hub's `index.html`). The board sits in the right 60% of the picture, so the title starts on plain pegboard; the blurb runs over the bottom row on a phone, darkened.
+
+`npm run sortery:cover` (`scripts/sortery-cover.mjs`) loads the real game in a headless browser with a staged board in its save: ten bolts in two rows of five (the last one the bought spare, so no empty pad shows), red and cyan already capped. It then taps through a move that finishes pink, and picks up the next orange nut while the sparks are still in the air. The stage is the right 60% of a 540 × 270 page at 2×, about 1.2 : 1, which keeps two rows (narrower and the game makes three) and lets the board fill the height. The page's clock is Playwright's and Math.random is seeded for the sparks, so a run gives the same 40 candidates, 20 ms apart, into `test-results/sortery-cover/` with a `sheet.html`; `--pick <n>` makes candidate n the cover (now 10: pink just capped with sparks round it, an orange nut picked up, two more acorns).
+
+The taps go where the script works out the bolts are, with a copy of the game's `layout()` and camera. If that changes and a tap misses, the run stops and says so. **Rerun it** when the art changes (nuts, bolts, the board), and look whether 10 is still the best.
+
 ## Tests
 
 - `npm run test:sortery` (`tests/sortery/rules.test.mjs`): the fingerprints above; every Water type and difficulty generates levels whose counts add up and whose solution replays legally under `canMove`.
