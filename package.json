@@ -16,6 +16,8 @@
     "slots:verify": "node scripts/slots-sim.mjs --verify",
     "unscrew:models": "node scripts/unscrew-models.mjs",
     "unscrew:shot": "node scripts/unscrew-shot.mjs",
+    "unscrew:cover": "node scripts/unscrew-cover.mjs",
+    "outbound:cover": "node scripts/outbound-cover.mjs",
     "ironwing:cover": "node scripts/ironwing-cover.mjs",
     "sortery:cover": "node scripts/sortery-cover.mjs",
     "test:sortery": "node scripts/run-tests.mjs tests/sortery",
