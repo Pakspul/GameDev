@@ -152,6 +152,14 @@ Realism mode has its own screw (`SGR` in `game.js`): a domed head with a deep Ph
 
 How to move around a model is under [Looking around a model](#looking-around-a-model).
 
+### The hub's card
+
+*Built 2026-12-05.* Unscrew's card in the hub is a still from realism mode, because the house is what sells the game: `games/unscrew/cover.webp` (1080 × 540, 52 KB), the medieval house big on the right with a roof strip just lifting off, under two light gradients so the card's dark text stays readable (`.g-uns` in the hub's `index.html`; it shows the picture from `right 25%`, so a wide card crops the garden rather than the chimney).
+
+`npm run unscrew:cover` (`scripts/unscrew-cover.mjs`) loads the real game in a headless browser and plays the house in free play (normal, salt `cover`, which gives Blender's own colours), with the HUD hidden and the game's `availRect()` pointed at the right 64% of a 540 × 270 page at 2×. The camera is turned a little from the start view, brought in to 0.62 of the game's fit and aimed 0.7 above the model's middle, so the garden's front runs off the bottom. It then taps four free screws on the roof, in four colours, 90 ms apart; the first strip they held lifts off. The page's clock is Playwright's (paused, stepped frame by frame) and Math.random is seeded (it turns the screws), so a run gives the same 36 candidates, 16 ms apart, into `test-results/unscrew-cover/` with a `sheet.html`; `--pick <n>` makes candidate n the cover (now 20).
+
+**Rerun it** when the house, the realism screws or the studio light change, and look whether 20 is still the best. A change to `finalize()` or free play's settings moves the screws: then look through the sheet again.
+
 ### Known limits and next steps
 
 - **File size.** `owl.glb` is 1.3 MB and about 70,000 triangles; `house.glb` is 3.7 MB and about 74,000 triangles, mostly because flat-shaded boxes need their own vertices per face; `corvette.glb` is 1.0 MB and 20,000 triangles; `carrier.glb` is 5.1 MB and 117,000 triangles, mostly the finer curved panels, their bevels and the baked vertex colours (budgets in [UNSCREW-MODEL-QUALITY.md](UNSCREW-MODEL-QUALITY.md#budgets)). Mesh compression (meshopt or Draco, and a decoder in the game) would shrink both a lot. Both load the first time someone picks realism.

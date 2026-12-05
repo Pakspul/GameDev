@@ -45,7 +45,9 @@ How the repository is organised, why, and how to improve it step by step without
 │   ├── unscrew-models.mjs   npm run unscrew:models: screws and kept parts per Unscrew 3D model, plus screenshots
 │   ├── unscrew-shot.mjs     npm run unscrew:shot: screenshots of an Unscrew model as the game draws it (docs/UNSCREW-MODEL-QUALITY.md)
 │   ├── ironwing-cover.mjs   npm run ironwing:cover: Ironwing's hub card, a still from a staged scene in the game (docs/IRONWING.md)
-│   └── sortery-cover.mjs    npm run sortery:cover: Sortery's hub card, a still from a staged Nuts & Bolts board (docs/SORTERY.md)
+│   ├── sortery-cover.mjs    npm run sortery:cover: Sortery's hub card, a still from a staged Nuts & Bolts board (docs/SORTERY.md)
+│   ├── unscrew-cover.mjs    npm run unscrew:cover: Unscrew's hub card, a still of the realism house in play (docs/UNSCREW-BLENDER.md)
+│   └── outbound-cover.mjs   npm run outbound:cover: Outbound's hub card, a still from a 3D shape level (docs/OUTBOUND.md)
 ├── tests/smoke.mjs          npm test: opens every game in a headless phone browser
 ├── tests/puzzles.mjs        npm test: Graphite's generators give unique puzzles, and the same ones every time
 ├── tests/economy.mjs        npm test: every game's prices and rewards follow docs/ECONOMY.md
@@ -85,7 +87,7 @@ Each game's inline `<script>` blocks became external classic `<script src>` file
 |---|---|---|---|---|---|
 | Jade Pavilion | English + Dutch | ~610 | three.js 3D table | `jade-pavilion-v1` | Seeded generator, daily challenge, table themes |
 | Sortery | English + Dutch | ~2,900 (core ~300, Nuts & Bolts ~1,160, Water ~1,350) | Nuts & Bolts: three.js + 2D canvas particles; Water: 2D canvas, frame loop only while something moves | `nutsbolts:*` (Nuts & Bolts, unchanged), `sortery.water:*`, `sortery.variant` | Two variants on one set of rules (`core.js`); generator and solver in a Web Worker (built from a Blob); washers and drops. See [SORTERY.md](SORTERY.md) |
-| Outbound | English + Dutch | ~2,650 | 2D canvas, three.js loaded on demand for 3D modes | `outbound.*` | Three level generators (flat, box, shapes), light/dark theme, haptics, shop |
+| Outbound | English + Dutch | ~2,650 | 2D canvas, three.js loaded on demand for 3D modes | `outbound.*` | Three level generators (flat, box, shapes), light/dark theme, haptics, shop. See [OUTBOUND.md](OUTBOUND.md) |
 | Unscrew | English + Dutch | ~1,120 (of which ~650 in `models/`) | three.js 3D objects | `unscrew.v2` | 2D plates + 3D object generators (see [UNSCREW-MODELS.md](UNSCREW-MODELS.md)), a realism mode with models made in Blender (see [UNSCREW-BLENDER.md](UNSCREW-BLENDER.md), and [UNSCREW-MODEL-QUALITY.md](UNSCREW-MODEL-QUALITY.md) for how to make them look good), free play (any model on any difficulty, outside the run), coins and shop |
 | Graphite | English + Dutch | ~2,200 | 2D canvas, redraws only on change | `graphite.v1` | Five logic puzzle types, generators in a Web Worker, logic-based hints, five dailies |
 | Wallbreaker | English + Dutch | ~3,300 (ES modules) | 2D canvas, frame loop only while a level is played | `wallbreaker.save` | Brick breaker, seven modes on one engine (`src/engine.js`, fixed 120 Hz, swept collision); seeded levels; its own economy in `src/config.js`; service worker for offline install. See [WALLBREAKER.md](WALLBREAKER.md) |

@@ -22,6 +22,7 @@ Template: copy this to the top for a new day
 ## 2026-12-05
 
 **Done**
+- **Unscrew's and Outbound's cards in the hub are stills from the games.** Unscrew shows the realism house, big on the right, as a roof strip lifts off its screws; Outbound shows a 3D arch with arrows sliding out of it. Made with the real games by `npm run unscrew:cover` and `npm run outbound:cover`, the same way as Ironwing's and Sortery's cards. See docs/UNSCREW-BLENDER.md and docs/OUTBOUND.md, "The hub's card".
 - **Sortery's card in the hub is a still from Nuts & Bolts.** A staged board on the right of the card: pink just capped with sparks flying, an orange nut picked up, red and cyan already done. Made with the real game by `npm run sortery:cover`, the same way as Ironwing's card. See docs/SORTERY.md, "The hub's card".
 
 ## 2026-12-04
