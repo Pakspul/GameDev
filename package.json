@@ -17,6 +17,7 @@
     "unscrew:models": "node scripts/unscrew-models.mjs",
     "unscrew:shot": "node scripts/unscrew-shot.mjs",
     "ironwing:cover": "node scripts/ironwing-cover.mjs",
+    "sortery:cover": "node scripts/sortery-cover.mjs",
     "test:sortery": "node scripts/run-tests.mjs tests/sortery",
     "test:wallbreaker": "node scripts/run-tests.mjs tests/wallbreaker",
     "wallbreaker:puzzles": "node scripts/wallbreaker-puzzles.mjs",

@@ -19,6 +19,11 @@ Template: copy this to the top for a new day
 -
 -->
 
+## 2026-12-05
+
+**Done**
+- **Sortery's card in the hub is a still from Nuts & Bolts.** A staged board on the right of the card: pink just capped with sparks flying, an orange nut picked up, red and cyan already done. Made with the real game by `npm run sortery:cover`, the same way as Ironwing's card. See docs/SORTERY.md, "The hub's card".
+
 ## 2026-12-04
 
 **Done**
