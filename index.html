@@ -71,7 +71,10 @@ header p{margin:0;color:var(--muted);max-width:34em}
 
 /* Per-game identity — colours taken from each game's own style.css */
 .g-jade{--c-bg:#0c1612;--c-ink:#f1e7cf;--c-accent:#dcb760;--c-accent-ink:#1d1606;--c-font:800 2rem/1 "Shippori Mincho B1",Georgia,serif;
-  --c-art:radial-gradient(120% 90% at 85% 0%,rgba(45,138,102,.55),transparent 60%)}
+  --c-art:linear-gradient(90deg,rgba(12,22,18,.9),rgba(12,22,18,.62) 45%,rgba(12,22,18,.06) 80%),linear-gradient(to top,rgba(12,22,18,.7),transparent 60%),url(games/jade-pavilion/cover.webp) right center/cover no-repeat}
+/* Jade Pavilion's card is a still from a Dragon table (npm run jade:cover): the text needs a little help on top of it */
+.g-jade h2,.g-jade p{text-shadow:0 1px 3px rgba(0,0,0,.7)}
+.g-jade p{opacity:.92}
 .g-nuts{--c-bg:#241940;--c-ink:#fbf6ff;--c-accent:#ffc93c;--c-accent-ink:#4b2a00;--c-font:400 2.1rem/1 "Lilita One","Arial Rounded MT Bold",sans-serif;
   --c-art:linear-gradient(90deg,rgba(26,17,48,.88),rgba(26,17,48,.6) 50%,rgba(26,17,48,.08) 85%),linear-gradient(to top,rgba(26,17,48,.65),transparent 60%),url(games/sortery/cover.webp) center/cover no-repeat}
 /* Sortery's card is a still from Nuts & Bolts (npm run sortery:cover): the text needs a little help on top of it */

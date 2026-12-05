@@ -14,6 +14,7 @@ How the repository is organised, why, and how to improve it step by step without
 │   │   ├── style.css        The game's own design (colours, layout, fonts)
 │   │   ├── levels.js        Level generator (pure logic, no rendering)
 │   │   ├── game.js          Rendering, input, UI, saving
+│   │   ├── cover.webp       The hub's card, a still from the game (npm run jade:cover; see JADE-PAVILION.md)
 │   │   └── fonts/           Self-hosted fonts + their licences
 │   ├── sortery/             One game, two variants in folders of their own: nuts-and-bolts/ (three.js) and water/ (2D canvas, render.js); core.js holds the shared rules, generator and solver, variants.js the switch between them; see SORTERY.md
 │   ├── outbound/
@@ -48,7 +49,8 @@ How the repository is organised, why, and how to improve it step by step without
 │   ├── ironwing-cover.mjs   npm run ironwing:cover: Ironwing's hub card, a still from a staged scene in the game (docs/IRONWING.md)
 │   ├── sortery-cover.mjs    npm run sortery:cover: Sortery's hub card, a still from a staged Nuts & Bolts board (docs/SORTERY.md)
 │   ├── unscrew-cover.mjs    npm run unscrew:cover: Unscrew's hub card, a still of the realism house in play (docs/UNSCREW-BLENDER.md)
-│   └── outbound-cover.mjs   npm run outbound:cover: Outbound's hub card, a still from a 3D shape level (docs/OUTBOUND.md)
+│   ├── outbound-cover.mjs   npm run outbound:cover: Outbound's hub card, a still from a 3D shape level (docs/OUTBOUND.md)
+│   └── jade-cover.mjs       npm run jade:cover: Jade Pavilion's hub card, a still of a golden pair lifting off a Dragon table (docs/JADE-PAVILION.md)
 ├── tests/smoke.mjs          npm test: opens every game in a headless phone browser
 ├── tests/puzzles.mjs        npm test: Graphite's generators give unique puzzles, and the same ones every time
 ├── tests/economy.mjs        npm test: every game's prices and rewards follow docs/ECONOMY.md
