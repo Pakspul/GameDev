@@ -19,7 +19,7 @@ const gi = process.argv.indexOf("--game");
 const ONLY = gi > 0 ? process.argv[gi + 1] : null;
 // Playable in `npm run dev`, but left out of production builds (and their hub card removed)
 // until they're ready. Asking for one with --game still builds it.
-const EXPERIMENTAL = ["camper-crew", "emberholm", "scrap-circuit"];
+const EXPERIMENTAL = ["camper-crew", "emberholm"];
 const HIDDEN = ONLY || process.argv.includes("--experimental") ? [] : EXPERIMENTAL;
 // Shared files only some games use: left out when every game that uses them is, so release builds don't grow.
 const ONLY_FOR = { "shared/vendor/three-r186": ["emberholm", "scrap-circuit"] };

@@ -2,7 +2,7 @@
 
 *Working title.* A top-down combat racing game for phones, played in landscape. Four cars race on short tracks, with guns at the front and mines at the back. You win prize money, fix up your car in the garage and buy better ones, and climb a ranking of rivals until you can take on the champion.
 
-**Status: M0 and M1 built, and most of M2 and M3: playable as an experimental game** (in `npm run dev`, left out of release builds). A full season: six tracks, fifteen rivals and a champion, the garage, six car classes, saving, both languages. Cars and props are made in code; the Blender cars are next. See [What's built](#whats-built). Its genre is the top-down combat racer with a season and a garage between races, of which Death Rally (1996) is the best-known example. That is a reference for the genre only. The name, cars, drivers, tracks, story, art and music are all our own (see [ROADMAP.md](ROADMAP.md#game-ideas)).
+**Status: M0 and M1 built, and most of M2 and M3: public as a prototype** (in release builds since 2026-12-10; before that it was experimental, in `npm run dev` only). The choice of three control schemes and the testing switches in the menu drawer (the performance counter and the handling panel) stay for now: they were meant for the experimental phase, and trimming them is a separate decision. A full season: six tracks, fifteen rivals and a champion, the garage, six car classes, saving, both languages. Cars and props are made in code; the Blender cars are next. See [What's built](#whats-built). Its genre is the top-down combat racer with a season and a garage between races, of which Death Rally (1996) is the best-known example. That is a reference for the genre only. The name, cars, drivers, tracks, story, art and music are all our own (see [ROADMAP.md](ROADMAP.md#game-ideas)).
 
 ## The pitch in one paragraph
 
@@ -42,6 +42,22 @@ Seen from above, four cars sit on the start line of a short track through a scra
 - **Playtest the balance.** The numbers were tuned with the autopilot, which doesn't use its weapons much: in the runs so far it won season 1 somewhere between race days 40 and 50 (a race is 2–2.5 minutes). Real players drive differently, and they shoot.
 - **Cars from Blender** (`blender/scrap-circuit/`), as in Unscrew's realism mode.
 - **M3:** two or more tracks (8+), shortcuts or jumps, music, a few lines from rivals before and after races.
+
+## The hub's card
+
+*Built 2026-12-10.* Scrap Circuit's card in the hub is a still from the game: `games/scrap-circuit/cover.webp` (1080 × 540, 29 KB). The pack races right along Rustyard with their guns going, and the car just behind yours goes up in a fireball. It sits under two dark gradients so the card's text stays readable, with the yellow-and-black hazard stripe along the bottom as before (`.g-scrap` in the hub's `index.html`).
+
+`npm run scrap:cover` (`scripts/scrap-cover.mjs`) loads the real game in a headless browser, on a 540 × 270 page at 2×, with everything but the 3D view hidden. It starts a practice race and steps it itself: the page's clock is Playwright's and paused, so the game's own frame loop never runs. Each frame is two steps of the real sim and one of the real renderer.
+
+The staging:
+
+- **The drivers.** Your car is a Mule, like most of the practice rivals, so it stays in the pack. Every driver, yours too, drives as a bully (shoots and rams more), and the rivals start with 30% of their hp (`--worn`).
+- **The wreck.** At 5 seconds of racing the car just behind yours is wrecked (`--wreck`, `--ahead` for the one in front).
+- **The camera.** It sits right over the cars within 16 m of yours, at 22 m up instead of 32 (`--height`), with none of play's look-ahead, lag or shake. The picture is shifted right and a little down (`--shift`, `--down`) so the cars sit right of the card's title and under its play button.
+
+The race has a fixed seed and `Math.random` is seeded, so a run gives the same 48 candidates, 1/15 s apart from 4.5 s into the race, into `test-results/scrap-cover/`, with a `sheet.html`. `--pick <n>` makes candidate n the cover (now 10: the fireball at its brightest, the three cars beside it). `--track`, `--seed` and `--from` try another race.
+
+**Rerun it** when the look of the cars, the tracks or the effects changes (the Blender cars, for one), and look whether 10 is still the best. Check it on the hub at phone width as well as wide, because the card crops the picture's top and bottom and covers its left with the title and blurb.
 
 ## The season
 
@@ -207,4 +223,5 @@ Made in code (WebAudio), like the other games: your engine (a note that climbs t
 | 2026-11-27 | **Full lock is limited by grip** at speed (`handling.gripTurn`), after a simulated thumb showed that all-or-nothing steering was unusable without it. |
 | 2026-11-27 | **The racing line is computed** from the centre line (smoothed inside the road, speeds from its bends and braking), not drawn by hand per track. |
 | 2026-11-27 | **Ammo, mines, oil and turbos stay in the car** between races instead of being bought per race: you never lose what you paid for. Every race tops the gun up to 40 rounds for free. **Auto-fire** is on by default. |
+| 2026-12-10 | Scrap Circuit is public: taken out of `EXPERIMENTAL` in `scripts/build.mjs`, so it is in release builds (website and app) with its hub card, marked as a prototype, before the phone test of the controls. This also puts three.js r186 (`shared/vendor/three-r186/`, about 2 MB) in release builds. The hub's card is a still from the game (`npm run scrap:cover`, see [The hub's card](#the-hubs-card)). |
 | 2026-11-27 | **Balance** tuned with the autopilot playing whole seasons: rivals' cars match their band (Tin Cans in easy, Mules and Hornets higher up), rivals outside your race race about one day in four, points 8/4/2/0 per place. Needs playtests. |
