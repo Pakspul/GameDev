@@ -2,7 +2,7 @@
 
 *Working title.* A top-down combat racing game for phones, played in landscape. Four cars race on short tracks, with guns at the front and mines at the back. You win prize money, fix up your car in the garage and buy better ones, and climb a ranking of rivals until you can take on the champion.
 
-**Status: M0 and M1 built, and most of M2 and M3: public as a prototype** (in release builds since 2026-12-10; before that it was experimental, in `npm run dev` only). The choice of three control schemes and the testing switches in the menu drawer (the performance counter and the handling panel) stay for now: they were meant for the experimental phase, and trimming them is a separate decision. A full season: six tracks, fifteen rivals and a champion, the garage, six car classes, saving, both languages. Cars and props are made in code; the Blender cars are next. See [What's built](#whats-built). Its genre is the top-down combat racer with a season and a garage between races, of which Death Rally (1996) is the best-known example. That is a reference for the genre only. The name, cars, drivers, tracks, story, art and music are all our own (see [ROADMAP.md](ROADMAP.md#game-ideas)).
+**Status: M0 and M1 built, and most of M2 and M3: public as a prototype** (in release builds since 2026-12-10; before that it was experimental, in `npm run dev` only). The choice of three control schemes and the testing switches in the menu drawer (the performance counter and the handling panel) stay for now: they were meant for the experimental phase, and trimming them is a separate decision. A full season: six tracks, fifteen rivals and a champion, the garage, six car classes, saving, both languages. The first car made in Blender is in: the Tin Can, as a look-alike of a 2015 Peugeot 208 (see [Cars from Blender](#cars-from-blender)); the other five classes and the props are still made in code. See [What's built](#whats-built). Its genre is the top-down combat racer with a season and a garage between races, of which Death Rally (1996) is the best-known example. That is a reference for the genre only. The name, cars, drivers, tracks, story, art and music are all our own (see [ROADMAP.md](ROADMAP.md#game-ideas)).
 
 ## The pitch in one paragraph
 
@@ -28,19 +28,20 @@ Seen from above, four cars sit on the start line of a short track through a scra
 | Computer drivers | `src/sim/ai.js` | racing line with look-ahead, lanes to overtake and dodge, four styles, backing out when stuck; no catch-up |
 | A race | `src/sim/race.js` | countdown, laps, places, pickups, wrecks and who caused them, the end, `runOut()` to skip, `retire()` to drop out |
 | The season | `src/season/` | the rivals as data, the three races a day, pay-outs and points, the champion, the next season (`season.js`); the garage's sums (`garage.js`) |
-| Drawing | `src/render/` | three.js r186: the track's meshes, props per kind of place (instanced), cars made in code, particles, skid marks, mines and oil, the follow camera, the minimap |
+| Drawing | `src/render/` | three.js r186: the track's meshes, props per kind of place (instanced), the cars (made in code, or from Blender), particles, skid marks, mines and oil, the follow camera, the minimap |
+| Cars from Blender | `blender/scrap-circuit/`, `cars/`, `src/render/models.js` | a build script per car exports a `.glb`; the game reads it itself and paints it in the driver's colour. So far the Tin Can (after a Peugeot 208). See [Cars from Blender](#cars-from-blender) |
 | Controls | `src/ui/controls.js` | two zones, stick and tilt, plus keyboard and gamepad; weapon buttons; auto-fire |
 | Screens | `game.js`, `src/ui/` | lobby with practice, race list, garage, ranking, result, champion; the pause drawer with every setting; a handling panel with sliders (`?debug`) |
 | Sound | `src/audio.js` | engine, tyres, guns, hits, explosions, pickups and the lights, made in code |
 
-**Performance:** 18–27 draw calls and 22–45k triangles on screen on every track, against a budget of 100 and 150k. Physics and computer drivers take well under a millisecond a frame; a whole race simulates in about 0.1 s in Node.
+**Performance:** 18–27 draw calls and 22–45k triangles on screen on every track, against a budget of 100 and 150k. A car from Blender costs 3 more draw calls and about 10k more triangles than one made in code: a race of four Tin Cans on Rustyard has 36 draw calls and 82k triangles (24 and 41k with the cars made in code). Physics and computer drivers take well under a millisecond a frame; a whole race simulates in about 0.1 s in Node.
 
-**Tests:** `npm run test:scrap-circuit` (rules in Node: tracks are sound loops with the racing line on the road; the car model is deterministic; a full-lock "thumb" laps within 30% of a smooth driver on every track; computer cars finish every track and a race of four always ends, with about one wreck a race; weapons; 3,000 random garage actions keep the money right; offers, pay-outs, the champion; and the autopilot wins a whole season without running out of money) and `tests/scrap-circuit/e2e.mjs` (a phone browser in landscape: real touches on both zones, braking, a mine, the gun, pausing, a race to the result, the garage, saving across a reload, the ranking, practice, the turn-your-phone screen).
+**Tests:** `npm run test:scrap-circuit` (rules in Node: tracks are sound loops with the racing line on the road; the car model is deterministic; a full-lock "thumb" laps within 30% of a smooth driver on every track; computer cars finish every track and a race of four always ends, with about one wreck a race; weapons; 3,000 random garage actions keep the money right; offers, pay-outs, the champion; and the autopilot wins a whole season without running out of money) `models.test.mjs` (every car from Blender, read by the game's own reader: facing ahead with its tyres on the ground, the size of its class, paint, glass and lights at both ends, at most 12,000 triangles) and `tests/scrap-circuit/e2e.mjs` (a phone browser in landscape: real touches on both zones, braking, a mine, the gun, pausing, a race to the result, the garage, saving across a reload, the ranking, practice, the turn-your-phone screen).
 
 **Next:**
 - **M0's real test:** drive it with a thumb on a phone. Compare the three control schemes and pick the default; tune the handling with the panel (`?debug`).
 - **Playtest the balance.** The numbers were tuned with the autopilot, which doesn't use its weapons much: in the runs so far it won season 1 somewhere between race days 40 and 50 (a race is 2–2.5 minutes). Real players drive differently, and they shoot.
-- **Cars from Blender** (`blender/scrap-circuit/`), as in Unscrew's realism mode.
+- **More cars from Blender** (see [Cars from Blender](#cars-from-blender)): the Tin Can is done; the Mule, Hornet, Brute, Viper and Juggernaut follow, one at a time.
 - **M3:** two or more tracks (8+), shortcuts or jumps, music, a few lines from rivals before and after races.
 
 ## The hub's card
@@ -58,6 +59,38 @@ The staging:
 The race has a fixed seed and `Math.random` is seeded, so a run gives the same 48 candidates, 1/15 s apart from 4.5 s into the race, into `test-results/scrap-cover/`, with a `sheet.html`. `--pick <n>` makes candidate n the cover (now 10: the fireball at its brightest, the three cars beside it). `--track`, `--seed` and `--from` try another race.
 
 **Rerun it** when the look of the cars, the tracks or the effects changes (the Blender cars, for one), and look whether 10 is still the best. Check it on the hub at phone width as well as wide, because the card crops the picture's top and bottom and covers its left with the title and blurb.
+
+## Cars from Blender
+
+*Started 2026-12-10, with the Tin Can.* Step by step the cars should look like real cars instead of a collection of boxes. Each class becomes a real car, made in Blender after the real car's measurements: a look-alike, not a replica, with no badges and no maker's name, and with a gun bolted on. The class keeps its id, numbers and handling; only the look changes, so races, saves and tests play out as before.
+
+| Class | After | Status |
+|---|---|---|
+| Tin Can (`tincan`) | **Peugeot 208**, 2015 (after its facelift), five doors | built: `blender/scrap-circuit/peugeot208.py` → `cars/tincan.glb` |
+| Mule, Hornet, Brute, Viper, Juggernaut | to be chosen, one at a time | made in code |
+
+**The 208.** 3.96 m long, 1.74 m wide, 1.46 m high, a wheelbase of 2.54 m and 16-inch wheels, scaled in the game to the Tin Can's 3.8 m. The body is lofted from cross sections, with rounded corners seen from above, a nose that leans back above the bumper and the shoulder line rising towards the back; the glass house sits on it, with the long raked windscreen, black B pillars, body-coloured C pillars, a chrome line under the side windows, the roof spoiler with its third brake light and the rear window. On the body lie the swept head lights (round the front corners and back along the wings, with their LED strip), the floating grille in its chrome frame, fog lamp pockets, the rear lights round the back corners with their dark "claws", the plates (blank), door shut lines and handles. Mirrors on black arms, five-double-spoke alloys, and the gun on the bonnet. 10,500 triangles, a 270 KB `.glb`.
+
+**The colour.** In Blender the 208 is grey (the colour it was asked for in). In a race each car is painted in its driver's colour, as before: most rivals in the easy races drive a Tin Can, and all of them grey would make them impossible to tell apart. The body's material is named `paint`, and the game gives it the driver's colour.
+
+**Making one** (Blender's Python module, as for Ironwing; no screen needed, so a cloud session can do it):
+
+```
+python3.13 -m venv .blender-venv && .blender-venv/bin/pip install bpy==5.3.0 pillow   # once
+.blender-venv/bin/python blender/scrap-circuit/peugeot208.py views.png               # tincan.glb, peugeot208.blend, and four views to look at
+```
+
+It takes about 20 seconds with the views (Cycles on the CPU). Then `npm run test:scrap-circuit`, and look at it in a race.
+
+**The rules** (`blender/scrap-circuit/kit.py` says the same at its top): real size in metres, facing +X with its left side at +Y and the tyres on Z = 0, the middle of the footprint at the origin; everything joined into one mesh; the material's name says how the game draws it: `paint…` takes the driver's colour, `glass…` is dark and glossy, `lamp…` is always lit, `tail…` is lit and brighter while braking, anything else keeps its own colour (black plastic, chrome, tyres, rims, the gun).
+
+**The kit's main tool** is `Body`: a body lofted along X from a function that gives the cross section at any x (`lower(x)` and `house(x)` in the 208). A point on its surface has two coordinates, x and s (how far round the section), and `Body.patch()` lays a part over a region of (x, s): that's how the lights, grilles, plates and shut lines follow the body's curves however coarse its mesh. `on_end(y, z)` and `on_side(x, z)` in the 208's script find (x, s) from a place on the front, back or side.
+
+**In the game** (`src/render/models.js`): `loadCarModels()` starts when the game opens; a race before it has finished uses the cars made in code, and a file that doesn't load is left out with a warning. The game reads the `.glb` itself, in about 150 lines, instead of three.js's GLTFLoader (not in the repo for r186): it only needs positions, normals and materials. One geometry per class is shared by every car of that class, with its own colours per car, sorted into four groups: the body (MeshStandardMaterial with the colours per vertex), glass (glossy), lamps (unlit, so they glow) and rear lights. Body and glass reflect a soft sky made once in code (`carEnvironment`, dimmer on the night track). The car is scaled to its class's length. Damage darkens the body as before; a wreck's lights go out.
+
+**Adding the next car:** a script in `blender/scrap-circuit/` named after the real car, with the kit; its `.glb` named after the class in `cars/`; the class in `MODEL_FILES` in `models.js`; `npm run test:scrap-circuit` (`models.test.mjs` checks it); then a race with that car from close by and from the game's camera, and the draw calls and triangles (at most 12,000 a car). Rerun `npm run scrap:cover` once the Mule is made in Blender (the cover's cars are Mules).
+
+**What the 208 taught:** from the game's camera, 32 m up, what reads is the roof in the driver's colour, the dark windscreen and rear window, the mirrors and the lights at the corners; the sides only show in close-ups and on the result screen, so that's where the triangles can be saved. The first version had 14,000 triangles; fewer stations along the body and fewer segments in the wheels brought it to 10,500 with no difference at play size.
 
 ## The season
 
@@ -121,7 +154,7 @@ All numbers live in `src/config.js`. Like Ironwing there is no `economy.js`: car
 - **Fixed step at 120 Hz** for the physics, rendering at 30 or 60 fps. Nothing runs in menus, while paused or in the background.
 - **Rules apart from drawing:** cars, weapons, damage, laps, AI, prizes and the season run without the DOM, so Node tests can drive whole races.
 - **Look:** clean, slightly stylised low-poly cars and tracks, simple lighting per kind of place (the city is at night), a soft shadow under each car, skid marks as a ring of flat quads, sparks, smoke, fire and explosions as particles (two draw calls), props as instanced meshes.
-- **Cars from Blender:** a build script per car in `blender/scrap-circuit/`, exported as `.glb`, the same workflow as Unscrew's realism mode ([UNSCREW-BLENDER.md](UNSCREW-BLENDER.md)). Until then the cars are low-poly shapes made in code (`src/render/cars.js`), one per class. If [Pileup](PILEUP.md) is built too, the two games can share a style and part of the car pipeline, but each keeps its own cars.
+- **Cars from Blender:** a build script per car in `blender/scrap-circuit/`, exported as `.glb` (see [Cars from Blender](#cars-from-blender)). A class without one is a low-poly shape made in code (`src/render/cars.js`). If [Pileup](PILEUP.md) is built too, the two games can share a style and part of the car pipeline, but each keeps its own cars.
 
 ### Performance budget (measured in a desktop browser, see [What's built](#whats-built); still to check on a real phone)
 
@@ -144,10 +177,11 @@ games/scrap-circuit/
   src/sim/             car.js (handling), collide.js (walls, cars), weapons.js, ai.js, race.js (laps, places, the end)
   src/season/          rivals.js (data), season.js (offers, ranking, pay-outs, champion), garage.js (buying, repairs)
   src/tracks/          one file per track, index.js, build.js (spline, racing line, grid, pickups)
-  src/render/          scene.js, track.js, themes.js, props.js, cars.js, fx.js, camera.js, minimap.js, geo.js
+  src/render/          scene.js, track.js, themes.js, props.js, cars.js, models.js (the cars from Blender), fx.js, camera.js, minimap.js, geo.js
+  cars/                a .glb per class made in Blender (tincan.glb)
   src/ui/              controls.js (touch, tilt, keys, gamepad), garage.js, season.js (race list, ranking, result), debug.js (handling panel)
   src/audio.js
-blender/scrap-circuit/ (later) build scripts and .blend files per car
+blender/scrap-circuit/ kit.py (the rules and helpers), a build script and .blend per car (peugeot208.py)
 tests/scrap-circuit/   rules tests in Node, e2e in a phone browser in landscape
 ```
 
@@ -191,7 +225,7 @@ Made in code (WebAudio), like the other games: your engine (a note that climbs t
 |---|---|---|---|---|
 | **M0** | **Grey box** | one track from a spline, box cars, the handling model, three computer cars on the racing line, laps and places, the three control schemes to compare, the debug overlay | **driving feels good with a thumb on your phone**, and computer cars race cleanly at 30 fps | built; the phone test is next |
 | **M1** | **Combat** | front gun, mines, turbo, ramming, damage and smoke, wrecks, pickups, the result screen with prize money | **a race is exciting even when you are not in first place** | built, with oil and a ram plate too |
-| **M2** | **The season** | the garage, upgrades, three cars from Blender, 15 rivals with styles, the ranking, the three-choice race list, 6 tracks, saving | a full season you want to finish | built, except the Blender cars (made in code for now) |
+| **M2** | **The season** | the garage, upgrades, three cars from Blender, 15 rivals with styles, the ranking, the three-choice race list, 6 tracks, saving | a full season you want to finish | built; of the cars from Blender the Tin Can is in, the others are still made in code |
 | **M3** | **Polish** | six car classes, 8+ tracks, the champion race, a second season, sounds and music, menus in the game's own style, balance from playtests; on the hub as **Prototype** | testers finish a season and start the next one | six classes, the champion, later seasons, sounds, menus and the hub card are in; 8+ tracks, music and playtests are not |
 
 ## Risks
@@ -225,3 +259,4 @@ Made in code (WebAudio), like the other games: your engine (a note that climbs t
 | 2026-11-27 | **Ammo, mines, oil and turbos stay in the car** between races instead of being bought per race: you never lose what you paid for. Every race tops the gun up to 40 rounds for free. **Auto-fire** is on by default. |
 | 2026-12-10 | Scrap Circuit is public: taken out of `EXPERIMENTAL` in `scripts/build.mjs`, so it is in release builds (website and app) with its hub card, marked as a prototype, before the phone test of the controls. This also puts three.js r186 (`shared/vendor/three-r186/`, about 2 MB) in release builds. The hub's card is a still from the game (`npm run scrap:cover`, see [The hub's card](#the-hubs-card)). |
 | 2026-11-27 | **Balance** tuned with the autopilot playing whole seasons: rivals' cars match their band (Tin Cans in easy, Mules and Hornets higher up), rivals outside your race race about one day in four, points 8/4/2/0 per place. Needs playtests. |
+| 2026-12-10 | **The cars become real cars made in Blender**, one class at a time, starting with the Tin Can as a look-alike of a 2015 Peugeot 208 (asked for in grey). Look-alikes without badges or the maker's name, like the rest of the game's own names. In a race the paint takes the driver's colour, so rivals stay apart; the car is grey in Blender. The `.glb` is read by a small reader of the game's own (`src/render/models.js`) rather than three.js's GLTFLoader, which isn't in the repo for r186. See [Cars from Blender](#cars-from-blender). |

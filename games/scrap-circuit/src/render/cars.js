@@ -1,8 +1,9 @@
-// The cars, low-poly and made in code (Blender models come later, see docs/SCRAP-CIRCUIT.md): one shape per
-// class in the driver's colour, wheels, lights and a gun on the nose. Each car is one mesh with a soft
-// shadow under it; your car has a ring. Damage darkens the paint; smoke, fire, turbo flames, skid marks and
-// muzzle flashes come from src/render/fx.js.
+// The cars: a class made in Blender uses its model (models.js), the others are low-poly shapes made in code
+// here, one per class, with wheels, lights and a gun on the nose. Either way a car is one mesh in the driver's
+// colour with a soft shadow under it; your car has a ring. Damage darkens the paint; smoke, fire, turbo flames,
+// skid marks and muzzle flashes come from src/render/fx.js.
 import { THREE, part, merge, box, cyl, taper, canvasTexture } from "./geo.js";
+import { carModel, modelGeometry, disposeModelGeometry } from "./models.js";
 import { CONFIG } from "../config.js";
 
 const DARK = "#1b1c1f", GLASS = "#1d2a33", TYRE = "#151515", LIGHT = "#fff3c4", REAR = "#c3302a", GUN = "#3a3d42";
@@ -90,6 +91,8 @@ function shadowTexture() {
 export class CarViews {
   constructor(scene, fx) {
     this.scene = scene; this.fx = fx;
+    this.env = null;             // what the Blender cars' paint and glass reflect (set by the View)
+    this.envLevel = 1;           // and how much: less at night
     this.views = [];
     this.group = new THREE.Group();
     scene.add(this.group);
@@ -100,9 +103,24 @@ export class CarViews {
     const sMat = new THREE.MeshBasicMaterial({ map: shadowTexture(), transparent: true, depthWrite: false });
     for (const c of cars) {
       const e = entrants.find((x) => x.id === c.id) || {};
-      const geo = carGeometry(c.spec.cls, c.color || "#888888", e.trim);
-      const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-      const mesh = new THREE.Mesh(geo, mat);
+      const model = carModel(c.spec.cls);
+      let mesh, mat, lit = null;
+      if (model) {
+        // A Blender car: one mesh, four materials (body, glass, lamps, rear lights) in one geometry's groups.
+        const { geometry, scale } = modelGeometry(model, c.color || "#888888", c.spec.length);
+        const env = { envMap: this.env, envMapIntensity: this.envLevel };
+        mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.15, ...env });
+        lit = {
+          glass: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.08, metalness: 0.2, ...env }),
+          lamp: new THREE.MeshBasicMaterial({ vertexColors: true }),
+          tail: new THREE.MeshBasicMaterial({ vertexColors: true }),
+        };
+        mesh = new THREE.Mesh(geometry, [mat, lit.glass, lit.lamp, lit.tail]);
+        mesh.scale.setScalar(scale);
+      } else {
+        mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+        mesh = new THREE.Mesh(carGeometry(c.spec.cls, c.color || "#888888", e.trim), mat);
+      }
       const shadow = new THREE.Mesh(new THREE.PlaneGeometry(c.spec.length * 1.35, c.spec.width * 1.7), sMat);
       shadow.rotation.x = -Math.PI / 2;
       const root = new THREE.Group();
@@ -114,14 +132,16 @@ export class CarViews {
         ring.rotation.x = -Math.PI / 2;
         this.group.add(ring);
       }
-      this.views.push({ car: c, root, mesh, mat, shadow, ring, roll: 0, pitch: 0, skidAt: [0, 0], smokeT: 0, lastHp: c.hp });
+      this.views.push({ car: c, root, mesh, mat, lit, shadow, ring, roll: 0, pitch: 0, skidAt: [0, 0], smokeT: 0, lastHp: c.hp });
     }
   }
 
   clear() {
     if (this.views.length) this.views[0].shadow.material.dispose();   // one shared by all the shadows
     for (const v of this.views) {
-      v.mesh.geometry.dispose(); v.mat.dispose(); v.shadow.geometry.dispose();
+      if (v.mesh.geometry.userData.shared) disposeModelGeometry(v.mesh.geometry); else v.mesh.geometry.dispose();
+      v.mat.dispose(); v.shadow.geometry.dispose();
+      if (v.lit) for (const m of Object.values(v.lit)) m.dispose();
       if (v.ring) { v.ring.geometry.dispose(); v.ring.material.dispose(); }
     }
     this.group.clear();
@@ -149,6 +169,11 @@ export class CarViews {
       // Paint darkens with damage; a wreck is burnt black.
       const k = c.wrecked ? 0.22 : 0.55 + 0.45 * Math.min(1, c.health / 0.7);
       v.mat.color.setScalar(k);
+      if (v.lit) {
+        // Lights go out in a wreck; the rear lights glow brighter while braking.
+        v.lit.lamp.color.setScalar(c.wrecked ? 0.25 : 1);
+        v.lit.tail.color.setScalar(c.wrecked ? 0.2 : c.braking ? 1.6 : 0.62);
+      }
       // Smoke and fire.
       const h = c.health;
       v.smokeT -= dt;

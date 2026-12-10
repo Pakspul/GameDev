@@ -70,6 +70,7 @@ await page.evaluate(async (S) => {
   const { CONFIG } = await import("./src/config.js");
   const { IDLE } = await import("./src/sim/race.js");
   const SC = window.ScrapCircuit, view = SC.view;
+  await SC.carsLoaded;          // the cars made in Blender
   CONFIG.camera.height = S.height;
   SC.save.car.cls = S.car;
   SC.startRace({ track: S.track, laps: 4, tier: "medium", seed: S.seed }, "practice");
