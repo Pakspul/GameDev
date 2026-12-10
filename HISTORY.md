@@ -19,6 +19,18 @@ Template: copy this to the top for a new day
 -
 -->
 
+## 2026-12-10
+
+**Done**
+- **Scrap Circuit is public**: no longer in `EXPERIMENTAL` in `scripts/build.mjs`, so it is in release builds (website and app) with its hub card, marked as a prototype. three.js r186 comes along with it (about 2 MB).
+- **Scrap Circuit's card in the hub is a still from the game**: the pack racing along Rustyard with the guns going, and a car going up in a fireball behind them. Made with the real game by `npm run scrap:cover`, the same way as the other cards. See docs/SCRAP-CIRCUIT.md, "The hub's card".
+
+**Decided**
+- Scrap Circuit goes public as a prototype before the phone test of its controls. The three control schemes and the testing switches in its menu stay for now.
+
+**Next**
+- Drive Scrap Circuit with a thumb on a real phone and pick the default control scheme.
+
 ## 2026-12-05
 
 **Done**
