@@ -1,0 +1,267 @@
+# TBD (no name yet)
+
+*Working title.* A mobile game where automation and an RPG meet. You wake up as a robot on a dark, cold planet with a nearly empty battery. On foot, you explore, fight and gather, and you build a small base to make energy. That base grows into a factory network, and the network grows into a civilization that uses the energy of planets, then stars, then a galaxy. The world goes from dark to lit to alive. You don't know any of this at the start: the game zooms out as you grow.
+
+**Status: design in discussion.** No code yet. The logistics design is in [LOGISTICS.md](LOGISTICS.md), including review notes. The design review of 2026-12-11 (about the risk that the game gets boring and repetitive) is included below: the four scales, pushback and the rule against grinding.
+
+**Audience:** made first for the developer's own taste. The developer is the main player and decides what is fun. Design risks are judged by "do I enjoy this", not by guesses about other players.
+
+Inspiration (genre, not content): Dyson Sphere Program and Satisfactory for automation (DSP is the favorite), Valheim for exploring, fighting and gathering, World of Warcraft for zones and mobs, No Man's Sky for visiting planets, OGame for sending fleets on missions, Planetary Annihilation for planet killers and attacks that react to your growth.
+
+## Pillars
+
+1. **Automation is the spine.** The core of the game is scale: numbers that grow, more activity and bigger buildings. The RPG half serves this.
+2. **The hero opens, bots repeat.** The first time something new happens, the hero must do it in person. After that, it can be automated.
+3. **Energy is everything.** The hero runs on a battery, every machine needs power, and progress is measured in total energy output. Every stage is a bigger energy source.
+4. **Dark, lit, alive.** Progress is visible on the world itself. Powered land is lit, and terraformed land comes alive and gets color. The goal of the game is to push the dark back with light.
+5. **Zoom is gameplay.** Each zoom level shows only what matters at that scale. Zoom levels unlock one by one, so the game literally zooms out as you grow.
+6. **Made for a phone.** Sessions of 5 to 15 minutes. One session is one expedition or one build round. The game runs only while you play.
+7. **Every scale feeds the others.** Inside a scale, progress gets exponentially harder. The cheap way forward always goes through another scale. No scale becomes obsolete.
+
+## Decisions so far
+
+| Topic | Decision |
+|---|---|
+| Spine | Automation: scaling, numbers, more activity and bigger buildings. |
+| Fun | Expansion, not optimization. The player does not calculate ratios: the game does the math and says what is missing (for example "needs 2 more smelters"). |
+| Structure | Four scales: **Field, Planet, System, Galaxy.** See [The four scales](#the-four-scales). |
+| Anti-grind | Inside each scale, progress gets exponentially harder. You cannot put 20 hours into one scale and have everything. Output from another scale lowers the wall. |
+| Theme | Robotic and space. The hero is a robot. No fire, no food: energy and light. |
+| Core resource | Energy, at every scale. Progress follows the Kardashev scale (planet, star, galaxy). |
+| Resources | Infinite. Deposits never run out. The limit is the rate, not the amount. |
+| View | Top-down 2D, no 3D. "Google Maps"-style navigation for building. |
+| Modes | **Field** (on foot) and **Atlas** (the map). |
+| Reveal | The player starts with Field only. Atlas, orbit, space and the galaxy unlock one by one, each by building something. Scale is a surprise. |
+| First hour | Gathering and hand crafting. Within about an hour: a stable production line with its own power. |
+| Building | First around the hero, later from Atlas, remotely, but only inside claimed territory. The same building UI in both. |
+| Numbers | DSP-style rates (items per minute), not idle-game exponents. |
+| Belts | No belts and no simulated items. Drones are only a visual sign of activity. |
+| Hero drops | Multiply, never add. The hero brings back catalysts, modules and blueprints that boost what is already running. 50 ore is worthless late in the game; "+10% for every fusion plant in this system" is worth more as you grow. |
+| Enemies | Every scale has its own pushback. Field: WoW-style mobs in camps. Higher scales: attacks triggered by **heat** (your energy output). See [Pushback](#pushback-the-dark-and-heat). |
+| Defense | Turtling is a valid way to play. Attacks hit the frontier. A well-defended area goes quiet: raids still come, but they are no longer a problem. |
+| Movement | No complex pathfinding. Field mobs stay near their camp. Everything at higher scales moves on a graph (regions, lanes), and battles are resolved as numbers. |
+| Time | The factory runs only while you play, also while the hero is in the field. Nothing happens offline. |
+| Death | Shutdown: an empty battery or too much damage. You reboot at your charging dock (your saved spawn point). |
+| Range | The battery limits how far the hero goes, not how long you play. You recharge inside your powered network. |
+| World | Seeded (also for other planets). |
+| Late game | The player becomes an orchestrator who sends bots and fleets on missions. |
+| Story | None for now. Build first. |
+| Emberholm | Separate and deprecated. No reuse. |
+
+## Two modes: Field and Atlas
+
+| | Field | Atlas |
+|---|---|---|
+| View | Close top-down, the hero on screen | Zoomable map, from street to galaxy |
+| You do | Walk, fight, gather, survey, claim | Place buildings, set policies, read throughput, terraform, send missions and fleets |
+| Threat | Yes | Only as attacks on your frontier, which you defend by building |
+
+Both modes use the same game clock, and factories keep running in both. A 10-minute expedition is also 10 minutes of production. That gives a reason to go out.
+
+At the start, only Field exists. You build around the hero with the camera locked to them. When Atlas unlocks, the camera goes free. It is the same building UI, so there is only one building system.
+
+## The four scales
+
+The game has four scales. Each one has its own role for the player, its own enemy, its own wall and its own energy source. Each scale gives something to the others, so there is always a reason to go back.
+
+| | **1. Field** | **2. Planet** | **3. System** | **4. Galaxy** |
+|---|---|---|---|---|
+| You are | The hero on foot | Builder (Atlas) | Admiral: logistics between planets | Orchestrator: missions |
+| Pushes back | WoW-style mobs in camps | The dark: nests that grow back, heat waves at your border | Raider fleets on lanes between planets | Enemy fleets, strongholds, planet killers |
+| Exponential wall | Zone level and battery drain rise with distance from the light | Heat: more output means bigger waves | Distance: travel time and transport capacity between planets | Supply lines: distance from home |
+| Gives other scales | Catalysts, blueprints, first claims | Hero modules, ships, defenses | Rare materials per planet type | New planet types and biomes, so new field content |
+| Energy (Kardashev) | Battery, salvaged solar | Geothermal, then fission, then fusion (**type I**) | Orbital solar, then a star structure (**type II**) | Black hole generators (**type III**) |
+| Zoom levels | Close on the hero | Street, district, region, planet | Star system | Galaxy |
+
+Survival, first base and survey were separate stages in an earlier version. They are now the opening of the Planet scale.
+
+### The loop between scales
+
+You play a scale until its wall gets steep. Then you go to another scale, and what you bring back lowers the wall. Examples:
+
+- The Field is too dangerous further out. The Planet makes a better battery module, so the hero goes further.
+- The Planet's output is held back. The hero brings a catalyst from the Field that multiplies it.
+- The Galaxy finds a new planet type. That planet has new field zones with new drops, so the hero has new reasons to walk.
+
+The hero is never obsolete. What the hero brings back multiplies what already runs, so it is worth more as the empire grows.
+
+### Unlocks: the game zooms out as you grow
+
+The player does not know the scale at the start. Each big step unlocks the next zoom level, and each unlock comes from something you **build**, not from a menu.
+
+| Scale | You build | Unlocks |
+|---|---|---|
+| Field | charging dock, fabricator, first salvaged solar | Field only, camera close to the hero |
+| Planet | first automated machines and a generator | building around the hero, street zoom |
+| Planet | a survey or radio tower | **Atlas**: district and region, drones, remote building |
+| Planet | a satellite | planet zoom, planet-wide logistics |
+| System | a star port and a ship | system zoom, other planets |
+| Galaxy | an interstellar drive | galaxy zoom, missions to other systems |
+| Galaxy (endgame) | star structures, black hole generators | the endgame |
+
+### The first hour
+
+- You wake up in a dark, cold place with a nearly empty battery.
+- You explore, fight and gather to build a first base: a charging dock and a fabricator for hand crafting.
+- Early on, crafting needs materials you must go out and get. Your battery limits how far you can go.
+- **Hand crafting is the ramp, not the game.** Every item you make by hand soon gets an automated version. After that, making it by hand feels slow.
+- **Goal for the first hour:** a stable production line with its own power generation that supports the base.
+
+### Hints of what's coming
+
+No story, but small signs that there is more: strange lights in the sky, a broken structure on the horizon, a crashed probe. They make you curious without explaining anything.
+
+## Energy: the thread through the whole game
+
+### The hero runs on a battery
+
+- **Battery = range.** Walking, attacking, scanning and fabricating cost charge. You recharge inside your powered network. Better batteries and modules let you go further.
+- **Harsh zones drain faster.** Deep cold, darkness and storms raise the drain. This is the energy version of WoW level ranges.
+- **Shutdown instead of death.** An empty battery or too much damage shuts the hero down. You reboot at your charging dock, which is your saved spawn point.
+- **The hero is the first machine.** Later bots are versions of the hero, built by the factory the hero started.
+
+### Light is territory
+
+The powered area is lit, and everything outside it is dark. The world goes through three states:
+
+1. **Dark:** unpowered and unknown.
+2. **Lit:** inside your energy network. Safe, and you can recharge there.
+3. **Alive:** terraformed. It gets color, life and new resources.
+
+### Energy is the bottleneck at every scale
+
+Every machine needs power, as in DSP. Every scale brings a bigger energy source (examples, not final):
+
+| Scale | Energy source |
+|---|---|
+| Field | your own battery, salvaged solar cells |
+| Planet | geothermal vents and chemical batteries, then fission, then fusion |
+| System | orbital solar, then a structure around the star (in the spirit of a Dyson sphere, with its own look) |
+| Galaxy | black hole generator |
+
+### Progress is measured in energy
+
+The big number of the game is your **total energy output**. It follows the real Kardashev scale: type I uses the energy of a planet, type II of a star, type III of a galaxy. You can see it as light spreading over the planet, then over stars.
+
+## Pushback: the dark and heat
+
+Expansion is only fun when something pushes back. If the next piece of land or the next planet only waits for you, expanding is busywork.
+
+- **The goal: push the dark back with light.** Your lit area is the front line.
+- **Every scale has its own enemy.** See the table in [The four scales](#the-four-scales). Whether it is one faction in a different form per scale, or a different enemy per scale, is still open.
+- **Heat triggers attacks.** Your energy output attracts attacks, in waves. If you expand aggressively, the pressure grows. If you turtle, it stays manageable. The player chooses their own difficulty.
+- **Attacks hit the frontier, not the core.** A fortified area goes quiet: raids still come, but your defense holds and they are no longer a problem. Danger stays where you are expanding.
+- **Planet killers are a player tool first:** a late-game way to wipe out an enemy stronghold. Whether enemies can use them too is open.
+
+### Movement without pathfinding
+
+A rule for the maps and the code: no hours spent debugging pathfinding.
+
+- **Field:** mobs stay leashed to their camp in open terrain. They only need short-range steering, no long paths.
+- **Planet, System, Galaxy:** movement runs on a **graph**. Waves travel between regions. Fleets travel along lanes between planets and stars, as in OGame.
+- **Battles at higher scales are resolved as numbers.** The visuals show the result. This also keeps the game fast on a phone.
+
+## Exploring is not swiping the map
+
+If Atlas showed the whole world, there would be nothing to explore. Two rules prevent this.
+
+1. **Atlas only shows what the hero has seen.** Unknown land is dark. Land you passed through earlier shows as a sketch (terrain only).
+2. **You can only build inside a claim.** The hero walks to a place and plants a beacon or hub in person. After that, you can build anything inside its coverage from Atlas.
+
+The claim is the same thing as hub coverage in the logistics design. Expansion starts with a trip. Density happens on the map.
+
+## Zoom levels (semantic zoom)
+
+Zooming out does not just make things smaller. It changes what you see, and the game hides detail that does not matter at that scale. This keeps the screen readable and the phone fast.
+
+| Scale | Zoom | You see | You manage |
+|---|---|---|---|
+| Planet | Street | Buildings, drones, the hero | Place and upgrade buildings |
+| Planet | District | Clusters as blocks, flows as lines | Factory layout, warehouse policies |
+| Planet | Region | Hubs, coverage, throughput numbers, bottleneck markers | Hub placement, capacity |
+| Planet | Planet | Regions as nodes, transfers as flow lines (rates) | Inter-regional transfers, terraforming, planetary defense |
+| System | System | Planets as nodes, lanes | Ships, fleets, which planet does what |
+| Galaxy | Galaxy | Systems as nodes, routes | Missions, fleets, the front line |
+
+## Numbers and growth
+
+- **DSP-style rates.** Production is items per minute. Growth comes from more buildings, better tiers and better logistics, not from exponents.
+- **The game does the ratio math.** The player expands; the game says what is missing and can offer to place it.
+- **Growth must be visible, not only countable.** Higher tiers make bigger buildings and more activity on screen. The number is not the game. Seeing the factory grow is.
+- **Tiers give steps.** Each tier of a building (Mk1, Mk2, Mk3) gives a clear jump in rate. This keeps some of the satisfying feel of an idle game while the logistics stay real.
+- **The simulation only uses rates,** never individual items. This scales to thousands of buildings on a phone.
+
+## The field: exploring and enemies
+
+- **Zones have a level range.** Danger rises with distance from your territory. In space, it rises with each new system.
+- **The lit area is safe. The dark is wild.** Expanding your energy network pushes the wild back.
+- **Mobs live in camps and respawn,** as in WoW. You can farm them.
+- **Mobs and ruins drop what the factory can never make:** catalysts, cores, modules and blueprint fragments. These multiply the output of what already runs. They never add raw materials, which would be worthless late in the game.
+- **Each planet type has its own field zones and drops,** so new planets bring new reasons to go out on foot.
+- **Teleporters move the hero,** not cargo. The hero can drop onto any claimed planet for an expedition, so going back to earlier ground is a real choice.
+- **Shutdown:** you reboot at your charging dock. See [Energy](#energy-the-thread-through-the-whole-game).
+
+## Alive: terraforming
+
+- Terraformers (water, atmosphere, soil, seeds) make your coverage area alive first. Life then spreads slowly outward.
+- **Life unlocks content.** A dead planet cannot make organic materials. A living planet can. New biomes bring new creatures, plants and resources.
+- Industry heals the planet instead of polluting it. Early heavy industry could still be dirty, which gives a reason to clean up later. (Open.)
+
+## The orchestrator: first by hand, then automated
+
+DSP does this for production: you craft by hand first, then assemblers take over. This game does the same for actions.
+
+| Action | Early: the hero does it | Later: automated |
+|---|---|---|
+| Building | Placed in Atlas, built by construction drones | Blueprints, whole districts at once |
+| Exploring | Walking in the field | Scout drones, then survey missions to other systems |
+| Claiming | The hero plants a beacon | Claim crews |
+| Gathering rares | The hero kills, mines and loots | Expedition squads |
+| Combat | The hero fights | Security units clear known zones, fleets fight in space |
+
+**Missions** are the late-game automation layer for actions, as factories are for items. Example: tell a commander to "explore this star system and report back" or "build a factory there". A mission has:
+- a goal
+- a crew
+- a cost
+- a duration in game time
+- a risk
+- a report when it's done
+
+A crew can come back damaged or with nothing, but never with a loss that hurts the player.
+
+The hero stays at the frontier: a new planet, a new enemy type, a new biome or a ruin always needs the hero the first time.
+
+## Space: System and Galaxy
+
+Space is one more zoom level out in Atlas. There are a few planets per system, seeded, and each has a clear role. For example:
+- a volcanic world for metals
+- an ice world for water and coolant
+- a world with ruins for blueprints
+
+Each one starts dark and needs a hero expedition for the first claim. Each new planet type brings new field zones and drops. We avoid endless random planets: they make each planet meaningless and add a lot of scope.
+
+### Ideas for space (proposed, not decided)
+
+- **Star ports** start exploration of the solar system.
+- **Fleets, OGame style.** A planet has a fleet capacity. You send fleets on missions: move, attack, defend. Battles are visible on screen, but resolved as numbers. An alternative is one large fleet that you steer, which is a force on its own. (Open.)
+- **Planetary defense** protects planets against raids and fleets.
+- **Planet killers** destroy enemy strongholds, as in Planetary Annihilation.
+- **Teleporters** move the hero between claimed planets.
+
+## Open questions
+
+1. **Art style per zoom level:** how literal is the "Google Maps" look? A clean, flat map at every level, or detailed top-down art that becomes map-like when you zoom out?
+2. **Field combat on touch:** controls, and how timing and weight work top-down.
+3. **Hero progression:** levels, modules from the factory, or both?
+4. **How recipes unlock:** research, blueprints the hero finds, or both? This ties to "the hero unlocks new kinds".
+5. **Charging docks:** can you build more than one, and do you lose anything at a shutdown?
+6. **Enemies:** one faction with a different form per scale, or a different enemy per scale? Rogue machines, alien creatures, or both?
+7. **Loss:** what can you lose to an attack? An outpost, a whole planet, or never anything you built?
+8. **The System scale:** what do you *do* in a star system that you cannot do on a planet or in the galaxy? "Rare materials" is a resource, not a feeling. This is the weakest cell in the four-scales table.
+9. **Exponential walls:** the exact curve per scale, and how much another scale lowers it.
+10. **Energy sources:** the exact list per scale, and how each one changes the gameplay.
+11. **Missions and fleets:** what are commanders or bots, how do you get them, how many can run at once? Fleet capacity per planet, or one large steerable fleet?
+12. **Technology:** engine and rendering for a zoomable 2D world, from street to galaxy, on a phone.
+13. **Name.**
+
+The logistics questions are in [LOGISTICS.md](LOGISTICS.md) (sections 14 and 16).
