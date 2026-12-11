@@ -29,15 +29,21 @@ The concrete, tickable list lives in **[TODO.md](../TODO.md)**, and what has bee
 
 The ideas below are sorted into a pick-list of ten puzzle games plus a chaotic single-player action game in **[BACKLOG.md](BACKLOG.md)**.
 
+**New: Driftlight** (working title), an idle game about expansion in space, after a talk about what makes idle games fun ([IDLE-IDEAS.md](IDLE-IDEAS.md)). Mine and build on the worlds round a stranded ship, research, send the scout on expeditions into the fog, and claim one star after another. No logistics, no prestige, no dark patterns. Part one (about an hour) is a playable prototype with everything drawn in code. A second expansion followed a playtest ("the middle is buy the cheapest and wait, expeditions have no interaction"): expeditions you steer, finds (exotic matter, relics, crew, blueprints), specialisations, foremen, projects, events, and part two across the Rift. Next is a playtest of that. See [DRIFTLIGHT.md](DRIFTLIGHT.md).
+
+**New: Skyloop** (working title), a merge game in portrait: drag two planes together for a better one, the best ones fly a loop round the apron and earn coins. 30 planes from glider to starliner, seven airfields, no ads and no notifications; away time pays half for up to 8 hours. Playable prototype with planes drawn in code, to be replaced by Blender renders; published for playtesting on a phone. See [SKYLOOP.md](SKYLOOP.md).
+
+**New: Tenfold**, ten of a kind merge into one of the next number, as Chips (coin sort: columns and a Deal button) and Honeycomb (Hexa Sort: stacks on a hex board). Endless runs and a daily. Playable; needs a playtest on a real phone for balance. See [TENFOLD.md](TENFOLD.md).
+
 **Planned: Emberholm**, a single-player open-world RPG for phones in landscape (quests, levels, loot, crafting, survival in a Nordic world). Plan and milestones in [EMBERHOLM.md](EMBERHOLM.md).
 
 **Idea stored: Pileup**, a crash-junction game in landscape: a short run-up, a boost into busy traffic, then steering the wreck in slow motion for chain reactions. three.js r186 + Rapier, cars from Blender with breakable parts. Nothing built yet; plan in [PILEUP.md](PILEUP.md).
 
 **Idea stored: Nook & Cranny** (working title), a calm hidden-object game in portrait: big painted scenes to pan and zoom, a tray of items to find with counts, no timer. Plain 2D canvas. The art (AI-generated scenes with item pictures placed on top) is the open problem; a prototype with placeholder art can come first. Nothing built yet; plan in [HIDDEN-OBJECTS.md](HIDDEN-OBJECTS.md).
 
-**In progress: Ironwing**, a vertical scrolling shooter in portrait with a ship shop between levels (front and rear guns, side pods, a generator that powers them, a shield). Plain 2D canvas. Milestones M0 and M1 are built: sector 1 with six levels, the hangar, energy and shields, all drawn in code; experimental for now. Sprites from Blender are next. Plan and status in [IRONWING.md](IRONWING.md).
+**In progress: Ironwing**, a vertical scrolling shooter in portrait with a ship shop between levels (a front gun and a secondary one, side pods, a generator that powers them, a shield). Plain 2D canvas. Milestones M0 and M1 are built: sector 1 with six levels, the hangar, energy and shields, all drawn in code; public as a prototype since 2026-12-03. Sprites from Blender are next. Plan and status in [IRONWING.md](IRONWING.md).
 
-**In progress: Scrap Circuit**, a top-down combat racer in landscape: four cars with guns and mines, prize money, a garage and a ranking of rivals over a season. three.js r186 with its own 2D car physics. A full season is playable as an experimental game: six tracks, fifteen rivals and a champion, six car classes, three control schemes to compare. Next: drive it with a thumb on a real phone, playtest the balance, cars from Blender. Plan and status in [SCRAP-CIRCUIT.md](SCRAP-CIRCUIT.md).
+**In progress: Scrap Circuit**, a top-down combat racer in landscape: four cars with guns and mines, prize money, a garage and a ranking of rivals over a season. three.js r186 with its own 2D car physics. A full season is playable, public as a prototype since 2026-12-10: six tracks, fifteen rivals and a champion, six car classes, three control schemes to compare. The first car made in Blender is in (the Tin Can, after a Peugeot 208). Next: drive it with a thumb on a real phone, playtest the balance, the other cars from Blender. Plan and status in [SCRAP-CIRCUIT.md](SCRAP-CIRCUIT.md).
 
 **Done: Graphite** (the logic grid collection): Sudoku, Nonogram, Star Battle, Calcudoku and Takuzu share one board, input, hint, undo, timer and daily engine. A new grid puzzle type is now mostly a generator in `games/graphite/levels/` plus a draw function. Candidates for the next types, all with free-to-use rules and generatable with exactly one solution:
 
@@ -62,10 +68,11 @@ Good candidates share three traits: **the store versions are notoriously ad-heav
 | **Sliding-car parking puzzle** (slide blocks to free the exit) | Same "free the right piece first" logic as Outbound, and just as ad-heavy in the stores | Outbound's solver approach; Unscrew's 3D toy look |
 | **Minesweeper on 3D shapes** | Classic logic, fresh twist | Outbound's surface generator (cube and shape surfaces with neighbours) |
 | **Pipe / flow connect** | Calm, generated, great on touch | Outbound's grid and path partitioning (`partition`, `step`) |
-| **Water / ball sort** | A sibling of Nuts & Bolts | Nuts & Bolts' generator and solver almost one-to-one |
+| **Water / ball sort** | Water is done (1 December 2026) as a variant of Sortery, see [SORTERY.md](SORTERY.md). Ball sort could be the next variant | Sortery's `core.js` |
 | **Nonograms (picross)**, also as a 3D carving variant | Endless generated puzzles, satisfying reveal | Seeded RNG, Unscrew's 3D object shapes as pictures |
 | **Untangle** (drag points until no lines cross) | Pure touch, tiny code | Touch input and tweens |
-| **Hexa stack sort** | Trending ad-heavy genre | Nuts & Bolts' stacking logic in a hex grid |
+| **Hexa stack sort** | Done (2 December 2026) as Honeycomb, a variant of Tenfold, see [TENFOLD.md](TENFOLD.md) | Nuts & Bolts' stacking logic in a hex grid |
+| **Coin sort** (merge-sort columns) | Done (2 December 2026) as Chips, the other variant of Tenfold | Tenfold's `src/core.js` |
 | **Word game in Dutch and English** | Few good ad-free Dutch word games exist | Needs open word lists; daily seed like the others |
 
 **For the whole collection**

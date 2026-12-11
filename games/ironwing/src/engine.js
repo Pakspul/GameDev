@@ -18,6 +18,13 @@ export const DT = 1 / CONFIG.hz;
 const NOEV = {}; // a spawn with no level event (a launched missile)
 const C = CONFIG;
 
+/** The squared distance from (x, y) to what can be hit of `e`: its middle, or for a long one (the zeppelin, `long`)
+ *  the line along its length, `long` units either side of its middle (it always faces down the screen). */
+export function dist2(e, x, y) {
+  const L = e.long || 0, dy = L ? Math.max(0, Math.abs(y - e.y) - L) : y - e.y;
+  return (x - e.x) ** 2 + dy * dy;
+}
+
 /** A dense pool: items[0..n) are alive. kill(i) swaps the last one in, so loop backwards when killing. */
 class Pool {
   constructor(cap, make) { this.items = Array.from({ length: cap }, make); this.n = 0; }
@@ -47,9 +54,9 @@ export class World {
       hit: assist ? C.ship.assistHit : C.ship.hit, charge: C.specialStart,
       podL: { x: W / 2 - 22, y: H + 44, cool: 0 }, podR: { x: W / 2 + 22, y: H + 44, cool: 0 },
     };
-    // The guns, in the order they get energy: front first, then the pods, then the rear.
+    // The guns, in the order they get energy: front first, then the secondary, then the pods.
     this.mounts = [];
-    for (const slot of ["front", "podL", "podR", "rear"]) {
+    for (const slot of ["front", "second", "podL", "podR"]) {
       const p = S[slot];
       if (p && PARTS[p.id].rate) this.mounts.push({ slot, id: p.id, base: p.lv, cd: 0.2 + this.mounts.length * 0.05 });
     }
@@ -58,7 +65,7 @@ export class World {
     const P = C.pools;
     this.shots = new Pool(P.shots, () => ({ kind: "", x: 0, y: 0, vx: 0, vy: 0, dmg: 0, r: 0, pierce: false, hits: new Int32Array(8), hn: 0, home: 0, accel: 0, vmax: 0, tid: 0, tref: null, fuse: 0, blast: 0 }));
     this.bullets = new Pool(P.bullets, () => ({ x: 0, y: 0, vx: 0, vy: 0, r: 0, dmg: 0, kind: "", look: "", t: 0 }));
-    this.enemies = new Pool(P.enemies, () => ({ id: 0, type: "", def: null, x: 0, y: 0, hp: 0, max: 0, r: 0, ground: false, path: null, pt: 0, vx: 0, ang: 0, guns: [], form: null, credit: 0, drop: null, flash: 0, alive: false, behind: false, t: 0, gun: 0, vy: 0, fuel: 0, puff: 0, lt: 0, warn: false, fired: 9, bid: 0, ph: 0, lift: 0, guided: false, hy: 0, lead: null, lm: 0 }));
+    this.enemies = new Pool(P.enemies, () => ({ id: 0, type: "", def: null, x: 0, y: 0, hp: 0, max: 0, r: 0, ground: false, path: null, pt: 0, vx: 0, ang: 0, guns: [], form: null, credit: 0, drop: null, flash: 0, alive: false, behind: false, t: 0, gun: 0, vy: 0, fuel: 0, puff: 0, lt: 0, warn: false, fired: 9, bid: 0, ph: 0, lift: 0, guided: false, hy: 0, lead: null, lm: 0, long: 0 }));
     this.pickups = new Pool(P.pickups, () => ({ x: 0, y: 0, vx: 0, vy: 0, kind: "", value: 0, mag: false, t: 0 }));
     this.fx = new Pool(P.fx, () => ({ x: 0, y: 0, vx: 0, vy: 0, life: 0, max: 0, size: 0, c: 0, kind: 0 }));
     this.arcs = new Pool(P.arcs, () => ({ pts: new Float32Array(16), n: 0, life: 0 }));
@@ -80,7 +87,7 @@ export class World {
     this.t = 0; this.scroll = 0; this.status = "flyin"; this.next = 0; this.forms = [];
     this.credits = 0; this.kills = 0; this.spawned = 0; this.power = 0;
     this.boss = null; this.beam = null; this.events = []; this.endT = 0; this.over = false; this.mapEnd = -1; this.short = false;
-    this.uid = 1; this.firedFront = false; this.hitCount = 0; this.seekFlip = false;
+    this.uid = 1; this.firedFront = false; this.hitCount = 0; this.seekFlip = false; this.rocketFlip = false;
     this.met = new Set(); // the enemy types that came into play (Intel's "seen", saved by the shell)
     this.script = level.script;
   }
@@ -127,7 +134,7 @@ export class World {
   spawnEnemy(type, x, y, ev, form) {
     const D = ENEMIES[type], e = this.enemies.add();
     if (!e) return null;
-    e.id = this.uid++; e.type = type; e.def = D; e.x = x; e.y = y; e.r = D.r;
+    e.id = this.uid++; e.type = type; e.def = D; e.x = x; e.y = y; e.r = D.r; e.long = D.long || 0;
     this.met.add(type);
     e.max = e.hp = D.missile ? D.hp : D.hp * (ev.hp || 1) * (this.level.hp || 1);
     e.ground = !!D.ground; e.behind = !!D.behind; e.path = null; e.pt = 0; e.vx = 0; e.ang = Math.PI / 2;
@@ -143,7 +150,8 @@ export class World {
     e.calls = 0;
     const fire = ev.fire !== undefined ? ev.fire : D.fire;
     e.guns.length = 0;
-    if (fire) for (const f of Array.isArray(fire) ? fire : [fire]) e.guns.push(newGun(f, 0.3 + this.rand() * 0.7, D.shot));
+    // A unit's `shot` is the look of its bullets: one for all its guns, or one per gun (the Mi-26's gun pods and rockets).
+    if (fire) (Array.isArray(fire) ? fire : [fire]).forEach((f, k) => e.guns.push(newGun(f, 0.3 + this.rand() * 0.7, Array.isArray(D.shot) ? D.shot[k] : D.shot)));
     if (!D.missile && !D.secret) this.spawned++;
     return e;
   }
@@ -266,7 +274,8 @@ export class World {
     if (D.blast) this.blasts.push({ x: e.x, y: e.y, t: D.blast.delay, r: D.blast.r, dmg: D.blast.dmg * (this.level.hp || 1) });
     if (D.radar) this.events.push({ type: "radarDown", x: e.x, y: e.y });
     if (e.ground && !D.sea) this.decals.push({ x: e.x, m: this.scroll + (H - e.y), r: e.r, kind: e.type, ang: e.ang, seed: e.id });
-    this.explode(e.x, e.y, e.r * (e.def.mini ? 2.4 : 1));
+    if (e.long) for (let k = -2; k <= 2; k++) this.explode(e.x + (this.rand() - 0.5) * e.r, e.y + (k / 2) * e.long, e.r * 1.7); // a long one burns end to end
+    else this.explode(e.x, e.y, e.r * (e.def.mini ? 2.4 : 1));
     this.coins(e.x, e.y, e.credit);
     if (e.drop) this.addPickup(e.x, e.y, e.drop, 0);
     else if (!e.form && e.ground && this.rand() < 0.08) this.addPickup(e.x, e.y, "shield", 0);
@@ -514,7 +523,7 @@ export class World {
   // ---- What the guns aim at --------------------------------------------------------------------------------
   targets(fn) {
     const E = this.enemies;
-    for (let i = 0; i < E.n; i++) { const e = E.items[i]; if (e.alive && e.y > -12 && e.y < H + 12) fn(e); }
+    for (let i = 0; i < E.n; i++) { const e = E.items[i]; if (e.alive && e.y + e.long > -12 && e.y - e.long < H + 12) fn(e); }
     const B = this.boss;
     if (B && !B.dead && !B.under) for (const p of B.parts) if (p.alive && !(p.core && B.armorLeft > 0)) fn(p);
   }
@@ -678,6 +687,9 @@ export class World {
         }
         v = Math.min(o.vmax, v + o.accel * dt);
         o.vx = Math.cos(a) * v; o.vy = Math.sin(a) * v;
+      } else if (o.accel) { // a rocket: speeds up along its line
+        const v = Math.hypot(o.vx, o.vy), k = Math.min(o.vmax, v + o.accel * dt) / v;
+        o.vx *= k; o.vy *= k;
       }
       o.x += o.vx * dt; o.y += o.vy * dt;
       if (o.fuse) {
@@ -691,7 +703,15 @@ export class World {
     const r = o.blast;
     this.addFx(o.x, o.y, 0, 0, 0.25, r, 1, 2);
     this.sparks(o.x, o.y, 5, 0, 80, 0.25);
-    this.targets((e) => { if ((e.x - o.x) ** 2 + (e.y - o.y) ** 2 < (r + e.r) ** 2) this.damage(e, o.dmg); });
+    // A real flak burst: a short fireball, then a black puff that hangs a moment. Placed without the world's dice
+    // (this.rand), so a level plays out the same as before the look changed.
+    this.addFx(o.x, o.y, 0, 0, 0.2, r * 0.5, 0, 3);
+    const a0 = (o.x * 7.3 + o.y * 3.1) % 6.283;
+    for (let k = 0; k < 3; k++) {
+      const a = a0 + k * 2.094, d = r * 0.18;
+      this.addFx(o.x + Math.cos(a) * d, o.y + Math.sin(a) * d, Math.cos(a) * 14, Math.sin(a) * 14 + 22, 1.1 - k * 0.15, r * (0.26 - k * 0.04), 1);
+    }
+    this.targets((e) => { if (dist2(e, o.x, o.y) < (r + e.r) ** 2) this.damage(e, o.dmg); });
     this.events.push({ type: "flak" });
   }
 
@@ -735,7 +755,14 @@ export class World {
       }
       // Fire while on the screen and in front of the ship (never from behind it).
       if (live && s.alive && e.guns.length && !(e.def.takeoff && e.ground) && e.y > 4 && e.y < H * 0.86 && e.x > 4 && e.x < W - 4 && e.y < s.y - 30) {
-        for (const g of e.guns) tickGun(this, g, e.x, e.y, dt);
+        const F = e.def.from;
+        for (let k = 0; k < e.guns.length; k++) {
+          const o = F && F[k];
+          if (!o) { tickGun(this, e.guns[k], e.x, e.y, dt); continue; }
+          // A gun somewhere on the sprite (nose down), turned with the unit unless it always faces down.
+          const rot = e.def.facing === "down" ? 0 : e.ang - Math.PI / 2, cs = Math.cos(rot), sn = Math.sin(rot);
+          tickGun(this, e.guns[k], e.x + o[0] * cs - o[1] * sn, e.y + o[0] * sn + o[1] * cs, dt);
+        }
       }
       if ((e.def.fire || e.def.launcher) && (e.ground || e.type === "brute")) e.gun = Math.atan2(s.y - e.y, s.x - e.x);
     }
@@ -811,9 +838,9 @@ export class World {
     for (let i = 0; i < E.n; i++) {
       const e = E.items[i];
       if (!e.alive) continue;
-      const pad = e.r + 6;
+      const pad = e.r + 6, padY = pad + e.long;
       const x0 = Math.max(0, Math.floor((e.x - pad) / cs) + 1), x1 = Math.min(gc - 1, Math.floor((e.x + pad) / cs) + 1);
-      const y0 = Math.max(0, Math.floor((e.y - pad) / cs) + 1), y1 = Math.min(gr - 1, Math.floor((e.y + pad) / cs) + 1);
+      const y0 = Math.max(0, Math.floor((e.y - padY) / cs) + 1), y1 = Math.min(gr - 1, Math.floor((e.y + padY) / cs) + 1);
       for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) cells[cy * gc + cx].push(e);
     }
     const S = this.shots, B = this.boss && !this.boss.dead && !this.boss.under ? this.boss : null;
@@ -841,7 +868,7 @@ export class World {
   }
   touch(o, e) {
     const r = o.r + e.r;
-    return (o.x - e.x) ** 2 + (o.y - e.y) ** 2 < r * r;
+    return dist2(e, o.x, o.y) < r * r;
   }
   /** A shot touches a target. Returns true if the shot is used up. */
   hitWith(o, e) {
@@ -886,7 +913,7 @@ export class World {
       const e = E.items[i];
       if (!e.alive || e.ground) continue;
       const r = e.r * 0.8 + C.ship.body;
-      if ((e.x - s.x) ** 2 + (e.y - s.y) ** 2 < r * r) {
+      if (dist2(e, s.x, s.y) < r * r) {
         if (e.def.missile) { this.hurt(C.missile.dmg * this.hitDmg); this.pop(e); continue; }
         this.hurt(C.contact.player * this.hitDmg);
         this.damage(e, C.contact.enemy);

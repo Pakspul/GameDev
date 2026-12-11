@@ -261,7 +261,7 @@ export class NorthPoleGround {
     }
   }
   base(c, f, m0, m1, Y) { paintBase(c, f, m0, m1, Y, this.seed + 44); }
-  armybase(c, f, m0, m1, Y) { paintArmyBase(c, f, m0, m1, Y); }
+  armybase(c, f, m0, m1, Y) { paintArmyBase(c, f, m0, m1, Y, "236,241,245"); }
 }
 NorthPoleGround.FEATURES = ["lead", "crack", "ridge", "floes", "bergs", "track", "station", "base", "armybase"];
 /** Snow falls over the North Pole (render.js draws it above the ground, below the bullets). */

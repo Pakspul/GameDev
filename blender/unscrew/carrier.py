@@ -49,15 +49,16 @@ K.reset_scene()
 
 # Material names are palette keys (games/unscrew/real/real.js recolours them per level).
 M = {k: K.mat(k, *v) for k, v in {
-    'hull': ('#5d4290', 0.32, 0.55), 'hull_light': ('#7d62b3', 0.35, 0.5), 'hull_dark': ('#36265a', 0.4, 0.5),
+    # painted armour: rough enough that the hull doesn't read as glossy plastic, a little metal for the worn edges
+    'hull': ('#5d4290', 0.5, 0.3), 'hull_light': ('#7d62b3', 0.48, 0.3), 'hull_dark': ('#36265a', 0.55, 0.3),
     'trim': ('#b7a5e3', 0.3, 0.75), 'frame': ('#3a2f52', 0.55, 0.45), 'deck': ('#4b3f66', 0.7, 0.25),
     'deck_dark': ('#2e2742', 0.7, 0.25), 'metal': ('#9d94b8', 0.3, 0.8),
     'glow': ('#c47bff', 0.4, 0.0, 3.5), 'light': ('#6cf2ff', 0.35, 0.0, 2.8), 'reactor': ('#e6b3ff', 0.25, 0.0, 6.0),
     'holo': ('#58e4ff', 0.3, 0.0, 2.4), 'cell': ('#9dff6a', 0.4, 0.0, 3.0), 'plasma': ('#7dffcf', 0.3, 0.0, 4.0),
     'seat': ('#2a1f3e', 0.75, 0.2), 'cushion': ('#7a3f8f', 0.85), 'crate': ('#4f5f7a', 0.55, 0.4),
-    'fighter': ('#6c50a6', 0.32, 0.55), 'fighter_b': ('#a58ddb', 0.32, 0.6),
-    'skimmer': ('#4f6aa8', 0.35, 0.55), 'skimmer_b': ('#93b3e8', 0.35, 0.6),
-    'dropship': ('#57418a', 0.35, 0.55), 'dropship_b': ('#8f78c7', 0.35, 0.6),
+    'fighter': ('#6c50a6', 0.42, 0.35), 'fighter_b': ('#a58ddb', 0.42, 0.4),
+    'skimmer': ('#4f6aa8', 0.42, 0.35), 'skimmer_b': ('#93b3e8', 0.42, 0.4),
+    'dropship': ('#57418a', 0.45, 0.35), 'dropship_b': ('#8f78c7', 0.45, 0.4),
     'canopy': ('#1d1530', 0.1, 0.5),
 }.items()}
 
@@ -80,6 +81,7 @@ PROF = [(-6.6, 0.42, 0.36, 0.3),
         (6.4, 1.46, 1.0, 0.8),
         (7.1, 1.24, 0.84, 0.68)]
 T = 0.18                          # armour thickness
+BEV = 0.035                       # the rounded rim of every armour panel: with the gap between them, a groove
 # Sections along the ship: each has its own panels; a rib ring sits 0.3 in front of the back of each section,
 # so the panels cover the rib's screws whole.
 SECTIONS = [('head', -6.02, -3.62), ('fore', -3.62, -1.32), ('mid', -1.32, 1.18), ('aft', 1.18, 3.58),
@@ -212,22 +214,7 @@ def zbot(y, x, off=0.0):
 # ----- curved meshes -----
 def grid_mesh(name, mat, outer, inner, smooth=True):
     """A closed slab between two grids of points (outer[i][j], inner[i][j]): its two faces smooth, its four walls flat."""
-    bm = bmesh.new()
-    O = [[bm.verts.new(p) for p in row] for row in outer]
-    I = [[bm.verts.new(p) for p in row] for row in inner]
-    na, nb = len(O), len(O[0])
-    for i in range(na - 1):
-        for j in range(nb - 1):
-            bm.faces.new((O[i][j], O[i + 1][j], O[i + 1][j + 1], O[i][j + 1])).smooth = smooth
-            bm.faces.new((I[i][j], I[i][j + 1], I[i + 1][j + 1], I[i + 1][j])).smooth = smooth
-    for i in range(na - 1):
-        for j in (0, nb - 1):
-            bm.faces.new((O[i][j], I[i][j], I[i + 1][j], O[i + 1][j]))
-    for j in range(nb - 1):
-        for i in (0, na - 1):
-            bm.faces.new((O[i][j], O[i][j + 1], I[i][j + 1], I[i][j]))
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    return K.mesh_obj(name, bm, M[mat], smooth=False)
+    return K.mesh_obj(name, K.slab_into(bmesh.new(), outer, inner, smooth), M[mat], smooth=False)
 
 
 def steps(a, b, n):
@@ -239,12 +226,12 @@ def grid(fa, fb, a0, a1, b0, b1, na, nb):
     return [[fa(a, b) for b in B] for a in A], [[fb(a, b) for b in B] for a in A]
 
 
-def hull_slab(name, mat, y0, y1, t0, t1, off_out=0.0, off_in=T, min_cx=0.0, dy=0.3, dt=6.0):
+def hull_slab(name, mat, y0, y1, t0, t1, off_out=0.0, off_in=T, min_cx=0.0, dy=0.2, dt=4.0):
     """A curved piece of hull between angles t0 and t1 (degrees), from y0 to y1, between two offsets."""
     ny = max(2, math.ceil((y1 - y0) / dy))
     nt = max(2, math.ceil((t1 - t0) / dt))
     o, i = grid(lambda y, t: cpt(y, t * D2R, off_out), lambda y, t: cpt(y, t * D2R, off_in), y0, y1, t0, t1, ny, nt)
-    return K.part(grid_mesh(uname(name), mat, o, i), min_cx=min_cx)
+    return K.part(K.bevel(grid_mesh(uname(name), mat, o, i), BEV), min_cx=min_cx)
 
 
 def hull_deco(host, mat, y0, y1, t0, t1, lift=0.012, thick=0.012, min_cx=0.0, dy=0.25, dt=4.0):
@@ -267,7 +254,7 @@ def hull_platform(name, mat, y0, y1, t0, t1, z, min_cx=0.0):
         p = cpt(y, t * D2R)
         return V(p.x, p.y, z)
     o, i = grid(top, lambda y, t: cpt(y, t * D2R, 0.012), y0, y1, t0, t1, max(2, math.ceil((y1 - y0) / 0.1)), max(2, math.ceil((t1 - t0) / 1.5)))
-    return K.part(grid_mesh(uname(name), mat, o, i), min_cx=min_cx)
+    return K.part(K.bevel(grid_mesh(uname(name), mat, o, i), BEV), min_cx=min_cx)
 
 
 def t_of_x(y, x, top=True):
@@ -355,17 +342,13 @@ def skipped(sec, pn, y, t):
 def hull():
     """The armour panels of every section, with glowing seams and blisters as decoration."""
     for sec, y0, y1 in SECTIONS:
-        y0, y1 = y0 + 0.002, y1 - 0.002
+        y0, y1 = y0 + 0.008, y1 - 0.008
         pdefs = P4 if sec == 'engine' else P6
         for pn, t0, t1 in pdefs:
-            g = 0.35
+            g = 0.5
             mat = 'hull_light' if pn == 'top' and sec != 'engine' else 'hull_dark' if pn == 'bottom' else 'hull'
             p = hull_slab(f'{sec}_{pn}', mat, y0, y1, t0 + g, t1 - g)
             PANELS[sec, pn] = p
-            # a glowing seam near one edge, and a trim line across the back
-            te = t1 - 3.0 if pn not in ('bottom',) else t0 + 3.0
-            hull_deco(p, 'glow' if pn != 'bottom' else 'light', y0 + 0.12, y1 - 0.12, te - 0.7, te + 0.7)
-            hull_deco(p, 'trim', y1 - 0.09, y1 - 0.03, t0 + 1.0, t1 - 1.0, thick=0.02, dt=8.0)
     # blisters: armour bulges on the upper sides
     for sec in ('fore', 'mid', 'aft', 'stern'):
         _, y0, y1 = next(s for s in SECTIONS if s[0] == sec)
@@ -380,7 +363,6 @@ def hull():
                 d = v.co - c
                 v.co = c + d - n * (d.dot(n) * 0.82)
             deco(p, 'hull_light', b)
-            deco(p, 'glow', Shape().blob(c + n * 0.012, (0.05, 0.16 * (y1 - y0) / 2.3, 0.05), seg=10, rings=5))
     # the head's eyes: two long glowing viewports on its upper sides
     for pn, ta, tb in (('upper_right', 24, 46), ('upper_left', 134, 156)):
         hull_deco(PANELS['head', pn], 'light', -5.7, -4.35, ta, tb, thick=0.016)
@@ -468,7 +450,7 @@ def nose():
         bm.faces.new((O[0][b], O[0][b2], I[0][b2], I[0][b]))
         bm.faces.new((O[-1][b], I[-1][b], I[-1][b2], O[-1][b2]))
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    cap = K.part(K.mesh_obj(uname('nose_cap'), bm, M['hull_light'], smooth=False))
+    cap = K.part(K.bevel(K.mesh_obj(uname('nose_cap'), bm, M['hull_light'], smooth=False), BEV))
     deco(cap, 'light', Shape().blob(V(0, -6.6, ZC + 0.02), (0.36, 0.1, 0.3), seg=18, rings=8))
     deco(cap, 'trim', Shape().blob(V(0, -6.56, ZC + 0.02), (0.47, 0.06, 0.4), seg=18, rings=8))
     for t in (65, 115, 166, 14, 218, 270, 321):   # between the hidden screws under it
@@ -645,29 +627,17 @@ def wing(s):
         o, i = grid(lambda u, v: wpt(s, u, v, w_core_top(u)), lambda u, v: wpt(s, u, v, w_core_bot(u)), u0, u1, 0, 1, nu, nv)
         if s < 0:
             o, i = i, o
-        core = K.part(grid_mesh(uname(f'wing_{nm}_{sg}_core'), 'hull_dark', o, i))
+        core = K.part(K.bevel(grid_mesh(uname(f'wing_{nm}_{sg}_core'), 'hull_dark', o, i), BEV))
         # the plates
         o, i = grid(lambda u, v: wpt(s, u, v, w_core_top(u) + wing_top_h(u, v)), lambda u, v: wpt(s, u, v, w_core_top(u) - 0.012), u0, u1, 0, 1, nu, nv)
         if s < 0:
             o, i = i, o
-        top = K.part(grid_mesh(uname(f'wing_{nm}_{sg}_top'), 'hull_light', o, i))
+        top = K.part(K.bevel(grid_mesh(uname(f'wing_{nm}_{sg}_top'), 'hull_light', o, i), BEV))
         o, i = grid(lambda u, v: wpt(s, u, v, w_core_bot(u) + 0.012), lambda u, v: wpt(s, u, v, w_core_bot(u) - wing_bot_h(u, v)), u0, u1, 0, 1, nu, nv)
         if s < 0:
             o, i = i, o
-        bot = K.part(grid_mesh(uname(f'wing_{nm}_{sg}_bottom'), 'hull_dark', o, i))
+        bot = K.part(K.bevel(grid_mesh(uname(f'wing_{nm}_{sg}_bottom'), 'hull_dark', o, i), BEV))
         out[sg] = (core, top, bot)
-        # glowing veins along the span on the top plate, and a trim along the leading edge
-        for vv, mat in ((0.78, 'glow'), (0.08, 'trim')):
-            o, i = grid(lambda u, v: wpt(s, u, v, w_core_top(u) + wing_top_h(u, v) + 0.014),
-                        lambda u, v: wpt(s, u, v, w_core_top(u) + wing_top_h(u, v) - 0.004), u0 + 0.01, u1 - 0.01, vv - 0.025, vv + 0.025, nu, 1)
-            if s < 0:
-                o, i = i, o
-            K.decor(grid_mesh(uname(f'{top.name}-{mat}'), mat, o, i), top)
-        o, i = grid(lambda u, v: wpt(s, u, v, w_core_bot(u) - wing_bot_h(u, v) + 0.004),
-                    lambda u, v: wpt(s, u, v, w_core_bot(u) - wing_bot_h(u, v) - 0.014), u0 + 0.01, u1 - 0.01, 0.47, 0.53, nu, 1)
-        if s < 0:
-            o, i = i, o
-        K.decor(grid_mesh(uname(f'{bot.name}-light'), 'light', o, i), bot)
     # anchors of the cores under their plates
     for (u, v), sg in (((0.2, 0.4), 'inner'), ((0.36, 0.62), 'inner'), ((0.56, 0.42), 'outer'), ((0.74, 0.6), 'outer')):
         core, top, bot = out[sg]
@@ -699,7 +669,7 @@ def wing_saddle(name, mat, s, u0, u1, v0, v1, h, which, min_cx=0.0):
         p, n = w_surf(s, u, v, which)
         return p + n * d
     o, i = grid(lambda u, v: surf(u, v, h), lambda u, v: surf(u, v, -0.012), u0, u1, v0, v1, 4, 4)
-    return K.part(grid_mesh(uname(name), mat, o, i), min_cx=min_cx)
+    return K.part(K.bevel(grid_mesh(uname(name), mat, o, i), BEV), min_cx=min_cx)
 
 
 def wing_guns(s, w):
@@ -769,7 +739,10 @@ def turret(name, y, sec, min_cx=0.0):
     """A plasma turret: a footing on the hull's top, a dome gun with two prongs and a glowing emitter."""
     zt = max(ztop(yy, 0) for yy in steps(y - 0.36, y + 0.52, 8)) + 0.16
     base = hull_platform(f'{name}_base', 'hull_dark', y - 0.36, y + 0.52, 78, 102, zt, min_cx=min_cx)
-    deco(base, 'glow', Shape().cyl(V(0, y, zt + 0.005), 0.29, 0.014, seg=24), min_cx=min_cx)
+    # the gun's mount (under the gun when it's there, from hard up) and a hatch behind it, so the platform isn't bare
+    deco(base, 'metal', Shape().cyl(V(0, y, zt + 0.012), 0.19, 0.04, seg=24, bev=0.008), min_cx=min_cx)
+    deco(base, 'frame', Shape().cyl(V(0, y, zt + 0.02), 0.12, 0.04, seg=20), min_cx=min_cx)
+    deco(base, 'hull', Shape().box((-0.16, y + 0.2, zt - 0.01), (0.16, y + 0.3, zt + 0.012), 0.006), min_cx=min_cx)
     hull_screw(PANELS[sec, 'top'], y, 90, 0.0, True, min_cx=min_cx)
     scr(base, V(0, y + 0.42, zt), UP, min_cx=min_cx)
     mc = max(min_cx, 0.5)
@@ -1241,6 +1214,64 @@ def reactor():
     return fl
 
 
+# ===================================================================== surface detail =====================================================================
+# Hatches, vents and rows of small windows give the ship its size: without them it reads as a toy. They're decoration
+# (they block no screws), batched per panel and material (K.Details), and kept clear of the screws and of whatever
+# stands on a panel (the SKIP zones, the blisters, the eyes, the nose cap).
+# Mostly the panel's own colour (a hatch shows by its relief and the shading baked around it), now and then a darker one.
+HATCH = {'hull': ('hull', 'hull', 'hull', 'hull_dark'), 'hull_light': ('hull_light', 'hull_light', 'hull_light', 'hull'),
+         'hull_dark': ('hull_dark', 'hull_dark', 'hull_dark', 'frame')}
+
+
+def hull_surf(y, t):
+    return cpt(y, t * D2R), cnorm(y, t * D2R)
+
+
+def details():
+    D = K.Details(seed=11)
+    avoid = K.screw_points()
+    secs = {s[0]: (s[1], s[2]) for s in SECTIONS}
+    blisters = [(sec, (secs[sec][0] + secs[sec][1]) / 2) for sec in ('fore', 'mid', 'aft', 'stern')]
+    for sec, (y0, y1) in secs.items():
+        for pn, t0, t1 in (P4 if sec == 'engine' else P6):
+            p = PANELS[sec, pn]
+            ya, yb = y0 + 0.14, y1 - 0.14
+            if sec == 'head':
+                ya = max(ya, -5.5)            # the nose cap covers the front of the head
+            _, sb = K.Details.scale(hull_surf, (ya + yb) / 2, (t0 + t1) / 2)
+            ta, tb = t0 + 0.14 / sb, t1 - 0.14 / sb
+
+            def keep(y, t, sec=sec, pn=pn):
+                if skipped(sec, pn, y, t):
+                    return False
+                if sec == 'head' and pn.startswith('upper') and -5.85 < y < -4.15:
+                    return False              # the eyes
+                for bs, ym in blisters:
+                    if bs == sec and abs(y - ym) < 0.75 and min(abs(t - 40), abs(t - 140)) < 13:
+                        return False
+                return True
+            area = (yb - ya) * (tb - ta) * sb
+            D.scatter(p, hull_surf, ya, yb, ta, tb, int(area / 0.9), HATCH[p.active_material.name],
+                      avoid=avoid, keep=keep, vent_mats=('frame', 'metal'), clusters=1 + (area > 3))
+    # two rows of small windows along each side: the decks inside
+    for sec in ('fore', 'mid', 'aft', 'stern'):
+        y0, y1 = secs[sec]
+        for pn, t in (('upper_right', 26), ('upper_left', 154), ('lower_right', -33), ('lower_left', 213)):
+            D.window_row(PANELS[sec, pn], M['light'], M['canopy'], hull_surf, y0 + 0.16, y1 - 0.16, t, avoid=avoid)
+    # the wings: hatches, and a flap line along the trailing edge
+    for s, nm in ((1, 'right'), (-1, 'left')):
+        for sg, u0, u1 in (('inner', 0.0, 0.46), ('outer', 0.46, 1.0)):
+            for which, pname in (('top', f'wing_{nm}_{sg}_top'), ('bot', f'wing_{nm}_{sg}_bottom')):
+                host = bpy.data.objects[pname]
+
+                def surf(u, v, s=s, which=which):
+                    return w_surf(s, u, v, which)
+                D.patch(host, M['hull_dark'], surf, u0 + 0.03, u1 - 0.03, 0.83, 0.845, thick=0.01, nb=1)
+                D.scatter(host, surf, u0 + 0.04 + (0.06 if sg == 'inner' else 0), u1 - 0.04, 0.12, 0.78, 4,
+                          HATCH[host.active_material.name], avoid=avoid, keep=lambda u, v: u < 0.8, vent_mats=('frame', 'metal'))
+    D.flush()
+
+
 # ===================================================================== build it =====================================================================
 hull()
 ribs()
@@ -1263,8 +1294,10 @@ fore()
 hangars()
 reactor()
 hull_screws()
+details()
 
 bpy.context.view_layer.update()
+K.bake_shading()
 os.makedirs(os.path.join(ROOT, 'games', 'unscrew', 'real'), exist_ok=True)
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(ROOT, 'blender', 'unscrew', 'carrier.blend'), compress=True)
 K.export_glb(os.path.join(ROOT, 'games', 'unscrew', 'real', 'carrier.glb'))

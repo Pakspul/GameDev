@@ -10,6 +10,7 @@ import { CONFIG, DT } from "./src/config.js";
 import { TRACK_IDS, track } from "./src/tracks/index.js";
 import { Race, IDLE } from "./src/sim/race.js";
 import { View } from "./src/render/scene.js";
+import { loadCarModels } from "./src/render/models.js";
 import { Minimap } from "./src/render/minimap.js";
 import { Controls } from "./src/ui/controls.js";
 import { Sound } from "./src/audio.js";
@@ -69,6 +70,8 @@ function writeSave() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)
 
 // ---- The pieces ---------------------------------------------------------------------------------------------
 const view = new View($("cv"));
+// The cars made in Blender load in the background; until they have, a race uses the cars made in code.
+const carsLoaded = loadCarModels();
 const minimap = new Minimap($("mini"));
 const sound = new Sound();
 sound.on = save.settings.sound;
@@ -449,7 +452,7 @@ setState("menu");
 
 window.ScrapCircuit = {
   get state() { return state; }, get race() { return race; }, get save() { return save; }, get mode() { return mode; },
-  startRace, showChoose, showGarage, showRanking, toMenu, finish, controls, view,
+  startRace, showChoose, showGarage, showRanking, toMenu, finish, controls, view, carsLoaded,
   /** Tests: let your car drive itself (and n× faster). */
   autopilot(on = true) { if (race) race.autopilot = on; },
   practice(id = TRACK_IDS[0]) { startRace({ track: id, laps: track(id).laps, tier: "medium" }, "practice"); },

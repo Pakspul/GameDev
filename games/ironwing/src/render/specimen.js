@@ -14,8 +14,8 @@ import { railAt, railX, coastAt, seaWidth } from "../track.js";
 import { waterX } from "../levels/ice.js";
 
 const TAU = Math.PI * 2;
-/** Sprites bigger than this (the bosses) aren't built here. */
-const BIG = 100;
+/** Sprites bigger than this (the bosses) aren't built here; the zeppelin (146 units long) is. */
+const BIG = 150;
 /** Where the unit stands on the screen in the real-size view (field units; the ground is scrolled to fit). */
 const REAL = { x: 170, y: 300 };
 /** Ground a unit on land keeps clear of. */
@@ -50,7 +50,7 @@ function heading(id) {
 function pretend(id) {
   const D = ENEMIES[id];
   return {
-    id: 7, type: id, def: D, x: 0, y: 0, r: D.r, ang: heading(id), gun: Math.PI / 2, guns: D.fire ? [1] : [],
+    id: 7, type: id, def: D, x: 0, y: 0, r: D.r, long: D.long || 0, ang: heading(id), gun: Math.PI / 2, guns: D.fire ? [1] : [],
     warn: false, fired: 9, lift: 1, ph: 1, flash: 0, ground: !flies(id), lead: D.water ? {} : null, hp: 1, max: 1,
   };
 }
@@ -114,7 +114,7 @@ export class Specimen extends Renderer {
     if (D.rotor) { const R = 17 * D.rotor; w = Math.max(w, R); h = Math.max(h, R); }
     const turned = Math.abs(Math.sin(heading(id))) > 0.5 && !flies(id) && (D.rail || D.sea || D.water);
     if (turned) [w, h] = [h, w];
-    return { w: Math.max(w, D.r), h: Math.max(h, D.r) + (DROP[id] || 0) };
+    return { w: Math.max(w, D.r), h: Math.max(h, D.r + (D.long || 0)) + (DROP[id] || 0) };
   }
 
   tick(ts) {
@@ -168,7 +168,8 @@ export class Specimen extends Renderer {
     if (p.dark) this.dark(() => this.drawUnit(e, t)); else this.drawUnit(e, t);
     // The hit circle over it, then the blueprint behind everything.
     c.setLineDash([4 / this.z, 4 / this.z]); c.lineWidth = 1.5 / this.z; c.strokeStyle = "rgba(95,225,255,.75)";
-    c.beginPath(); c.arc(0, -(DROP[e.type] || 0), e.r, 0, TAU); c.stroke();
+    const L = e.long, y0 = -(DROP[e.type] || 0); // a long one's hit box is a capsule
+    c.beginPath(); c.arc(0, y0 - L, e.r, Math.PI, TAU); c.arc(0, y0 + L, e.r, 0, Math.PI); c.closePath(); c.stroke();
     c.setLineDash([]);
     c.globalCompositeOperation = "destination-over";
     c.setTransform(1, 0, 0, 1, 0, 0);

@@ -12,19 +12,34 @@ const TAU = Math.PI * 2;
 // ---- Blender sprites ---------------------------------------------------------------------------------------
 /** The sprites rendered in Blender, by name (blender/ironwing/<name>.py renders sprites/<name>.png). Each PNG
  *  is the whole box of its DEFS entry (width × height field units), drawn the same way up as the code drawing. */
-export const ART = ["jet", "dart", "wasp", "pl10", "drone", "diver", "heli", "littlebird", "hydra", "brute", "warden"];
+export const ART = ["jet", "dart", "wasp", "pl10", "drone", "diver", "heli", "littlebird", "hydra", "brute", "warden", "zeppelin",
+  "tank", "tankT", "ttank", "ttankT", "samtruck", "samtruckR", "samtruckRE", "loco", "locoT", "gunwagon", "gunwagonT", "armorwagon",
+  "gunboat", "gunboatT", "hover", "hoverT", "icebreaker", "icebreakerT", "gondola",
+  "s8", "emissile", "missile", "rocket",
+  "turret", "turretT", "bunker", "bunkerT", "sam", "sam2", "samrack", "samrackE", "samrack2", "samrack2E",
+  "radar", "dish", "fueltank", "hangar", "radarpost", "radardish"];
+/** The ground's pictures from Blender (blender/ironwing/ground.py and basedecor.py): tileable textures (.webp) and
+ *  stamps (.png), in sprites/ground/, used by the ground painters (render/regions/armybase.js) through groundArt. */
+export const GROUND_ART = ["concrete.webp", "asphalt.webp", "gravel.webp",
+  "hescoH.png", "hescoV.png", "tower.png", "gatehouse.png", "berm.png", "truck.png", "bowser.png", "jeep.png", "contR.png", "contS.png",
+  "tent.png", "barracks.png", "ctower.png", "windsock.png", "crates.png", "net.png"];
 const art = { on: true, img: new Map(), v: 0 };
 /** Load the Blender sprites (once, at the start). A PNG that doesn't load leaves its code drawing in place; after
  *  `wait` ms the game goes on without the ones still loading (they're used from the next build on). */
 export function loadArt(wait = 2500) {
-  const one = (name) => new Promise((done) => {
+  const one = (name, file) => new Promise((done) => {
     const im = new Image();
     im.onload = () => { art.img.set(name, im); art.v++; done(); };
     im.onerror = () => done();
-    im.src = new URL(`../../sprites/${name}.png`, import.meta.url).href;
+    im.src = new URL(`../../sprites/${file}`, import.meta.url).href;
   });
-  return Promise.race([Promise.all(ART.map(one)), new Promise((done) => setTimeout(done, wait))]);
+  const all = ART.map((n) => one(n, n + ".png")).concat(GROUND_ART.map((f) => one("ground/" + f.replace(/\.\w+$/, ""), "ground/" + f)));
+  return Promise.race([Promise.all(all), new Promise((done) => setTimeout(done, wait))]);
 }
+/** A picture of the ground from Blender by name ("concrete", "truck"), or null: not loaded, or the switch is off. */
+export const groundArt = (name) => (art.on && art.img.get("ground/" + name)) || null;
+/** Goes up whenever a picture loads or the switch changes: what was drawn with the pictures is out of date. */
+export const artVersion = () => art.v;
 /** Blender sprites on (true) or the code drawings (false), for comparing them in Intel. Sprites are rebuilt at
  *  their next build(). */
 export function useArt(on) { if (art.on !== on) { art.on = on; art.v++; } }
@@ -216,6 +231,32 @@ function warden(c) {
   circle(c, 0, 0, 10); metal(c, 10, ["#ffd6b8", "#c0533a", "#3e140d"]);
   glow(c, 0, 0, 7, "#fff2b0", "rgba(255,90,0,0)");
 }
+/** The zeppelin (the code drawing, nose down, 54 × 146): the long hull with its rings, the cross of fins at the
+ *  tail, four casemates with their cannons along each flank, the engine cars aft, the red chevron. */
+function zeppelin(c) {
+  const hull = (s) => {
+    c.beginPath(); c.moveTo(0, 69 * s);
+    c.bezierCurveTo(9 * s, 69 * s, 12 * s, 60 * s, 12 * s, 40 * s); c.lineTo(12 * s, -16 * s);
+    c.bezierCurveTo(12 * s, -42 * s, 6 * s, -64 * s, 0, -69 * s);
+    c.bezierCurveTo(-6 * s, -64 * s, -12 * s, -42 * s, -12 * s, -16 * s); c.lineTo(-12 * s, 40 * s);
+    c.bezierCurveTo(-12 * s, 60 * s, -9 * s, 69 * s, 0, 69 * s);
+  };
+  poly(c, mirror([5, -41, 23, -56, 23, -67, 3, -67])); metal(c, 24, KHAKI);
+  c.fillStyle = "#b8402e"; c.fillRect(19.5, -67, 3.5, 11); c.fillRect(-23, -67, 3.5, 11);
+  for (const y of [45, 27, 9, -9]) for (const s of [1, -1]) {
+    c.fillStyle = "#2a2c30"; c.fillRect(s > 0 ? 12 : -19, y - 0.7, 7, 1.4);
+    at(c, s * 12.5, y, () => { c.beginPath(); c.ellipse(0, 0, 3, 3.9, 0, 0, TAU); metal(c, 4, KHAKI); });
+  }
+  for (const s of [1, -1]) at(c, s * 15.5, -26, () => { c.beginPath(); c.ellipse(0, 0, 2.2, 5.4, 0, 0, TAU); metal(c, 5, KHAKI); });
+  hull(1); metal(c, 13, ["#efeee6", "#a8a596", "#3a382f"]);
+  c.save(); hull(1); c.clip();
+  lines(c, Array.from({ length: 13 }, (_, i) => [-12, 60 - i * 10, 12, 60 - i * 10]).flat(), "rgba(0,0,0,.16)", 0.5);
+  c.fillStyle = "#b8402e"; c.fillRect(-12, -36, 24, 3);
+  c.restore();
+  c.fillStyle = "rgba(80,78,70,.8)"; c.fillRect(-0.7, -37, 1.4, 89);
+  poly(c, [0, 44, 5.6, 35.8, 3, 35.8, 0, 40.2, -3, 35.8, -5.6, 35.8]); c.fillStyle = "#b8402e"; c.fill();
+  circle(c, 0, 57, 3); metal(c, 3, GREY);
+}
 function groundBase(c, r, tone = CONCRETE) {
   const pts = [];
   for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU + TAU / 16; pts.push(Math.cos(a) * r, Math.sin(a) * r); }
@@ -239,7 +280,6 @@ function tank(c) { // drives along +x
   }
   c.beginPath(); c.roundRect(-11, -7, 22, 14, 2.5); metal(c, 12, SAND);
   lines(c, [-11, -3, 11, -3, -11, 3, 11, 3]);
-  circle(c, -1, 0, 5.5); metal(c, 6, ["#fff0c0", "#b49660", "#3e321b"]);
 }
 function bunker(c) {
   c.beginPath(); c.roundRect(-17, -17, 34, 34, 3); metal(c, 18, CONCRETE);
@@ -342,7 +382,6 @@ function ttank(c) { // a tunnel tank, drives along +x: grey-green, a dozer blade
   c.beginPath(); c.roundRect(-11, -7, 22, 14, 2.5); metal(c, 12, ALPINE);
   c.beginPath(); c.roundRect(11, -10, 3.2, 20, 1.2); metal(c, 5, ["#f4e7a8", "#a28a2e", "#3a300c"]);  // the blade
   lines(c, [-11, -3, 11, -3, -11, 3, 11, 3]);
-  circle(c, -1, 0, 5.5); metal(c, 6, ["#eef3e2", "#7d8c72", "#262e22"]);
   glass(c, 8.5, -4.5, 0.9, 0.9, "#fff2a8"); glass(c, 8.5, 4.5, 0.9, 0.9, "#fff2a8");                // headlights
 }
 function radarpost(c) { // a radar post on a summit: a concrete pad with a mast; the dish turns (radardish)
@@ -485,15 +524,12 @@ function loco(c) {
   lines(c, [-4, -7, -4, 7, 3, -7, 3, 7, 10, -6, 10, 6]);
   rivets(c, [-1, -5.5, -1, 5.5, 6.5, -5.5, 6.5, 5.5, 13, -2.5, 13, 2.5]);
   c.fillStyle = "#e2b83a"; c.fillRect(15.4, -3.2, 1.6, 6.4); // the plough's warning stripe
-  circle(c, 2, 0, 4.6); metal(c, 5, ["#e6ead8", "#7d8870", "#23291e"]);
 }
 function gunwagon(c) {
   bogies(c, [-9, 9]);
   c.beginPath(); c.roundRect(-15, -7, 30, 14, 1.6); metal(c, 15, FIELD);
   c.fillStyle = "rgba(0,0,0,.22)"; c.fillRect(-15, -7, 3, 14); c.fillRect(12, -7, 3, 14);
   rivets(c, [-12, -5, -12, 5, 12, -5, 12, 5], "rgba(0,0,0,.4)");
-  circle(c, 0, 0, 6.2); metal(c, 6, ["#e6ead8", "#7d8870", "#23291e"]);
-  circle(c, 0, 0, 3); c.fillStyle = "#2a2f24"; c.fill();
 }
 function armorwagon(c) {
   bogies(c, [-9, 9]);
@@ -507,8 +543,18 @@ function gunboat(c) {
   poly(c, [-13, -4.5, 5, -4.5, 12, 0, 5, 4.5, -13, 4.5]); metal(c, 12, ["#c4c9b8", "#7d8270", "#2a2c24"], "rgba(0,0,0,.45)", 0.5); // the deck
   c.beginPath(); c.roundRect(-11, -3.5, 7, 7, 1.2); metal(c, 6, ["#eef0f2", "#8a929e", "#262b33"], "rgba(0,0,0,.6)", 0.5); // the bridge
   glass(c, -5.5, 0, 0.9, 2.6, "#9fd8ff");
-  circle(c, 3, 0, 3.6); metal(c, 4, GREY);
 }
+
+// ---- Turrets: a vehicle's gun on a ring of its own, turned to the ship (render.js TURRETS), drawn along +x ------
+/** A ring of radius r (none with r 0, a dark hole with `hole`) and the barrel `off` units out, `k` times its size. */
+function turretOf(r, colors, off, k, hole = 0) {
+  return (c) => {
+    if (r) { circle(c, 0, 0, r); metal(c, r, colors); }
+    if (hole) { circle(c, 0, 0, hole); c.fillStyle = "#2a2f24"; c.fill(); }
+    c.save(); c.translate(off, 0); c.scale(k, k); barrel(c); c.restore();
+  };
+}
+const FIELDTOP = ["#e6ead8", "#7d8870", "#23291e"];
 
 // ---- Bosses -------------------------------------------------------------------------------------------------
 /** Europe's boss: a twin-hulled armoured gunship, field grey, nose down. */
@@ -626,8 +672,9 @@ function guard(c) {
 }
 
 // ---- Bullets and shots ----------------------------------------------------------------------------------------
-// Enemy bullets: hot pink, magenta and violet with a dark rim and a white core, never a colour of the ground.
-// The ship's own shots are cyan and pale, and drawn a little see-through.
+// Enemy bullets: hot pink, magenta and violet with a dark rim and a white core, never a colour of the ground; a real
+// weapon's rounds (tracers, rockets, missiles) keep a red-pink glow for the same reason. The ship's own shots are
+// cool and pale (white heads on pale cyan streaks), drawn a little see-through, and never glow red.
 function orb(c) {
   circle(c, 0, 0, 5.2); c.fillStyle = "#2a0614"; c.fill();
   const g = c.createRadialGradient(-0.8, -0.8, 0, 0, 0, 4.2);
@@ -655,15 +702,64 @@ function hydra(c) {
   c.fillStyle = "#66673a"; c.fillRect(-0.6, -4, 1.2, 2.8);
   c.fillStyle = "#e2c23a"; c.fillRect(-0.6, -2.2, 1.2, 0.35);
 }
-/** A 25 mm cannon round in flight (the F-35A's GAU-22/A), flying up: a white-hot head on an orange streak that
- *  fades behind it, in a red-pink glow so it reads as an enemy bullet. It's light, not a thing: drawn in code. */
-function tracer(c) {
-  c.save(); c.scale(1, 2.2); glow(c, 0, 0, 4.8, "rgba(255,46,126,.7)", "rgba(255,46,126,0)"); c.restore();
-  const g = c.createLinearGradient(0, -6, 0, 9);
-  g.addColorStop(0, "#ffffff"); g.addColorStop(0.2, "#ffd27a"); g.addColorStop(0.55, "rgba(255,122,40,.9)"); g.addColorStop(1, "rgba(255,60,20,0)");
-  c.beginPath(); c.roundRect(-1.5, -6, 3, 15, 1.5); c.fillStyle = g; c.fill();
-  c.beginPath(); c.ellipse(0, -4.2, 1.15, 2, 0, 0, TAU); c.fillStyle = "#ffffff"; c.fill();
-  c.strokeStyle = "rgba(120,10,40,.55)"; c.lineWidth = 0.5; c.stroke();
+/** The Mi-26's S-8 rocket, nose up. From Blender (s8.py); this is the code drawing for the switch. */
+function s8(c) {
+  for (const s of [-1, 1]) { poly(c, [s * 0.5, 3.1, s * 1.7, 4.6, s * 1.7, 5, s * 0.5, 4.3]); c.fillStyle = "#5a5e56"; c.fill(); }
+  c.beginPath(); c.roundRect(-0.65, -4.5, 1.3, 9, 0.65); metal(c, 2, ["#b5bba6", "#7c8270", "#3a3d32"], "#101318", 0.4);
+  c.fillStyle = "#7f7a4c"; c.beginPath(); c.moveTo(-0.65, -1.8); c.lineTo(0, -4.6); c.lineTo(0.65, -1.8); c.closePath(); c.fill();
+  c.fillStyle = "#b8402e"; c.fillRect(-0.65, -1.9, 1.3, 0.4);
+}
+/** A cannon round in flight, flying up: what you see of a real one is its tracer, so it's light, not a thing, and
+ *  drawn in code. A white-hot head (its middle `head` units above the sprite's middle; the renderer puts it on the
+ *  bullet) on an orange streak that fades behind it, in a red-pink glow so it reads as an enemy bullet.
+ *  The calibre sets the size: a machine gun's thin short spark, a 23 to 30 mm cannon's (the F-35A's 25 mm), a
+ *  76 mm shell's fat bright one, a 120 mm tank round's long white streak (it flies fast and burns bright). */
+function tracerOf({ len, w, head, glowR, hot = "#ffd27a", tail = "rgba(255,122,40,.9)" }) {
+  return (c) => {
+    const top = -head - w * 1.4;
+    c.save(); c.translate(0, -head + len * 0.22); c.scale(1, (len * 0.5) / glowR + 0.6); glow(c, 0, 0, glowR, "rgba(255,46,126,.85)", "rgba(255,46,126,0)"); c.restore();
+    // A dark rim round the streak, fading with it, as the orbs have: it reads on sand and snow too.
+    const rim = c.createLinearGradient(0, top - 0.8, 0, top + len);
+    rim.addColorStop(0, "rgba(58,4,24,.95)"); rim.addColorStop(0.5, "rgba(58,4,24,.6)"); rim.addColorStop(1, "rgba(58,4,24,0)");
+    c.beginPath(); c.roundRect(-w / 2 - 0.85, top - 0.85, w + 1.7, len + 0.85, w / 2 + 0.85); c.fillStyle = rim; c.fill();
+    c.save(); c.translate(0, -head); c.scale(1, 1.5); glow(c, 0, 0, w * 1.15, "rgba(255,60,130,.95)", "rgba(255,60,130,0)"); c.restore();
+    const g = c.createLinearGradient(0, top, 0, top + len);
+    g.addColorStop(0, "#ffffff"); g.addColorStop(0.18, hot); g.addColorStop(0.55, tail); g.addColorStop(1, "rgba(255,60,20,0)");
+    c.beginPath(); c.roundRect(-w / 2, top, w, len, w / 2); c.fillStyle = g; c.fill();
+    c.beginPath(); c.ellipse(0, -head, w * 0.4, w * 0.7, 0, 0, TAU); c.fillStyle = "#ffffff"; c.fill();
+    c.strokeStyle = "rgba(120,10,40,.55)"; c.lineWidth = 0.5; c.stroke();
+  };
+}
+/** A gun's muzzle flash, pointing along +x from the muzzle (at the sprite's left middle): a white-hot core, a tongue
+ *  of flame ahead and two side jets (a muzzle brake), drawn for a few frames after a shot. Not a bullet: no glow. */
+function muzzle(c) {
+  c.translate(-7, 0);
+  glow(c, 1.5, 0, 6, "rgba(255,220,150,.55)", "rgba(255,140,40,0)");
+  const tongue = (a, l, w) => {
+    c.save(); c.rotate(a);
+    const g = c.createLinearGradient(0, 0, l, 0);
+    g.addColorStop(0, "#ffffff"); g.addColorStop(0.35, "rgba(255,224,140,.95)"); g.addColorStop(1, "rgba(255,110,30,0)");
+    c.beginPath(); c.moveTo(0, -w); c.quadraticCurveTo(l * 0.5, -w * 1.1, l, 0); c.quadraticCurveTo(l * 0.5, w * 1.1, 0, w); c.closePath();
+    c.fillStyle = g; c.fill(); c.restore();
+  };
+  tongue(0, 13, 2.2); tongue(1.45, 5, 1.3); tongue(-1.45, 5, 1.3);
+  glow(c, 0.8, 0, 2.2, "#ffffff", "rgba(255,255,255,0)");
+}
+/** A round from your own guns, flying up: a white head on a pale streak, cool colours and no glow, so it never looks
+ *  like an enemy's tracer (warm, in a red-pink glow). `head` above the middle is on the shot. */
+function roundOf({ len, w, head, col }) {
+  return (c) => {
+    const top = -head - w;
+    const g = c.createLinearGradient(0, top, 0, top + len);
+    g.addColorStop(0, "#ffffff"); g.addColorStop(0.2, col); g.addColorStop(1, "rgba(120,200,255,0)");
+    c.beginPath(); c.roundRect(-w / 2, top, w, len, w / 2); c.fillStyle = g; c.fill();
+    c.beginPath(); c.ellipse(0, -head, w * 0.42, w * 0.8, 0, 0, TAU); c.fillStyle = "#ffffff"; c.fill();
+  };
+}
+/** A flak shell from your ship, flying up: a short warm-white spark (its time fuse burning) on a pale streak. */
+function flakShell(c) {
+  roundOf({ len: 9, w: 2.6, head: 3.2, col: "rgba(255,246,214,.95)" })(c);
+  glow(c, 0, -3.2, 2.4, "rgba(255,250,225,.8)", "rgba(255,240,200,0)");
 }
 /** What comes out of a missile or rocket flying up: the motor's flame at the top (at the nozzle) and a trail of
  *  white smoke below it, fading. The renderer stretches it as the missile gets going. */
@@ -694,15 +790,24 @@ function streak(col, w, h) {
     c.fillStyle = g; c.fill();
   };
 }
-function pellet(col, r) {
-  return (c) => { glow(c, 0, 0, r * 1.8, col); circle(c, 0, 0, r * 0.6); c.fillStyle = "#ffffff"; c.fill(); };
+/** Your seekers' missile, nose up, body only (the renderer draws its flame and smoke). From Blender (seeker.py);
+ *  this is the code drawing for the switch. The swarm's missiles are the same sprite, smaller. */
+function missile(c) {
+  for (const y of [4.5, -4.4]) {
+    const big = y > 0;
+    poly(c, mirror([0.6, y - (big ? 1.6 : 0.8), big ? 2.2 : 1.6, y + (big ? 0 : -0.1), big ? 2.2 : 1.6, y + (big ? 0.7 : 0.3), 0.6, y + 0.8]));
+    c.fillStyle = "#b8c0cc"; c.fill(); c.strokeStyle = "#10131a"; c.lineWidth = 0.4; c.stroke();
+  }
+  c.beginPath(); c.roundRect(-0.65, -6.5, 1.3, 13, 0.65); metal(c, 2, ["#ffffff", "#e4e8ee", "#7e8796"], "#10131a", 0.45);
+  c.fillStyle = "#e0662e"; c.fillRect(-0.65, -3.8, 1.3, 0.55);
+  c.beginPath(); c.ellipse(0, -5.8, 0.62, 0.75, 0, 0, TAU); c.fillStyle = "#24384a"; c.fill();
 }
-function missile(tail) {
-  return (c) => { // nose up
-    c.beginPath(); c.moveTo(0, 6); c.lineTo(0, 11); c.strokeStyle = tail; c.lineWidth = 2.6; c.stroke();
-    c.beginPath(); c.roundRect(-1.6, -6, 3.2, 11, 1.6); metal(c, 4, ["#ffffff", "#a8b0c0", "#3a404c"], "#10131a", 0.5);
-    c.fillStyle = "#e0662e"; c.fillRect(-1.6, -6, 3.2, 2);
-  };
+/** Your ship's rocket, nose up, body only. From Blender (rocket.py); this is the code drawing for the switch. */
+function rocket70(c) {
+  for (const s of [-1, 1]) { poly(c, [s * 0.5, 3.6, s * 1.4, 4.2, s * 1.4, 4.7, s * 0.5, 4.8]); c.fillStyle = "#8d9bb3"; c.fill(); }
+  c.beginPath(); c.roundRect(-0.6, -2.4, 1.2, 7.4, 0.5); metal(c, 2, ["#ffffff", "#c9ced8", "#5d6676"], "#10131a", 0.4);
+  c.fillStyle = "#5d6a80"; c.beginPath(); c.moveTo(-0.6, -2.4); c.lineTo(0, -5); c.lineTo(0.6, -2.4); c.closePath(); c.fill();
+  c.fillStyle = "#e0662e"; c.fillRect(-0.6, -2.4, 1.2, 0.4);
 }
 
 // ---- Pickups ------------------------------------------------------------------------------------------------
@@ -728,25 +833,41 @@ function capsule(col, mark) {
 // name, width, height (field units), draw, with a shadow
 const DEFS = [
   ["dart", 22, 24, dart, true], ["wasp", 30, 27, wasp, true], ["drone", 18, 18, drone, true], ["prop", 8, 3, prop], ["diver", 20, 26, diver, true],
-  ["brute", 48, 44, brute, true], ["warden", 64, 70, warden, true],
-  ["turret", 30, 30, turret], ["barrel", 34, 8, barrel], ["tank", 28, 26, tank], ["bunker", 38, 38, bunker],
-  ["sam", 30, 30, sam], ["sam2", 32, 32, sam2], ["samtruck", 30, 22, samtruck],
-  ["ttank", 32, 26, ttank], ["radarpost", 30, 30, radarpost], ["radardish", 30, 26, radardish], ["gondola", 22, 26, gondola, true],
+  ["brute", 48, 44, brute, true], ["warden", 64, 70, warden, true], ["zeppelin", 54, 146, zeppelin, true],
+  ["turret", 30, 30, turret], ["barrel", 34, 8, barrel], ["tank", 28, 26, tank, true], ["bunker", 38, 38, bunker],
+  ["sam", 30, 30, sam], ["sam2", 32, 32, sam2], ["samtruck", 30, 22, samtruck, true],
+  ["ttank", 32, 26, ttank, true], ["radarpost", 30, 30, radarpost], ["radardish", 30, 26, radardish], ["gondola", 22, 26, gondola, true],
   ["dam", 368, 176, dam], ["sluice", 38, 34, sluice],
   ["samrack", 26, 10, rack(1, true)], ["samrackE", 26, 10, rack(1, false)], ["samrack2", 26, 16, rack(2, true)], ["samrack2E", 26, 16, rack(2, false)],
   ["emissile", 10, 22, emissile, true],
   ["jet", 26, 30, jet, true], ["heli", 24, 42, heli, true], ["littlebird", 16, 26, littlebird, true], ["rotor", 34, 34, rotorOf(4)], ["rotor5", 34, 34, rotorOf(5)], ["rotor8", 34, 34, rotorOf(8)], ["fueltank", 22, 22, fueltank],
   ["radar", 26, 26, radarBase], ["dish", 30, 14, dish], ["hangar", 38, 42, hangar],
-  ["hover", 32, 24, hover], ["icebreaker", 72, 26, icebreaker], ["hatch", 26, 26, hatch], ["submarine", 112, 254, submarine, true],
-  ["loco", 36, 20, loco], ["gunwagon", 32, 18, gunwagon], ["armorwagon", 32, 18, armorwagon], ["gunboat", 34, 16, gunboat],
+  ["hover", 32, 24, hover, true], ["icebreaker", 72, 26, icebreaker, true], ["hatch", 26, 26, hatch], ["submarine", 112, 254, submarine, true],
+  ["loco", 36, 20, loco, true], ["gunwagon", 32, 18, gunwagon, true], ["armorwagon", 32, 18, armorwagon, true], ["gunboat", 46, 14, (c) => { c.scale(1.32, 1); gunboat(c); }, true],
+  // Turrets, their ring in the middle (render.js TURRETS).
+  ["tankT", 40, 16, turretOf(5.5, ["#fff0c0", "#b49660", "#3e321b"], 6, 0.6), true], ["ttankT", 40, 16, turretOf(5.5, ["#eef3e2", "#7d8c72", "#262e22"], 6, 0.6), true],
+  ["samtruckR", 30, 14, (c) => { c.translate(3, 0); rack(1, true)(c); }, true], ["samtruckRE", 30, 14, (c) => { c.translate(3, 0); rack(1, false)(c); }, true],
+  ["hoverT", 20, 10, turretOf(0, null, 4, 0.5), true], ["locoT", 30, 12, turretOf(4.6, FIELDTOP, 5, 0.65), true],
+  ["gunwagonT", 32, 14, turretOf(6.2, FIELDTOP, 6, 0.65, 3), true], ["gunboatT", 28, 10, turretOf(3.6, GREY, 6, 0.5), true],
+  ["icebreakerT", 30, 10, turretOf(0, null, 6, 0.62), true],
+  ["turretT", 40, 14, turretOf(0, null, 7, 0.8), true], ["bunkerT", 36, 14, turretOf(0, null, 9, 0.6), true], // the gun nest's and the bunker's guns
   ["bulwark", 248, 138, bulwark, true], ["sentry", 172, 100, sentry, true], ["hive", 214, 124, hive, true], ["crawler", 264, 154, crawler, true],
   ["bturret", 32, 32, bturret], ["plate", 38, 38, plate], ["core", 46, 46, core], ["bbarrel", 40, 10, (c) => { c.scale(1.2, 1.3); barrel(c); }],
   ["podgun", 10, 16, podgun, true], ["hunter", 10, 22, hunter, true], ["guard", 12, 12, guard, true],
-  ["orb", 12, 12, orb], ["dartb", 14, 8, edart], ["big", 18, 18, big], ["pl10", 6, 14, pl10], ["hydra", 4, 10, hydra], ["tracer", 10, 20, tracer], ["rocketfire", 8, 24, rocketfire], ["rocketglow", 14, 22, rocketglow],
-  ["needle", 4, 16, streak("#6fe9ff", 3, 15)], ["fan", 10, 10, pellet("rgba(150,240,255,.9)", 2.8)], ["lance", 12, 36, streak("#bfe6ff", 7, 34)],
-  ["missile", 6, 24, missile("#ffb347")], ["swarm", 6, 24, missile("#6fe9ff")], ["tail", 4, 12, streak("#8ff0ff", 3, 11)], ["twin", 6, 14, streak("#d6f2ff", 4.5, 13)],
-  ["sweep", 4, 12, streak("#8ff0ff", 3, 11)], ["flak", 10, 10, pellet("rgba(255,244,190,.95)", 3)], ["pod", 3, 12, streak("#a8f4ff", 2.2, 11)],
-  ["hunterShot", 8, 8, pellet("rgba(125,255,190,.95)", 2.4)],
+  ["orb", 12, 12, orb], ["dartb", 14, 8, edart], ["big", 18, 18, big], ["pl10", 6, 14, pl10], ["hydra", 4, 10, hydra], ["s8", 4, 11, s8], ["rocketfire", 8, 24, rocketfire], ["rocketglow", 14, 22, rocketglow],
+  // Enemy tracers by calibre (render.js LOOKS), and the muzzle flash.
+  ["tracerS", 7, 16, tracerOf({ len: 9, w: 1.7, head: 3.2, glowR: 3.4, hot: "#ffe3a0" })],
+  ["tracer", 10, 20, tracerOf({ len: 15, w: 3, head: 4.2, glowR: 4.8 })],
+  ["tracerM", 12, 26, tracerOf({ len: 19, w: 3.8, head: 5.5, glowR: 5.6, hot: "#fff0b8" })],
+  ["tracerL", 12, 40, tracerOf({ len: 32, w: 3.2, head: 9, glowR: 5.4, hot: "#fff6dc", tail: "rgba(255,200,120,.85)" })],
+  ["muzzle", 22, 14, muzzle], ["puff", 20, 20, (c) => glow(c, 0, 0, 10, "rgba(48,42,38,1)", "rgba(48,42,38,0)")],
+  // Your own shots (render.js SHOTS): rounds as cool streaks, flak shells, missiles and rockets from Blender.
+  ["needle", 4, 18, roundOf({ len: 15, w: 2.4, head: 5, col: "rgba(160,236,255,.9)" })], ["fan", 5, 10, roundOf({ len: 7, w: 2.6, head: 2, col: "rgba(170,240,255,.9)" })],
+  ["lance", 12, 36, streak("#bfe6ff", 7, 34)],
+  ["missile", 5, 15, missile], ["wing", 3, 14, roundOf({ len: 11, w: 1.8, head: 4, col: "rgba(150,236,255,.9)" })],
+  ["twin", 5, 18, roundOf({ len: 14, w: 3, head: 5, col: "rgba(214,242,255,.95)" })],
+  ["rocket", 4, 12, rocket70], ["flak", 6, 12, flakShell], ["pod", 3, 12, roundOf({ len: 10, w: 1.6, head: 3.6, col: "rgba(168,244,255,.9)" })],
+  ["hunterShot", 4, 12, roundOf({ len: 10, w: 2.2, head: 3.6, col: "rgba(125,255,190,.95)" })],
   ["credit", 12, 12, coin(5, ["#fff6c0", "#e8b52c", "#6a4806"])], ["creditBig", 16, 16, coin(7, ["#ffffff", "#ffd23f", "#8a5a00"])],
   ["power", 24, 24, capsule("rgb(40,180,255)", "P")], ["shield", 24, 24, capsule("rgb(60,140,255)", "S")], ["hull", 24, 24, capsule("rgb(60,190,110)", "+")],
 ];

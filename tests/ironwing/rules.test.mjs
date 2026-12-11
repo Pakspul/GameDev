@@ -163,16 +163,16 @@ test("energy is the trade-off: the start ship fires freely, big guns need a bigg
   const eps = (s) => Shop.energyBudget(s);
   const start = eps(ship());
   assert.ok(start.make > start.use, "the starting generator feeds the starting gun");
-  const greedy = eps(ship({ front: { id: "fan", lv: 5 }, rear: { id: "tail", lv: 5 } }));
-  assert.ok(greedy.use > greedy.make, "a cell can't feed a fan and a tail gun at level 5");
-  for (const lv of [10, 20, Shop.MAX_LV]) for (const f of FRONT) for (const r of partsFor("rear")) {
-    const b = eps(ship({ front: { id: f, lv }, rear: { id: r, lv }, gen: { id: "sun", lv } }));
+  const greedy = eps(ship({ front: { id: "fan", lv: 5 }, second: { id: "wings", lv: 5 } }));
+  assert.ok(greedy.use > greedy.make, "a cell can't feed a fan and wing guns at level 5");
+  for (const lv of [10, 20, Shop.MAX_LV]) for (const f of FRONT) for (const r of partsFor("second")) {
+    const b = eps(ship({ front: { id: f, lv }, second: { id: r, lv }, gen: { id: "sun", lv } }));
     assert.ok(b.make >= b.use, `a sun core at level ${lv} feeds ${f} + ${r} at level ${lv}`);
   }
 });
 
 test("prices go up with what a part does", () => {
-  for (const slot of ["front", "rear", "pod", "gen", "shield", "special"]) {
+  for (const slot of ["front", "second", "pod", "gen", "shield", "special"]) {
     const ids = Object.keys(PARTS).filter((id) => PARTS[id].slot === slot);
     for (const id of ids) assert.ok(PARTS[id].price >= 0 && PARTS[id].up > 0, id);
   }
@@ -224,11 +224,22 @@ test("any order of shop actions keeps credits plus the ship's worth the same", (
   }
 });
 
+test("an old save's rear gun becomes the secondary that fires ahead, at the same level and worth", () => {
+  // The old guns' price and upgrade step, so a converted gun is worth what was spent on it.
+  for (const [old, now, price, up] of [["tail", "wings", 250, 35], ["sweep", "rockets", 300, 40], ["flak", "flak", 500, 55]]) {
+    const s = Shop.cleanShip({ ...START_SHIP, rear: { id: old, lv: 7 } });
+    assert.deepEqual(s.second, { id: now, lv: 7 }, old);
+    assert.ok(PARTS[now].price === price && PARTS[now].up === up, now + " costs what " + old + " cost");
+    assert.ok(!("rear" in s), "no rear slot any more");
+  }
+  assert.equal(Shop.cleanShip({ ...START_SHIP, rear: null }).second, null);
+});
+
 test("a broken save becomes a valid ship", () => {
   assert.deepEqual(Shop.cleanShip(null), Shop.cloneShip(START_SHIP));
-  const s = Shop.cleanShip({ front: { id: "fan", lv: 99 }, rear: { id: "needle", lv: 2 }, gen: null, podL: { id: "nope" } });
+  const s = Shop.cleanShip({ front: { id: "fan", lv: 99 }, second: { id: "needle", lv: 2 }, gen: null, podL: { id: "nope" } });
   assert.deepEqual(s.front, { id: "fan", lv: Shop.MAX_LV });
-  assert.equal(s.rear, null, "a front gun can't sit in the rear slot");
+  assert.equal(s.second, null, "a front gun can't sit in the secondary slot");
   assert.deepEqual(s.gen, { id: "cell", lv: 1 }, "the generator can't be empty");
   assert.ok(START_CREDITS > 0);
 });

@@ -204,9 +204,9 @@ await check("a test flight saves nothing: level 1 won by the autopilot, then bac
 await check("a link flies straight into a test flight", async () => {
   await page.goto(base + "?ground=sahara&ship=max&god=1&speed=4");
   await page.waitForTimeout(400);
-  const f = await iw(() => ({ state: Ironwing.state, level: Ironwing.level, flight: Ironwing.flight, god: Ironwing.world.god, rear: Ironwing.world.stats.rear && Ironwing.world.stats.rear.lv }));
+  const f = await iw(() => ({ state: Ironwing.state, level: Ironwing.level, flight: Ironwing.flight, god: Ironwing.world.god, second: Ironwing.world.stats.second && Ironwing.world.stats.second.lv }));
   ok(f.state === "play" && f.level === "ground-sahara", "flying the Sahara's ground");
-  ok(f.god && f.flight.speed === 4 && f.rear === 10, "can't be hit, ×4, the full ship");
+  ok(f.god && f.flight.speed === 4 && f.second === 10, "can't be hit, ×4, the full ship");
 });
 
 await check("Europe's ground: a test flight over fields, woods and villages, with bullets that still stand out", async () => {
@@ -390,7 +390,7 @@ await check("Intel: from the lobby, a chapter per region with its units as small
   ok((await page.locator("#intel .intel-group").count()) === 3, "aircraft, vehicles, buildings");
   ok((await page.locator("#intel .intel-unit").count()) === 18, "the Sahara's 18 units");
   await page.locator("#intel .lob-tab", { hasText: "Europe" }).click();
-  ok((await page.locator("#intel .intel-unit").count()) === 4, "Europe's 4");
+  ok((await page.locator("#intel .intel-unit").count()) === 5, "Europe's 5");
   await page.screenshot({ path: join(OUT, "ironwing-intel-list.png") });
 });
 
@@ -408,7 +408,7 @@ await check("Intel: a unit's page moves, shows real size on any ground, and back
   ok(await page.locator("#intel .lob-tab", { hasText: "Mountains" }).isVisible(), "a ground to pick");
   await page.screenshot({ path: join(OUT, "ironwing-intel-real.png") });
   await page.locator("#intel .intel-nav .next").click();
-  ok((await iw(() => Ironwing.intel.page)) === "loco", "next goes round to the start of the chapter");
+  ok((await iw(() => Ironwing.intel.page)) === "zeppelin", "next goes round to the start of the chapter (its aircraft first)");
   await page.locator(".gnav-back").click();
   ok((await iw(() => [Ironwing.state, Ironwing.intel.page])).join() === "intel,", "back: the list");
   await page.locator(".gnav-back").click();
@@ -431,6 +431,97 @@ await check("Intel: Watch it fly flies only that unit over its region, can't be 
   ok((await iw(() => [Ironwing.state, Ironwing.intel.page])).join() === "intel,loco", "back on its page");
   ok((await iw(() => Ironwing.save.credits)) === credits, "no credits kept");
   ok(!(await iw(() => Ironwing.save.seen.includes("loco"))), "a demo doesn't count as met");
+  await iw(() => Ironwing.toMenu());
+});
+
+await check("Europe's zeppelin: its Intel page, and Watch it fly: it drifts down firing broadsides out of both flanks", async () => {
+  await iw(() => Ironwing.showIntel("zeppelin"));
+  ok(await page.locator("#intel h2", { hasText: "Zeppelin" }).isVisible(), "its page");
+  await page.waitForTimeout(250);
+  await page.screenshot({ path: join(OUT, "ironwing-intel-zeppelin.png") });
+  await page.locator(".intel-watch").click();
+  ok((await iw(() => Ironwing.world.level.region)) === "europe", "over Europe");
+  await iw(() => Ironwing.autopilot(false, 4)); // the ship stays put, off to one side of it
+  await page.waitForFunction(() => { const w = Ironwing.world; return w.enemies.items.slice(0, w.enemies.n).some((e) => e.alive && e.type === "zeppelin" && e.y > 200 && e.y < 330); }, null, { timeout: 60000 });
+  await iw(() => Ironwing.autopilot(false, 1));
+  await page.waitForFunction(() => { const B = Ironwing.world.bullets; return B.items.slice(0, B.n).filter((b) => b.look === "l70").length >= 8; }, null, { timeout: 15000 });
+  const sides = await iw(() => { const B = Ironwing.world.bullets; const z = Ironwing.world.enemies.items.find((e) => e.alive && e.type === "zeppelin"); return [...new Set(B.items.slice(0, B.n).filter((b) => b.look === "l70").map((b) => Math.sign(b.x - z.x)))]; });
+  ok(sides.length === 2, "out of both flanks");
+  await page.screenshot({ path: join(OUT, "ironwing-zeppelin.png") });
+  await page.locator(".gnav-back").click();
+  ok((await iw(() => [Ironwing.state, Ironwing.intel.page])).join() === "intel,zeppelin", "back on its page");
+  await iw(() => Ironwing.toMenu());
+});
+
+await check("Intel's weapons: every gun, pod and special in four groups; a page with a live firing range that changes level on the spot", async () => {
+  await iw(() => Ironwing.showIntel());
+  if (await iw(() => Ironwing.intel.page)) await page.locator(".gnav-back").click(); // Intel opens where you left it
+  await page.locator("#intel .lob-tab", { hasText: "Weapons" }).click();
+  ok((await iw(() => Ironwing.intel.region)) === "weapons", "the weapons part");
+  ok((await page.locator("#intel .intel-group").count()) === 4, "front, secondary, pods, specials");
+  ok((await page.locator("#intel .arms-item").count()) === 15, "15 weapons");
+  ok((await page.locator("#intel .arms-item", { hasText: "On your ship" }).count()) >= 1, "the weapons on your ship are marked");
+  await page.locator("#intel .arms-item", { hasText: "Fan cannon" }).click();
+  ok((await iw(() => Ironwing.intel.arm)) === "fan", "the fan's page");
+  ok(await page.locator("#intel h2", { hasText: "Fan cannon" }).isVisible(), "its name");
+  const shot = () => page.locator("#intel .arms-cv").screenshot();
+  const a = await shot(); await page.waitForTimeout(300); const b = await shot();
+  ok(!a.equals(b), "the range moves");
+  const before = await iw(() => ({ w: Ironwing.range.world.t, lv: Ironwing.range.world.mounts.map((m) => m.slot + m.base).join() }));
+  ok(before.lv === "front1", "only the fan, at level 1: " + before.lv);
+  await page.locator("#intel button[aria-label='One level up']").click();
+  await page.locator("#intel .sel-step", { hasText: "+10" }).click();
+  const after = await iw(() => ({ w: Ironwing.range.world.t, lv: Ironwing.range.world.mounts.map((m) => m.slot + m.base).join() }));
+  ok(after.lv === "front12" && after.w >= before.w, "level 12 in the same flight: " + JSON.stringify([before, after]));
+  ok(await page.locator("#intel .arms-stats th", { hasText: "Lv 13" }).isVisible(), "the numbers now and next");
+  ok((await page.locator("#intel .arms-chart i.on").count()) === 1, "the chart marks the level");
+  // The chart picks a level: a tap near its left end is level 1 or 2.
+  await page.locator("#intel .arms-chart").scrollIntoViewIfNeeded();
+  const box = await page.locator("#intel .arms-chart").boundingBox();
+  await page.mouse.click(box.x + 4, box.y + box.height / 2);
+  ok((await iw(() => Ironwing.intel.lvs.fan)) <= 2, "a tap on the chart picks a level");
+  await page.locator("#intel .arms-table tbody tr", { hasText: /^15/ }).first().click();
+  ok((await iw(() => Ironwing.intel.lvs.fan)) === 15, "a row of the upgrade path picks its level");
+  await page.waitForTimeout(2500);
+  ok(/damage\/s/.test(await page.locator("#intel .arms-measured").textContent()), "it measures what lands");
+  // Drag in the range: the ship follows the finger.
+  await page.locator("#intel .arms-cv").scrollIntoViewIfNeeded();
+  const cv = await page.locator("#intel .arms-cv").boundingBox();
+  await page.mouse.move(cv.x + cv.width * 0.2, cv.y + cv.height * 0.6);
+  await page.mouse.down();
+  await page.mouse.move(cv.x + cv.width * 0.25, cv.y + cv.height * 0.6, { steps: 4 });
+  await page.waitForTimeout(400);
+  const sx = await iw(() => Ironwing.range.world.ship.x);
+  await page.mouse.up();
+  ok(sx < 120, "the ship flies to the finger: " + sx);
+  await page.screenshot({ path: join(OUT, "ironwing-arms-page.png") });
+  await page.locator("#intel .intel-nav .next").click();
+  ok((await iw(() => Ironwing.intel.arm)) === "lance", "next weapon");
+  await page.locator(".gnav-back").click();
+  ok((await iw(() => [Ironwing.state, Ironwing.intel.arm, Ironwing.intel.region])).join() === "intel,,weapons", "back: the weapons list");
+});
+
+await check("Intel's weapons: Fly it flies only that weapon at that level, can't be hit, saves nothing, and back returns to its page", async () => {
+  const credits = await iw(() => Ironwing.save.credits);
+  await iw(() => Ironwing.showArms("seekers"));
+  await page.locator(".intel-watch").click();
+  const f = await iw(() => ({ state: Ironwing.state, level: Ironwing.level, flight: Ironwing.flight, god: Ironwing.world.god, mounts: Ironwing.world.mounts.map((m) => m.id + m.base) }));
+  ok(f.state === "play" && f.level === "arms-seekers" && f.flight.arms.id === "seekers" && f.god && f.mounts.join() === "seekers1", JSON.stringify(f));
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: join(OUT, "ironwing-arms-fly.png") });
+  await page.locator(".gnav-back").click();
+  ok((await iw(() => [Ironwing.state, Ironwing.intel.arm])).join() === "intel,seekers", "back on its page");
+  ok((await iw(() => Ironwing.save.credits)) === credits, "no credits kept");
+});
+
+await check("the hangar's Try it opens the weapon's page, and back goes to the hangar", async () => {
+  await iw(() => Ironwing.showHangar());
+  await page.locator(".hg-acts .try").click();
+  const st = await iw(() => [Ironwing.state, Ironwing.intel.arm, Object.values(Ironwing.save.ship).filter(Boolean).map((p) => p.id)]);
+  ok(st[0] === "intel" && st[2].includes(st[1]), "the page of the part in the open slot: " + JSON.stringify(st));
+  await page.locator(".gnav-back").click();
+  await page.locator(".gnav-back").click();
+  ok((await iw(() => Ironwing.state)) === "hangar", "back to the hangar");
   await iw(() => Ironwing.toMenu());
 });
 

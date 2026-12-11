@@ -3,6 +3,7 @@
 import { THREE } from "./geo.js";
 import { TrackView } from "./track.js";
 import { CarViews } from "./cars.js";
+import { carEnvironment } from "./models.js";
 import { Fx } from "./fx.js";
 import { FollowCamera } from "./camera.js";
 import { CONFIG } from "../config.js";
@@ -18,6 +19,7 @@ export class View {
     this.scene.add(this.hemi, this.sun);
     this.fx = new Fx(this.scene);
     this.cars = new CarViews(this.scene, this.fx);
+    this.cars.env = carEnvironment(this.renderer);
     this.camera = new FollowCamera(1);
     this.trackView = null;
     this.dpr = 1.5;
@@ -32,6 +34,7 @@ export class View {
     this.scene.fog = new THREE.Fog(th.sky, th.fog[0], th.fog[1]);
     this.hemi.color.set(th.hemi[0]); this.hemi.groundColor.set(th.hemi[1]); this.hemi.intensity = th.hemi[2];
     this.sun.color.set(th.sun[0]); this.sun.intensity = th.sun[1];
+    this.cars.envLevel = Math.min(1, th.sun[1] / 2.2);     // the cars' reflections are dimmer at night
   }
 
   setRace(race, entrants) {

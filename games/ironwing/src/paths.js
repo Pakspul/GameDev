@@ -14,6 +14,9 @@ const DEFS = {
   sideL:    { speed: 130, pts: [[-0.08, 0.55], [0.3, 0.45], [0.6, 0.2], [0.7, -0.08]] },
   dive:     { rel: true, speed: 165, pts: [[0, -0.05], [0, 1.08]] },
   slow:     { rel: true, speed: 70, pts: [[0, -0.06], [0, 1.1]] },
+  // The zeppelin: about as slow as the ground goes by, drifting a little sideways; starts and ends with its whole
+  // length (146 units) off the screen.
+  drift:    { rel: true, speed: 32, pts: [[0, -0.12], [0.05, 0.5], [0.1, 1.13]] },
   zigzag:   { rel: true, speed: 135, pts: [[0, -0.05], [0.2, 0.18], [-0.2, 0.36], [0.2, 0.54], [-0.2, 0.72], [0, 1.08]] },
   hold:     { rel: true, speed: 120, pts: [[0, -0.06], [0, 0.2, 4], [0.06, -0.12]] },
   holdLong: { rel: true, speed: 100, pts: [[0, -0.08], [0, 0.17, 10], [0, -0.14]] },

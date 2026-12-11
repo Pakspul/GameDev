@@ -6,6 +6,7 @@
 import { W, H } from "../config.js";
 import { groundPainter } from "./regions/index.js";
 import { paintDecals, decalReach } from "./decals.js";
+import { artVersion } from "./sprites.js";
 
 export const STRIP = 256;
 const KEEP = 5;
@@ -20,6 +21,7 @@ export class Terrain {
     this.strips = new Map();
     this.pool = [];
     this.scale = 0;
+    this.artV = artVersion();
   }
   setScale(s) {
     if (s === this.scale) return;
@@ -29,6 +31,11 @@ export class Terrain {
   }
   /** Draw the ground for scroll position `scroll`. ctx is already in field units. */
   draw(ctx, scroll) {
+    if (this.artV !== artVersion()) { // the Blender switch changed, or a picture came in late: paint again
+      this.artV = artVersion();
+      for (const cv of this.strips.values()) this.pool.push(cv);
+      this.strips.clear();
+    }
     const k0 = Math.floor(scroll / STRIP), k1 = Math.floor((scroll + H) / STRIP);
     for (let k = k0; k <= k1; k++) {
       const cv = this.strip(k);

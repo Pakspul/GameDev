@@ -11,10 +11,12 @@
 // Test flights from the level selector (or a link like ?level=dustline&ship=max&god=1&enemies=off&speed=2,
 // or ?ground=sahara) save nothing: no credits, no results. Only the selector's own choices are kept.
 // Intel (the unit manual): chapters per region, a page per unit with its picture moving, and Watch it fly, a
-// test flight with only that unit. The save keeps `seen`: the enemy types met in campaign levels.
+// test flight with only that unit. The save keeps `seen`: the enemy types met in campaign levels. Its last
+// chapter, Weapons (src/armoury.js), has a page per gun, pod and special: a live firing range at any level, the
+// numbers and costs per level, and Fly it, a test flight with only that weapon.
 // Nothing runs in the menus, while paused or in the background: the frame loop only runs while flying (and
 // Intel's picture, while a page is open).
-import { CONFIG, START_SHIP, START_CREDITS, W, H } from "./src/config.js";
+import { CONFIG, START_SHIP, START_CREDITS, W, H, PARTS, MAX_LV, CURVE, PRICE_STEP } from "./src/config.js";
 import { World, DT } from "./src/engine.js";
 import {
   LEVELS, CAMPAIGN, FIRST, WORLDS, REGIONS, ORDER, openLevels, groundLevel, getLevel, parseId, threatOf, regionOpen,
@@ -23,6 +25,8 @@ import {
 import { demoLevel } from "./src/levels/generate.js";
 import { CHAPTERS, GROUPS, byId, pagesOf, statsOf, foundIn, pageState, chapterOpen, cleanSeen, demoRegion } from "./src/intel.js";
 import { Specimen } from "./src/render/specimen.js";
+import { WEAPONS, ARM_GROUPS, weaponById, statsAt, strength, strengthUnit, costAt, vsCurve, TABLE_LEVELS, ARMOURS, rangeShip, rangeLevelFor, armourFor } from "./src/armoury.js";
+import { FiringRange, SPECIAL_EVERY } from "./src/render/range.js";
 import { Renderer } from "./src/render/render.js";
 import { loadArt, useArt } from "./src/render/sprites.js";
 import { Sound } from "./src/audio.js";
@@ -103,12 +107,13 @@ const controls = new Controls($("cv"), {
   onTouch: () => { sound.unlock(); if (state === "hold") setState("play"); },
 });
 controls.sens = save.sens;
-const hangar = new Hangar($("hangarCard"), { onChange: () => writeSave(), sound });
+const hangar = new Hangar($("hangarCard"), { onChange: () => writeSave(), sound, onTry: (id) => showArms(id) });
 function haptic(ms) { if (save.haptics) Platform.haptic(ms); }
 /** A level's name: its own for a hand-made level or a mission, "Sahara 7" for a generated one. */
 const levelName = (id) => {
   if (id.startsWith("ground-")) return _t("ground");
   if (id.startsWith("intel-")) return _t("intel." + id.slice(6));
+  if (id.startsWith("arms-")) return _t("part." + id.slice(5));
   if (LEVELS[id]) return _t("level." + id);
   const p = parseId(id), m = p && missionAt(p.region, p.n);
   return m ? _t("mission." + m.name) : p ? _t("gen.name", { region: _t("region." + p.region), n: p.n }) : id;
@@ -126,6 +131,7 @@ const flyable = (id) => !!id && (id.startsWith("ground-") ? !!REGIONS[id.slice(7
  *  ("intel-<type>") flies the demo level of that type over the region `t.region`. */
 function testLevel(id, t) {
   if (id.startsWith("intel-")) return demoLevel(t.intel, REGIONS[t.region], regionStart(t.region));
+  if (id.startsWith("arms-")) return rangeLevelFor(groundOf(t.region), t.arms.id, { fire: t.arms.fire, armour: armourFor(t.arms.armour, t.arms.lv) });
   const level = id.startsWith("ground-") ? groundLevel(id.slice(7)) : getLevel(id);
   return t.enemies ? level : { ...level, script: [], boss: null };
 }
@@ -138,10 +144,14 @@ function start(id, test = null) {
   levelId = id; flight = test ? { ...test } : null;
   const level = flight ? testLevel(id, flight) : getLevel(id);
   // The selector's full ship: every slot at level 10, or higher for a level whose threat asks for more.
-  const ship = flight && flight.ship === "max" ? fullShipFor(save.ship, (level.threat || level.hp || 1) * 1.25) : save.ship;
+  // Fly it (Intel's weapons): only that weapon, at its level.
+  const A = flight && flight.arms;
+  const ship = A ? rangeShip(A.id, A.lv, A.energy === "own" ? save.ship : null)
+    : flight && flight.ship === "max" ? fullShipFor(save.ship, (level.threat || level.hp || 1) * 1.25) : save.ship;
   if (!flight) save.region = level.region;
   world = new World({ level, ship, difficulty: save.diff, assist: save.assist, god: !!(flight && flight.god), seed: (Math.random() * 4294967296) >>> 0 });
   world.blueprint = blueprintsFor(id)[0] || null; // what its boss drops, the first time
+  if (A && A.energy !== "own") { world.stats.genRate = 1e9; world.ship.energyMax = world.ship.energy = 1e9; }
   if (flight) speed = flight.speed;
   else writeSave(); // the ship as it is at the start of this level
   $("speedChip").hidden = !flight;
@@ -152,7 +162,7 @@ function start(id, test = null) {
   hudCache = {};
   setState("play");
   layout();
-  const what = flight && flight.intel ? _t("intel") : flight ? _t("test.flight") : level.gen ? _t("threat", { n: r1(level.threat) }) : _t("level.n", { n: labelOf(id) });
+  const what = flight && (flight.intel || flight.arms) ? _t("intel") : flight ? _t("test.flight") : level.gen ? _t("threat", { n: r1(level.threat) }) : _t("level.n", { n: labelOf(id) });
   R.showBanner(levelName(id), regionName(level.region) + " · " + what, 2.8);
   acc = 0; last = performance.now() / 1000;
   kick();
@@ -278,6 +288,7 @@ function setState(s) {
   $("select").hidden = s !== "select";
   $("intel").hidden = s !== "intel";
   if (s !== "intel" && spec) spec.free();
+  if (s !== "intel" && range) range.free();
   $("hold").hidden = s !== "hold";
   $("perf").hidden = !save.perf || !(s === "play" || s === "hold" || s === "pause");
   controls.enabled = s === "play" || s === "hold";
@@ -307,7 +318,7 @@ function bank() {
   writeSave();
 }
 function finish() {
-  if (flight && flight.intel) { showIntel(flight.intel); return; } // Watch it fly: straight back to its page
+  if (flight && (flight.intel || flight.arms)) { backToIntel(); return; } // Watch it fly, Fly it: straight back to the page
   bank();
   const won = world.status === "won", short = world.short, id = levelId;
   const main = $("resultMain"), alt = $("resultAlt"), menu = $("resultMenu");
@@ -455,10 +466,11 @@ const nav = GameNav.create({
       inGame && { icon: "play", label: _t("resume"), onSelect() {} },
       inGame && { icon: "restart", label: _t("restart"), onSelect() { bank(); restart(); } },
       inGame && save.perf && { icon: "dots", label: _t("stress"), onSelect() { stress(500); } },
-      inGame && flight && !flight.intel && { icon: "levels", label: _t("select"), onSelect() { showSelect(); } },
-      inGame && flight && flight.intel && { icon: "view", label: _t("intel.back"), onSelect() { showIntel(flight.intel); } },
+      inGame && flight && !flight.intel && !flight.arms && { icon: "levels", label: _t("select"), onSelect() { showSelect(); } },
+      inGame && flight && (flight.intel || flight.arms) && { icon: "view", label: _t("intel.back"), onSelect() { backToIntel(); } },
       state === "menu" && { icon: "levels", label: _t("select"), onSelect() { showSelect(); } },
       (state === "menu" || state === "hangar") && { icon: "view", label: _t("intel"), onSelect() { showIntel(); } },
+      (state === "menu" || state === "hangar") && { icon: "shop", label: _t("arms.drawer"), onSelect() { showArms(null); } },
       { icon: "sound", label: _t("sound"), checked: save.sound, onToggle(on) { save.sound = sound.on = on; writeSave(); } },
       { icon: "tap", label: _t("haptics"), checked: save.haptics, onToggle(on) { save.haptics = on; writeSave(); } },
       { icon: "timer", label: _t("liftPause"), checked: save.liftPause, onToggle(on) { save.liftPause = on; writeSave(); } },
@@ -480,8 +492,8 @@ document.body.append(navBar);
 function placeNav() {
   if (state === "menu") { navBar.append(nav.back, nav.menu); nav.setBack(); }
   else if (state === "hangar" || state === "over" || state === "select") { navBar.append(nav.back, nav.menu); nav.setBack(toMenu, _t("backToMenu")); }
-  else if (state === "intel") { navBar.append(nav.back, nav.menu); nav.setBack(intelBack, intelUI.page ? _t("intel.all") : intelUI.from === "hangar" ? _t("hangar") : _t("backToMenu")); }
-  else if (flight && flight.intel) { $("hud").prepend(nav.back); $("hud").append(nav.menu); nav.setBack(() => showIntel(flight.intel), _t("intel.back")); }
+  else if (state === "intel") { navBar.append(nav.back, nav.menu); nav.setBack(intelBack, intelUI.arm ? _t("arms.all") : intelUI.page ? _t("intel.all") : intelUI.from === "hangar" ? _t("hangar") : _t("backToMenu")); }
+  else if (flight && (flight.intel || flight.arms)) { $("hud").prepend(nav.back); $("hud").append(nav.menu); nav.setBack(backToIntel, _t("intel.back")); }
   else { $("hud").prepend(nav.back); $("hud").append(nav.menu); nav.setBack(toMenu, _t("backToMenu")); }
 }
 
@@ -568,7 +580,12 @@ $("speedChip").addEventListener("pointerdown", (e) => {
 // pay, how it fights, where it's found, and Watch it fly. Back goes from a page to the list, from the list to
 // where Intel was opened (the menu or the hangar). Pages of units not met yet are dark shapes once the rules
 // are on (intel.js INTEL_RULES).
-const intelUI = { region: "sahara", page: null, view: "close", ground: "sahara", from: "menu" };
+const intelUI = {
+  region: "sahara", chapter: "sahara", page: null, view: "close", ground: "sahara", from: "menu",
+  // The weapons chapter (region "weapons"): the weapon whose page is open, the level shown per weapon, and the
+  // range's options.
+  arm: null, lvs: {}, armour: "fixed", fire: false, energy: "free",
+};
 let spec = null;
 const specCv = document.createElement("canvas");
 specCv.className = "intel-cv";
@@ -583,6 +600,7 @@ function showIntel(id = null) {
   if (state === "menu" || state === "hangar") intelUI.from = state;
   leave();
   if (id) openPage(id, false);
+  else intelUI.arm = null;
   setState("intel");
   layout();
   redraw();
@@ -591,11 +609,12 @@ function showIntel(id = null) {
 }
 function openPage(id, draw = true) {
   const u = byId(id);
-  intelUI.page = id; intelUI.region = u.region; intelUI.ground = u.region;
+  intelUI.page = id; intelUI.arm = null; intelUI.region = intelUI.chapter = u.region; intelUI.ground = u.region;
   if (draw) { drawIntel(); $("intel").scrollTop = 0; }
 }
 /** Back: from a page to the list, from the list out of Intel. */
 function intelBack() {
+  if (intelUI.arm) { intelUI.arm = null; drawIntel(); return; }
   if (intelUI.page) { intelUI.page = null; drawIntel(); return; }
   if (intelUI.from === "hangar") showHangar(); else toMenu();
 }
@@ -606,10 +625,12 @@ function flipIntel(d) {
 }
 function drawIntel() {
   if (!spec) spec = new Specimen(specCv);
-  const u = intelUI.page && byId(intelUI.page);
-  $("intelCard").replaceChildren(...(u ? intelPage(u) : intelList()));
+  const a = intelUI.arm && weaponById(intelUI.arm), u = !a && intelUI.page && byId(intelUI.page);
+  $("intelCard").replaceChildren(...(a ? armsPage(a) : u ? intelPage(u) : intelUI.region === "weapons" ? armsList() : intelList()));
   placeNav();
-  if (u) {
+  if (!a && range) range.stop();
+  if (a) { spec.stop(); fillArms(); }
+  else if (u) {
     const st = pageState(save, u);
     spec.show(u.id, { view: intelUI.view, ground: groundOf(intelUI.ground), scale: playScale(), dark: st !== "open" });
     specCv.setAttribute("aria-label", st === "open" ? _t("intel." + u.id) : _t("intel.unseen"));
@@ -618,16 +639,30 @@ function drawIntel() {
     for (const cv of $("intelCard").querySelectorAll("canvas[data-unit]")) spec.thumb(cv.dataset.unit, cv, pageState(save, byId(cv.dataset.unit)) !== "open");
   }
 }
-function intelList() {
+/** Intel's head: the title, a note, the two parts of the book (the enemy's units, your weapons) and, for the
+ *  units, the chapters (one per region). */
+function intelHead(note) {
   const head = h("div", "sel-head"), title = h("h2", "", _t("intel"));
   title.id = "intelTitle";
-  head.append(title, h("p", "note", _t("intel.note")));
-  const region = intelUI.region, out = [head];
+  head.append(title, h("p", "note", note));
+  const arms = intelUI.region === "weapons", out = [head];
   out.push(GameLobby.tabs({
-    label: _t("intel.chapter"), value: region,
-    options: CHAPTERS.map((r) => ({ value: r, label: _t("region." + r), note: chapterOpen(save.done, r) ? _t("intel.units", { n: pagesOf(r).length }) : _t("lobby.locked") })),
-    onChoose: (r) => { intelUI.region = r; drawIntel(); },
+    label: _t("intel.part"), value: arms ? "weapons" : "units",
+    options: [
+      { value: "units", label: _t("intel.part.units"), note: _t("intel.units", { n: CHAPTERS.reduce((n, r) => n + pagesOf(r).length, 0) }) },
+      { value: "weapons", label: _t("arms"), note: _t("arms.n", { n: WEAPONS.length }) },
+    ],
+    onChoose: (v) => { intelUI.region = v === "weapons" ? "weapons" : intelUI.chapter; drawIntel(); },
   }));
+  if (!arms) out.push(GameLobby.tabs({
+    label: _t("intel.chapter"), value: intelUI.region,
+    options: CHAPTERS.map((r) => ({ value: r, label: _t("region." + r), note: chapterOpen(save.done, r) ? _t("intel.units", { n: pagesOf(r).length }) : _t("lobby.locked") })),
+    onChoose: (r) => { intelUI.region = intelUI.chapter = r; drawIntel(); },
+  }));
+  return out;
+}
+function intelList() {
+  const region = intelUI.region, out = intelHead(_t("intel.note"));
   if (!chapterOpen(save.done, region)) { out.push(h("p", "note sel-empty", _t("intel.locked", { region: _t("region." + region) }))); return out; }
   for (const g of GROUPS) {
     const units = pagesOf(region).filter((u) => u.group === g);
@@ -716,6 +751,245 @@ function watchIntel(id, region) {
   start("intel-" + id, { ship: "max", god: true, enemies: true, speed: 1, intel: id, region });
 }
 
+// ---- Intel: weapons ------------------------------------------------------------------------------------------
+// The last chapter (src/armoury.js): every gun, pod and special as a card with its strength at level 1 and 10. A
+// weapon's page: the firing range (render/range.js: the real engine with only that weapon, at the level picked,
+// drag to fly), the level (a stepper and a slider, 1–MAX_LV, and "your ship" if it's on it), the range's options,
+// the numbers at level 1, now and next, what it costs, a chart of its strength per level (tap or drag to pick a
+// level), the upgrade path as a table, and Fly it: a test flight with only that weapon (can't be hit, nothing
+// saved). The level and the options are kept while the game runs, not saved.
+let range = null;
+const rangeCv = document.createElement("canvas");
+rangeCv.className = "arms-cv";
+rangeCv.setAttribute("role", "img");
+/** Live parts of the open weapon page, filled by fillArms. */
+const armsEl = { live: null, measured: null, slider: null, lv: null, chart: null, table: null, yours: null };
+/** A number for the page: whole from 100 up, else up to `d` decimals. */
+const num = (v, d = 1) => (Math.abs(v) >= 100 ? fmt(v) : (Math.round(v * 10 ** d) / 10 ** d).toLocaleString(I18n.lang));
+/** The level a weapon has on your ship (the higher pod), or 0. */
+const ownLv = (id) => ["front", "second", "podL", "podR", "special"].reduce((m, k) => (save.ship[k] && save.ship[k].id === id ? Math.max(m, save.ship[k].lv) : m), 0);
+/** The level the page shows: the one picked, else the one on your ship, else 1. */
+const armLv = (id) => intelUI.lvs[id] || ownLv(id) || 1;
+
+/** The weapons chapter: weapon `id`'s page, or the list (null). */
+function showArms(id) {
+  if (state === "menu" || state === "hangar") intelUI.from = state;
+  leave();
+  intelUI.arm = id || null; intelUI.page = null; intelUI.region = "weapons";
+  setState("intel");
+  layout();
+  redraw();
+  drawIntel();
+  $("intel").scrollTop = 0;
+}
+function openArm(id) {
+  intelUI.arm = id; intelUI.page = null; intelUI.region = "weapons";
+  drawIntel();
+  $("intel").scrollTop = 0;
+}
+/** From a Watch it fly or a Fly it, back to its page. */
+function backToIntel() {
+  const f = flight;
+  if (f && f.arms) showArms(f.arms.id); else showIntel(f && f.intel);
+}
+function flipArms(d) {
+  const i = WEAPONS.findIndex((w) => w.id === intelUI.arm);
+  openArm(WEAPONS[(i + d + WEAPONS.length) % WEAPONS.length].id);
+}
+
+function armsList() {
+  const out = intelHead(_t("arms.note"));
+  for (const g of ARM_GROUPS) {
+    out.push(h("h3", "intel-group", _t("arms.group." + g)));
+    const grid = h("div", "arms-grid");
+    for (const w of WEAPONS.filter((x) => x.group === g)) {
+      const b = h("button", "arms-item"), own = ownLv(w.id), unit = _t("arms.unit." + strengthUnit(w.id));
+      b.type = "button";
+      b.append(h("b", "", _t("part." + w.id)), h("small", "", _t("arms.span", { a: num(strength(w.id, 1)), b: num(strength(w.id, 10)), unit })));
+      if (own) b.append(h("em", "", _t("arms.mine", { n: own })));
+      else if (PARTS[w.id].bp) b.append(h("em", "bp", _t("arms.bp", { region: _t("region." + PARTS[w.id].bp) })));
+      b.onclick = () => openArm(w.id);
+      grid.append(b);
+    }
+    out.push(grid);
+  }
+  return out;
+}
+
+function armsPage(a) {
+  const P = PARTS[a.id], group = WEAPONS.filter((w) => w.group === a.group), unit = _t("arms.unit." + strengthUnit(a.id));
+  const head = h("div", "sel-head");
+  head.append(h("span", "eyebrow", `${_t("arms")} · ${_t("arms.group." + a.group)} · ${_t("intel.page", { n: group.indexOf(a) + 1, of: group.length })}`));
+  const title = h("h2", "", _t("part." + a.id));
+  title.id = "intelTitle";
+  head.append(title);
+  const out = [head, h("p", "intel-what", _t("part." + a.id + ".what"))];
+
+  // The firing range, and what it measures.
+  const box = h("div", "intel-views");
+  rangeCv.setAttribute("aria-label", _t("arms.range") + " · " + _t("part." + a.id));
+  armsEl.measured = h("p", "arms-measured", _t("arms.measuring"));
+  box.append(rangeCv, armsEl.measured, h("p", "note", P.slot === "special" ? _t("arms.rangeSpecial", { n: SPECIAL_EVERY }) : P.guard ? _t("arms.rangeGuard") : _t("arms.rangeNote")));
+  out.push(box);
+
+  // The level: −10 − Lv + +10, a slider, and the level on your ship.
+  const row = (label, el) => { const r = h("div", "sel-row"); r.append(h("span", "sel-label", label), el); out.push(r); };
+  const btn = (txt, cls, fn, label) => { const b = h("button", cls, txt); b.type = "button"; b.onclick = fn; if (label) b.setAttribute("aria-label", label); return b; };
+  const step = (d) => setArmLv(armLv(a.id) + d);
+  const lvRow = h("div", "sel-gen");
+  armsEl.lv = h("b", "sel-n", "");
+  lvRow.append(btn("−10", "sel-step", () => step(-10)), btn("−", "sel-step", () => step(-1), _t("arms.less")), armsEl.lv,
+    btn("+", "sel-step", () => step(1), _t("arms.more")), btn("+10", "sel-step", () => step(10)));
+  const slider = document.createElement("input");
+  slider.type = "range"; slider.min = "1"; slider.max = String(MAX_LV); slider.step = "1"; slider.className = "arms-slider";
+  slider.setAttribute("aria-label", _t("arms.lv"));
+  slider.oninput = () => setArmLv(+slider.value);
+  armsEl.slider = slider;
+  const lvBox = h("div", "arms-lv");
+  lvBox.append(lvRow, slider);
+  const own = ownLv(a.id);
+  armsEl.yours = own ? btn(_t("arms.yours", { n: own }), "arms-yours", () => setArmLv(own)) : null;
+  if (armsEl.yours) lvBox.append(armsEl.yours);
+  row(_t("arms.lv"), lvBox);
+
+  // The range's options: they start a new flight (the armour only changes the targets still to come).
+  const tabs = (key, label, options) => row(label, GameLobby.tabs({ label, value: intelUI[key], options, onChoose: (v) => { intelUI[key] = v; drawIntel(); } }));
+  tabs("armour", _t("arms.armour"), ARMOURS.map((v) => ({ value: v, label: _t("arms.armour." + v) })));
+  if (!P.guard) tabs("fire", _t("arms.fire"), [{ value: false, label: _t("opt.off") }, { value: true, label: _t("opt.on") }]);
+  if (P.slot !== "special" && !P.guard) tabs("energy", _t("arms.energy"), [{ value: "free", label: _t("arms.energy.free") }, { value: "own", label: _t("arms.energy.own") }]);
+  tabs("ground", _t("intel.ground"), ORDER.filter((r) => REGIONS[r].ready).map((r) => ({ value: r, label: _t("region." + r) })));
+
+  // The numbers at this level (filled by fillArms).
+  armsEl.live = h("div", "arms-live");
+  out.push(armsEl.live);
+
+  // Its strength per level: one bar a level on a log scale, lines at ×10, ×100, …; tap or drag to pick a level.
+  const vals = Array.from({ length: MAX_LV }, (_, k) => strength(a.id, k + 1)), v1 = vals[0], top = Math.log(Math.max(...vals) / v1) || 1;
+  const y = (v) => 6 + 94 * (Math.log(v / v1) / top);
+  const fig = h("figure", "arms-fig");
+  const chart = h("div", "arms-chart");
+  chart.setAttribute("role", "img");
+  chart.setAttribute("aria-label", _t("arms.chartAria", { unit, a: num(vals[0]), b: num(vals[9]), c: num(vals[MAX_LV - 1]), n: MAX_LV }));
+  for (let k = 1; 10 ** k <= Math.max(...vals) / v1; k++) {
+    const line = h("span", "arms-grid-line", "×" + fmt(10 ** k));
+    line.style.bottom = y(v1 * 10 ** k) + "%";
+    chart.append(line);
+  }
+  vals.forEach((v, k) => {
+    const bar = h("i", k >= 10 ? "past" : "");
+    bar.style.height = y(v) + "%";
+    bar.title = `${_t("arms.lvN", { n: k + 1 })}: ${num(v)} ${unit}`;
+    chart.append(bar);
+  });
+  const pick = (e) => { const r = chart.getBoundingClientRect(); setArmLv(Math.ceil(((e.clientX - r.left) / r.width) * MAX_LV)); };
+  chart.addEventListener("pointerdown", (e) => { chart.setPointerCapture?.(e.pointerId); chart.dataset.drag = "1"; pick(e); });
+  chart.addEventListener("pointermove", (e) => { if (chart.dataset.drag) pick(e); });
+  chart.addEventListener("pointerup", () => { delete chart.dataset.drag; });
+  chart.addEventListener("pointercancel", () => { delete chart.dataset.drag; });
+  armsEl.chart = chart;
+  const axis = h("div", "arms-axis");
+  axis.append(h("span", "", "1"), h("span", "", "10"), h("span", "", String(MAX_LV)));
+  axis.children[1].style.left = (9.5 / MAX_LV) * 100 + "%";
+  const cap = h("figcaption", "note", _t("arms.chart", { unit }) + " " + _t("arms.tuned", { g: num(CURVE.step, 2), p: num(PRICE_STEP, 1) }));
+  fig.append(chart, axis, cap);
+  out.push(fig);
+
+  // The upgrade path: levels 1–10, then every fifth; tap a row to pick that level.
+  const EXTRA = ["streams", "missiles", "jumps", "rate", "eps", "guard", "cool", "charge"];
+  const cols = statsAt(a.id, 1).filter((r) => EXTRA.includes(r.k));
+  const wrap = h("div", "arms-table-wrap"), table = h("table", "arms-table");
+  const tr = (cells, tag = "td") => { const r = h("tr"); for (const c of cells) r.append(h(tag, "", c)); return r; };
+  const thead = h("thead");
+  thead.append(tr([_t("arms.col.lv"), unit, _t("arms.col.x"), ...cols.map((c) => _t("arms.stat." + c.k)), _t("arms.col.cost")], "th"));
+  const tbody = h("tbody");
+  for (const L of TABLE_LEVELS) {
+    const S = Object.fromEntries(statsAt(a.id, L).map((r) => [r.k, r]));
+    const r = tr([String(L), num(strength(a.id, L)), "×" + num(strength(a.id, L) / v1, 1), ...cols.map((c) => num(S[c.k].v, c.d)), fmt(costAt(a.id, L).total)]);
+    r.dataset.lv = L;
+    r.onclick = () => setArmLv(L);
+    tbody.append(r);
+  }
+  table.append(thead, tbody);
+  wrap.append(table);
+  armsEl.table = table;
+  out.push(h("h3", "intel-group", _t("arms.table")), wrap);
+
+  // Previous, all weapons, next (through every weapon).
+  const i = WEAPONS.indexOf(a), prev = WEAPONS[(i - 1 + WEAPONS.length) % WEAPONS.length], next = WEAPONS[(i + 1) % WEAPONS.length];
+  const nav = h("div", "intel-nav");
+  nav.append(btn("‹ " + _t("part." + prev.id), "prev", () => flipArms(-1), _t("arms.prev")), btn(_t("arms.all"), "all", () => { intelUI.arm = null; drawIntel(); }, _t("arms.all")),
+    btn(_t("part." + next.id) + " ›", "next", () => flipArms(1), _t("arms.next")));
+  out.push(nav);
+  return out;
+}
+function setArmLv(lv) {
+  const id = intelUI.arm;
+  if (!id) return;
+  lv = Math.max(1, Math.min(MAX_LV, Math.round(lv) || 1));
+  if (lv === armLv(id) && intelUI.lvs[id]) return;
+  intelUI.lvs[id] = lv;
+  fillArms();
+}
+/** The parts of the page that follow the level, and the range. */
+function fillArms() {
+  const id = intelUI.arm;
+  if (!id || !armsEl.live) return;
+  const P = PARTS[id], lv = armLv(id);
+  armsEl.slider.value = String(lv);
+  armsEl.lv.textContent = _t("arms.lvN", { n: lv });
+  if (armsEl.yours) armsEl.yours.classList.toggle("on", lv === ownLv(id));
+  armsEl.chart.querySelectorAll("i").forEach((b, k) => b.classList.toggle("on", k + 1 === lv));
+  for (const r of armsEl.table.tBodies[0].rows) r.classList.toggle("on", +r.dataset.lv === lv);
+
+  // At level 1, now, and next, with how much the next level adds.
+  const one = statsAt(id, 1), now = statsAt(id, lv), nx = lv < MAX_LV ? statsAt(id, lv + 1) : null;
+  const t = h("table", "arms-stats"), head = h("tr");
+  for (const c of ["", _t("arms.lvN", { n: 1 }), _t("arms.lvN", { n: lv }), nx ? _t("arms.lvN", { n: lv + 1 }) : ""]) head.append(h("th", "", c));
+  const thead = h("thead"), tbody = h("tbody");
+  thead.append(head);
+  const add = (label, a, b, c, rise) => {
+    const r = h("tr");
+    r.append(h("th", "", label), h("td", "", a), h("td", "now", b));
+    const td = h("td", "next", c);
+    if (rise) td.append(h("em", "", rise));
+    r.append(td);
+    tbody.append(r);
+  };
+  const pct = (a, b) => (a && b !== a ? (b > a ? "+" : "−") + num(Math.abs((b / a - 1) * 100), 0) + "%" : "");
+  now.forEach((r, k) => add(_t("arms.stat." + r.k), num(one[k].v, r.d), num(r.v, r.d), nx ? num(nx[k].v, r.d) : "", nx ? pct(r.v, nx[k].v) : ""));
+  const S = (L) => strength(id, L) / strength(id, 1);
+  add(_t("arms.stat.times"), "×1", "×" + num(S(lv), 1), nx ? "×" + num(S(lv + 1), 1) : "", "");
+  if (P.rate) add(_t("arms.stat.curve"), "×" + num(vsCurve(id, 1), 2), "×" + num(vsCurve(id, lv), 2), nx ? "×" + num(vsCurve(id, lv + 1), 2) : "", "");
+  t.append(thead, tbody);
+  const C = costAt(id, lv);
+  const cost = h("p", "arms-cost");
+  cost.innerHTML = _t("arms.cost", { p: CR + fmt(C.price), n: lv, t: CR + fmt(C.total) }) + (C.next ? " · " + _t("arms.costNext", { u: CR + fmt(C.next) }) : "");
+  const go = h("button", "primary intel-watch");
+  go.type = "button";
+  go.append(h("span", "", _t("arms.fly")), h("small", "", _t("arms.fly.sub", { region: _t("region." + intelUI.ground), n: lv })));
+  go.onclick = () => flyArm(id);
+  armsEl.live.replaceChildren(t, cost, go);
+
+  if (!range) { range = new FiringRange(rangeCv); range.onMeasure = showMeasured; }
+  range.reduceMotion = R.reduceMotion;
+  range.show({ id, lv, ground: groundOf(intelUI.ground), fire: intelUI.fire, armour: intelUI.armour, energy: P.slot === "special" || P.guard ? "free" : intelUI.energy, own: save.ship });
+}
+let measuredAt = 0;
+/** The range's measured damage, a few times a second. */
+function showMeasured(m) {
+  const now = performance.now(), el = armsEl.measured;
+  if (now - measuredAt < 250 || !el || !el.isConnected) return;
+  measuredAt = now;
+  el.textContent = PARTS[intelUI.arm] && PARTS[intelUI.arm].guard ? _t("arms.blocked", { n: m.blocks })
+    : m.t ? _t("arms.measured", { dps: num(m.dps), n: m.kills }) : _t("arms.measuring");
+}
+/** Fly it: the range as a test flight over the chosen ground, with only this weapon at the page's level. */
+function flyArm(id) {
+  if (range) range.stop();
+  start("arms-" + id, { ship: "own", god: true, enemies: true, speed: 1, region: intelUI.ground,
+    arms: { id, lv: armLv(id), fire: intelUI.fire, armour: intelUI.armour, energy: intelUI.energy } });
+}
+
 /** Debug: fill the screen with bullets, to see the frame rate hold. */
 function stress(n) {
   if (!world) return;
@@ -727,6 +1001,7 @@ function stress(n) {
 
 addEventListener("keydown", (e) => {
   if (e.key === "Escape" && (state === "play" || state === "hold")) { e.preventDefault(); setState("pause"); }
+  else if (state === "intel" && intelUI.arm && (e.key === "ArrowLeft" || e.key === "ArrowRight") && document.activeElement?.type !== "range") { e.preventDefault(); flipArms(e.key === "ArrowLeft" ? -1 : 1); }
   else if (state === "intel" && intelUI.page && (e.key === "ArrowLeft" || e.key === "ArrowRight")) { e.preventDefault(); flipIntel(e.key === "ArrowLeft" ? -1 : 1); }
   else if (e.key === "Enter" && state === "menu" && document.activeElement?.tagName !== "BUTTON") { const n = nextIn(save.done, save.region); if (playable(save.done, n)) start(n); }
 });
@@ -755,8 +1030,8 @@ redraw();
 
 window.Ironwing = {
   get state() { return state; }, get world() { return world; }, get level() { return levelId; }, get save() { return save; },
-  start, restart, toMenu, showHangar, showSelect, showIntel, stress,
-  get intel() { return intelUI; },
+  start, restart, toMenu, showHangar, showSelect, showIntel, showArms, stress,
+  get intel() { return intelUI; }, get range() { return range; },
   get flight() { return flight; }, get speed() { return speed; },
   /** Tests: let the autopilot fly, n× as fast. */
   autopilot(on = true, n = 1) { autopilot = on; speed = n; },

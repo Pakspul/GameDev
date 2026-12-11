@@ -37,6 +37,7 @@ export const INTEL = [
   { id: "radar", region: "sahara", group: "building" },
   { id: "fueltank", region: "sahara", group: "building" },
   { id: "hangar", region: "sahara", group: "building" },
+  { id: "zeppelin", region: "europe", group: "air" },
   { id: "loco", region: "europe", group: "vehicle" },
   { id: "gunwagon", region: "europe", group: "vehicle" },
   { id: "armorwagon", region: "europe", group: "vehicle" },

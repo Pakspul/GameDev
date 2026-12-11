@@ -9,7 +9,7 @@ Most "free" mobile games make you watch an ad after every level, until you spend
 | Game | What it is |
 |---|---|
 | **Jade Pavilion** | Mahjong solitaire on a lantern-lit 3D table |
-| **Nuts & Bolts** | Screw nuts from bolt to bolt until every colour is sorted |
+| **Sortery** *(new)* | Give every colour a home of its own, in two variants: **Nuts & Bolts** (screw nuts from bolt to bolt, in 3D) and **Water** (pour coloured water from bottle to bottle). See [docs/SORTERY.md](docs/SORTERY.md) |
 | **Outbound** | Every arrow leaves the way it points; find the order that clears the board (2D and 3D shapes) |
 | **Unscrew** | Take 3D objects apart screw by screw |
 | **Graphite** | Pencil-and-paper logic puzzles: Sudoku, Nonogram, Star Battle, Calcudoku and Takuzu, endlessly generated, each with exactly one solution |
@@ -19,9 +19,11 @@ Most "free" mobile games make you watch an ad after every level, until you spend
 | **Starflip** | Space pinball with clear missions: the banner says what to shoot, arrows show where. Finished missions open a wormhole to 30-second bonus tables. See [docs/STARFLIP.md](docs/STARFLIP.md) |
 | **Loopline** *(new)* | Clear a pixel picture colour by colour: bring buses to the stop as pixels loop past (Depot), send critters round the loop (Critters), or peel a 3D voxel sculpture of 10,000+ blocks (Orbit), with a gallery of 32 models to turn round and test-play. Easy, Medium and Hard tracks, coins and powers (+1 Bay, Pick, Laser); buddies that leave together; every level is checked solvable. See [docs/LOOPLINE.md](docs/LOOPLINE.md) |
 | **Inkfield** *(prototype)* | Draw loops to claim land, cut the others' trails, be the last one on the board (against computer players). See [docs/INKFIELD.md](docs/INKFIELD.md) |
+| **Ironwing** *(prototype)* | A vertical shooter in portrait: dodge, shoot, and build your ship between levels (guns, side pods, a generator and a shield) across four endless regions of Earth. See [docs/IRONWING.md](docs/IRONWING.md) |
+| **Scrap Circuit** *(prototype)* | Combat racing in landscape, seen from above: four cars with guns and mines on short tracks. Win prize money, fix up your car in the garage and climb a ranking of fifteen rivals to the champion. See [docs/SCRAP-CIRCUIT.md](docs/SCRAP-CIRCUIT.md) |
 | **Camper Crew** *(prototype, dev only)* | Action: you're the only crew on a self-driving camper. Steer through bends, refuel, cook and patch leaks to reach camp before sunset |
 
-Jade Pavilion, Nuts & Bolts, Outbound, Unscrew, Coin Dozer and Camper Crew are built with [three.js](https://threejs.org) (Coin Dozer adds the [Rapier](https://rapier.rs) physics engine); Graphite, Wallbreaker and Starflip are plain 2D canvas, Loopline is 2D canvas with a three.js view for its 3D mode, and Crystal Reels is plain DOM and SVG with synthesised sound (no libraries, no assets). They all run in any modern browser, work fully offline, and are being packaged as one Android app (iPhone later).
+Jade Pavilion, Sortery's Nuts & Bolts, Outbound, Unscrew, Coin Dozer and Camper Crew are built with [three.js](https://threejs.org) (Coin Dozer adds the [Rapier](https://rapier.rs) physics engine); Graphite, Wallbreaker and Starflip are plain 2D canvas, Loopline is 2D canvas with a three.js view for its 3D mode, and Crystal Reels is plain DOM and SVG with synthesised sound (no libraries, no assets). They all run in any modern browser, work fully offline, and are being packaged as one Android app (iPhone later).
 
 ## Quick start
 
@@ -37,7 +39,7 @@ npm run build      # assemble dist/ (what goes into the app)
 
 No build step is needed while developing: edit a file and refresh.
 
-Experimental games (listed in `EXPERIMENTAL` in [scripts/build.mjs](scripts/build.mjs), currently Camper Crew) are playable in `npm run dev` but left out of `dist/`, so they don't reach the website or the app. `npm run build -- --experimental` includes them; `npm test` does that so they stay tested.
+Experimental games (listed in `EXPERIMENTAL` in [scripts/build.mjs](scripts/build.mjs), currently Camper Crew and Emberholm) are playable in `npm run dev` but left out of `dist/`, so they don't reach the website or the app. `npm run build -- --experimental` includes them; `npm test` does that so they stay tested.
 
 ## Repository layout
 

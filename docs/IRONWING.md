@@ -2,11 +2,11 @@
 
 *Working title.* A vertical scrolling shooter for phones, played in portrait. You fly one ship through short levels full of enemy waves, ground turrets and a boss at the end. Between levels you spend what you earned in a shop and build up your ship: guns at the front and back, side pods, a generator that powers it all, a shield.
 
-**Status: M0 and M1 built, Earth playable, as an experimental game** (in `npm run dev`, left out of release builds). Earth has four endless regions: the Sahara (six hand-made levels, then generated ones), Europe, the Mountains and the North Pole, each with its own ground, enemies, a boss of its own, a hand-made mission and two blueprint parts. Every level has a threat and your ship a power; SAM sites fire missiles; army bases have aircraft, fuel tanks, a radar and secrets. A level selector flies any level, or a region's bare ground, as a test flight. See [What's built](#whats-built) for what's done and what's next. Its genre is the 90s PC shoot 'em up with a ship shop between levels, of which Tyrian (1995/2000) is the best-known example. That is a reference for the genre only. The name, ships, weapons, enemies, levels, story, art and music are all our own (see [ROADMAP.md](ROADMAP.md#game-ideas)).
+**Status: M0 and M1 built, Earth playable, public as a prototype** (in release builds since 2026-12-03; before that it was experimental, in `npm run dev` only). The level selector and the open Intel pages stay on for now: they were meant for the experimental phase, and switching them off (Intel step I2) is a separate decision. Earth has four endless regions: the Sahara (six hand-made levels, then generated ones), Europe, the Mountains and the North Pole, each with its own ground, enemies, a boss of its own, a hand-made mission and two blueprint parts. Every level has a threat and your ship a power; SAM sites fire missiles; army bases have aircraft, fuel tanks, a radar and secrets. A level selector flies any level, or a region's bare ground, as a test flight. See [What's built](#whats-built) for what's done and what's next. Its genre is the 90s PC shoot 'em up with a ship shop between levels, of which Tyrian (1995/2000) is the best-known example. That is a reference for the genre only. The name, ships, weapons, enemies, levels, story, art and music are all our own (see [ROADMAP.md](ROADMAP.md#game-ideas)).
 
 ## The pitch in one paragraph
 
-The screen scrolls slowly over a planet surface: canyons, bases, rivers, a city. Enemy fighters come in formations from the top and the sides. Turrets on the ground track you. Your ship fires all the time, and you drag it around the screen with your thumb to dodge. Shot-down enemies drop credits and sometimes a weapon power-up. At the end a large boss fills half the screen. Back in the hangar you weigh the choices: a stronger front gun, or a bigger generator so the guns you have fire faster? Rear guns for enemies that come from behind, or a better shield?
+The screen scrolls slowly over a planet surface: canyons, bases, rivers, a city. Enemy fighters come in formations from the top and the sides. Turrets on the ground track you. Your ship fires all the time, and you drag it around the screen with your thumb to dodge. Shot-down enemies drop credits and sometimes a weapon power-up. At the end a large boss fills half the screen. Back in the hangar you weigh the choices: a stronger front gun, or a bigger generator so the guns you have fire faster? A secondary weapon for more firepower ahead, or a better shield?
 
 ## Pillars
 
@@ -18,28 +18,28 @@ The screen scrolls slowly over a planet surface: canyons, bases, rivers, a city.
 
 ## What's built
 
-Milestones M0 (grey box) and M1 (the ship) are done, with most of M2 (the Sahara's levels, sounds and saving) and steps W1–W9 of [Worlds and regions](#worlds-and-regions-plan): Earth is complete. Shapes are still drawn in code, except the Su-57 (the Dart), the F-35A (the jet fighter, with its cannon's tracers), the J-20 (the Wasp, with its PL-10 missiles), the Shahed-136 (the Drone), the F-22 (the Diver), the AH-64 Apache and the AH-6 Little Bird (with their Hydra rockets), the AC-130 (the Brute, with its tracers) and the Mi-26 (the Warden): the first units made in Blender (step I3, started), with the style sheet the others will follow. Earth's aircraft carry [real aircraft names](#earths-aircraft-real-ones-plan) and get their Blender models one at a time.
+Milestones M0 (grey box) and M1 (the ship) are done, with most of M2 (the Sahara's levels, sounds and saving) and steps W1–W9 of [Worlds and regions](#worlds-and-regions-plan): Earth is complete. Shapes are still drawn in code, except the Su-57 (the Dart), the F-35A (the jet fighter, with its cannon's tracers), the J-20 (the Wasp, with its PL-10 missiles), the Shahed-136 (the Drone), the F-22 (the Diver), the AH-64 Apache and the AH-6 Little Bird (with their Hydra rockets), the AC-130 (the Brute, with its tracers) and the Mi-26 (the Warden): the first units made in Blender (step I3, started), with the style sheet the others will follow. Earth's aircraft carry [real aircraft names](#earths-aircraft-real-ones-plan), and so do its vehicles since 2026-12-04 ([Earth's vehicles](#earths-vehicles-real-ones)): the M1A2 Abrams, the 9K33 Osa, the armoured train, the Shmel gunboat, the Leopard 2A4, the gondola, the Griffon hovercraft and the Project 23550 icebreaker, all made in Blender, their turrets turning on their own. Its buildings too, since 2026-12-04 ([Earth's buildings](#earths-buildings-real-ones)): the ZU-23-2 gun nest, the bunker with its BTR-80 turret, the SAM sites, the P-37 radar, the fuel tank, the hardened aircraft shelter and the radar post. Bosses are still drawn in code.
 
 | Part | Where | Notes |
 |---|---|---|
 | The world | `src/engine.js` | fixed 60 Hz, pools for shots, bullets, enemies, pickups, sparks and smoke; hits via a uniform grid; formations, ground enemies that move with the map, bosses with parts and phases (also bosses that surface or sit on the ground); SAM sites that warn, then launch missiles; army bases (fuel-tank blasts, a radar that guides its SAM sites, aircraft taking off, secrets); trains on rails, boats at sea, icebreakers on open water, tanks out of tunnels, gondolas on cables; wrecks and craters (`world.decals`) |
 | Every number | `src/config.js` | parts with levels up to 50 (`MAX_LV`; the tables for 1–10 grow ×1.22 a level after that), enemies, bullet patterns, bosses, missiles, difficulty, and the threat curve (`THREAT`). Guns are tuned against one damage curve (`CURVE`): a gun's `mult` says where it sits |
-| Guns and specials | `src/weapons.js` | needle, fan, lance, seekers, arc (front); tail, side sweep, flak (rear); gun, hunter and guard pods; pulse, sunbeam and swarm specials |
-| Bullet patterns | `src/patterns.js` | aimed, burst, fan, ring, spiral, wall with a gap; a level's `fire` makes its enemies fire more often |
+| Guns and specials | `src/weapons.js` | needle, fan, lance, seekers, arc (front); wing guns, rockets, flak (secondary, also firing ahead); gun, hunter and guard pods; pulse, sunbeam and swarm specials |
+| Bullet patterns | `src/patterns.js` | aimed, burst, fan, ring, spiral, wall with a gap, broadside (the zeppelin's); a level's `fire` makes its enemies fire more often |
 | Paths | `src/paths.js` | Catmull-Rom curves flown at a constant speed, compiled to tables; every `…L` path has an `…R` twin |
 | The hangar | `src/shop.js`, `src/ui/hangar.js` | buy, swap, upgrade, one level down, sell for every credit spent; the energy budget (what the guns use against what the generator makes) and the ship's power (`shipPower`) at the top; levels past 10 show as a number next to the pips |
 | Levels | `src/levels/` | worlds → regions → levels in `index.js` (Earth, Space, the Unknown), with level ids, threat per level, progress, opening regions and earned blueprints. The Sahara's hand-made levels: Dustline, Salt Flats, Glass Canyon, then Red Mesa (harder, pays more) or Old River (easier), then The Furnace. After that `generate.js` builds levels from the hand-made pieces in `blocks.js` (ids like `sahara-6`, `europe-1`); `missions/` holds the hand-made missions that take the place of one generated level; `bases.js` turns one base line into a whole army base; `ground.js` makes each region's map from a seed; `track.js` and `ice.js` say where rails, the sea and open water run |
 | The ground | `src/render/background.js`, `src/render/regions/`, `src/render/decals.js` | cached strips of 256 units; one painter per region (the Sahara: sand, dunes, roads, rivers, canyons, bases, salt flats, mesas; Europe: fields, hedges, woods, villages, rivers with bridges, a railway, the coast; the Mountains: relief with snow, pines, hairpin roads, tunnels, cableways, frozen lakes, a dam; the North Pole: ice, leads of open water, cracks, ridges, floes, icebergs, a research station, falling snow); army bases drawn by a shared painter; wrecks and craters painted into the strips |
 | Sprites | `src/render/sprites.js`, `sprites/`, `blender/ironwing/` | every ship, enemy, bullet and pickup drawn in code once per screen size, with a soft ground shadow for anything that flies; a unit made in Blender uses its rendered PNG instead (`ART`; see [Units from Blender](#units-from-blender)) |
 | Autopilot | `src/bot.js` | a careful beginner (a thumb's speed, a reaction time); the tests use it |
-| Intel | `src/intel.js`, `src/render/specimen.js`, `demoLevel` in `src/levels/generate.js` | the unit manual: 26 units in chapters per region, each page with its picture moving (close up, or at real size on any region's ground), stats, where it's found, and Watch it fly (see [Intel](#intel-the-unit-manual)) |
+| Intel | `src/intel.js`, `src/render/specimen.js`, `demoLevel` in `src/levels/generate.js`; `src/armoury.js`, `src/render/range.js` | the unit manual: 27 units in chapters per region, each page with its picture moving (close up, or at real size on any region's ground), stats, where it's found, and Watch it fly (see [Intel](#intel-the-unit-manual)); and Weapons: every gun, pod and special in a live firing range at any level, with its numbers and costs per level and Fly it (see [Intel: weapons](#intel-weapons)) |
 | Shell | `game.js` | lobby with difficulty, the open regions (the next one shown locked), the next level with its threat against your ship's power, and the region's endless map; the level, result (next level), hangar; lift to pause, double tap or the button for the special; a performance overlay and a 500-bullet stress test in the menu; the level selector (see [below](#the-level-selector)) |
 
 **Credits:** every credit you pick up is kept, whether you finish the level, lose your hull or leave early. Finished levels can be flown again for more. There is no `economy.js`: ship parts are permanent purchases with their own prices in `config.js`, not paid help (see [ECONOMY.md](ECONOMY.md)).
 
 **Stars** follow the share of enemies destroyed: 50%, 75% and 92%. A generated level counts as cleared (and opens the next one) only with at least one star; just surviving isn't enough there. The hand-made levels count as cleared when you survive.
 
-**Tests:** `npm run test:ironwing` (rules in Node: level scripts, the damage curve, damage per energy, the shop's sums under 2,000 random actions, energy and shield, power-ups, formations, boss armour, pools, the autopilot winning level 1 with the starting ship, worlds and regions, the generated ground, the full ship and a ship that can't be hit; `regions.test.mjs`: ground makers and painters; `generate.test.mjs`: blocks, generated levels, bosses, threat, the bullet cap, power, autopilot calibration, opening regions, saves; `sam.test.mjs`: warnings, missiles, smoke, decals; `intel.test.mjs`: Intel's pages, texts, stats and demo flights) and `tests/ironwing/e2e.mjs` (a phone browser: real drags, lift to pause, the special, a level to the result, the hangar, saving, the level selector, a test flight that saves nothing, a link into a test flight, Europe's ground, SAM sites, a generated level, The Furnace opening Europe, power in the hangar, Intel's list, pages and Watch it fly). Balance tool: `node scripts/ironwing-calibrate.mjs` flies the autopilot at different threats against different ships.
+**Tests:** `npm run test:ironwing` (rules in Node: level scripts, the damage curve, damage per energy, the shop's sums under 2,000 random actions, energy and shield, power-ups, formations, boss armour, pools, the autopilot winning level 1 with the starting ship, worlds and regions, the generated ground, the full ship and a ship that can't be hit; `regions.test.mjs`: ground makers and painters; `generate.test.mjs`: blocks, generated levels, bosses, threat, the bullet cap, power, autopilot calibration, opening regions, saves; `sam.test.mjs`: warnings, missiles, smoke, decals; `intel.test.mjs`: Intel's pages, texts, stats and demo flights; `armoury.test.mjs`: Intel's weapons, their numbers per level, the range's ship and level, and every weapon doing more in the range at level 10 than at 1) and `tests/ironwing/e2e.mjs` (a phone browser: real drags, lift to pause, the special, a level to the result, the hangar, saving, the level selector, a test flight that saves nothing, a link into a test flight, Europe's ground, SAM sites, a generated level, The Furnace opening Europe, power in the hangar, Intel's list, pages and Watch it fly, Intel's weapons with the range changing level on the spot, Fly it, the hangar's Try it). Balance tool: `node scripts/ironwing-calibrate.mjs` flies the autopilot at different threats against different ships.
 
 **Next:**
 - Check 60 fps with 500 bullets on a real mid-range phone (the performance overlay and the stress test are in the menu).
@@ -69,14 +69,14 @@ The ship is a set of slots. Each part is bought in the shop and can be upgraded 
 | Slot | What it does |
 |---|---|
 | **Front gun** | The main weapon. Each gun has its own pattern, which grows with each level: more streams, wider, faster. |
-| **Rear gun** | Fires backwards or to the sides, for enemies that come from behind or from the edges. |
+| **Secondary** | A second, lighter gun that also fires ahead (about half a front gun): wing guns (streams from the wing tips), rockets (few, heavy hits that speed up) or flak (shells that burst and hurt a group). Until 2026-12-04 this was a rear gun; see the decision log. |
 | **Side pods (left/right)** | Small extra guns that fly next to the ship. Some fire forward, some aim themselves, some act as a small shield. |
 | **Generator** | Makes energy. Every shot costs energy. A small generator with big guns means the guns fire slower. This is the main trade-off in the shop. |
 | **Shield** | Takes hits first and recharges from the generator's energy when you aren't firing much. |
 | **Hull** | The ship's real health. Repaired in the hangar for free. |
 | **Special** | One special weapon with a charge time: a screen-wide blast, a short beam, a burst of seeking missiles. |
 
-**First weapons (our own):** needle gun (one fast stream), fan cannon (spread), lance (a slow piercing beam), seekers (homing missiles), arc gun (a beam that jumps between enemies), flak (rear, bursts on a timer). Each one is data in `config.js`: energy per shot, damage, rate and the pattern per level.
+**First weapons (our own):** needle gun (one fast stream), fan cannon (spread), lance (a slow piercing beam), seekers (homing missiles), arc gun (a beam that jumps between enemies), flak (secondary, shells ahead that burst on a hit or a timer). Each one is data in `config.js`: energy per shot, damage, rate and the pattern per level.
 
 **Power-ups during a level** raise the front gun by one level until the end of the level, so the shop decides the base and the level gives you a bit extra.
 
@@ -181,6 +181,7 @@ Nobody can write endless levels by hand, so levels past the hand-made ones come 
 |---|---|---|
 | Armoured train (`loco`, `gunwagon`, `armorwagon`) | Europe | drives down the railway towards you, car by car; each car pays on its own |
 | Gunboat | Europe | sails up the sea of a coast; gone when the sea runs out |
+| Zeppelin | Europe | drifts slowly down the screen, firing broadsides out of both flanks (see [The zeppelin](#the-zeppelin)) |
 | Tunnel tank | Mountains | drives out of a tunnel's lower mouth |
 | Radar post | Mountains | on a summit; calls 4 drones down on where you are, up to 3 times: shoot it first |
 | Gondola | Mountains | rides a cableway across the map and fires down |
@@ -318,6 +319,23 @@ Each step is about one session and ends with something to see on the phone.
 | **I3** | The first Blender units (see [Units from Blender](#units-from-blender)): the style sheet, then the SAM site, the tank and the hangar | started: the style sheet, the PNG loading, the switch, the jet fighter and the Su-57 (the Dart) are built |
 | **I4** | The other units in batches; then a bosses chapter, with their parts (armour, turrets, core) and how they break apart | |
 
+## Intel: weapons
+
+*Built 2026-12-04.* For working on the weapons: every gun, pod and special in one place, how it looks and what each upgrade does to it. Intel has two parts, **Enemy units** (the chapters per region above) and **Weapons**. Also from the menu drawer ("Weapons (Intel)", in the menu and the hangar) and from the hangar: **Try it** on the part in an open slot.
+
+**The list:** front guns, secondary weapons, side pods and specials (`WEAPONS` in `src/armoury.js`: every part of those slots, in the order of `PARTS`), each with its strength at level 1 and 10; the one on your ship and the blueprint parts are marked.
+
+**A weapon's page:**
+- **The firing range** (`render/range.js`): the real engine and the game's own renderer in a canvas on the page. The ship carries only this weapon (both pods for a pod; `rangeShip`), can't be hit, and flies itself into reach of the nearest target (`rangeAim`: below it, as every gun fires ahead). Drag in the picture to fly it yourself. Targets come in rounds of about 32 s from every side (`rangeLevel`: formations, a dive, one that holds still, the AC-130, a swarm, divers from behind, tanks and gun nests). Ramming is off, so only the weapon does damage; credits don't drop. A special goes off every 4 s instead of waiting for its charge. Under the picture, the damage per second that really lands (averaged over 5 s) and what's been shot down; for a guard pod, the bullets blocked.
+- **The level**, 1–50: −10, −, +, +10, a slider, and "Your ship: Lv n". Changing it keeps the flight going and changes the guns on the spot, so you see an upgrade happen.
+- **Options:** the targets' armour (the same at every level, so a higher level kills faster; or as tough as that level meets: hit points × `ref(L) / ref(1)`), whether the targets fire back (always for a guard pod), energy (unlimited, or your own generator, to see a gun starve), and the ground.
+- **The numbers** at level 1, now and next (with what the next level adds): damage per second, on one big target, volleys a second, streams, damage a hit, spread, blast, energy; for a special its charge and damage a use; strength as × level 1, and where a gun sits against the damage curve (`CURVE`). Then its price, everything spent to reach this level, and the next upgrade.
+- **Fly it:** the range as a test flight over the chosen ground, with only this weapon at this level: can't be hit, nothing saved, the special on its normal charge; back (or the end) returns to the page.
+- **Strength per level:** a bar a level on a log scale (×10, ×100, … lines); tap or drag to pick a level. Levels past 10 are paler: they grow ×1.22 a level along the curve.
+- **The upgrade path:** levels 1–10 and every fifth to 50, with strength, × level 1, streams, rate, energy and the total cost; tap a row to pick that level.
+
+**Code:** `src/armoury.js` (the list, the numbers per level, costs, the range's ship, level, aim and options; no drawing; tested in Node), `src/render/range.js` (a `Renderer` sized to its canvas that runs a `World` with its own frame loop while the page is open), the page in `game.js` (`armsList`, `armsPage`, `fillArms`). Texts: the hangar's `part.<id>` and `arms.*` in `strings.js`.
+
 ## Look
 
 The style of the 90s shooters: ships and enemies that look like small rendered 3D models, seen from straight above, with clear shapes and strong light.
@@ -354,18 +372,25 @@ The jet fighter came first (before the SAM site, the tank and the hangar), as th
 | `blender/ironwing/mi26.py`, `mi26.blend` | The Warden as a Mi-26: a huge long body with a glazed nose, two engines on top, sponsons, the army's stub wings with a gun pod and a rocket pod each side, a long boom with tailplane, fin and edge-on tail rotor; khaki and olive; renders `sprites/warden.png`, 64 × 70 units, mast in the middle (the eight-blade rotor drawn by the game, `rotor8`) |
 | `blender/ironwing/hydra.py`, `hydra.blend` | What both helicopters fire: a Hydra 70 rocket, nose up, olive warhead with its yellow band; renders `sprites/hydra.png`, 4 × 10 units |
 | `blender/ironwing/pl10.py`, `pl10.blend` | What the J-20 fires: a PL-10 missile, nose up; renders `sprites/pl10.png`, 6 × 14 units (far bigger than to scale, so it reads) |
-| `games/ironwing/sprites/<name>.png` | The rendered sprites the game loads |
+| `blender/ironwing/s8.py`, `s8.blend` | What the Mi-26's rocket pods fire: an S-8 80 mm rocket, nose up, grey-green with the army's red band, its long fins open; renders `sprites/s8.png`, 4 × 11 units (see [Ammunition](#ammunition-real-ones-experiment)) |
+| `blender/ironwing/9m33.py`, `9m33.blend` | What the SAM sites and the Osa launch: a 9M33 missile, nose down, white with canards, big tail wings and a red band; renders `sprites/emissile.png`, 10 × 22 units |
+| `blender/ironwing/seeker.py`, `seeker.blend` | What your seekers and the swarm fire: a heat-seeking missile after the AIM-9, nose up, white with the ship's orange band; renders `sprites/missile.png`, 5 × 15 units (the swarm draws it at 0.7) |
+| `blender/ironwing/rocket.py`, `rocket.blend` | What your rockets fire: an unguided 70 mm rocket after the CRV7, nose up, light grey with a steel-blue warhead and the ship's orange band; renders `sprites/rocket.png`, 4 × 12 units |
+| `blender/ironwing/abrams.py`, `leopard2.py`, `osa.py`, `train.py`, `shmel.py`, `gondola.py`, `griffon.py`, `papanin.py` | Earth's vehicles, each with a `.blend` (the train one per car): see [Earth's vehicles](#earths-vehicles-real-ones) |
+| `blender/ironwing/zu23.py`, `bunker.py`, `sam.py`, `p37.py`, `fueltank.py`, `shelter.py`, `radarpost.py` | Earth's buildings, each with a `.blend` (`sam.py` makes `sam.blend` and `sam2.blend`): see [Earth's buildings](#earths-buildings-real-ones) |
+| `blender/ironwing/ground.py`, `basedecor.py` | The ground's textures and stamps: see [The ground in the units' style](#the-ground-in-the-units-style-plan) |
+| `games/ironwing/sprites/<name>.png` | The rendered sprites the game loads (the ground's in `sprites/ground/`) |
 
 ```
-python3.13 -m venv .blender-venv && .blender-venv/bin/pip install bpy==5.3.0   # once
+python3.13 -m venv .blender-venv && .blender-venv/bin/pip install bpy==5.3.0 pillow   # once
 .blender-venv/bin/python blender/ironwing/f35a.py preview.png                   # f35a.blend, sprites/jet.png and a 3/4 view
 ```
 
-A render takes about 8 seconds (the preview about 15 more).
+A render takes about 8 seconds (the preview about 15 more). With Pillow in the venv, `render_sprite` stores the PNG with a palette of 256 colours (since 2026-12-04: no visible difference, a ninth of the bytes); the aircraft before that are full colour.
 
 **In the game:** `ART` in `src/render/sprites.js` lists the units that have a PNG. `loadArt()` loads them before the first picture (game.js waits for it, at most 2.5 s); a PNG that doesn't load leaves the code drawing. `Sprites.make` draws the PNG into the sprite's box where there is one, so everything else (turning to the heading, the shadow from the shape, the dark shape for units not met, the list's small pictures) works unchanged. **Blender sprites** in the menu drawer (on by default, saved as `save.art`) switches back to the code drawings, to compare the two in Intel.
 
-**Adding the next unit:** write a script in `blender/ironwing/` with the kit (named after the unit, or after the real aircraft it becomes: `su57.py` renders `dart.png`), in the box of its `DEFS` entry in `sprites.js` and the same way up as the code drawing; add the name to `ART`; check it in Intel, close up and at real size on every region's ground. Moving parts stay separate sprites (`tank` + `barrel`).
+**Adding the next unit:** write a script in `blender/ironwing/` with the kit (named after the unit, or after the real aircraft it becomes: `su57.py` renders `dart.png`), in the box of its `DEFS` entry in `sprites.js` and the same way up as the code drawing; add the name to `ART`; check it in Intel, close up and at real size on every region's ground. Moving parts stay separate sprites (`tank` + `tankT`). For a vehicle, build what turns inside `with K.part('turret', pivot) as T:` and render it with `K.render_part` (its ring in the middle of its sprite), the hull with `K.render_sprite(..., hide=T.names)`; then add the turret's place to `TURRETS` in `render.js`.
 
 **What the jet taught:** the camouflage needs big blobs (small ones turn to noise at the 2 to 3 pixels per unit of the game); at real size the outline must be about as thick as the code drawings' or the unit fades into the ground; white missiles read well at any size.
 
@@ -404,6 +429,161 @@ Every aircraft of Earth is a real one now. Not decided yet: the bosses (there's 
 How each one is made: the steps in [Units from Blender](#units-from-blender). A script per aircraft named after it (`su57.py`) renders the sprite of its unit (`dart.png`). Proportions from the real aircraft's length and span, scaled so its length is about twice the hit radius `r`. From above, a type is told apart by its outline, so that's what each model gets right first: the wings, the tails, the engines and the nose.
 
 **Before a store release:** real aircraft names and shapes can be protected by their makers (trademarks, and some license their aircraft to games). Check that before Ironwing leaves experimental, or keep the shapes and give them made-up names (only `intel.<id>` in `strings.js` changes).
+
+### Earth's vehicles: real ones
+
+*Built 2026-12-04.* After the aircraft, every vehicle of Earth became a real one, made in Blender with the same style sheet. As with the aircraft the enemy type keeps its id, numbers and behaviour; only the picture and the name in Intel change. Everything wears the army's markings (a red chevron), never a real army's.
+
+| Unit (id) | Becomes | Script | Sprites | Notes |
+|---|---|---|---|---|
+| Tank (`tank`) | **M1A2 Abrams** | `abrams.py` | `tank` 28 × 26, `tankT` 40 × 16 | desert tan; the turret's cheeks, the bustle rack, the cupola's .50 and the CITV |
+| SAM truck (`samtruck`) | **9K33 Osa** | `osa.py` | `samtruck` 30 × 22, `samtruckR`/`samtruckRE` 30 × 14 | the swimming 6 × 6; its turret carries four missiles (three just after a launch), the tracking and search radars |
+| Armoured train (`loco`, `gunwagon`, `armorwagon`) | an armoured train after the Russian ones | `train.py` | `loco` 36 × 20 + `locoT` 26 × 12, `gunwagon` 32 × 18 + `gunwagonT` 30 × 12, `armorwagon` 32 × 18 | a shunter under armour plate with a ZU-23-2 on its hood, a flatcar with a BMP-2 turret behind an armoured wall, an armoured boxcar with gun slits; as wide as real cars on Europe's track (rails 5.4 units apart: 3.45 units a metre), short enough for the 34 units between cars |
+| Gunboat (`gunboat`) | **Project 1204 Shmel** | `shmel.py` | `gunboat` 46 × 14 (was 34 × 16), `gunboatT` 28 × 10 | the river gunboat with a PT-76 tank turret on its bow; long and slim, so its box grew; the wake follows the sprite's length |
+| Tunnel tank (`tunneltank`) | **Leopard 2A4** with a dozer blade | `leopard2.py` | `ttank` 32 × 26, `ttankT` 40 × 16 | NATO green in big blobs; the boxy turret, the blade's striped edge |
+| Armed gondola (`gondola`) | an eight-seat cabin of a gondola lift | `gondola.py` | `gondola` 22 × 26 | the grip on the cable at the top of the sprite, as the code drawing has it; its gun stays the game's barrel |
+| Hovercraft (`hover`) | **Griffon 2000TD** | `griffon.py` | `hover` 32 × 24, `hoverT` 20 × 10 | arctic grey-blue (white vanishes on the ice), the big ducted propeller across the back, a heavy machine gun on the cabin |
+| Icebreaker (`icebreaker`) | **Project 23550** (Ivan Papanin class) | `papanin.py` | `icebreaker` 72 × 26, `icebreakerT` 30 × 10 (drawn twice) | red hull, white superstructure, helicopter deck; its two gun mounts drawn twice their real size, or they wouldn't show |
+
+**Turrets turn on their own.** A vehicle's gun used to be the small `barrel` sprite over a ring in the hull drawing. Now each vehicle with a gun has a turret sprite (`<shape>T`, the Osa's launcher `samtruckR`), its ring in the middle of the picture: the whole turret turns to the ship, gun and all. `TURRETS` in `render.js` says where each ring is (units ahead of the hull's middle, along its heading; two for the icebreaker), matching the models; `vehicle()` and `turret()` draw them. The code drawings were split the same way (`turretOf` in `sprites.js`), so they look as before with the Blender switch off. Vehicles and turrets have a soft shadow just below and to the right (`drop()`), which sets them on the ground and lifts a turret off its hull.
+
+**Scale.** Each vehicle has its own scale (the tanks 3.3 units a metre, the train 3.45, the gunboat 1.6, the icebreaker 0.62), so every one fills about the box of its code drawing and its hit radius; within one picture the proportions are real.
+
+The note on real names before a store release ([Earth's aircraft](#earths-aircraft-real-ones-plan)) holds for the vehicles too: only `intel.<id>` in `strings.js` would change.
+
+**What the vehicles taught:** a desert-tan tank on sand reads by its outline and the shadow, not its colour; flat-shaded ends on cylinders (hatches, cupolas) — smooth ones look like balls from above (`cyl` in kit.py now does this); a white machine vanishes on the North Pole's ice, so arctic grey-blue; small guns on big ships have to be drawn larger than real.
+
+### Earth's buildings: real ones
+
+*Built 2026-12-04.* After the aircraft and the vehicles, every building of Earth was made in Blender with the same style sheet, after real ones where there is a real type. As before the enemy type keeps its id, numbers and behaviour; only the picture changes, and the name in Intel where the building is a real type (the ZU-23-2, the P-37). Wrecks and craters stay drawn in code (`decals.js`).
+
+| Unit (id) | Becomes | Script | Sprites | Notes |
+|---|---|---|---|---|
+| Gun nest (`turret`) | **ZU-23-2** in a ring of sandbags | `zu23.py` | `turret` 30 × 30, `turretT` 40 × 14 | two courses of sandbags with a way in at the back, the gun's three-legged carriage, crates; what turns: the twin barrels, ammunition boxes, seats and sight. The gun is drawn 1.4 times its real size or its barrels would be a few pixels |
+| Bunker (`bunker`) | a concrete pillbox with a **BTR-80** turret | `bunker.py` | `bunker` 38 × 38, `bunkerT` 36 × 14 | thick chamfered roof with a loophole in each wall, earth banked against it, the blast wall before the door; the turret (cone, KPVT and PKT, sight) drawn 1.4 times its size. Armies put old armoured-car turrets on concrete like this along their borders |
+| SAM site (`sam`), double SAM site (`sam2`) | fixed launch positions for the army's **9M33** | `sam.py` | `sam` 30 × 30, `sam2` 32 × 32, `samrack`/`samrackE` 26 × 10, `samrack2`/`samrack2E` 26 × 16 | a round pad in sandbags, and a square pad behind precast walls with yellow corners; the launcher turns on a pedestal, the missiles half again their real size, as on the Osa |
+| Base radar (`radar`) | **P-37** surveillance radar | `p37.py` | `radar` 26 × 26, `dish` 30 × 14 | the wide mesh reflector curved across and leaning back, its truss, the feed horns with the red light; under it the turntable, cabinets, a generator and their cables |
+| Fuel tank (`fueltank`) | a jet-fuel storage tank | `fueltank.py` | `fueltank` 22 × 22 | low cone roof with its seams, yellow handrail, the stair up the side, the red band; pale grey so it is easy to find |
+| Hangar (`hangar`) | a **hardened aircraft shelter** | `shelter.py` | `hangar` 38 × 42 | a concrete arch cast in sections, in big blobs of camouflage; the headwall, two sliding doors and the striped sill at the doors' end (the bottom of the sprite, as before), the exhaust vent and its blast deflector at the back; no marking |
+| Radar post (`radarpost`) | a mountain-top radar station | `radarpost.py` | `radarpost` 30 × 30, `radardish` 30 × 26 | an eight-sided platform with its railing, the equipment hut with a warning light, the stair down; a deep round dish tilted to the sky on its arm, the feed on three struts |
+
+**The gun nest and the bunker turn like the vehicles.** Their guns used to be the `barrel` sprite stamped over the building; now each has a turret sprite, its pivot in the middle, in `TURRETS` in `render.js` (`turret: ["turretT", 0]`, `bunker: ["bunkerT", 0]`) and drawn by `turret()`, with its small shadow. The code drawings were split the same way (`turretOf`), so they look as before with the Blender switch off. `MUZZLES` has the muzzles measured on the new guns. Their rounds got looks of their own: `zu23n` (the ZU-23-2's tracers, hidden for the first 14 units, the length of the drawn-larger barrels) and `kpvt` (the BTR-80's 14.5 mm), in `shot` in `ENEMIES`; only the look changes.
+
+**The SAM launchers** keep the game's way of turning them: the sprite's middle is 3 units ahead of the pad's middle (`drawSam`), so `sam.py` builds the launcher with its pivot 3 units behind the middle of its sprite (`BACK`).
+
+**Kit:** `sandbag()` (a soft brick, flat on top and round at the edges: the first try with a subdivided cube looked like a ring of eggs) and `sandbag_ring()`.
+
+**What the buildings taught:** everything inside a ring of sandbags needs a floor, or the outline is drawn round the inside of the ring too; spots on concrete must be large and faint, or the roof turns to noise; a radar's feed must be smaller and darker than its reflector, or the feed is what you see; a building's parts must stay inside its sprite's box with the outline (0.8 units) around them, so a stair or a pipe that runs off the edge gets cut straight.
+
+### The zeppelin
+
+*Built 2026-12-04.* Europe's own aircraft: a rigid airship that drifts slowly down the screen and keeps firing broadsides from the cannons along its flanks. Made in Blender like the other units, but not after one real type: the hull is after the big rigid airships of the 1930s (6 to 1), armed as the army's.
+
+| What | Where | Notes |
+|---|---|---|
+| The model | `blender/ironwing/zeppelin.py`, `zeppelin.blend` | 138 units long, 24 across: a 28-sided hull (the girders), the rings showing faintly through warm grey fabric, a cross of fins at the tail (red tips), a gun deck along each flank with four casemates whose cannons point straight out, two engine cars on struts aft, a machine-gun platform on top of the nose, the army's red chevron and a red band. Renders `sprites/zeppelin.png`, 54 × 146 units, at 10 pixels a unit instead of 20 (Intel's close up never needs more for a unit this big): 50 KB. Its two pusher propellers are the game's (`props`) |
+| The unit | `ENEMIES.zeppelin` in `config.js` | 130 hp, 95 credits, `facing: "down"` (always nose down, as the Mi-26), guns `broadside` (40 mm tracers, look `l70`) and `aimed` (look `pkm`) |
+| Its hit box | `long` in `ENEMIES`, `dist2` in `engine.js` | a capsule: `r` 13 round a line 56 units either side of its middle, so its nose and tail can be hit and the air beside them can't. Shots, ramming, flak, the bot's caution and the targets on the screen all use it |
+| Where its guns are | `from` in `ENEMIES` | a gun can fire from a place on the sprite (nose down) instead of the middle: the machine gun from its nose platform |
+| Broadsides | `PATTERNS.broadside`, type `broadside` in `patterns.js` | the four `ports` (units along the hull from the middle, bow first) fire one after the other, 0.11 s apart, each one shot out of both flanks (`side`: 19 units out, where the model's muzzles are), angled 0.3 rad down, swung ± 0.12 from one volley to the next; every 2.6 s (a level's `fire` makes it more often). Easy fires three ports. Straight below it you're safe from them, not from the machine gun |
+| Its path | `drift` in `paths.js` | 32 units a second (about as fast as the ground goes by), drifting 36 units sideways: about 25 s on the screen, coming in and going out with its whole length off it |
+| Blocks | `zeppelin`, `zeppelin-escort` (from threat 4, with Little Birds and Darts) in `blocks.js` | Europe only, in the air; about half of Europe's generated levels have one (21 of the first 40; the first at Europe 2) |
+| Drawing | `drawAir` and `broadside` in `render.js` | muzzle flashes at the port that fired, out of both flanks; a hit lights up the whole hull, softly; the health bar over its tail. The code drawing (`zeppelin` in `sprites.js`) with the Blender switch off |
+| Going down | `killEnemy` in `engine.js` | five explosions along its length |
+| Intel | `intel.js`, `strings.js` | Europe's first aircraft; Intel now builds sprites up to 150 units (`BIG` in `specimen.js`), and the close up draws a long unit's hit box as a capsule |
+
+**Balance:** the autopilot, with a ship as strong as the level, cleared ten of Europe's levels with zeppelins twice each, as it does without them, and shot down 25 of the 28; it was hit about 1.3 times a level instead of 0.2. A real danger, not a wall. Because some of Europe's budget now goes to zeppelins, a train or gunboats show up in 19 of the first 39 generated levels instead of 20; `europe.test.mjs` now asks for at least 17 with a train or boats and 25 with any of Europe's own (29 have one).
+
+**Test:** `zeppelin.test.mjs`: Europe only and in the air, the capsule, broadsides from the ports out of both flanks, bow to stern, the machine gun from the nose, the drift (in with its whole length above the screen, out below, about 25 s), five explosions and its pay.
+
+**Open:** "Zeppelin" is a name of a real maker too: check it with the other real names before a store release ([Earth's aircraft](#earths-aircraft-real-ones-plan)), or call it an airship. Playtest on a phone whether its broadsides read against Europe's fields and how it feels to slip past it.
+
+### Ammunition: real ones (experiment)
+
+*Built 2026-12-04, as an experiment.* The bullets and rockets were drawn before the units came from Blender: every enemy fired the same pink orbs and violet darts, and your ship fired cyan dashes and pellets. Now that the units are real, what they fire follows the real weapon. As with the units, only the look changes: every bullet keeps its pattern's hit box and damage (`kind`), and the engine makes no new random draws, so levels, the autopilot and every test play out exactly as before.
+
+**Enemy fire.** Every armed unit of Earth has a `shot` in `ENEMIES` (a list for a unit whose guns differ), drawn by `LOOKS` in `render.js`:
+
+| Unit | Real weapon | Look |
+|---|---|---|
+| Su-57 (`dart`) | GSh-30-1, 30 mm | `gsh30`: cannon tracer, muzzle flash at the nose |
+| Mi-26 (`warden`) | 23 mm gun pods (its spiral), S-8 rockets (its aimed spreads) | `gsh23` tracers, `s8` rockets (Blender) |
+| M1A2 Abrams (`tank`), Leopard 2A4 (`tunneltank`) | 120 mm smoothbore | `m256`, `rh120`: a long white-hot streak, a big muzzle flash with side jets |
+| Shmel (`gunboat`), Project 23550 (`icebreaker`) | 76 mm (PT-76's D-56T, AK-176MA) | `d56t`, `ak176`: a fat bright shell tracer |
+| Armoured train: loco, gun wagon | ZU-23-2, the BMP-2's 2A42 30 mm | `zu23`, `2a42`: cannon tracers |
+| Gun turret (`turret`), bunker, gondola | 23 mm cannon, machine guns | `zu23`, `pkm` |
+| Griffon (`hover`) | 12.7 mm machine gun | `m2`: a thin short tracer |
+| F-35A, AC-130, J-20, Apache, Little Bird | (unchanged) | `gau22`, `gau23`, `pl10`, `hydra` |
+| SAM sites, Osa | 9M33 | the missile itself (`emissile`) now from Blender |
+
+Tracers come in four calibres, all drawn in code (`tracerOf` in `sprites.js`; light needs no model): `tracerS` (machine guns), `tracer` (23 to 30 mm), `tracerM` (76 mm), `tracerL` (120 mm). Each has a red-pink glow **and a dark rim** like the orbs, because without the rim the first try faded into the Sahara's sand (pillar 2). A look's `hide` leaves the first units of a round's flight undrawn: bullets start at the vehicle's middle, and a tank's gun is 19 units long, so without it the round would show over the turret.
+
+**Muzzle flashes.** A gun remembers when it last fired (`g.shot` in `patterns.js`, the world's time; nothing else reads it). For 0.07 s after a volley the renderer draws a flash (`muzzle`: a white core, a tongue of flame and two side jets) at the gun's muzzle: `MUZZLES` in `render.js` says how far that is from a turret's ring (measured on the Blender turret sprites) and how big the flash is; aircraft give a point on their sprite instead.
+
+**Your ship's fire.** Your ship is our own design, so its weapons are generic real ones in its own colours (white, steel, its orange band), and they never glow red-pink, so they can't be taken for enemy fire:
+
+- **Rounds** (needle, fan, twin, wing guns, gun pod, hunter pod): a white head on a pale cool streak, every one turned along its flight (the fan's and the hunter's were round pellets).
+- **Seekers and the swarm**: a heat-seeking missile from Blender (`seeker.py`), the swarm's drawn at 0.7, with the motor's flame and a smoke trail that grows as it speeds up (`SHOTS` and `drawOwnRocket` in `render.js`).
+- **Rockets**: an unguided 70 mm rocket from Blender (`rocket.py`), with flame and smoke.
+- **Flak**: the shell is a warm spark on a pale streak (its fuse); the burst is a short fireball (fx kind 3) and three black puffs that hang a moment and drift (`flakBurst` in `engine.js`, placed without the world's dice).
+
+All smoke (explosions too) is now a soft puff (sprite `puff`) instead of a flat disc.
+
+**Still open:** the bosses' fire (they're still made-up machines), the lance, arc gun and specials (energy weapons, not ammunition), and whether the experiment stays: compare it on a phone, especially that enemy fire still reads on every region's ground with many bullets on the screen.
+
+### The ground in the units' style (plan)
+
+*Planned 2026-12-04.* Every unit and building now looks like a small rendered model, but the ground under them is still flat vector drawing, and next to the units that shows. The Mountains already fit (shaded from a height field with the units' light); the Sahara, the army bases and the North Pole don't yet: the sand's 16-unit tiles show as a checkerboard, dunes are outlined arcs that look like ripples on water, and a base is a grey rectangle with a grid on it, its buildings standing on it like stickers.
+
+**What it may cost.** The ground is painted once per 256-unit strip into a cached canvas (`render/background.js`), and a frame only draws about three strips. So a richer ground costs nothing per frame; it costs a little more once every few seconds, when a strip is painted (the next one ahead of time). The limits:
+
+1. **Download:** the game is about 2.6 MB of its 3 MB budget (sprites 1.9 MB). No big painted pictures: small tileable textures and small stamps only, about 0.3–0.5 MB for all of Earth.
+2. **Paint time per strip:** measured before and after (`?ground=…` in a phone-sized browser), so a strip never causes a hitch.
+3. **Readability first** (pillar 2): the ground stays calmer than what you shoot and what shoots at you: muted colours, low contrast, detail smaller than a bullet. The enemies on a base must still be the first thing you see.
+
+**Three tools, from cheap to rich:**
+
+- **A. Better painting in code** (0 KB): dunes shaded from a height field like the Mountains, the sand's tiles broken up by noise, a canyon with depth.
+- **B. Textures from Blender** (about 20–60 KB each): a few tileable materials rendered with the units' light at 4 pixels a unit (concrete, asphalt, gravel; later sand, snow, ice), used as pattern fills by the painters instead of flat colours.
+- **C. Stamps from Blender:** small props rendered from above with their shadow baked in, drawn into the strip once: decoration, not enemies, so they cost nothing per frame and can't be shot. Rocks, palms and wrecks; on bases barriers, watchtowers, trucks, containers, tents.
+
+The Blender switch in the menu drawer covers the ground too: off, the ground is the code drawing as before (also what's drawn when a texture fails to load).
+
+**Steps:**
+
+1. **The army base in the Sahara**, with B and C: textured concrete, asphalt and gravel instead of flat fills and grid lines; sand drifting over its edges, so it lies in the desert; HESCO barriers with watchtowers at the corners and a gatehouse instead of the thin fence; earth walls around the fuel tanks; life on the apron as decoration (trucks, a fuel bowser, containers, tents, barracks, a control tower and windsock by the runway); runway lights. Everything placed from `baseLayout()`, so bases still differ and the pads and the things on them line up. Screenshots before and after against the same level (The Furnace).
+2. **The Sahara's ground** (A, then B): dunes, sand, rocks and scrub as stamps, the canyon and mesas with depth.
+3. **The North Pole** (B: snow and ice), then Europe and the Mountains only where they look out of place next to the others.
+
+#### As built (2026-12-04): the army base
+
+Step 1 is built. The base got a layout of its own besides the new art. It used to be one big square of concrete with a grid on it and the units scattered over it. Now it's laid out like a real air base: concrete only where aircraft move (a band along the runway, a lane to each hangar's doors, the radar's pad), everything else packed gravel with roads, and the barracks, tents, motor pool and stores standing on the gravel along the roads.
+
+| File | What it is |
+|---|---|
+| `blender/ironwing/ground.py` | The textures: `concrete` (128 units, slabs of 32 with faint joints, blotches, stains, a few hairline cracks), `asphalt` (64: fine aggregate, patches, sealed cracks), `gravel` (64: dust with 380 small stones that cast tiny shadows). The noises come from `tile_noise` in kit.py: the field position put on a flat torus in four dimensions, so they repeat without a seam; slabs and stones at a tile's edge are built again one tile over. WebP, 2–5 KB each |
+| `blender/ironwing/basedecor.py`, `basedecor.blend` | The stamps, rendered at `GPX` = 4 pixels a unit with their shadow: `hescoH`/`hescoV` (four HESCO baskets, along an end and along a side), `tower` (watchtower), `gatehouse`, `berm` (the earth wall round the fuel tanks, open towards the gate), `truck` (after the Ural-4320), `bowser`, `jeep` (after the UAZ-469), `contR`/`contS` (containers), `tent`, `barracks`, `ctower` (control tower), `windsock`, `crates`, `net` (a lorry under a camouflage net). PNG with a palette, 1–4 KB each. About 2 units a metre |
+| `blender/ironwing/kit.py` | New for the ground: `tile_noise`, node helpers (`math_node`, `ramp_node`, `mix_node`, `toned` with `obj_color`: one material, a different shade per slab or stone), `render_texture` and `render_stamp`. A stamp is rendered twice, alone and over a shadow catcher; the shadow is taken from the second, made dark brown at `STAMP_SHADOW` (0.55, about the units' drop shadows) and put under the first, without the catcher's faint haze. No outline: the ground's things stay calmer than the units |
+| `games/ironwing/sprites/ground/` | What they render, 84 KB in all. Listed in `GROUND_ART` in `sprites.js`, loaded with the units' sprites; `groundArt(name)` gives a picture while the Blender switch is on |
+| `src/render/regions/armybase.js` | The base with the art. `plan()` works out once per base where everything goes, from `baseLayout()`: the concrete, the roads, and every stamp, each kept off the runway, the taxiway and the roads and clear of everything that stands on the base (`CLEAR`, by type), and of each other. Candidates are tried in order, so a small base gets fewer things, never things on top of each other. The painter fills with the textures as patterns lined up with the map (so they join across strips), paints the markings, runway lights (green at the near end, red at the far one) and the region's ground drifting over the edges, then the stamps, far ones first |
+
+**The Blender switch** covers the ground: off (or while the textures haven't loaded) the base is the code drawing as before (`paintArmyBase` in common.js). `Terrain` repaints its strips when the switch changes or a picture comes in late (`artVersion()`). The Sahara's small `base` feature gets the concrete texture and stamps for its buildings too.
+
+**Cost:** a base strip still takes about 10 ms to paint with the CPU slowed four times (11 ms before); nothing per frame. The game grew by 84 KB.
+
+**Each region** passes its own ground's colour for the drift (`paintArmyBase(..., drift)`). The gravel, the baskets and the earth walls are the desert's in every region for now: in Europe that passes, on the North Pole's ice it looks out of place. Snowy versions belong to step 3.
+
+**Test:** `bases.test.mjs` places the decoration on 144 shapes of base (every width, length, side and number of things on it) and checks that nothing lands on the runway, a road or a unit, that the tanks are inside their wall and the gate is open, and that even the smallest base has its gatehouse, control tower, barracks, lorries, tents and a watchtower.
+
+**What the base taught:** a joint between slabs has to be almost the slab's colour, or the apron turns into a grid again; a large plain area needs a layout more than it needs detail (the gravel and the roads did more than any prop); the shadow catcher leaves a faint haze over the whole picture, which shows as a box on the ground unless it's taken out.
+
+### The hub's card
+
+*Built 2026-12-04.* Ironwing's card in the hub is a still from the game: `games/ironwing/cover.webp` (1080 × 540, 50 KB), under two dark gradients so the card's text stays readable (`.g-iron` in the hub's `index.html`). It shows the whole width of the field, 360 × 180 units, so a phone sees it about as big as in the game.
+
+`npm run ironwing:cover` (`scripts/ironwing-cover.mjs`) stages the scene in a headless browser with the real engine and renderer: Europe 13's army base on its own, a zeppelin timed to drift over it, more Little Birds and Darts than the level has, and a ship with seekers, rockets, hunter pods and the swarm. The staging is the only thing made up: the zeppelin is kept alive and its hull not lit up by every hit, the ship is held beside its nose, a SAM missile comes in from off the picture every 1.1 s, the swarm goes off every 2.4 s, and coins are left out. The world's seed is fixed and the scene is stepped frame by frame, so a run gives the same pictures every time. It writes 48 candidates, 0.1 s apart, cropped round the zeppelin, into `test-results/ironwing-cover/` with a `sheet.html` to look through; `--pick <n>` makes candidate n the cover (now 45: the swarm fanning out, both broadsides, helicopters, a missile trailing smoke, jets on the apron).
+
+**Rerun it** when the art changes (new sprites, the ground, the zeppelin), and look whether 45 is still the best. A change to the engine, the bot or the level generator moves the scene: then look through the sheet again.
 
 ## Sound and music
 
@@ -527,6 +707,7 @@ Under `ironwing.v1`: campaign progress, credits, the ship (parts and levels), ar
 | 2026-11-28 | A region opens by beating its gate boss in the region before; the next region starts a bit above the power that boss needs, so finishing it takes growing the ship. Blueprints drop from bosses only. Threat rises without end and faster deeper down, so you fall behind deep in a region and move on; the balance is tuned in W4. |
 | 2026-11-28 | W2–W5 built (by three builders in parallel, then merged): a ground painter per region and Europe's ground; levels generated from 37 hand-made blocks, the Sahara endless after The Furnace and Europe playable; threat ×1.08 a level, regions starting at 1.25 × their gate boss, a bullet cap at threat 3.4 with harder hits past it, pay at threat^0.7; ship power with the start ship at 1; parts up to level 50; a generated level needs one star to count as cleared; SAM sites and missiles; wrecks and craters that stay. |
 | 2026-11-28 | W6–W9 built (four builders in parallel, then merged): army bases, Europe's train, gunboats and the Bulwark, the Mountains with tunnels, cableways, radar posts and the dam, the North Pole with ice, snow, icebreakers and the submarine; missions take the place of one generated level and keep its id; a region's own bosses come first; blueprints, one per boss level beaten for the first time. Earth is complete. |
+| 2026-12-03 | Ironwing is public: taken out of `EXPERIMENTAL` in `scripts/build.mjs`, so it is in release builds (website and app) with its hub card, marked as a prototype. This is earlier than the planned M3. The level selector and Intel without rules stay for now. Still to do before a store release: check the real aircraft names and shapes, and the name. |
 | 2026-11-28 | W1 built: levels carry `world` and `region` instead of `sector`; the level selector and test flights (saving nothing), with "can't be hit" as its own option next to the full ship; links straight into a test flight. |
 | 2026-11-28 | Earth's aircraft become real aircraft, one at a time (see [the plan](#earths-aircraft-real-ones-plan)): fifth generation (Su-57, J-20, F-22, F-35A), sixth (F-47, GCAP) and two helicopters (AH-64 Apache, AH-6 Little Bird with rocket pods). The Dart is the first: now a Su-57, in grey-blue camouflage with the army's red chevrons. Bosses stay as they are for now. |
 | 2026-11-28 | The first Blender unit: the jet fighter, with the style sheet (`blender/ironwing/kit.py`) and the PNG loading in `sprites.js`. It came before the SAM site, the tank and the hangar. A switch in the menu drawer shows the code drawings again, for comparing in Intel. Markings are the army's own (red chevrons), no real national insignia. |
@@ -538,3 +719,9 @@ Under `ironwing.v1`: campaign progress, credits, the ship (parts and levels), ar
 | 2026-11-29 | The AH-64 Apache and the AH-6 Little Bird made in Blender (`ah64.py`, `ah6.py`), and what they fire: Hydra 70 rockets (`hydra.py`). A unit's `shot` is now only the look of its bullets (`look`), the hit box stays its pattern's. Rotors drawn with tapered, blurred blades; the Little Bird's has five. |
 | 2026-11-29 | The F-35A made in Blender (`f35a.py`, `sprites/jet.png`), in the place of the made-up jet (`jet.py` removed). Its single shots are now 25 mm cannon tracers (`shot: "gau22"`, drawn in code). |
 | 2026-11-29 | The AC-130 and the Mi-26 made in Blender (`ac130.py`, `mi26.py`): every aircraft of Earth is a real one. The AC-130's rings are 30 mm tracers and its four propellers turn (`props`, which replaces the Shahed's `prop`). The Mi-26 stops spinning: it faces you under its own eight-blade rotor (`facing: "down"`, `rotor8`). |
+| 2026-12-04 | Intel gets a second part, Weapons: every gun, pod and special with a live firing range (the real engine, only that weapon, any level 1–50, the level changing in the same flight), its numbers and costs per level, a chart of its strength per level, and Fly it. For working on the weapons: what an upgrade adds, seen and measured. Also from the hangar (Try it) and the menu drawer. |
+| 2026-12-04 | Earth's vehicles made in Blender after real ones: the M1A2 Abrams (tank), 9K33 Osa (SAM truck), an armoured train (shunter, BMP-2 gun car, armoured boxcar), the Shmel gunboat, the Leopard 2A4 with a dozer blade (tunnel tank), a gondola-lift cabin, the Griffon 2000TD (hovercraft) and the Project 23550 icebreaker. Turrets are sprites of their own that turn with the gun (`TURRETS` in render.js); vehicles get a small drop shadow. Intel names the real ones. |
+| 2026-12-04 | The rear gun becomes a secondary weapon that fires ahead: little ever came from behind, so a rear gun rarely had anything to shoot. The slot is `second` (was `rear`); its guns are wing guns (was the tail gun), rockets (was the side sweep) and flak, now bursting ahead. Prices and levels stay, so an old save's rear gun turns into its new one at the same worth (`cleanShip`). Each is still about half a front gun on one target. Flak's bursts hit groups, so the ship's power counts flak × 2 (`splash`), or generated levels would be too easy for a flak ship (the calibration test caught this). Divers still come from behind; once past you, every gun reaches them. |
+| 2026-12-04 | Ammunition after the real weapons (an experiment, see [Ammunition](#ammunition-real-ones-experiment)): every armed unit of Earth fires its real weapon's rounds (tracers by calibre, 76 mm and 120 mm shells, the Mi-26's S-8 rockets) with muzzle flashes at the barrel; the 9M33, your missiles and your rockets made in Blender; your rounds turned along their flight; flak bursts as a fireball and black puffs. Only the look changes: hit boxes, damage and the world's dice stay, so every test plays out as before. |
+| 2026-12-04 | The ground in the units' style (plan, see [the section](#the-ground-in-the-units-style-plan)): textures and stamps from Blender, painted into the ground's strips once, so nothing costs more per frame; the ground stays calmer than the units. The army base first: concrete only where aircraft move and gravel with roads elsewhere, a HESCO wall with watchtowers, an earth wall round the fuel tanks, barracks, tents, a motor pool, stores and a control tower as decoration. Then the Sahara's ground, then the North Pole. |
+| 2026-12-04 | Earth's buildings made in Blender after real ones: a ZU-23-2 in sandbags (gun nest), a concrete pillbox with a BTR-80 turret (bunker), fixed 9M33 launch positions (both SAM sites), the P-37 (base radar), a fuel tank, a hardened aircraft shelter (hangar) and a mountain radar post. The gun nest's and the bunker's guns are turret sprites now (`TURRETS`), with their own tracer looks (`zu23n`, `kpvt`); Intel names the ZU-23-2 and the P-37. Wrecks stay drawn in code. |

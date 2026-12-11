@@ -90,8 +90,8 @@ const fan = gun(lin(5, 7), [3, 3, 5, 5, 5, 7, 7, 7, 9, 9]);
 const lance = gun(lin(2.2, 3.6), [1, 1, 1, 1, 2, 2, 2, 2, 3, 3]);
 const seek = gun(lin(2.4, 3.4), [1, 1, 2, 2, 2, 3, 3, 4, 4, 4]);
 const arc = gun(lin(4, 6), [2, 2, 3, 3, 4, 4, 5, 5, 6, 6]);
-const tail = gun(lin(4, 6), [2, 2, 2, 2, 4, 4, 4, 4, 6, 6]);
-const sweep = gun(lin(3.5, 5.5), [2, 2, 2, 4, 4, 4, 4, 6, 6, 6]);
+const wings = gun(lin(4, 6), [2, 2, 2, 2, 4, 4, 4, 4, 6, 6]);
+const rockets = gun(lin(2, 3.4), [1, 1, 2, 2, 2, 2, 3, 3, 4, 4]);
 const flak = gun(lin(1.1, 2), [1, 1, 1, 2, 2, 2, 2, 3, 3, 3]);
 const podgun = gun(lin(5, 8), [1, 1, 1, 1, 2, 2, 2, 2, 2, 2]);
 const hunter = gun(lin(2.6, 4.4), [1, 1, 1, 1, 1, 1, 2, 2, 2, 2]);
@@ -106,10 +106,14 @@ export const PARTS = {
   arc: { slot: "front", price: 1000, up: 90, eff: 0.7, mult: 0.8, ...arc, dmg: perHit(arc.rate, ONE, 0.8), range: 240, jump: 120, falloff: 0.7, hits: 1.6 },
   // Blueprint parts (`bp`: the region whose bosses drop the blueprint): can't be bought before that. Europe:
   twin: { slot: "front", bp: "europe", price: 1400, up: 95, eff: 0.52, mult: 1.15, ...twin, dmg: perHit(twin.rate, twin.n, 1.15), speed: 760 },
-  // Rear guns: about half a front gun, aimed where the front gun can't reach
-  tail: { slot: "rear", price: 250, up: 35, eff: 0.6, mult: 0.45, ...tail, dmg: perHit(tail.rate, tail.n, 0.45), speed: 640 },
-  sweep: { slot: "rear", price: 300, up: 40, eff: 0.6, mult: 0.45, ...sweep, dmg: perHit(sweep.rate, sweep.n, 0.45), speed: 560 },
-  flak: { slot: "rear", price: 500, up: 55, eff: 0.6, mult: 0.5, ...flak, dmg: perHit(flak.rate, flak.n, 0.5), speed: 300, fuse: 0.5, blast: hold(lin(34, 56)) },
+  // Secondary guns: about half a front gun, firing ahead next to it. Wing guns: streams from the wing tips, wider
+  // apart as they grow (`gap`: the first pair's distance from the middle). Rockets: from under the wings in turn,
+  // launched slow (`speed`), speeding up by `accel` to `vmax`; few, heavy hits. Flak: shells that burst after `fuse`
+  // seconds (or on a hit) and hurt everything within `blast`; `splash`: about how many targets a burst catches,
+  // for the ship's power (shop.js), so a flak ship meets levels as hard as it really is.
+  wings: { slot: "second", price: 250, up: 35, eff: 0.6, mult: 0.45, ...wings, dmg: perHit(wings.rate, wings.n, 0.45), speed: 820, gap: 13 },
+  rockets: { slot: "second", price: 300, up: 40, eff: 0.58, mult: 0.5, ...rockets, dmg: perHit(rockets.rate, rockets.n, 0.5), speed: 120, accel: 1100, vmax: 760 },
+  flak: { slot: "second", price: 500, up: 55, eff: 0.6, mult: 0.5, ...flak, dmg: perHit(flak.rate, flak.n, 0.5), speed: 420, fuse: 0.55, blast: hold(lin(34, 56)), splash: 2 },
   // Side pods, one per side: about a third of a front gun each
   podgun: { slot: "pod", price: 200, up: 30, eff: 0.6, mult: 0.3, ...podgun, dmg: perHit(podgun.rate, podgun.n, 0.3), speed: 820 },
   hunter: { slot: "pod", price: 400, up: 45, eff: 0.62, mult: 0.32, ...hunter, dmg: perHit(hunter.rate, hunter.n, 0.32), speed: 600 },
@@ -140,13 +144,13 @@ export const PARTS = {
   swarm: { slot: "special", price: 650, up: 65, charge: hold(lin(22, 13)), n: hold([8, 8, 9, 10, 10, 11, 12, 13, 14, 16]), dmg: grow(lin(9, 22)), speed: 240, accel: 600, turn: 7 },
 };
 
-export const SLOTS = ["front", "rear", "podL", "podR", "gen", "shield", "hull", "special"];
+export const SLOTS = ["front", "second", "podL", "podR", "gen", "shield", "hull", "special"];
 /** Which parts fit which slot (both pod slots take pods). */
 export const slotKind = (slot) => (slot === "podL" || slot === "podR" ? "pod" : slot);
 export const partsFor = (slot) => Object.keys(PARTS).filter((id) => PARTS[id].slot === slotKind(slot));
 /** The ship you start with. Empty slots are null. */
 export const START_SHIP = {
-  front: { id: "needle", lv: 1 }, rear: null, podL: null, podR: null,
+  front: { id: "needle", lv: 1 }, second: null, podL: null, podR: null,
   gen: { id: "cell", lv: 1 }, shield: { id: "film", lv: 1 }, hull: { id: "frame", lv: 1 }, special: { id: "pulse", lv: 1 },
 };
 export const START_CREDITS = 150;
@@ -154,9 +158,11 @@ export const START_CREDITS = 150;
 // ---- Enemies ------------------------------------------------------------------------------------------------
 // hp is multiplied by the level's `hp`; credit is what it drops. ground: sits on the map and moves with it.
 export const ENEMIES = {
-  dart:   { hp: 3,   r: 11, credit: 5,  fire: "aimed",  shape: "dart" },
-  // shot: what its bullets look like, a real weapon instead of an orb or a dart (render.js LOOKS: "pl10", "hydra", "gau22", "gau23");
-  // their size and damage stay the pattern's, so a shot changes nothing in the fight
+  dart:   { hp: 3,   r: 11, credit: 5,  fire: "aimed",  shape: "dart", shot: "gsh30" },
+  // shot: what its bullets look like, its real weapon instead of an orb or a dart (render.js LOOKS: missiles and rockets
+  // "pl10", "hydra", "s8"; tracers by calibre "pkm", "m2", "gsh23", "zu23", "gau22", "gau23", "gsh30", "2a42", "d56t",
+  // "ak176", "m256", "rh120"); one for all its guns, or a list with one per gun. Their size and damage stay the
+  // pattern's, so a shot changes nothing in the fight
   wasp:   { hp: 6,   r: 12, credit: 8,  fire: "aimed3", shape: "wasp", shot: "pl10" },
   // props: propellers, drawn turning (edge on, a blurred bar) at [x, y, size] on its sprite, nose down (the Shahed-136's
   // behind its tail, the AC-130's in front of its four engines)
@@ -166,11 +172,11 @@ export const ENEMIES = {
   // main rotor is drawn turning on top, at that size of the heli's; `blades`: 5 or 8 (sprite "rotor5", "rotor8"), else 4 ("rotor").
   littlebird: { hp: 4, r: 9, credit: 9, fire: "burst3", shape: "littlebird", rotor: 0.62, blades: 5, shot: "hydra" },
   brute:  { hp: 45,  r: 22, credit: 40, fire: "ring10", shape: "brute", shot: "gau23", props: [[5.8, 10.6, 0.7], [-5.8, 10.6, 0.7], [11.2, 10.6, 0.7], [-11.2, 10.6, 0.7]] },
-  turret: { hp: 12,  r: 13, credit: 15, fire: "burst3", shape: "turret", ground: true },
-  tank:   { hp: 16,  r: 13, credit: 18, fire: "aimed",  shape: "tank", ground: true, speed: 20 },
-  bunker: { hp: 34,  r: 18, credit: 30, fire: "fan5",   shape: "bunker", ground: true },
+  turret: { hp: 12,  r: 13, credit: 15, fire: "burst3", shape: "turret", ground: true, shot: "zu23n" },
+  tank:   { hp: 16,  r: 13, credit: 18, fire: "aimed",  shape: "tank", ground: true, speed: 20, shot: "m256" },
+  bunker: { hp: 34,  r: 18, credit: 30, fire: "fan5",   shape: "bunker", ground: true, shot: "kpvt" },
   // facing "down": always faces down the screen, at you, also when it backs away (the Mi-26, under its rotor)
-  warden: { hp: 240, r: 30, credit: 160, fire: ["spiral3", "aimed3"], shape: "warden", mini: true, rotor: 1.65, blades: 8, facing: "down" },
+  warden: { hp: 240, r: 30, credit: 160, fire: ["spiral3", "aimed3"], shape: "warden", mini: true, rotor: 1.65, blades: 8, facing: "down", shot: ["gsh23", "s8"] },
   // SAM sites: no bullets, but a launcher that warns (turns to you, a light blinks for `warn` s), then fires
   // `n` missiles; `every` is the time between launches (scaled by difficulty like a gun's volleys).
   sam:      { hp: 20, r: 13, credit: 22, fire: null, shape: "sam", ground: true, launcher: { every: 3.4, warn: 0.8, n: 1, first: 1.1 } },
@@ -191,23 +197,30 @@ export const ENEMIES = {
   // The North Pole. A hovercraft slides across ice and water at `speed`, turns back at the field's edges and
   // drifts up the map at `drift`. An icebreaker sails a lead of open water (levels/ice.js) at `sail`; where
   // there's no lead it isn't spawned.
-  hover:      { hp: 9,  r: 12, credit: 14, fire: "aimed", shape: "hover", ground: true, speed: 62, hover: true, drift: 14 },
-  icebreaker: { hp: 80, r: 24, credit: 70, fire: ["aimed3", "burst3"], shape: "icebreaker", ground: true, water: true, sail: 16 },
+  hover:      { hp: 9,  r: 12, credit: 14, fire: "aimed", shape: "hover", ground: true, speed: 62, hover: true, drift: 14, shot: "m2" },
+  icebreaker: { hp: 80, r: 24, credit: 70, fire: ["aimed3", "burst3"], shape: "icebreaker", ground: true, water: true, sail: 16, shot: "ak176" },
   // Europe. An armoured train (`rail`): a script line { ground: "loco", cars } brings the locomotive and its cars
   // down the railway that runs there (track.js), at `train.speed` map units a second towards you. Gunboats (`sea`)
   // keep to the open water of a coast and sail slowly up it.
-  loco:       { hp: 70, r: 15, credit: 50, fire: "aimed3", shape: "loco", ground: true, rail: true },
-  gunwagon:   { hp: 34, r: 14, credit: 26, fire: "burst3", shape: "gunwagon", ground: true, rail: true },
+  loco:       { hp: 70, r: 15, credit: 50, fire: "aimed3", shape: "loco", ground: true, rail: true, shot: "zu23" },
+  gunwagon:   { hp: 34, r: 14, credit: 26, fire: "burst3", shape: "gunwagon", ground: true, rail: true, shot: "2a42" },
   armorwagon: { hp: 52, r: 14, credit: 40, fire: null, shape: "armorwagon", ground: true, rail: true },
-  gunboat:    { hp: 24, r: 13, credit: 28, fire: "aimed3", shape: "gunboat", ground: true, sea: true },
+  gunboat:    { hp: 24, r: 13, credit: 28, fire: "aimed3", shape: "gunboat", ground: true, sea: true, shot: "d56t" },
+  // Europe's zeppelin: a rigid airship that drifts slowly down the screen (path "drift"), always nose down, firing
+  // broadsides from the cannons along both flanks (PATTERNS.broadside, from bow to stern) and a machine gun on top
+  // of its nose. `long`: its hit box is a capsule, `r` round a line `long` units either side of its middle along its
+  // length (a circle can't cover a body five times as long as it is wide). `from`: where each gun fires from on its
+  // sprite (nose down), here the machine gun's platform; the broadside's ports are in its pattern.
+  zeppelin:   { hp: 130, r: 13, long: 56, credit: 95, fire: ["broadside", "aimed"], shape: "zeppelin", facing: "down", shot: ["l70", "pkm"],
+                from: [null, [0, 57]], props: [[15.5, -31.4, 0.8], [-15.5, -31.4, 0.8]] },
   // The Mountains (W8). A tunnel tank waits in a tunnel's lower mouth and drives out towards you at `drive` (on
   // top of the ground's own movement); the level puts it at the mouth (its event's `y`). A radar post on a
   // summit calls drones down on where you are: every `call.every` seconds while it's on the screen, at most
   // `call.max` times, so shooting it first pays. A gondola rides a cableway across the map at `cable` units a
   // second, along the cable's slope (its event's `slope`), and fires down at you.
-  tunneltank: { hp: 22, r: 13, credit: 24, fire: "aimed", shape: "ttank", ground: true, drive: 26 },
+  tunneltank: { hp: 22, r: 13, credit: 24, fire: "aimed", shape: "ttank", ground: true, drive: 26, shot: "rh120" },
   radarpost:  { hp: 26, r: 14, credit: 32, fire: null, shape: "radarpost", ground: true, call: { every: 6.5, first: 2.2, max: 3, wave: "drone", path: "dive", n: 4, gap: 0.2 } },
-  gondola:    { hp: 14, r: 11, credit: 20, fire: "aimed", shape: "gondola", ground: true, cable: 30 },
+  gondola:    { hp: 14, r: 11, credit: 20, fire: "aimed", shape: "gondola", ground: true, cable: 30, shot: "pkm" },
 };
 /** The armoured train: its cars behind the locomotive, in order, how far apart (map units) and how fast. */
 export const TRAIN = { cars: ["gunwagon", "armorwagon", "gunwagon", "armorwagon", "gunwagon"], gap: 34, speed: 22 };
@@ -225,6 +238,11 @@ export const PATTERNS = {
   ring10:  { type: "ring", every: 1.7, n: 10, speed: 145, kind: "orb" },
   ring16:  { type: "ring", every: 2.1, n: 16, speed: 130, kind: "big" },
   spiral3: { type: "spiral", every: 0.12, n: 3, turn: 0.29, speed: 150, kind: "orb", run: 3, rest: 1.1 },
+  // A broadside: the cannons at `ports` (units along the hull from its middle, nose down: bow first) fire one after
+  // the other, `gap` s apart, each one shot straight out of both flanks (`side` units from the middle), `tilt`
+  // radians down from square, swung by ± `sway` from one volley to the next. n: the share of the ports that fire
+  // (difficulty scales it, never past all of them).
+  broadside: { type: "broadside", every: 2.6, n: 1, ports: [45, 27, 9, -9], side: 19, tilt: 0.3, sway: 0.12, gap: 0.11, speed: 135, kind: "orb" },
   wall:    { type: "wall", every: 3.0, n: 15, gaps: 3, speed: 120, kind: "big" },
   sluice:  { type: "wall", every: 2.6, n: 13, gaps: 2, speed: 100, kind: "big" },  // the dam's gates open
 };

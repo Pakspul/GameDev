@@ -2,6 +2,7 @@
 node_modules/
 dist/
 test-results/
+shots/
 
 # Capacitor native build output (the android/ project itself IS committed once created)
 android/app/build/

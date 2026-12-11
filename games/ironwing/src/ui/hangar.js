@@ -1,4 +1,4 @@
-// The hangar: the shop between levels. One row per slot (front gun, rear gun, both pods, generator, shield,
+// The hangar: the shop between levels. One row per slot (front gun, secondary, both pods, generator, shield,
 // hull, special); tap a row to see the part's numbers, upgrade it, sell it, or swap it for another. At the
 // top, a picture of the ship and the energy budget: what the guns want against what the generator makes,
 // the main trade-off of the game. The rules are in shop.js; this file only shows them.
@@ -6,6 +6,7 @@ import { PARTS, SLOTS, partsFor } from "../config.js";
 import { MAX_LV, upPrice, spent, swapCost, canBuy, buy, sell, canSell, canUpgrade, upgrade, downgrade, energyBudget, shipPower, owns } from "../shop.js";
 import { dps, energyPerSecond } from "../weapons.js";
 import { Sprites } from "../render/sprites.js";
+import { isWeapon } from "../armoury.js";
 
 const _t = (k, v) => I18n.t(k, v);
 const CR = '<svg viewBox="0 0 24 24" class="cr" aria-hidden="true"><path d="M12 2l8.7 5v10L12 22l-8.7-5V7z" fill="currentColor"/><path d="M12 7l4 5-4 5-4-5z" fill="rgba(0,0,0,.35)"/></svg>';
@@ -32,8 +33,9 @@ export function partStats(id, lv) {
 }
 
 export class Hangar {
-  constructor(root, { onChange, sound }) {
+  constructor(root, { onChange, sound, onTry = null }) {
     this.root = root; this.onChange = onChange; this.sound = sound;
+    this.onTry = onTry; // a weapon's page in Intel, with its firing range
     this.open = "front";
     this.sprites = new Sprites();
   }
@@ -105,6 +107,7 @@ export class Hangar {
         () => this.act(() => upgrade(st, slot), true, "buy"));
       upB.disabled = cur.lv >= MAX_LV;
       acts.append(down, upB);
+      if (this.onTry && isWeapon(cur.id)) acts.appendChild(button("ghost try", _t("hangar.try"), () => this.onTry(cur.id)));
       if (canSell(st, slot)) acts.appendChild(button("ghost sell", _t("hangar.sellFor", { n: fmt(spent(cur.id, cur.lv)) }), () => this.act(() => sell(st, slot), true, "sell")));
       d.appendChild(acts);
     }
@@ -154,8 +157,8 @@ export class Hangar {
     c.fillStyle = g; c.beginPath(); c.arc(0, 0, 26, 0, Math.PI * 2); c.fill();
     const stamp = (name, x, y) => { const o = sp.get(name); if (o) c.drawImage(o.cv, x - o.w / 2, y - o.h / 2, o.w, o.h); };
     for (const [slot, x] of [["podL", -17], ["podR", 17]]) if (ship[slot]) stamp(ship[slot].id, x, 4);
+    if (ship.second) { c.fillStyle = "#8ff0ff"; c.fillRect(-10, -4, 2, 6); c.fillRect(8, -4, 2, 6); } // under the wings
     stamp("ship0", 0, 0);
-    if (ship.rear) { c.fillStyle = "#8ff0ff"; c.fillRect(-1, 15, 2, 5); }
   }
 }
 

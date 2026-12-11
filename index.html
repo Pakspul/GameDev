@@ -13,10 +13,12 @@
 /* The hub is deliberately quiet: each card borrows its game's own colours and display font,
    so the games keep their identity and the shell stays out of the way. */
 @font-face{font-family:"Shippori Mincho B1";font-weight:800;font-display:swap;src:url(games/jade-pavilion/fonts/shippori-mincho-b1-800-latin.woff2) format("woff2")}
-@font-face{font-family:"Lilita One";font-display:swap;src:url(games/nuts-and-bolts/fonts/lilita-one-latin.woff2) format("woff2")}
+@font-face{font-family:"Lilita One";font-display:swap;src:url(games/sortery/nuts-and-bolts/fonts/lilita-one-latin.woff2) format("woff2")}
 @font-face{font-family:"Bricolage Grotesque";font-weight:200 800;font-display:swap;src:url(games/outbound/fonts/bricolage-grotesque-latin.woff2) format("woff2")}
 @font-face{font-family:"Bungee";font-display:swap;src:url(games/unscrew/fonts/bungee-latin.woff2) format("woff2")}
 @font-face{font-family:"Fredoka";font-weight:500 700;font-display:swap;src:url(games/bubbleworks/fonts/fredoka-latin.woff2) format("woff2")}
+@font-face{font-family:"Rubik";font-weight:500 800;font-display:swap;src:url(games/tenfold/fonts/rubik-latin.woff2) format("woff2")}
+@font-face{font-family:"Baloo 2";font-weight:800;font-display:swap;src:url(games/skyloop/fonts/baloo-2-latin.woff2) format("woff2")}
 @font-face{font-family:"Fraunces";font-weight:600 800;font-display:swap;src:url(games/graphite/fonts/fraunces-latin.woff2) format("woff2")}
 
 :root{
@@ -69,13 +71,23 @@ header p{margin:0;color:var(--muted);max-width:34em}
 
 /* Per-game identity — colours taken from each game's own style.css */
 .g-jade{--c-bg:#0c1612;--c-ink:#f1e7cf;--c-accent:#dcb760;--c-accent-ink:#1d1606;--c-font:800 2rem/1 "Shippori Mincho B1",Georgia,serif;
-  --c-art:radial-gradient(120% 90% at 85% 0%,rgba(45,138,102,.55),transparent 60%)}
+  --c-art:linear-gradient(90deg,rgba(12,22,18,.9),rgba(12,22,18,.62) 45%,rgba(12,22,18,.06) 80%),linear-gradient(to top,rgba(12,22,18,.7),transparent 60%),url(games/jade-pavilion/cover.webp) right center/cover no-repeat}
+/* Jade Pavilion's card is a still from a Dragon table (npm run jade:cover): the text needs a little help on top of it */
+.g-jade h2,.g-jade p{text-shadow:0 1px 3px rgba(0,0,0,.7)}
+.g-jade p{opacity:.92}
 .g-nuts{--c-bg:#241940;--c-ink:#fbf6ff;--c-accent:#ffc93c;--c-accent-ink:#4b2a00;--c-font:400 2.1rem/1 "Lilita One","Arial Rounded MT Bold",sans-serif;
-  --c-art:radial-gradient(circle at 88% 8%,rgba(140,104,220,.45),transparent 55%)}
+  --c-art:linear-gradient(90deg,rgba(26,17,48,.88),rgba(26,17,48,.6) 50%,rgba(26,17,48,.08) 85%),linear-gradient(to top,rgba(26,17,48,.65),transparent 60%),url(games/sortery/cover.webp) center/cover no-repeat}
+/* Sortery's card is a still from Nuts & Bolts (npm run sortery:cover): the text needs a little help on top of it */
+.g-nuts h2,.g-nuts p{text-shadow:0 1px 3px rgba(0,0,0,.7)}
+.g-nuts p{opacity:.92}
 .g-out{--c-bg:#dfe8e4;--c-ink:#1f2c34;--c-accent:#d9581c;--c-accent-ink:#fff;--c-font:800 2.1rem/1 "Bricolage Grotesque",system-ui,sans-serif;--c-track:-.03em;
-  --c-art:repeating-linear-gradient(135deg,transparent 0 22px,rgba(31,44,52,.05) 22px 24px)}
+  --c-art:linear-gradient(90deg,rgba(223,232,228,.9),rgba(223,232,228,.6) 45%,rgba(223,232,228,.04) 80%),linear-gradient(to top,rgba(223,232,228,.75),transparent 55%),url(games/outbound/cover.webp) right center/cover no-repeat}
+/* Outbound's card is a still from a 3D level (npm run outbound:cover): a light glow keeps the dark text readable on it */
+.g-out h2,.g-out p{text-shadow:0 0 6px rgba(223,232,228,.9)}
 .g-uns{--c-bg:#c9d8e6;--c-ink:#17212e;--c-accent:#ff6a13;--c-accent-ink:#fff;--c-font:400 1.7rem/1 "Bungee",Impact,sans-serif;
-  --c-art:radial-gradient(circle,rgba(23,33,46,.13) 0 2.4px,transparent 3px) 0 0/24px 24px}
+  --c-art:linear-gradient(90deg,rgba(201,216,230,.9),rgba(201,216,230,.6) 42%,rgba(201,216,230,.04) 75%),linear-gradient(to top,rgba(201,216,230,.8),transparent 55%),url(games/unscrew/cover.webp) right 25%/cover no-repeat}
+/* Unscrew's card is a still from the realism house (npm run unscrew:cover): a light glow keeps the dark text readable on it */
+.g-uns h2,.g-uns p{text-shadow:0 0 6px rgba(201,216,230,.95)}
 .g-graph{--c-bg:#f5f1e8;--c-ink:#25272c;--c-accent:#2f5fd0;--c-accent-ink:#fff;--c-font:800 2.3rem/1 "Fraunces",Georgia,serif;--c-track:-.035em;
   --c-art:linear-gradient(rgba(60,90,140,.09) 1px,transparent 1px) 0 0/22px 22px,linear-gradient(90deg,rgba(60,90,140,.09) 1px,transparent 1px) 0 0/22px 22px}
 
@@ -93,12 +105,24 @@ header p{margin:0;color:var(--muted);max-width:34em}
   --c-art:linear-gradient(#ff4f5e,#ff4f5e) right 96px top 20px/12px 12px no-repeat,linear-gradient(#ffcf3f,#ffcf3f) right 82px top 20px/12px 12px no-repeat,linear-gradient(#39c46a,#39c46a) right 68px top 20px/12px 12px no-repeat,linear-gradient(#3d8cf0,#3d8cf0) right 96px top 34px/12px 12px no-repeat,linear-gradient(#a05ae0,#a05ae0) right 68px top 34px/12px 12px no-repeat,linear-gradient(#ff8a2b,#ff8a2b) right 96px top 48px/12px 12px no-repeat,linear-gradient(#ff7ab6,#ff7ab6) right 82px top 48px/12px 12px no-repeat,linear-gradient(#22c3b5,#22c3b5) right 68px top 48px/12px 12px no-repeat,linear-gradient(#b4b9e4,#b4b9e4) right 60px top 12px/60px 64px no-repeat}
 .g-bub{--c-bg:#0b0d2c;--c-ink:#f2f4ff;--c-accent:#5ee0ff;--c-accent-ink:#061028;--c-font:700 2.1rem/1 "Fredoka",system-ui,sans-serif;--c-track:-.01em;
   --c-art:radial-gradient(circle at calc(100% - 100px) 30px,#ff4f6d 0 12px,transparent 13px),radial-gradient(circle at calc(100% - 74px) 30px,#ffe14a 0 12px,transparent 13px),radial-gradient(circle at calc(100% - 87px) 52px,#3ea4ff 0 12px,transparent 13px),radial-gradient(circle at calc(100% - 61px) 52px,#3fdc8b 0 12px,transparent 13px),radial-gradient(circle at calc(100% - 113px) 52px,#b57bff 0 12px,transparent 13px),radial-gradient(circle at 30% 40%,rgba(255,255,255,.3) 0 1px,transparent 1.5px) 0 0/47px 37px,radial-gradient(110% 80% at 90% 0%,rgba(255,95,168,.28),transparent 60%),radial-gradient(90% 70% at 0% 100%,rgba(62,164,255,.22),transparent 60%)}
+.g-ten{--c-bg:#164a46;--c-ink:#fdf8ee;--c-accent:#ffb627;--c-accent-ink:#3a2500;--c-font:800 2.1rem/1 "Rubik",system-ui,sans-serif;--c-track:-.01em;
+  --c-art:radial-gradient(ellipse 22px 8px at calc(100% - 92px) 26px,#ffd23f 0 99%,transparent),linear-gradient(#d9a400,#d9a400) right 70px top 26px/44px 6px no-repeat,radial-gradient(ellipse 22px 8px at calc(100% - 92px) 38px,#ef476f 0 99%,transparent),linear-gradient(#b8244a,#b8244a) right 70px top 38px/44px 6px no-repeat,radial-gradient(ellipse 22px 8px at calc(100% - 92px) 50px,#3a86ff 0 99%,transparent),linear-gradient(#1d5ccc,#1d5ccc) right 70px top 50px/44px 6px no-repeat,radial-gradient(110% 80% at 90% 0%,rgba(255,182,39,.25),transparent 60%)}
 .g-ember{--c-bg:#1f252b;--c-ink:#f1e8d6;--c-accent:#f08a3c;--c-accent-ink:#241307;--c-font:600 2.2rem/1 Georgia,"Iowan Old Style","Palatino Linotype",serif;--c-track:.01em;
   --c-art:radial-gradient(70% 60% at 100% 0%,#3c6b4a 0 45%,transparent 46%),radial-gradient(40% 50% at 82% 12%,#7d8790 0 40%,transparent 41%),radial-gradient(14% 18% at 92% 30%,#f08a3c 0 60%,transparent 62%)}
 .g-scrap{--c-bg:#16181b;--c-ink:#f1ede4;--c-accent:#f5b82e;--c-accent-ink:#1d1600;--c-font:italic 800 2.2rem/1 "Bahnschrift","DIN Alternate","Roboto Condensed","Arial Narrow",system-ui,sans-serif;--c-track:.01em;
-  --c-art:repeating-conic-gradient(#f1ede4 0 25%,#16181b 0 50%) right 18px top 18px/16px 16px,linear-gradient(#16181b,#16181b) right 18px top 18px/64px 32px no-repeat,repeating-linear-gradient(-45deg,#f5b82e 0 10px,#1d1d1d 10px 20px) right 0 bottom 0/100% 10px no-repeat,radial-gradient(60% 70% at 100% 0%,rgba(224,98,42,.35),transparent 60%)}
+  --c-art:repeating-linear-gradient(-45deg,#f5b82e 0 10px,#1d1d1d 10px 20px) right 0 bottom 0/100% 8px no-repeat,linear-gradient(90deg,rgba(22,24,27,.88),rgba(22,24,27,.58) 45%,rgba(22,24,27,.05) 80%),linear-gradient(to top,rgba(22,24,27,.7),transparent 60%),url(games/scrap-circuit/cover.webp) right center/cover no-repeat}
+/* Scrap Circuit's card is a still from a race on Rustyard (npm run scrap:cover): the text needs a little help on top of it */
+.g-scrap h2,.g-scrap p{text-shadow:0 1px 3px rgba(0,0,0,.7)}
+.g-scrap p{opacity:.92}
+.g-sky{--c-bg:#1b4f7a;--c-ink:#ffffff;--c-accent:#ffc93c;--c-accent-ink:#3a2600;--c-font:800 2.3rem/1 "Baloo 2",system-ui,sans-serif;--c-track:-.01em;
+  --c-art:radial-gradient(ellipse 70px 30px at calc(100% - 92px) 34px,transparent 0 86%,rgba(255,255,255,.55) 88% 94%,transparent 96%),radial-gradient(110% 80% at 90% 0%,rgba(127,176,105,.45),transparent 60%)}
+.g-drift{--c-bg:#0c1030;--c-ink:#eef1ff;--c-accent:#ffd27a;--c-accent-ink:#2a1a00;--c-font:800 2.3rem/1 "Bricolage Grotesque",system-ui,sans-serif;--c-track:-.02em;
+  --c-art:radial-gradient(circle 4px at calc(100% - 172px) 58px,#e0915c 0 90%,transparent),radial-gradient(circle 4px at calc(100% - 62px) 72px,#8fd8ff 0 90%,transparent),radial-gradient(ellipse 58px 16px at calc(100% - 118px) 66px,transparent 0 90%,rgba(255,255,255,.3) 93% 97%,transparent 99%),radial-gradient(circle 8px at calc(100% - 118px) 66px,#fffbe8 0 70%,rgba(255,210,122,.6) 80%,transparent),radial-gradient(70px 40px at calc(100% - 118px) 66px,rgba(255,210,122,.28),transparent),radial-gradient(1px 1px at 70% 92%,#fff,transparent),radial-gradient(1px 1px at 52% 10%,#fff,transparent),radial-gradient(1.5px 1.5px at 96% 88%,#fff,transparent)}
 .g-iron{--c-bg:#151a24;--c-ink:#eef2fa;--c-accent:#e2b83a;--c-accent-ink:#1d1400;--c-font:italic 900 2.2rem/1 "Bahnschrift","DIN Alternate","Roboto Condensed","Arial Narrow",system-ui,sans-serif;--c-track:-.01em;
-  --c-art:linear-gradient(to bottom right,transparent 50%,#d9e1ee 50%) right 86px top 26px/20px 38px no-repeat,linear-gradient(to bottom left,transparent 50%,#7d8ca6 50%) right 66px top 26px/20px 38px no-repeat,radial-gradient(circle at calc(100% - 132px) 70px,#ff2e7e 0 3px,#2a0614 4px,transparent 5px),radial-gradient(circle at calc(100% - 40px) 64px,#ff2e7e 0 3px,#2a0614 4px,transparent 5px),radial-gradient(circle at calc(100% - 112px) 30px,#a24dff 0 4px,#1a0630 5px,transparent 6px),linear-gradient(#c9a86a,#b08a50) right 0 top 0/170px 100% no-repeat}
+  --c-art:linear-gradient(90deg,rgba(14,18,26,.82),rgba(14,18,26,.5) 50%,rgba(14,18,26,.05) 85%),linear-gradient(to top,rgba(14,18,26,.6),transparent 60%),url(games/ironwing/cover.webp) center/cover no-repeat}
+/* Ironwing's card is a still from the game (npm run ironwing:cover): the text needs a little help on top of it */
+.g-iron h2,.g-iron p{text-shadow:0 1px 3px rgba(0,0,0,.7)}
+.g-iron p{opacity:.92}
 .g-ink{--c-bg:#f7f3ea;--c-ink:#1b1f27;--c-accent:#2f6fec;--c-accent-ink:#ffffff;--c-font:900 2.1rem/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--c-track:-.03em;
   --c-art:radial-gradient(60% 55% at 92% 8%,#2f6fec 0 58%,transparent 59%),radial-gradient(40% 40% at 70% 0%,#e8504a 0 50%,transparent 51%),radial-gradient(35% 45% at 100% 45%,#3dbb6b 0 45%,transparent 46%)}
 details{margin-top:30px;border-top:1px solid var(--line);padding-top:18px}
@@ -164,11 +188,11 @@ dialog form button{font:inherit;font-weight:700;color:var(--bg);background:var(-
       <h2>Jade Pavilion</h2>
       <p data-i18n="jade.blurb"></p>
     </a>
-    <a class="card g-nuts" href="games/nuts-and-bolts/index.html">
+    <a class="card g-nuts" href="games/sortery/index.html">
       <span class="play" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M4 2.5v11l9-5.5z" fill="currentColor"/></svg></span>
-      <div class="meta"><span>3D</span><span data-i18n="tag.sorting"></span></div>
-      <h2>Nuts &amp; Bolts</h2>
-      <p data-i18n="nuts.blurb"></p>
+      <div class="meta"><span>2D + 3D</span><span data-i18n="tag.sorting"></span></div>
+      <h2>Sortery</h2>
+      <p data-i18n="sortery.blurb"></p>
     </a>
     <a class="card g-out" href="games/outbound/index.html">
       <span class="play" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M4 2.5v11l9-5.5z" fill="currentColor"/></svg></span>
@@ -224,6 +248,12 @@ dialog form button{font:inherit;font-weight:700;color:var(--bg);background:var(-
       <h2>Bubbleworks</h2>
       <p data-i18n="bub.blurb"></p>
     </a>
+    <a class="card g-ten" href="games/tenfold/index.html">
+      <span class="play" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M4 2.5v11l9-5.5z" fill="currentColor"/></svg></span>
+      <div class="meta"><span>2D</span><span data-i18n="tag.sorting"></span><span data-i18n="tag.new"></span></div>
+      <h2>Tenfold</h2>
+      <p data-i18n="ten.blurb"></p>
+    </a>
     <a class="card g-camp" href="games/camper-crew/index.html">
       <span class="play" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M4 2.5v11l9-5.5z" fill="currentColor"/></svg></span>
       <div class="meta"><span>3D</span><span data-i18n="tag.action"></span><span data-i18n="tag.prototype"></span></div>
@@ -235,6 +265,18 @@ dialog form button{font:inherit;font-weight:700;color:var(--bg);background:var(-
       <div class="meta"><span>2D</span><span data-i18n="tag.arcade"></span><span data-i18n="tag.prototype"></span></div>
       <h2>Inkfield</h2>
       <p data-i18n="ink.blurb"></p>
+    </a>
+    <a class="card g-sky" href="games/skyloop/index.html">
+      <span class="play" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M4 2.5v11l9-5.5z" fill="currentColor"/></svg></span>
+      <div class="meta"><span>2D</span><span data-i18n="tag.idle"></span><span data-i18n="tag.merge"></span><span data-i18n="tag.prototype"></span></div>
+      <h2>Skyloop</h2>
+      <p data-i18n="sky.blurb"></p>
+    </a>
+    <a class="card g-drift" href="games/driftlight/index.html">
+      <span class="play" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M4 2.5v11l9-5.5z" fill="currentColor"/></svg></span>
+      <div class="meta"><span>2D</span><span data-i18n="tag.idle"></span><span data-i18n="tag.explore"></span><span data-i18n="tag.prototype"></span></div>
+      <h2>Driftlight</h2>
+      <p data-i18n="drift.blurb"></p>
     </a>
     <a class="card g-iron" href="games/ironwing/index.html">
       <span class="play" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M4 2.5v11l9-5.5z" fill="currentColor"/></svg></span>
@@ -338,8 +380,11 @@ I18n.add({
     "tag.physics": "Physics",
     "tag.pinball": "Pinball",
     "tag.new": "New",
+    "tag.merge": "Merge",
+    "tag.idle": "Idle",
+    "tag.explore": "Exploration",
     "jade.blurb": "Clear the lantern-lit table by matching pairs of free tiles.",
-    "nuts.blurb": "Screw the nuts from bolt to bolt until every colour has a bolt of its own.",
+    "sortery.blurb": "Give every colour a home of its own: screw nuts from bolt to bolt, or pour coloured water from bottle to bottle.",
     "out.blurb": "Every arrow leaves the way it points. Find the order that clears the board.",
     "uns.blurb": "Take it apart screw by screw, and drop each one in the box of its colour.",
     "graph.blurb": "Sudoku, Nonogram, Star Battle, Calcudoku and Takuzu: endless pencil puzzles, each with one solution.",
@@ -349,7 +394,10 @@ I18n.add({
     "camp.blurb": "You're the only crew on a self-driving camper. Steer, refuel, cook and patch your way to camp before sunset.",
     "loop.blurb": "Clear a pixel picture colour by colour: bring buses to the stop as pixels loop past, send critters round, or peel a 3D sculpture of a thousand blocks. Easy, Medium and Hard.",
     "bub.blurb": "A bubble shooter in space: aim, bounce and pop. Classic, Levels with goals, Endless and a daily level, with powers to collect.",
+    "ten.blurb": "Ten of a kind become one of the next. Sort numbered chips into columns, or place stacks on a honeycomb, and climb as high as you can.",
     "ink.blurb": "Draw loops to claim land, cut the others' trails, and be the last one on the board.",
+    "sky.blurb": "Merge two planes into a better one. Your best planes fly the loop and earn coins, all the way from a glider to a starliner.",
+    "drift.blurb": "Stranded at the edge of a dark galaxy. Mine and build, send your scout into the unknown, and claim one star after another.",
     "iron.blurb": "A vertical shooter in portrait. Dodge, shoot, and build your ship between levels: guns, pods, a generator and a shield.",
     "scrap.blurb": "Combat racing on short tracks: four cars, guns and mines. Win prize money, fix up your car and climb the ranking. Play in landscape.",
     "ember.blurb": "Wash ashore on a Nordic island and explore it, from the beach to the mountains. Play in landscape.",
@@ -397,8 +445,11 @@ I18n.add({
     "tag.physics": "Natuurkunde",
     "tag.pinball": "Flipperkast",
     "tag.new": "Nieuw",
+    "tag.merge": "Samenvoegen",
+    "tag.idle": "Idle",
+    "tag.explore": "Verkennen",
     "jade.blurb": "Maak de tafel bij lantaarnlicht leeg door paren vrije stenen te combineren.",
-    "nuts.blurb": "Draai de moeren van bout naar bout tot elke kleur een eigen bout heeft.",
+    "sortery.blurb": "Geef elke kleur een eigen plek: draai moeren van bout naar bout, of schenk gekleurd water van fles naar fles.",
     "out.blurb": "Elke pijl vertrekt de kant op die hij wijst. Vind de volgorde die het bord leegmaakt.",
     "uns.blurb": "Haal het schroef voor schroef uit elkaar en gooi elke schroef in de doos van zijn kleur.",
     "graph.blurb": "Sudoku, Nonogram, Star Battle, Calcudoku en Takuzu: eindeloze potloodpuzzels, elk met één oplossing.",
@@ -408,7 +459,10 @@ I18n.add({
     "camp.blurb": "Je bent de enige bemanning van een zelfrijdende camper. Stuur, tank, kook en repareer je een weg naar de camping voor zonsondergang.",
     "loop.blurb": "Maak een pixelplaatje leeg, kleur voor kleur: haal bussen naar de halte terwijl de pixels rondrijden, stuur beestjes de lus rond, of pel een 3D-beeld van duizend blokjes af. Makkelijk, gemiddeld en moeilijk.",
     "bub.blurb": "Bellenschieten in de ruimte: mik, kaats en knal. Klassiek, Levels met doelen, Eindeloos en een level van de dag, met krachten om te verzamelen.",
+    "ten.blurb": "Tien dezelfde worden één van de volgende. Sorteer genummerde fiches in kolommen, of leg stapels op een honingraat, en klim zo hoog als je kunt.",
     "ink.blurb": "Trek lussen om land te veroveren, snij de sporen van de anderen door en blijf als laatste over.",
+    "sky.blurb": "Voeg twee vliegtuigen samen tot een beter toestel. Je beste toestellen vliegen de lus en verdienen munten, van zweefvlieger tot sterrenschip.",
+    "drift.blurb": "Gestrand aan de rand van een donker sterrenstelsel. Delf en bouw, stuur je verkenner het onbekende in, en maak de ene ster na de andere van jou.",
     "iron.blurb": "Een verticale shooter, staand gespeeld. Ontwijk, schiet, en bouw tussen de levels je schip: kanonnen, pods, een generator en een schild.",
     "scrap.blurb": "Racen met wapens op korte banen: vier auto's, kanonnen en mijnen. Win prijzengeld, knap je auto op en klim in de ranglijst. Speel liggend.",
     "ember.blurb": "Spoel aan op een Noords eiland en ontdek het, van het strand tot de bergen. Speel liggend.",

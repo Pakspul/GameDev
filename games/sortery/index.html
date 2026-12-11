@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sortery</title>
+<!-- Sortery's way in from the hub: opens the variant the player was in last (variants.js remembers it).
+     Players who already played Nuts & Bolts before Sortery existed land there; new players too. -->
+<script>
+(function () {
+  var v = null;
+  try { v = localStorage.getItem("sortery.variant"); } catch (e) { /* storage blocked */ }
+  if (v !== "nuts-and-bolts" && v !== "water") v = "nuts-and-bolts";
+  location.replace(v + "/index.html" + location.search + location.hash);
+})();
+</script>
+</head>
+<body style="margin:0;background:#150e27"></body>
+</html>

@@ -125,7 +125,7 @@ function finalize(R,cfg,mode){
   const liveParts=parts.filter(p=>!p.dead);liveParts.forEach(p=>{p.left=p.screws.length;p.alive=true});
   const bb=new THREE.Box3();liveParts.forEach(p=>bb.expandByObject(p.mesh));
   const sph=bb.getBoundingSphere(new THREE.Sphere());
-  return{group:BLD.group,parts:liveParts,screws:order,queue,center:sph.center,radius:sph.radius,bbox:bb,mode,S,bounds:BLD.bounds,view:BLD.view||VIEW0}}
+  return{group:BLD.group,parts:liveParts,screws:order,queue,center:sph.center,radius:sph.radius,bbox:bb,mode,S,bounds:BLD.bounds,view:BLD.view||VIEW0,look:BLD.look||'studio'}}
 // model: a model's name, to build that one instead of the one the level number picks (free play)
 function modelGen(mode,name){const m=(mode==='real'?GENS_REAL:GENS3D).find(g=>g[0]===name);if(!m)throw new Error(`Unscrew: no ${mode} model "${name}"`);return m}
 function buildLevel(mode,diff,level,cfg,salt='',model=null){
@@ -174,12 +174,16 @@ const sfx={unscrew(){for(let i=0;i<4;i++)tick(i*0.06,0.28,2600+i*400);tone(420,0
   win(){[523,659,784,1046].forEach((f,i)=>tone(f,0.24,'triangle',0.11,i*0.09))},fail(){[440,370,311,262].forEach((f,i)=>tone(f,0.3,'sawtooth',0.04,i*0.12))}};
 
 /* --- three setup --- */
-// Lighting balance. The studio environment gives soft light from every side and the reflections; the sun adds shape and shadows
-const LOOK={env:0.45,hemi:0.2,sun:0.9,rim:0.15};
+// Lighting balance. The studio environment gives soft light from every side and the reflections; the sun adds shape and shadows.
+// A realism model can bring its own (look in real.js): 'space' is a dark sky without a ground, dim reflections, and a strong
+// key light with a cool rim light from behind, so a ship reads as a big object in space and its lights stand out.
+const LOOKS={studio:{env:0.45,hemi:0.2,sun:0.9,rim:0.15,sunC:'#fff4e6',rimC:'#dbe8ff',room:'#c9c4bd',ground:true,under:0.45},
+  space:{env:0.2,hemi:0.06,sun:1.4,rim:1.2,sunC:'#fff0da',rimC:'#8fb8ff',room:'#262c3a',ground:false,under:0.9}};
+let LOOK=LOOKS.studio;
 // A photo studio as a scene, after three.js's RoomEnvironment (MIT): a grey room lit by glowing panels, warm on the sun's
 // side and cool on the other. PMREMGenerator blurs it once at startup into light and reflections for every material
-function studioScene(k){const sc=new THREE.Scene(),g=new THREE.BoxGeometry();g.deleteAttribute('uv');
-  const room=new THREE.Mesh(g,new THREE.MeshStandardMaterial({side:THREE.BackSide,color:srgb('#c9c4bd')}));room.position.set(-0.757,13.219,0.717);room.scale.set(31.713,28.305,28.591);sc.add(room);
+function studioScene(k,roomHex){const sc=new THREE.Scene(),g=new THREE.BoxGeometry();g.deleteAttribute('uv');
+  const room=new THREE.Mesh(g,new THREE.MeshStandardMaterial({side:THREE.BackSide,color:srgb(roomHex)}));room.position.set(-0.757,13.219,0.717);room.scale.set(31.713,28.305,28.591);sc.add(room);
   const lamp=new THREE.PointLight(0xffffff,5*k,28,2);lamp.position.set(0.418,16.199,0.3);sc.add(lamp);
   const boxMat=new THREE.MeshStandardMaterial();
   for(const[p,s,r]of[[[-10.906,2.009,1.846],[2.328,7.905,4.651],-0.244],[[-5.607,-0.754,-0.758],[1.97,1.534,3.955],-0.4],[[6.167,0.857,7.803],[3.927,6.285,3.687],-0.4],
@@ -204,11 +208,13 @@ const rim=new THREE.DirectionalLight(srgb('#dbe8ff'),LOOK.rim);scene.add(rim);
 // A soft light from below, only while the camera looks from underneath (fadeBase), so undersides aren't a dark blot
 const under=new THREE.DirectionalLight(srgb('#fff8ee'),0);scene.add(under,under.target);
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(80,80),new THREE.ShadowMaterial({opacity:0.16}));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
-// Builds the studio environment from LOOK (once at startup). Materials made before a later call keep the old one
-function applyLook(){if(scene.environment)scene.environment.dispose();const st=studioScene(LOOK.env);scene.environment=pmrem.fromScene(st,0.04).texture;
-  st.traverse(o=>{if(o.isMesh){o.material.dispose();o.geometry.dispose()}});lightLevels(false)}
+// Switches to a look (LOOKS): its environment (built once, the first time), the lights' colours and the page's backdrop
+const ENVS={};
+function setLook(name){LOOK=LOOKS[name]||LOOKS.studio;name=LOOKS[name]?name:'studio';
+  if(!ENVS[name]){const st=studioScene(LOOK.env,LOOK.room);ENVS[name]=pmrem.fromScene(st,0.04).texture;st.traverse(o=>{if(o.isMesh){o.material.dispose();o.geometry.dispose()}})}
+  scene.environment=ENVS[name];sun.color.copy(srgb(LOOK.sunC));rim.color.copy(srgb(LOOK.rimC));document.body.classList.toggle('look-space',name==='space')}
 function lightLevels(is2){sun.intensity=LOOK.sun*(is2?0.8:1);hemi.intensity=LOOK.hemi*(is2?1.1:1);rim.intensity=LOOK.rim}
-applyLook();
+setLook('studio');lightLevels(false);
 
 function mergeGeos(gs){const a=gs.map(g=>g.index?g.toNonIndexed():g);let n=0;a.forEach(g=>n+=g.attributes.position.count);
   const pos=new Float32Array(n*3),nor=new Float32Array(n*3);let o=0;a.forEach(g=>{pos.set(g.attributes.position.array,o*3);nor.set(g.attributes.normal.array,o*3);o+=g.attributes.position.count});
@@ -327,7 +333,7 @@ function spawnScrews(lv){const meshes=lv.parts.filter(p=>!p.static).map(p=>p.ray
     g.scale.setScalar(s.scale);s.baseQ=g.quaternion.clone();s.group=g;s.hit=hit;hit.userData.screw=s;s.state='in';lv.group.add(g);
     s.blocker=firstBlocker(s,meshes);look(s)});return meshes}
 function setCurrent(lv){if(CUR){scene.remove(CUR.group);disposeTree(CUR.group)}anims=[];CUR=lv;if(!lv)return;scene.add(lv.group);
-  const is2=lv.mode==='2d',c=lv.center,R=lv.radius;ground.visible=!is2;
+  const is2=lv.mode==='2d',c=lv.center,R=lv.radius;setLook(lv.look);ground.visible=!is2&&LOOK.ground;
   const dir=is2?V(-0.45,1,-0.6).normalize():V(-0.55,1,0.7).normalize();
   sun.position.copy(c).addScaledVector(dir,R*3);sun.target.position.copy(c);lightLevels(is2);
   const sc=sun.shadow.camera;sc.left=-R*1.2;sc.right=R*1.2;sc.top=R*1.2;sc.bottom=-R*1.2;sc.near=0.5;sc.far=R*7;sc.updateProjectionMatrix();
@@ -335,7 +341,7 @@ function setCurrent(lv){if(CUR){scene.remove(CUR.group);disposeTree(CUR.group)}a
   // The base slabs a model stands on (static parts) would hide everything from below, so they fade out there (fadeBase)
   lv.base={mats:[],top:0,k:0};if(!is2)lv.parts.forEach(p=>{if(!p.static)return;lv.base.top=Math.max(lv.base.top,new THREE.Box3().setFromObject(p.mesh).max.y);
     p.mesh.traverse(o=>{if(o.visible&&o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{if(!m.userData.shared&&!lv.base.mats.includes(m))lv.base.mats.push(m)})})})}
-function fadeBase(){if(!CUR||camera!==persp)return;under.intensity=0.45*Math.min(1,Math.max(0,-Math.cos(orbit.pol)*2.5));
+function fadeBase(){if(!CUR||camera!==persp)return;under.intensity=LOOK.under*Math.min(1,Math.max(0,-Math.cos(orbit.pol)*2.5));
   const b=CUR.base;if(!b||!b.mats.length)return;
   const R=CUR.radius,h=persp.position.y-b.top,k=Math.min(1,Math.max(0,(0.12*R-h)/(0.3*R)));if(k===b.k)return;
   const was=b.k>0;b.k=k;b.mats.forEach(m=>{if((k>0)!==was){m.transparent=k>0;m.depthWrite=k===0;m.needsUpdate=true}m.opacity=1-0.9*k})}

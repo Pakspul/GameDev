@@ -19,6 +19,77 @@ Template: copy this to the top for a new day
 -
 -->
 
+## 2026-12-10
+
+**Done**
+- **Scrap Circuit is public**: no longer in `EXPERIMENTAL` in `scripts/build.mjs`, so it is in release builds (website and app) with its hub card, marked as a prototype. three.js r186 comes along with it (about 2 MB).
+- **Scrap Circuit's card in the hub is a still from the game**: the pack racing along Rustyard with the guns going, and a car going up in a fireball behind them. Made with the real game by `npm run scrap:cover`, the same way as the other cards. See docs/SCRAP-CIRCUIT.md, "The hub's card".
+
+**Decided**
+- Scrap Circuit goes public as a prototype before the phone test of its controls. The three control schemes and the testing switches in its menu stay for now.
+
+**Next**
+- Drive Scrap Circuit with a thumb on a real phone and pick the default control scheme.
+
+## 2026-12-05
+
+**Done**
+- **Jade Pavilion's card in the hub is a still from the game**, so the first four cards are all in the new look. A Dragon table seen low and from the side, a golden pair just lifting off the top of the stack, right of the card's title. Made with the real game by `npm run jade:cover`, the same way as the other cards. See docs/JADE-PAVILION.md, "The hub's card".
+- **What makes idle games fun, written down** in docs/IDLE-IDEAS.md, after Skyloop: the game should keep unfolding, show a horizon, promote you by automating your old job, offer choices between resources, and have an active part that spends what idling earned. Expansion instead of prestige, and a list of idle-game dark patterns with honest alternatives. Two directions kept for later (a workshop in phases, a deeper Skyloop).
+- **New: Driftlight** (working title), the first game built on those notes: an idle game about expansion in space. Part one is playable: Wren and its five worlds, seven buildings, eleven research, the scout with five upgrades, expeditions with six kinds of encounter, three systems to claim, a story that ends at the Rift. Prototype in release builds, with an "Idle" tag on its and Skyloop's hub cards. See docs/DRIFTLIGHT.md.
+- **Unscrew's and Outbound's cards in the hub are stills from the games.** Unscrew shows the realism house, big on the right, as a roof strip lifts off its screws; Outbound shows a 3D arch with arrows sliding out of it. Made with the real games by `npm run unscrew:cover` and `npm run outbound:cover`, the same way as Ironwing's and Sortery's cards. See docs/UNSCREW-BLENDER.md and docs/OUTBOUND.md, "The hub's card".
+- **Sortery's card in the hub is a still from Nuts & Bolts.** A staged board on the right of the card: pink just capped with sparks flying, an orange nut picked up, red and cyan already done. Made with the real game by `npm run sortery:cover`, the same way as Ironwing's card. See docs/SORTERY.md, "The hub's card".
+
+## 2026-12-04
+
+**Done**
+- **Ironwing's card in the hub is a still from the game.** A zeppelin firing broadsides over Europe's army base, helicopters and jets, SAM missiles trailing smoke and the ship's swarm of missiles, staged with the real engine by `npm run ironwing:cover`. See docs/IRONWING.md, "The hub's card".
+- **Ironwing: a zeppelin over Europe.** A rigid airship made in Blender (`blender/ironwing/zeppelin.py`) that drifts slowly down the screen, firing broadsides out of both flanks from four cannons a side and a machine gun from its nose. It has a long hit box (a capsule) and goes down in five explosions. It's in about half of Europe's generated levels, from Europe 2, and has a page in Intel. See docs/IRONWING.md, "The zeppelin".
+- **Ironwing: the rear gun became a secondary weapon that fires ahead.** Wing guns, rockets and flak, each about half a front gun. Old saves keep their gun at the same level and worth.
+
+**Decided**
+- Little comes from behind, so a rear gun rarely had anything to shoot; more firepower ahead is worth more. Flak counts double in the ship's power, because a burst hits a group.
+
+**Next**
+- Playtest the three secondaries on the phone: is each worth its price, and does flak feel too strong?
+
+## 2026-12-03
+
+**Done**
+- **Ironwing is public**: no longer in `EXPERIMENTAL` in `scripts/build.mjs`, so it is in release builds (website and app) with its hub card, marked as a prototype.
+
+**Decided**
+- Ironwing goes public before M3, as a prototype. Its level selector and Intel without rules stay for now.
+
+**Next**
+- Before a store release: check the real aircraft names and shapes, and the name "Ironwing" ([IRONWING.md](docs/IRONWING.md)).
+
+## 2026-12-01
+
+**Done**
+- **Sortery**, a new game that groups the sorting puzzles as variants of one game, like Graphite's puzzle types. Its hub card replaces Nuts & Bolts' and opens the variant played last. A switch in each variant's lobby opens the other. See [docs/SORTERY.md](docs/SORTERY.md).
+- **Nuts & Bolts** became Sortery's first variant (`games/sortery/nuts-and-bolts/`) without changing how it plays:
+  - Its generator and solver moved to `games/sortery/core.js` with an unchanged body.
+  - Fingerprints taken before the move prove every level and daily puzzle is the same.
+  - Its board looks pixel-identical before and after.
+  - Its saves (`nutsbolts:*`) are untouched.
+- **Water**, the second variant (`games/sortery/water/`): pour coloured water between glass bottles until every colour has a bottle of its own.
+  - Its own page, shell and 2D-canvas renderer, sharing nothing with Nuts & Bolts but the rules.
+  - Five level types on four difficulties: Classic, Tall bottles, Flasks, Labelled, Murky. A daily puzzle.
+  - Drops as currency, a vial as the spare, six backdrops and four glass styles in the shop.
+  - Pouring tilts the bottle with the liquid staying level. Finished bottles get a cork.
+- Tests: `tests/sortery/rules.test.mjs` (fingerprints, and every Water level solvable when the solver's moves are replayed) and `tests/sortery/e2e.mjs` (real taps in a phone browser). `tests/smoke.mjs` and `tests/economy.mjs` now also find variant folders, and `scripts/vendor-fonts.mjs` vendors fonts per variant (Water uses Fredoka).
+
+**Decided**
+- The working title *Decanter* (BACKLOG #1) became the Water variant of **Sortery**.
+- Each variant keeps its own currency and shop for now: one shared wallet would mean changing Nuts & Bolts' saves.
+- A new player lands in Nuts & Bolts, the variant that was already in the app; the lobby's switch shows Water right below the daily.
+
+**Next**
+- Play Water on a real phone: is the pour speed right, do the bottles feel big enough on Expert (13 bottles)?
+- Decide whether Water ships in the next release build. It is in it now, because Sortery isn't marked experimental.
+- Maybe a third variant: Ball Sort.
+
 ## 2026-11-29
 
 **Done**
