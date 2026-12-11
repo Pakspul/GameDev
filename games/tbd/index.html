@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#080c18">
+<title>TBD</title>
+<link rel="stylesheet" href="../../shared/css/gamenav.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="state-menu">
+
+<canvas id="cv" role="img" data-i18n-attr="aria-label:scene"></canvas>
+
+<!-- Top: back, where you are, the style switch, the menu -->
+<header id="hud">
+  <div class="hud-row">
+    <div id="zone" class="pill"><span id="zoneName"></span><span id="zoneLvl" class="lvl"></span></div>
+    <button type="button" id="styleBtn" class="pill btn" data-i18n-attr="aria-label:style.next"><span class="sw" aria-hidden="true"></span><span id="styleName"></span></button>
+  </div>
+</header>
+
+<!-- Bottom: what you stand next to, the map and the scan -->
+<div id="info" aria-live="polite" hidden><strong id="infoName"></strong><span id="infoText"></span></div>
+<button type="button" id="mapBtn" class="round" data-i18n-attr="aria-label:map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z M9 4v14 M15 6v14" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button>
+<button type="button" id="scanBtn" class="round big" data-i18n-attr="aria-label:scan"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M7 7a7 7 0 0 0 0 10M17 7a7 7 0 0 1 0 10M4 4a11 11 0 0 0 0 16M20 4a11 11 0 0 1 0 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span id="scanCd"></span></button>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<!-- The map: what you have seen, and the icons of what you found -->
+<section id="map" class="overlay" role="dialog" aria-modal="true" aria-labelledby="mapTitle" hidden>
+  <div class="mapcard">
+    <div class="maphead"><h2 id="mapTitle" data-i18n="map"></h2><span id="mapCount"></span><button type="button" id="mapClose" class="pill btn" data-i18n="close"></button></div>
+    <canvas id="mapcv"></canvas>
+    <div id="legend"></div>
+  </div>
+</section>
+
+<!-- Start screen: over the planet, with the four styles to choose from -->
+<section id="menu" class="overlay" aria-label="TBD">
+  <div class="card">
+    <p class="eyebrow" data-i18n="working"></p>
+    <h1 class="logo">TBD</h1>
+    <p class="lead" data-i18n="lead"></p>
+    <p class="label" data-i18n="style.pick"></p>
+    <div id="styles" role="radiogroup" data-i18n-attr="aria-label:style.pick"></div>
+    <button type="button" class="primary" id="play"></button>
+    <p class="small" data-i18n="proto"></p>
+  </div>
+</section>
+
+<script src="../../shared/js/platform.js"></script>
+<script src="../../shared/js/i18n.js"></script>
+<script src="../../shared/js/gamenav.js"></script>
+<script src="strings.js"></script>
+<script type="module" src="game.js"></script>
+</body>
+</html>

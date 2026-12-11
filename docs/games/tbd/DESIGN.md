@@ -2,7 +2,7 @@
 
 *Working title.* A mobile game where automation and an RPG meet. You wake up as a robot on a dark, cold planet with a nearly empty battery. On foot, you explore, fight and gather, and you build a small base to make energy. That base grows into a factory network, and the network grows into a civilization that uses the energy of planets, then stars, then a galaxy. The world goes from dark to lit to alive. You don't know any of this at the start: the game zooms out as you grow.
 
-**Status: design in discussion.** No code yet. The logistics design is in [LOGISTICS.md](LOGISTICS.md), including review notes. The design review of 2026-12-11 (about the risk that the game gets boring and repetitive) is included below: the four scales, pushback and the rule against grinding.
+**Status: design in discussion, first prototype built.** Milestone M0 (look around) is in `games/tbd/`: walk a dark, cold planet and compare four art styles. See [Prototype](#prototype). The logistics design is in [LOGISTICS.md](LOGISTICS.md), including review notes. The design review of 2026-12-11 (about the risk that the game gets boring and repetitive) is included below: the four scales, pushback and the rule against grinding. Stage 1 (camps and the Field) was worked out on 2026-12-11: see [Stage 1: camps and the Field](#stage-1-camps-and-the-field).
 
 **Audience:** made first for the developer's own taste. The developer is the main player and decides what is fun. Design risks are judged by "do I enjoy this", not by guesses about other players.
 
@@ -41,7 +41,12 @@ Inspiration (genre, not content): Dyson Sphere Program and Satisfactory for auto
 | Defense | Turtling is a valid way to play. Attacks hit the frontier. A well-defended area goes quiet: raids still come, but they are no longer a problem. |
 | Movement | No complex pathfinding. Field mobs stay near their camp. Everything at higher scales moves on a graph (regions, lanes), and battles are resolved as numbers. |
 | Time | The factory runs only while you play, also while the hero is in the field. Nothing happens offline. |
-| Death | Shutdown: an empty battery or too much damage. You reboot at your charging dock (your saved spawn point). |
+| Death | Shutdown: an empty battery or too much damage. You reboot at the charging dock of your active camp (your saved spawn point). |
+| Camps | The hero's base of operations is a **camp**, and you leave camps behind as you go. Old camps go **dormant**; you can dismantle one and get all its resources back. See [Stage 1](#stage-1-camps-and-the-field). |
+| Storage | **Local per camp.** What to carry is a real choice. The camp's teleporter (portal) is how you move loads between camps quickly in the early game. |
+| Survey | Starts as **icons on the map**. No separate survey screen for now. |
+| Ruins | Left by the **Forerunners**, an older race. They open the door to other races later. |
+| The Deep Dark | Beyond your light, difficulty rises **fast**. It has no edge. |
 | Range | The battery limits how far the hero goes, not how long you play. You recharge inside your powered network. |
 | World | Seeded (also for other planets). |
 | Late game | The player becomes an orchestrator who sends bots and fleets on missions. |
@@ -107,9 +112,100 @@ The player does not know the scale at the start. Each big step unlocks the next 
 - **Hand crafting is the ramp, not the game.** Every item you make by hand soon gets an automated version. After that, making it by hand feels slow.
 - **Goal for the first hour:** a stable production line with its own power generation that supports the base.
 
+Stage 1 is worked out in detail in [Stage 1: camps and the Field](#stage-1-camps-and-the-field).
+
 ### Hints of what's coming
 
 No story, but small signs that there is more: strange lights in the sky, a broken structure on the horizon, a crashed probe. They make you curious without explaining anything.
+
+## Stage 1: camps and the Field
+
+*Worked out on 2026-12-11.* Stage 1 is the Field scale plus the opening of the Planet scale: you wake up, roam, set up camps and leave them behind, and end with a stable production line and the first zoom out.
+
+### Camps: a base you leave behind
+
+A **camp** is the hero's base of operations. It is not the factory: the camp belongs to the hero and moves with the frontier, while the factory belongs to the planet and grows where the energy is (a geothermal vent, for example).
+
+A camp is built from modules. Each one has its own job and its own clear shape, and each one makes the camp's lit circle a little bigger. A camp looks good because modules are added, not because things are placed freely.
+
+| Module | Job |
+|---|---|
+| Charging dock | The safe point: recharge, and your spawn point after a shutdown. |
+| Storage | Large storage, **local to this camp**. |
+| Fabricator | The crafting station. Always shows the next blueprint and what is missing. |
+| Teleporter (portal) | Moves the hero, and what the hero carries, to another camp. Unlocks with your second camp, because it needs two ends. |
+| Light mast | Makes the lit circle bigger and keeps mobs at a distance. |
+
+**Why you leave a camp behind:** the battery. To go further you need a new charging point further out. Hopping from camp to camp is the core loop of stage 1, and one hop fits a 5 to 15 minute session.
+
+**Choosing a site is the decision.** Sites differ, so placing a camp is a choice and not a chore:
+- next to a cold vent: faster charging
+- on a ridge: a wider scan
+- near a mob camp: risky, but the drops are close
+
+**Old camps go dormant.** Only one camp is active: its dock is your spawn point. When you set up a new one, the old one goes dormant. It keeps its beacon and its storage, stays on the map, and can be a teleport target. You can **dismantle** a dormant camp and get all its resources back. The trail of old camps is your history on the map, and later the seeds of factory regions.
+
+### Carrying is a choice; the portal is the shortcut
+
+Storage is local to each camp, so what you carry matters: the hero's pack is small, and what you leave at a camp stays there. The teleporter solves this in the early game: it moves the hero with a full pack to another camp in an instant. Teleport only goes to **lit camps**, never into the dark. It saves you the walk back, never the walk out, so the battery stays the tension.
+
+This fits the rule that teleporters move the hero and not cargo: the cargo is what the hero carries.
+
+### Surveying: icons on the map
+
+Scanning (a pulse that costs battery) and walking reveal what is around you. What you have found shows as an **icon on the map**. Locked things are promises: the scan says *what* something is, but not yet how to use it ("sealed vault, requires: ???", "deep vein, needs a thermal drill", "mob camp, level 14"). The map icons are the list of things to come back for, and every later stage pays something off from it.
+
+A separate survey screen can come later if the icons are not enough.
+
+### What you find
+
+| Kind | In hour 1 | Pays off later |
+|---|---|---|
+| Surface scrap | picked up by hand | becomes worthless (on purpose) |
+| Veins (iron, copper) | need a tool | the first automated mines |
+| Deep nodes | can only be seen | need a building: Planet scale |
+| Anomalies, crystals | can only be scanned | need a hero module |
+| Cold vents | a charging bonus | your first real energy source |
+| Wrecks, a crashed probe | salvage, blueprint fragments | hints of more |
+| Dormant machine | can't be fixed yet | repairing it gives your first bot |
+| Forerunner ruins | sealed, glyphs that glow faintly | a slow mystery, see below |
+| Mob camps | WoW-style, leashed, level shown | drops: catalysts, cores |
+| Caves | heavy drain, rich loot | an underground layer later |
+
+**Weather** changes the same ground from session to session: storms raise the drain, the deep cold closes off areas, an aurora might top up your battery in the open.
+
+### The Forerunners
+
+The ruins were left by the **Forerunners**, an older race. There is no story, only clues in the world: you find fragments in hour 1, more on every new planet, and a complete set unlocks something big. They also open the door to **other races** later in the game (as enemies, as allies, or only as ruins: open).
+
+### The Deep Dark
+
+Beyond your light, the land gets darker and the zone level rises with distance. Past a certain distance you are in **the Deep Dark**: the level rises **fast**, the battery drains harder, and the hero's own light shrinks. It has no edge. It is the Field's built-in exponential wall, and it is where the best catalysts drop.
+
+### Pacing inside stage 1
+
+- **Early (0 to 20 minutes):** you wake up next to your crashed pod at 15% battery. You find a salvaged solar cell and build a charging dock. You roam a small circle and learn to scan, gather and fight one kind of mob.
+- **Middle (20 to 60 minutes):** the first full camp, then leaving it for the first time. The teleporter unlocks with the second camp. You find a cold vent, and the factory starts there.
+- **End:** a radio tower unlocks Atlas, and the camera zooms out for the first time. Stage 1 ends with a reveal, not a level-up screen.
+
+**Every session needs a pull.** The fabricator always shows the next blueprint and what is missing, and the scan points roughly where to find it ("copper-bearing signal, north-east"): a direction, not a quest marker.
+
+### Why go back to the Field later
+
+1. **The map icons pay off.** The sealed vault next to where you woke up opens in hour 15.
+2. **The world changes.** Terraforming turns your home zone from dark to lit to alive: new creatures, organic resources, different mobs. The place is familiar, but new.
+3. **Drops multiply.** Catalysts are worth more as the empire grows.
+4. **The hero opens new things first:** a new biome, a new ruin, a new enemy type.
+5. **The dark pushes back at the frontier.** Nests regrow out there. Never behind you: cleaning up old ground would be a chore.
+
+### What is new in the Field late in the game
+
+- **A deeper scanner reveals a new layer on old maps:** ruins under the place where you woke up, sealed caves, deep nodes. The same map with new content, for little new art.
+- **The hero's verbs change.** Early you walk. Later: a grapple, a short jetpack, a drone companion, a camp dropped from orbit. The first hour on a new planet shrinks to 5 minutes, and then that planet's twist starts.
+- **Every planet changes one Field rule.** A tidally locked world where you walk the line between day and night; high gravity, slow and heavy; a world with no scan signal, mapped by walking; a storm world with drain spikes. A new planet is not stage 1 again with new colours; it is stage 1 with a new problem.
+- **The Deep Dark** has no edge and the best drops.
+- **The Forerunners:** more pieces of the mystery on every planet.
+- **Bots take over what you have done before.** Claim crews set up camps for you. The Field you play late in the game is only frontier content.
 
 ## Energy: the thread through the whole game
 
@@ -254,8 +350,8 @@ Each one starts dark and needs a hero expedition for the first claim. Each new p
 2. **Field combat on touch:** controls, and how timing and weight work top-down.
 3. **Hero progression:** levels, modules from the factory, or both?
 4. **How recipes unlock:** research, blueprints the hero finds, or both? This ties to "the hero unlocks new kinds".
-5. **Charging docks:** can you build more than one, and do you lose anything at a shutdown?
-6. **Enemies:** one faction with a different form per scale, or a different enemy per scale? Rogue machines, alien creatures, or both?
+5. **Charging docks:** one active camp at a time, its dock is the spawn point; old camps go dormant (decided). Still open: do you lose anything at a shutdown, and can a dormant camp's dock be reactivated?
+6. **Enemies:** one faction with a different form per scale, or a different enemy per scale? Rogue machines, alien creatures, or both? The Forerunners open the door to other races: as enemies, allies, or only ruins?
 7. **Loss:** what can you lose to an attack? An outpost, a whole planet, or never anything you built?
 8. **The System scale:** what do you *do* in a star system that you cannot do on a planet or in the galaxy? "Rare materials" is a resource, not a feeling. This is the weakest cell in the four-scales table.
 9. **Exponential walls:** the exact curve per scale, and how much another scale lowers it.
@@ -263,5 +359,27 @@ Each one starts dark and needs a hero expedition for the first claim. Each new p
 11. **Missions and fleets:** what are commanders or bots, how do you get them, how many can run at once? Fleet capacity per planet, or one large steerable fleet?
 12. **Technology:** engine and rendering for a zoomable 2D world, from street to galaxy, on a phone.
 13. **Name.**
+14. **Art style:** which of the four prototype styles (Frost, Atlas, Pixel, Signal) to go on with. See [Prototype](#prototype).
 
 The logistics questions are in [LOGISTICS.md](LOGISTICS.md) (sections 14 and 16).
+
+## Prototype
+
+### M0: look around (built 2026-12-11)
+
+In `games/tbd/`, in release builds with a Prototype tag on the hub card. Goal: walk around a dark, cold planet and pick an art style. Nothing to gather, build or fight yet.
+
+- **A seeded planet** with no edge, generated in chunks: frost plains, rock fields, frozen lakes, ridges and craters.
+- **The things to find from [What you find](#what-you-find):** scrap, iron and copper veins, crystals, cold vents, wrecks, a crashed probe, a dormant machine, Forerunner ruins, mob camps with leashed crawlers, caves. They don't do anything yet.
+- **Darkness and light:** the hero's headlamp and a small glow; vents, crystals, ruins and the crashed pod give light too. The further from the pod, the darker. Past the edge of the starting region you are in **the Deep Dark** (zone level shown at the top).
+- **Scan:** a pulse that puts what is near you on the map as icons, and points at them on screen for a moment.
+- **Map:** only what you have seen, with the icons you found.
+- **Four art styles**, switchable at any time (the start screen, a button at the top, and the menu):
+  - **Frost:** painted and shaded, soft light.
+  - **Atlas:** flat map colours with clean edges (the "Google Maps" direction).
+  - **Pixel:** low-resolution pixels, hard light.
+  - **Signal:** the robot's own vision: contour lines on black, things as outlines.
+- **Controls:** drag anywhere to walk (a stick appears under your thumb), pinch or the mouse wheel to zoom, WASD or arrow keys on a computer.
+- Saves the planet, position, style, map and icons (`tbd.v1`). "New planet" in the menu starts over with another seed.
+
+Code: `src/world.js` (the seeded world, no browser), `src/styles.js` (the four styles: colours and how each draws), `src/render.js` (chunks, lighting, the hero), `game.js` (input, HUD, map, saving). Tests: `npm run test:tbd` and `tests/tbd/e2e.mjs`.
