@@ -6,13 +6,14 @@
 //   teleport    to the pod, the nearest thing of each kind, or the edge of each ring
 //   toggles     lights on (no darkness), fast (5× speed), rings (on the ground and on the map)
 //   reveal      mark the map as seen around you
+//   cheats      fill the battery and hull, put 30 of everything in the pack
 // English only, like Unscrew's model inspector: it is a tool, not part of the game.
 import { RING, DEEP, CELL } from "./config.js";
 import { ringOf, zoneLevel, RADIUS } from "./world.js";
 import { SCENARIOS, buildScenario } from "./scenarios.js";
 
 const STORE = "tbd.dev";
-const KINDS = [["iron", "Iron vein"], ["copper", "Copper vein"], ["vent", "Vent"], ["wreck", "Wreck"], ["probe", "Probe"], ["crystal", "Crystals"], ["ruin", "Ruin"], ["camp", "Nest"], ["machine", "Machine"], ["cave", "Cave"]];
+const KINDS = [["cell", "Solar cell"], ["iron", "Iron vein"], ["copper", "Copper vein"], ["vent", "Vent"], ["wreck", "Wreck"], ["probe", "Probe"], ["crystal", "Crystals"], ["ruin", "Ruin"], ["camp", "Nest"], ["machine", "Machine"], ["cave", "Cave"]];
 
 export class Dev {
   constructor(game) {
@@ -62,7 +63,7 @@ export class Dev {
       <h3>Scenarios</h3><div class="devgrid" id="devScen"></div>
       <h3>Teleport</h3><div class="devgrid" id="devTp"></div>
       <h3>Show</h3><div class="devgrid" id="devOpt"></div>
-      <h3>Map</h3><div class="devgrid"><button type="button" data-a="reveal">Reveal 3000 wu around</button></div>
+      <h3>Map and pack</h3><div class="devgrid"><button type="button" data-a="reveal"><strong>Reveal 3000 wu around</strong></button><button type="button" data-a="fill"><strong>Fill battery and hull</strong></button><button type="button" data-a="give"><strong>Give 30 of everything</strong><small>scrap, iron, copper, and 5 cores</small></button></div>
       <p class="small"><button type="button" class="linkish" data-a="off">Switch dev mode off</button></p>
     </div>`;
     document.body.append(p);
@@ -92,6 +93,8 @@ export class Dev {
       const a = e.target.closest("[data-a]") && e.target.closest("[data-a]").dataset.a;
       if (a === "close" || e.target === p) this.close();
       else if (a === "reveal") this.reveal(3000);
+      else if (a === "fill") { this.game.fill(); this.game.toast("Battery and hull full"); this.close(); }
+      else if (a === "give") { this.game.give(); this.game.toast("30 of everything"); this.close(); }
       else if (a === "off") { this.setOn(false); this.game.toast("Dev mode off"); }
     });
     this.sync();

@@ -2,7 +2,7 @@
 
 *Working title.* A mobile game where automation and an RPG meet. You wake up as a robot on a dark, cold planet with a nearly empty battery. On foot, you explore, fight and gather, and you build a small base to make energy. That base grows into a factory network, and the network grows into a civilization that uses the energy of planets, then stars, then a galaxy. The world goes from dark to lit to alive. You don't know any of this at the start: the game zooms out as you grow.
 
-**Status: design in discussion, first prototype built.** Milestone M0 (look around) is in `games/tbd/`: drive over a dark, cold planet laid out in rings, in the Frost style or its darker variant Dead. See [Prototype](#prototype). How the planet is laid out (rings, veins, room to build) is in [The planet's layout](#the-planets-layout). Developed mostly from a phone in Claude Code cloud sessions and tested through Azure: see [CLOUD-WORKFLOW.md](../../CLOUD-WORKFLOW.md). The logistics design is in [LOGISTICS.md](LOGISTICS.md), including review notes. The design review of 2026-12-11 (about the risk that the game gets boring and repetitive) is included below: the four scales, pushback and the rule against grinding. Stage 1 (camps and the Field) was worked out on 2026-12-11: see [Stage 1: camps and the Field](#stage-1-camps-and-the-field).
+**Status: design in discussion, prototype at M1.** Milestone M1 (the first 20 minutes) is in `games/tbd/`: wake up on a dark, dead planet, gather, fight crawlers, build a charging dock and your first powered miner on a square build grid. It is worked out in [FIRST-20-MINUTES.md](FIRST-20-MINUTES.md). See [Prototype](#prototype). How the planet is laid out (rings, veins, room to build) is in [The planet's layout](#the-planets-layout). Developed mostly from a phone in Claude Code cloud sessions and tested through Azure: see [CLOUD-WORKFLOW.md](../../CLOUD-WORKFLOW.md). The logistics design is in [LOGISTICS.md](LOGISTICS.md), including review notes. The design review of 2026-12-11 (about the risk that the game gets boring and repetitive) is included below: the four scales, pushback and the rule against grinding. Stage 1 (camps and the Field) was worked out on 2026-12-11: see [Stage 1: camps and the Field](#stage-1-camps-and-the-field).
 
 **Audience:** made first for the developer's own taste. The developer is the main player and decides what is fun. Design risks are judged by "do I enjoy this", not by guesses about other players.
 
@@ -52,8 +52,11 @@ Inspiration (genre, not content): Dyson Sphere Program and Satisfactory for auto
 | Late game | The player becomes an orchestrator who sends bots and fleets on missions. |
 | Story | None for now. Build first. |
 | Emberholm | Separate and deprecated. No reuse. |
-| Art style | **Frost** (2026-12-12). Atlas, Pixel and Signal are dropped. **Dead**, Frost taken further toward a truly dead world, is in the prototype to compare. |
-| Layout | **Rings around the pod**: the crash site, then only veins, then everything else. Lots of empty ground between things: room to build, and a sense of scale. See [The planet's layout](#the-planets-layout). |
+| Art style | **Dead** is the look of the start of the game (2026-12-12): Frost taken further toward a truly dead world. **Frost** stays in the prototype to compare. Atlas, Pixel and Signal are dropped. |
+| Layout | **Rings around the pod**: the crash site, then only veins, then everything else. Lots of empty ground between things: room to build, and a sense of scale. Scaled up on 2026-12-12: the Deep Dark is about 3 minutes from the pod, not 1. See [The planet's layout](#the-planets-layout). |
+| Building | **A square build grid** (2026-12-12), fixed to the world, 64 wu squares. Squares a vein runs through take miners only; free squares take everything else; frozen lakes take nothing. See [FIRST-20-MINUTES.md](FIRST-20-MINUTES.md#the-build-grid). |
+| First 20 minutes | Gather scrap and the pod's lost solar cell, build a charging dock, make a hand drill, mine, fight crawlers for cores, build a powered miner. A goal card always shows the next step. See [FIRST-20-MINUTES.md](FIRST-20-MINUTES.md). |
+| Field combat (first version) | The hero's zapper fires by itself at crawlers in range; you move, it shoots. Crawlers chase on a leash and bite. |
 | Veins | **Seams, not points**: long, wandering lines of ore across the ground. |
 | Scenery | **Decoration only.** Rocks and pebbles are never in the way, and building over them clears them. |
 | Dev mode | `?dev`: scenarios ("after 1 hour"), teleport, lights, speed. Scenarios are code built from the seed, never recorded saves. See [Dev mode](#dev-mode). |
@@ -189,7 +192,7 @@ Beyond your light, the land gets darker and the zone level rises with distance. 
 
 ### Pacing inside stage 1
 
-- **Early (0 to 20 minutes):** you wake up next to your crashed pod at 15% battery. You find a salvaged solar cell and build a charging dock. You roam a small circle and learn to scan, gather and fight one kind of mob.
+- **Early (0 to 20 minutes):** you wake up next to your crashed pod at 15% battery. You find a salvaged solar cell and build a charging dock. You roam a small circle and learn to scan, gather and fight one kind of mob. Worked out and built (M1): [FIRST-20-MINUTES.md](FIRST-20-MINUTES.md).
 - **Middle (20 to 60 minutes):** the first full camp, then leaving it for the first time. The teleporter unlocks with the second camp. You find a cold vent, and the factory starts there.
 - **End:** a radio tower unlocks Atlas, and the camera zooms out for the first time. Stage 1 ends with a reveal, not a level-up screen.
 
@@ -220,12 +223,16 @@ Beyond your light, the land gets darker and the zone level rises with distance. 
 
 What you can find depends on how far you are from the pod. Distances are in world units (wu): the robot is 24 wu (about 1.5 m), so 1 m is about 16 wu, and at full speed the robot covers 1000 wu in 8 seconds. All numbers are in `games/tbd/src/config.js`.
 
+The rings were scaled up on 2026-12-12: the Deep Dark used to start at 7000 wu, about 1 minute from the pod, which left too little room to build.
+
 | Ring | From the pod | What is there |
 |---|---|---|
-| **Crash site** | 0 to 700 wu | Only your pod, its long skid mark, and the wreckage of the landing along it (scrap, to pick up by hand later). |
-| **Veins** | 700 to 2000 wu | Only iron and copper veins. One of each is always in the same place, so every planet starts the same way. |
-| **Open land** | 2000 wu to the Deep Dark | Everything: more veins, crystals, scrap, vents, wrecks, probes, ruins, nests, machines, caves. The first vent (the future factory site), a wreck and the probe are always in the same place, just past the vein ring. |
-| **The Deep Dark** | from 7000 wu | As before: the level rises fast. |
+| **Crash site** | 0 to 800 wu | Only your pod, its long skid mark, the wreckage of the landing (10 scrap piles) and the solar cell that broke off. |
+| **Veins** | 800 to 3200 wu | Only iron and copper veins, about a dozen. One of each is always in the same place and always long, so every planet starts the same way. |
+| **Open land** | 3200 wu to the Deep Dark | Everything: more veins, crystals, scrap, vents, wrecks, probes, ruins, nests, machines, caves. A crawler nest (level 2), the first vent (the future factory site), a wreck and the probe are always in the same place, just past the vein ring. |
+| **The Deep Dark** | from 24000 wu (about 3 min 10 s of driving) | As before: the level rises fast. |
+
+Darkness rises quickly at first and then slower, so the land past the vein ring already feels darker. The zone level rises one step every 2500 wu, up to 10 at the Deep Dark.
 
 This follows the first hour: wake up and look around the pod, find the ore you will need, then go further out for energy (the vent) and the first hints of more.
 
@@ -233,7 +240,7 @@ This follows the first hour: wake up and look around the pod, find the ore you w
 
 A vein is a long, wandering line of ore across the ground (240 to 560 wu, thick in the middle, thin at the ends, sometimes with a branch), not a single point. You find it, and stand next to it, anywhere along its length. On the map it shows as a line.
 
-**Proposed for building:** a miner goes anywhere on a vein, and a longer vein holds more miners. The length of a vein is its capacity. That fits "deposits never run out, the limit is the rate", and it makes choosing where along a vein to build a real choice (close to the vent, or close to the next vein).
+**Built in M1, on the build grid:** a miner goes on any square the vein runs through, and a longer vein holds more miners. The length of a vein is its capacity. That fits "deposits never run out, the limit is the rate", and it makes choosing where along a vein to build a real choice (close to the vent, or close to the next vein).
 
 ### Scenery, solids and building
 
@@ -242,7 +249,7 @@ Rocks were nice to look at but a pain to drive around. So:
 - **Scenery is decoration.** Boulders, pebbles, drifts and cracks are painted into the ground and are never solid. There is also much less of it.
 - **Only things that mean something are solid:** the pod, wrecks, nests, machines, and later your buildings. They are few and far apart, so driving around them is no chore.
 - **Building over scenery clears it**, as in Dyson Sphere Program: place a building and the rocks under it are gone (the chunk is painted again without them). No clearing chores, ever.
-- **Open: blocking terrain.** Frozen lakes or ridges could be unbuildable, or cost more to build on, so sites differ. That would be a deliberate rule with its own look, not rocks in the way.
+- **Blocking terrain (M1, to try):** frozen lakes take no buildings, unless a vein runs through. It is a deliberate rule with its own look (red squares while placing), not rocks in the way. Ridges could cost more later.
 
 The empty ground between the rings' content is where factories go: room around every vein and every vent.
 
@@ -398,12 +405,17 @@ Each one starts dark and needs a hero expedition for the first claim. Each new p
 11. **Missions and fleets:** what are commanders or bots, how do you get them, how many can run at once? Fleet capacity per planet, or one large steerable fleet?
 12. **Technology:** engine and rendering for a zoomable 2D world, from street to galaxy, on a phone.
 13. **Name.**
-14. **Art style:** Frost is chosen (2026-12-12). Still open: Frost or its darker variant Dead, and how the look changes as land goes from dark to lit to alive (Dead makes "alive" a bigger contrast).
-15. **Blocking terrain:** should some ground be unbuildable or cost more (frozen lakes, ridges), so sites have character? See [Scenery, solids and building](#scenery-solids-and-building).
+14. **Art style:** Dead is the start of the game (2026-12-12). Still open: how the look changes as land goes from dark to lit to alive. Frost, or something warmer, could be how lit land looks.
+15. **Blocking terrain:** frozen lakes take no buildings in M1 (to try on the phone). Should ridges cost more? See [Scenery, solids and building](#scenery-solids-and-building).
+16. **The first 20 minutes:** pacing, storage, auto-fire, solar panels on a dark planet, grid size, what a shutdown costs: see [FIRST-20-MINUTES.md](FIRST-20-MINUTES.md#open-points-to-try-on-the-phone).
 
 The logistics questions are in [LOGISTICS.md](LOGISTICS.md) (sections 14 and 16).
 
 ## Prototype
+
+### M1: the first 20 minutes (built 2026-12-12)
+
+On top of M0: a battery and a hull, scrap and the pod's lost solar cell to pick up, a hand drill to mine veins, crawlers that chase and bite and drop cores, a square build grid with a charging dock, solar panels and miners, power, a goal card, and a shutdown. Dead is the default style, and the rings are scaled up. All of it is in [FIRST-20-MINUTES.md](FIRST-20-MINUTES.md). Save format 3: older saves start over.
 
 ### M0: look around (built 2026-12-11, reworked 2026-12-12)
 
@@ -431,9 +443,9 @@ So you don't have to play the start twenty times to see how the game looks an ho
 
 - **Switch it on:** add `?dev` to the address (`…/games/tbd/index.html?dev`), or tap the TBD logo on the start screen five times. It stays on until `?dev=0` or "Switch dev mode off" in its panel.
 - **The DEV button** (above the map button) opens a panel with:
-  - **Scenarios:** *Wake up*, *After 20 minutes* (the crash site and the vein ring explored, both starter veins found), *After 1 hour* (out to the first vent, the vein ring scanned). They use the planet you are on.
+  - **Scenarios:** *Wake up*, *After 20 minutes* (the wreckage picked up, a dock by the pod, the drill, a powered miner on the first iron vein), *After 1 hour* (also a copper miner, the battery module, out to the first vent). They use the planet you are on.
   - **Teleport:** to the pod, the nearest thing of each kind, or the edge of each ring.
   - **Show:** lights on (no darkness), fast (5× speed), the rings on the ground and on the map.
-  - **Map:** reveal 3000 wu around you.
+  - **Map and pack:** reveal 3000 wu around you, fill the battery and hull, give 30 of everything.
 
-**Scenarios are code, not recorded saves.** A scenario drives a route over the current planet and does what a player would have done on the way: see the land, find what it passes, scan now and then (`src/scenarios.js`). A recorded save breaks whenever the save format or the world changes; a scenario is built again from the seed every time, so it keeps working. As the game grows, each scenario grows with it: when camps exist (M1), *After 1 hour* also places the first camp with its dock, and later scenarios add the first production line. Later still, an autoplayer (as in Driftlight and Skyloop) can play the first hour for real, which also tests the pacing.
+**Scenarios are code, not recorded saves.** A scenario drives a route over the current planet and does what a player would have done on the way: see the land, find what it passes, scan now and then (`src/scenarios.js`). A recorded save breaks whenever the save format or the world changes; a scenario is built again from the seed every time, so it keeps working. As the game grows, each scenario grows with it: since M1 they also pick up the wreckage and build the dock and miners on the grid, and later scenarios add the first production line. Later still, an autoplayer (as in Driftlight and Skyloop) can play the first hour for real, which also tests the pacing.

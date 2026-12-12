@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // TBD end to end, in a headless phone-sized Chromium: the start screen with its two styles, waking up, driving with
 // the keys and with a drag (the floating stick), a scan that puts things on the map, the map, a vein, the style
-// button, keeping everything over a reload, the Deep Dark, back to the start screen, and dev mode. Serves dist/ (run `npm run build`
+// button, the first 20 minutes (scrap, the pod charging, the solar cell, the dock through the build panel, the drill,
+// mining, crawlers, a miner and its solar panel placed with a tap, collecting, a shutdown), keeping everything over a
+// reload, the Deep Dark, back to the start screen, and dev mode. Serves dist/ (run `npm run build`
 // first; `npm test` does it), or the source with --src.
 //
 //   node tests/tbd/e2e.mjs [--src]
@@ -40,29 +42,34 @@ const ev = (fn, arg) => page.evaluate(fn, arg);
 await page.goto(base);
 await page.waitForTimeout(1200);
 
-await check("the start screen shows two styles, Frost chosen, and Wake up", async () => {
+await check("the start screen shows two styles, Dead chosen, and Wake up", async () => {
   ok(await page.locator("#menu").isVisible(), "no start screen");
   ok((await page.locator("#styles [role=radio]").count()) === 2, "not two styles");
   ok(!(await page.locator("#devBtn").isVisible()), "dev mode is on without asking");
-  ok((await page.locator('#styles [data-style="frost"]').getAttribute("aria-checked")) === "true", "Frost is not chosen");
+  ok((await page.locator('#styles [data-style="dead"]').getAttribute("aria-checked")) === "true", "Dead is not chosen");
   ok(/Wake up/.test(await page.locator("#play").textContent()), "no Wake up button");
 });
 
 await check("choosing a style on the start screen switches it", async () => {
+  await page.locator('#styles [data-style="frost"]').click();
+  ok((await ev(() => TBD.save.style)) === "frost", "style not saved");
+  ok((await page.locator('#styles [data-style="frost"]').getAttribute("aria-checked")) === "true", "Frost not shown as chosen");
   await page.locator('#styles [data-style="dead"]').click();
-  ok((await ev(() => TBD.save.style)) === "dead", "style not saved");
-  ok((await page.locator('#styles [data-style="dead"]').getAttribute("aria-checked")) === "true", "Dead not shown as chosen");
   await page.waitForTimeout(600);
   await page.screenshot({ path: join(OUT, "tbd-menu-dead.png") });
 });
 
-await check("waking up shows the HUD with the zone and its level", async () => {
+await check("waking up: the HUD with the zone, an almost empty battery, and the first goal", async () => {
   await page.locator("#play").click();
   ok((await ev(() => TBD.state)) === "play", "not playing");
   await page.waitForTimeout(500);
   ok(await page.locator("#hud").isVisible(), "no HUD");
   ok(/Lv 1/.test(await page.locator("#zoneLvl").textContent()), "zone level is not 1 next to the pod");
   ok((await page.locator("#zoneName").textContent()).length > 2, "no zone name");
+  const pct = +(await page.locator("#batPct").textContent()).replace(/\D/g, "");
+  ok(pct >= 15 && pct <= 20, "battery " + pct);
+  ok(/charging dock/i.test(await page.locator("#goalName").textContent()), "goal: " + (await page.locator("#goalName").textContent()));
+  await page.screenshot({ path: join(OUT, "tbd-wake.png") });
 });
 
 await check("the arrow keys walk the robot", async () => {
@@ -128,10 +135,167 @@ await check("the map shows what was found, and closes again", async () => {
 });
 
 await check("standing next to a place shows its name and what it is", async () => {
-  await ev(() => TBD.teleport(2350 - 40, -950 + 40));
+  await ev(() => { const v = TBD.world.starterAt("vent"); TBD.teleport(v.x - 40, v.y + 40); });
   await page.waitForTimeout(500);
   ok(await page.locator("#info").isVisible(), "no info");
   ok(/vent/i.test(await page.locator("#infoName").textContent()), "not the vent: " + (await page.locator("#infoName").textContent()));
+});
+
+// ---- The first 20 minutes ---------------------------------------------------------------------------------------
+const pack = () => ev(() => ({ ...TBD.save.pack }));
+const press = async (sel) => { await page.locator(sel).click(); };
+
+await check("scrap: stand next to a pile, tap the button, and it goes into the pack", async () => {
+  await ev(() => { TBD.save.bat = 15; const t = TBD.world.thingsNear(0, 0, 800).find((t) => t.kind === "scrap"); window._pile = t.id; TBD.teleport(t.x + 18, t.y + 10); });
+  await page.waitForTimeout(400);
+  ok(await page.locator("#actBtn").isVisible(), "no action button");
+  ok(/Pick up ×\d/.test(await page.locator("#actLabel").textContent()), "label: " + (await page.locator("#actLabel").textContent()));
+  await press("#actBtn");
+  await page.waitForTimeout(1600);
+  ok((await pack()).scrap >= 3, "scrap " + JSON.stringify(await pack()));
+  ok(!(await ev(() => TBD.world.thingsNear(0, 0, 800).some((t) => t.id === window._pile))), "the pile is still there");
+});
+
+await check("the pod charges you, but only to half", async () => {
+  await ev(() => { TBD.save.bat = 40; TBD.teleport(46, 52); });
+  await page.waitForTimeout(1500);
+  const b1 = await ev(() => TBD.save.bat);
+  ok(b1 > 40.5, "not charging: " + b1);
+  await ev(() => { TBD.save.bat = 49.9; });
+  await page.waitForTimeout(800);
+  ok((await ev(() => TBD.save.bat)) <= 50.01, "charged past half");
+});
+
+await check("the solar cell: scanned near the pod, picked up", async () => {
+  await ev(() => { const c = TBD.world.starterAt("cell"); TBD.teleport(c.x + 15, c.y + 15); });
+  await page.waitForTimeout(400);
+  ok(/Pick up/.test(await page.locator("#actLabel").textContent()), "label: " + (await page.locator("#actLabel").textContent()));
+  await press("#actBtn");
+  await page.waitForTimeout(2300);
+  ok((await pack()).cell === 1, "no cell: " + JSON.stringify(await pack()));
+});
+
+await check("the dock: the build panel, Place, a ghost on the grid, placed by the pod; it charges fully", async () => {
+  await ev(() => { TBD.give({ scrap: 10 }); TBD.teleport(150, 150); });
+  await page.waitForTimeout(300);
+  await press("#buildBtn");
+  ok(await page.locator("#build").isVisible(), "no build panel");
+  await page.screenshot({ path: join(OUT, "tbd-build-panel.png") });
+  await page.locator('#build [data-build="dock"]').click();
+  ok((await ev(() => TBD.state)) === "build", "not in build mode");
+  ok(await page.locator("#buildBar").isVisible(), "no build bar");
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: join(OUT, "tbd-build-dock.png") });
+  ok(await page.locator("#placeBtn").isEnabled(), "can't place: " + (await page.locator("#buildHint").textContent()));
+  await press("#placeBtn");
+  const b = await ev(() => TBD.buildings.map((b) => b.type));
+  ok(b.join() === "dock", "built " + b.join());
+  ok(!(await pack()).cell, "the cell was not used");
+  ok(/hand drill/i.test(await page.locator("#goalName").textContent()), "next goal: " + (await page.locator("#goalName").textContent()));
+  await ev(() => { const d = TBD.buildings[0]; TBD.save.bat = 60; TBD.teleport((d.i + 1) * 64, (d.j + 1) * 64); });
+  await page.waitForTimeout(1200);
+  ok((await ev(() => TBD.save.bat)) > 62, "the dock doesn't charge");
+  await page.screenshot({ path: join(OUT, "tbd-dock.png") });
+});
+
+await check("the hand drill, made at the dock, mines a vein one ore at a time; driving off stops it", async () => {
+  await ev(() => TBD.give({ scrap: 8 }));
+  await press("#buildBtn");
+  await page.locator('#build [data-craft="drill"]').click();
+  ok(await ev(() => TBD.save.tools.drill), "no drill");
+  await page.locator("#build [data-a=close]").click();
+  const p0 = (await pack()).iron || 0;
+  await ev(() => { const v = TBD.world.starters.find((t) => t.kind === "iron"), [x, y] = v.lines[0][6]; TBD.teleport(x + 16, y + 12); });
+  await page.waitForTimeout(400);
+  ok(/iron/i.test(await page.locator("#actLabel").textContent()), "label: " + (await page.locator("#actLabel").textContent()));
+  await press("#actBtn");
+  await page.waitForTimeout(2300);
+  ok(((await pack()).iron || 0) - p0 >= 2, "mined " + (((await pack()).iron || 0) - p0));
+  await page.screenshot({ path: join(OUT, "tbd-mining.png") });
+  await page.keyboard.down("ArrowLeft"); await page.waitForTimeout(300); await page.keyboard.up("ArrowLeft");
+  ok(!(await ev(() => TBD.work)), "still mining after driving off");
+});
+
+await check("crawlers: the zapper fires by itself, they bite, and they drop cores", async () => {
+  await ev(() => { TBD.save.hull = 100; TBD.save.bat = 100; const n = TBD.world.starterAt("camp"); TBD.teleport(n.x - 120, n.y - 60); });
+  await page.waitForTimeout(3500);
+  await page.screenshot({ path: join(OUT, "tbd-crawlers.png") });
+  await page.waitForTimeout(3500);
+  const s = await ev(() => ({ hull: TBD.save.hull, core: TBD.save.pack.core || 0 }));
+  ok(s.core >= 1, "no cores: " + JSON.stringify(s));
+  ok(s.hull < 100, "never bitten: " + JSON.stringify(s));
+  await ev(() => TBD.teleport(1250, 300));
+});
+
+await check("a miner on a vein's squares only; then a solar panel placed with a tap powers it", async () => {
+  await ev(() => { TBD.give({ iron: 20, copper: 20, core: 2, scrap: 10 }); TBD.save.bat = 100; const v = TBD.world.starters.find((t) => t.kind === "iron"); TBD.teleport(v.x - 50, v.y - 40); });
+  await page.waitForTimeout(300);
+  await press("#buildBtn");
+  await page.locator('#build [data-build="miner"]').click();
+  const g = await ev(() => ({ ...TBD.placing, ore: TBD.squares.at(TBD.placing.i, TBD.placing.j) }));
+  ok(g.ok && g.ore.kind === "ore", "the ghost is not on ore: " + JSON.stringify(g));
+  await page.screenshot({ path: join(OUT, "tbd-build-miner.png") });
+  await press("#placeBtn");
+  const m = await ev(() => TBD.buildings.find((b) => b.type === "miner"));
+  ok(m && m.ore === "iron", "no iron miner");
+  ok(!(await ev(() => TBD.net.powered.size)), "powered without a source");
+  // A solar panel: find a free square close to the miner, and tap it on the screen.
+  await press("#buildBtn");
+  await page.locator('#build [data-build="solar"]').click();
+  const target = await ev(() => {
+    const m = TBD.buildings.find((b) => b.type === "miner");
+    for (let r = 1; r < 4; r++) for (let j = m.j - r; j <= m.j + r; j++) for (let i = m.i - r; i <= m.i + r; i++) {
+      const s = TBD.squares.at(i, j), x = (i + 0.5) * 64, y = (j + 0.5) * 64;
+      if (s.kind === "free" && Math.hypot(x - TBD.hero.x, y - TBD.hero.y) < 300 && !TBD.buildings.some((b) => b.i === i && b.j === j))
+        return { i, j, sx: (x - TBD.cam.x) * TBD.cam.zoom + innerWidth / 2, sy: (y - TBD.cam.y) * TBD.cam.zoom + innerHeight / 2 };
+    }
+    return null;
+  });
+  ok(target, "no free square near the miner");
+  await page.mouse.click(target.sx, target.sy);
+  await page.waitForTimeout(200);
+  const p = await ev(() => TBD.placing);
+  ok(p.i === target.i && p.j === target.j, `tapped ${target.i},${target.j}, ghost at ${p.i},${p.j}`);
+  await page.screenshot({ path: join(OUT, "tbd-build-solar.png") });
+  await press("#placeBtn");
+  ok((await ev(() => TBD.net.powered.size)) === 1, "the miner has no power");
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: join(OUT, "tbd-miner.png") });
+});
+
+await check("a miner fills its hopper, and driving close collects it", async () => {
+  const h0 = await ev(() => TBD.buildings.find((b) => b.type === "miner").hopper);
+  await ev(() => TBD.teleport(TBD.hero.x + 400, TBD.hero.y));
+  await page.waitForTimeout(1600);
+  const h1 = await ev(() => TBD.buildings.find((b) => b.type === "miner").hopper);
+  ok(h1 > h0, `hopper ${h0} → ${h1}`);
+  await ev(() => { const m = TBD.buildings.find((b) => b.type === "miner"); m.hopper = 6; TBD.save.pack.iron = 0; TBD.teleport((m.i + 0.5) * 64 + 50, (m.j + 0.5) * 64 + 20); });
+  await page.waitForTimeout(500);
+  ok((await pack()).iron >= 6 && (await ev(() => TBD.save.collected)) >= 6, "not collected: " + JSON.stringify(await pack()));
+});
+
+await check("an empty battery shuts you down; you reboot at the dock with nothing lost", async () => {
+  const before = await pack();
+  await ev(() => { TBD.save.bat = 0.001; });
+  await page.waitForTimeout(500);
+  ok(await page.locator("#down").isVisible(), "no shutdown screen");
+  await page.screenshot({ path: join(OUT, "tbd-shutdown.png") });
+  await page.waitForTimeout(2600);
+  ok(!(await page.locator("#down").isVisible()), "still shut down");
+  const s = await ev(() => { const d = TBD.buildings.find((b) => b.type === "dock"); return { bat: TBD.save.bat, d: Math.hypot(TBD.hero.x - (d.i + 1) * 64, TBD.hero.y - (d.j + 1) * 64) }; });
+  ok(s.d < 40 && s.bat >= 39, JSON.stringify(s));
+  ok(JSON.stringify(await pack()) === JSON.stringify(before), "lost something");
+});
+
+await check("the base is kept over a reload", async () => {
+  const before = await ev(() => { TBD.writeSave(); return JSON.stringify({ b: TBD.buildings.map((b) => [b.type, b.i, b.j]), p: TBD.save.pack, t: TBD.save.tools }); });
+  await page.reload();
+  await page.waitForTimeout(800);
+  const after = await ev(() => JSON.stringify({ b: TBD.buildings.map((b) => [b.type, b.i, b.j]), p: TBD.save.pack, t: TBD.save.tools }));
+  ok(before === after, before + " ≠ " + after);
+  ok((await ev(() => TBD.net.powered.size)) === 1, "power lost over the reload");
+  await page.locator("#play").click();
+  await page.waitForTimeout(300);
 });
 
 await check("the style button switches between both styles", async () => {
@@ -148,7 +312,7 @@ await check("the style button switches between both styles", async () => {
 });
 
 await check("the Deep Dark: a name of its own and a higher level", async () => {
-  await ev(() => TBD.teleport(7600, 0));
+  await ev(() => TBD.teleport(24600, 0));
   await page.waitForTimeout(600);
   ok(/Deep Dark/.test(await page.locator("#zoneName").textContent()), "not in the Deep Dark");
   const lvl = +(await page.locator("#zoneLvl").textContent()).replace(/\D/g, "");
@@ -192,6 +356,7 @@ await check("dev mode: ?dev shows DEV, a scenario jumps to an hour in, the rings
   await page.locator("#devScen button", { hasText: "After 1 hour" }).click();
   const s = await ev(() => ({ d: Math.hypot(TBD.hero.x, TBD.hero.y), found: TBD.found.size, seen: TBD.seen.size, state: TBD.state }));
   ok(s.d > 2000 && s.found > 5 && s.seen > 500 && s.state === "play", JSON.stringify(s));
+  ok((await ev(() => TBD.buildings.length)) === 5, "not the base of an hour in");
   await page.locator("#devBtn").click();
   await page.locator("#devOpt button", { hasText: "Rings" }).click();
   await page.locator("#devOpt button", { hasText: "Lights on" }).click();

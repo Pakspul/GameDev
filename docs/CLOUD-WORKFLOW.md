@@ -36,7 +36,7 @@ CI ([ci.yml](../.github/workflows/ci.yml)) runs `npm test` on every push and att
 
 | Game | Switch | What it does |
 |---|---|---|
-| TBD | `?dev` after `index.html`, or tap the logo on the start screen five times; `?dev=0` switches it off | A DEV button: jump to "after 20 minutes" or "after 1 hour" of play, teleport, lights on, 5× speed, the rings on the map. See [games/tbd/DESIGN.md](games/tbd/DESIGN.md#dev-mode). |
+| TBD | `?dev` after `index.html`, or tap the logo on the start screen five times; `?dev=0` switches it off | A DEV button: jump to "after 20 minutes" or "after 1 hour" of play, teleport, lights on, 5× speed, the rings on the map, fill the battery, give 30 of everything. See [games/tbd/DESIGN.md](games/tbd/DESIGN.md#dev-mode). |
 | Unscrew | `?models` | The model inspector (left out of release builds). |
 
 ## One-time setup (already done or on the list)
