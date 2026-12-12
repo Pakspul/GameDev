@@ -1,5 +1,5 @@
 // TBD's art styles. Frost won the comparison of 2026-12-11 (Atlas, Pixel and Signal are gone); Dead is Frost taken
-// further, to compare: a truly dead world. Both are painted: shaded terrain, soft shadows and highlights, coloured light.
+// further: a truly dead world. Since 2026-12-12 Dead is the default, the look of the start of the game. Both are painted: shaded terrain, soft shadows and highlights, coloured light.
 //   frost  cold and blue-grey, snow in the air, frost on the rocks
 //   dead   ash and basalt, almost no colour, wind-scoured streaks, dust blowing past; the pod's window, the vents and
 //          the ore are the only colour left
@@ -43,7 +43,8 @@ export const STYLES = {
     },
   },
 };
-export const STYLE_IDS = Object.keys(STYLES);
+/** Dead first: it is the look of the start of the game (2026-12-12). Frost stays to compare. */
+export const STYLE_IDS = ["dead", "frost"];
 
 /** 0 below the level, 1 above it, a smooth step of the given width in between. */
 function band(v, level, w) { const t = Math.min(1, Math.max(0, (v - level) / w + 0.5)); return t * t * (3 - 2 * t); }

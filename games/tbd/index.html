@@ -18,13 +18,42 @@
     <div id="zone" class="pill"><span id="zoneName"></span><span id="zoneLvl" class="lvl"></span></div>
     <button type="button" id="styleBtn" class="pill btn" data-i18n-attr="aria-label:style.next"><span class="sw" aria-hidden="true"></span><span id="styleName"></span></button>
   </div>
+  <div class="hud-row meters">
+    <div id="bat" class="meter" role="meter" data-i18n-attr="aria-label:battery"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z" fill="currentColor"/></svg><span class="bar"><i id="batBar"></i></span><b id="batPct"></b></div>
+    <div id="hullM" class="meter hull" role="meter" data-i18n-attr="aria-label:hull"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z" fill="currentColor"/></svg><span class="bar"><i id="hullBar"></i></span></div>
+  </div>
+  <div class="hud-row under">
+    <button type="button" id="goal" hidden><span class="eyebrow" data-i18n="next"></span><strong id="goalName"></strong><span id="goalChips" class="chips"></span><small id="goalHint"></small></button>
+    <div id="pack" class="pill"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8h12l-1 12H7zM9 8a3 3 0 0 1 6 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span id="packText"></span></div>
+  </div>
 </header>
 
 <!-- Bottom: what you stand next to, the map and the scan -->
 <div id="info" aria-live="polite" hidden><strong id="infoName"></strong><span id="infoText"></span></div>
 <button type="button" id="mapBtn" class="round" data-i18n-attr="aria-label:map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z M9 4v14 M15 6v14" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button>
 <button type="button" id="scanBtn" class="round big" data-i18n-attr="aria-label:scan"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M7 7a7 7 0 0 0 0 10M17 7a7 7 0 0 1 0 10M4 4a11 11 0 0 0 0 16M20 4a11 11 0 0 1 0 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span id="scanCd"></span></button>
+<button type="button" id="buildBtn" class="round" data-i18n-attr="aria-label:build"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 21V11l7-5 7 5v10M9 21v-6h6v6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg></button>
+<button type="button" id="actBtn" class="pill" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19l7-7M14 4l6 6-4 1-3-3zM12 12l-2-2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="actLabel"></span></button>
+<div id="buildBar" role="toolbar" data-i18n-attr="aria-label:build">
+  <button type="button" id="cancelBtn" class="pill btn" data-i18n="cancel"></button>
+  <div><strong id="buildName"></strong><small id="buildHint"></small></div>
+  <button type="button" id="placeBtn" class="pill btn primaryish" data-i18n="place"></button>
+</div>
+<div id="hurt" aria-hidden="true"></div>
 <div id="toast" role="status" aria-live="polite"></div>
+
+<!-- Shutdown: an empty battery or too much damage -->
+<section id="down" class="overlay" role="alertdialog" aria-labelledby="downTitle" hidden>
+  <div class="downcard"><h2 id="downTitle" data-i18n="down"></h2><p id="downWhy"></p><p id="downWhere" class="small"></p></div>
+</section>
+
+<!-- Build: what you can make at your camp, and what you can build -->
+<section id="build" class="overlay" role="dialog" aria-modal="true" aria-labelledby="buildTitle" hidden>
+  <div class="devcard buildcard">
+    <div class="maphead"><h2 id="buildTitle" data-i18n="build"></h2><span></span><button type="button" class="pill btn" data-a="close" data-i18n="close"></button></div>
+    <div id="buildList"></div>
+  </div>
+</section>
 
 <!-- The map: what you have seen, and the icons of what you found -->
 <section id="map" class="overlay" role="dialog" aria-modal="true" aria-labelledby="mapTitle" hidden>

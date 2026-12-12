@@ -3,12 +3,13 @@
 // rings) are drawn on the screen afterwards, so they stay sharp.
 import { CHUNK, crawlers, darkness, hash2, SKID, RING, DEEP } from "./world.js";
 import { STYLES, paintGround, stonePath } from "./styles.js";
+import { drawBuilding, drawLinks, drawGrid, ORE_COLOR } from "./drawBase.js";
 
 const TAU = Math.PI * 2;
 
 /** Colours of the map icons and markers, the same in every style. */
 export const ICON = {
-  pod: "#ffb35c", vent: "#ff8a3d", wreck: "#c3ccd6", probe: "#ff5a5a", ruin: "#5ff2d0", camp: "#ff4a6a",
+  pod: "#ffb35c", cell: "#7fb2ff", dock: "#7fe8ff", vent: "#ff8a3d", wreck: "#c3ccd6", probe: "#ff5a5a", ruin: "#5ff2d0", camp: "#ff4a6a",
   machine: "#ffbe3d", cave: "#9aa5b5", iron: "#d0784a", copper: "#4fd0b0", crystal: "#c08cff", scrap: "#a0a8b2",
 };
 
@@ -22,6 +23,8 @@ export class Renderer {
     this.setStyle("frost");
   }
   setWorld(world) { this.world = world; this.cache.clear(); }
+  /** Paint these chunks again (built over: the scenery under a building is gone). */
+  repaint(keys) { for (const k of keys) this.cache.delete(k); }
   setStyle(id) { this.st = STYLES[id] || STYLES.frost; this.cache.clear(); }
   resize(w, h, dpr) {
     this.w = w; this.h = h; this.dpr = dpr;
@@ -44,7 +47,9 @@ export class Renderer {
 
   /**
    * One frame. v: { cam: {x, y, zoom}, hero, t, scan: {x, y, r, a} | null, pings: [{x, y, kind, a}], stick, sleeping,
-   * lights (dev: no darkness), rings (dev: show the rings) }
+   * lights (dev: no darkness), rings (dev: show the rings), base: { buildings, links, powered }, mobs (Map of nest id
+   * → { list: crawlers }), zaps: [{x1, y1, x2, y2, a}], work: {x, y, kind} (gathering), build (placing: see drawGrid),
+   * low (battery nearly empty: the lamp flickers) }
    * Returns the number of chunk images still to paint (so the start screen can wait for a full picture).
    */
   frame(v) {
@@ -89,14 +94,42 @@ export class Renderer {
     const hero = v.hero;
     for (const t of things) if (t.kind === "pod") drawSkid(ctx, t, st);
     for (const t of things) drawThing(ctx, t, st, v.t, lights);
-    for (const t of things) if (t.kind === "camp") for (const c of crawlers(t, v.t, hero.x, hero.y)) { drawCrawler(ctx, c, st, v.t); lights.push({ x: c.x + Math.cos(c.face) * 5, y: c.y + Math.sin(c.face) * 5, r: 16, c: "255,60,60", a: 0.9 }); }
+    // What you built: power links under the buildings.
+    const base = v.base;
+    if (base && base.buildings.length) {
+      drawLinks(ctx, base.links, v.t);
+      for (const b of base.buildings) {
+        if (b.i * 64 > view.x1 + 80 || (b.i + 2) * 64 < view.x0 - 80 || b.j * 64 > view.y1 + 80 || (b.j + 2) * 64 < view.y0 - 80) continue;
+        drawBuilding(ctx, b, st, v.t, base.powered.has(b), lights, false);
+      }
+    }
+    for (const t of things) if (t.kind === "camp") {
+      const s = v.mobs && v.mobs.get(t.id);
+      for (const c of s ? s.list : crawlers(t, v.t, hero.x, hero.y)) {
+        if (c.dead) continue;
+        drawCrawler(ctx, c, st, v.t);
+        lights.push({ x: c.x + Math.cos(c.face) * 5, y: c.y + Math.sin(c.face) * 5, r: 16, c: "255,60,60", a: 0.9 });
+      }
+    }
+    // Gathering: a beam from the hero to what it works on.
+    if (v.work) {
+      const w = v.work, col = w.kind === "iron" || w.kind === "copper" ? ORE_COLOR[w.kind] : "255,200,140";
+      ctx.strokeStyle = `rgba(${col},.8)`; ctx.lineWidth = 1.6; ctx.setLineDash([3, 4]); ctx.lineDashOffset = -v.t * 40;
+      ctx.beginPath(); ctx.moveTo(hero.x + Math.cos(hero.face) * 8, hero.y + Math.sin(hero.face) * 8); ctx.lineTo(w.x, w.y); ctx.stroke(); ctx.setLineDash([]);
+      for (let k = 0; k < 4; k++) {
+        const a = v.t * 9 + k * 1.6, r = 3 + 5 * ((v.t * 3 + k * 0.25) % 1);
+        ctx.fillStyle = `rgba(${col},.85)`; ctx.beginPath(); ctx.arc(w.x + Math.cos(a) * r, w.y + Math.sin(a) * r, 1.1, 0, TAU); ctx.fill();
+      }
+      lights.push({ x: w.x, y: w.y, r: 50, c: col, a: 0.8 });
+    }
+    for (const z of v.zaps || []) lights.push({ x: z.x2, y: z.y2, r: 70 * z.a, c: "150,220,255", a: z.a });
     drawHero(ctx, hero, st, v.t, v.sleeping);
 
     // Darkness, with holes where there is light.
     const deep = darkness(Math.hypot(hero.x, hero.y));
     if (!v.lights) {
       const dark = st.dark.near + (st.dark.far - st.dark.near) * deep;
-      const lamp = (v.sleeping ? 70 : 175) * (1 - 0.35 * deep);
+      const lamp = (v.sleeping ? 70 : 175) * (1 - 0.35 * deep) * (v.low && Math.sin(v.t * 23) > 0.6 ? 0.75 : 1);
       lights.push({ x: hero.x, y: hero.y, r: lamp, c: "200,230,255", a: 0.9, hero: true });
       const LS = 0.5 / this.dpr; // light canvas pixels per screen pixel
       const lw = Math.ceil(W * LS), lh = Math.ceil(H * LS);
@@ -111,10 +144,10 @@ export class Renderer {
       l.setTransform(px * LS, 0, 0, px * LS, ox * LS, oy * LS);
       for (const L of lights) {
         const g = l.createRadialGradient(L.x, L.y, 0, L.x, L.y, L.r);
-        g.addColorStop(0, `rgba(0,0,0,${L.a})`); g.addColorStop(0.45, `rgba(0,0,0,${L.a * 0.7})`); g.addColorStop(1, "rgba(0,0,0,0)");
+        g.addColorStop(0, `rgba(0,0,0,${L.a})`); g.addColorStop(L.wide ? 0.7 : 0.45, `rgba(0,0,0,${L.a * (L.wide ? 0.85 : 0.7)})`); g.addColorStop(1, "rgba(0,0,0,0)");
         l.fillStyle = g; l.beginPath(); l.arc(L.x, L.y, L.r, 0, TAU); l.fill();
       }
-      if (!v.sleeping) {
+      if (!v.sleeping && !(v.low && Math.sin(v.t * 23) > 0.6)) {
         // The headlamp: a cone in the direction the hero faces.
         const len = 330 * (1 - 0.3 * deep), a = hero.face;
         const g = l.createRadialGradient(hero.x, hero.y, 10, hero.x, hero.y, len);
@@ -129,12 +162,33 @@ export class Renderer {
     ctx.setTransform(px, 0, 0, px, ox, oy);
     ctx.globalCompositeOperation = "lighter";
     for (const L of lights) {
-      if (L.hero) continue;
+      if (L.hero || L.wide) continue;
       const g = ctx.createRadialGradient(L.x, L.y, 0, L.x, L.y, L.r * 0.8);
       g.addColorStop(0, `rgba(${L.c},${st.glow * L.a * 0.5})`); g.addColorStop(1, `rgba(${L.c},0)`);
       ctx.fillStyle = g; ctx.beginPath(); ctx.arc(L.x, L.y, L.r * 0.8, 0, TAU); ctx.fill();
     }
+    // Zaps: a jagged arc from the hero to the crawler it hits.
+    for (const z of v.zaps || []) {
+      ctx.strokeStyle = `rgba(170,230,255,${z.a})`; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.moveTo(z.x1, z.y1);
+      const n = 6;
+      for (let k = 1; k < n; k++) {
+        const f = k / n, j = (hash2(77, Math.floor(v.t * 30), k) - 0.5) * 14;
+        const nx = -(z.y2 - z.y1), ny = z.x2 - z.x1, nl = Math.hypot(nx, ny) || 1;
+        ctx.lineTo(z.x1 + (z.x2 - z.x1) * f + (nx / nl) * j, z.y1 + (z.y2 - z.y1) * f + (ny / nl) * j);
+      }
+      ctx.lineTo(z.x2, z.y2); ctx.stroke();
+      ctx.lineWidth = 6; ctx.strokeStyle = `rgba(120,200,255,${z.a * 0.3})`; ctx.stroke();
+    }
     ctx.globalCompositeOperation = "source-over";
+    // Crawlers you hurt show how much they have left.
+    for (const s of v.mobs ? v.mobs.values() : []) for (const c of s.list) {
+      if (c.dead || c.hp >= c.max) continue;
+      ctx.fillStyle = "rgba(0,0,0,.6)"; ctx.fillRect(c.x - 9, c.y - 15, 18, 3.4);
+      ctx.fillStyle = "#ff5a6a"; ctx.fillRect(c.x - 8.5, c.y - 14.5, 17 * Math.max(0, c.hp / c.max), 2.4);
+    }
+    // Placing a building: the grid and the ghost, above the darkness so you can always see where it goes.
+    if (v.build) drawGrid(ctx, v.build, st, v.t);
 
     // In the air, in screen space: snow drifting down (Frost), or dust blown sideways by the wind (Dead).
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -401,6 +455,19 @@ function drawThing(ctx, t, st, time, lights) {
       }
       break;
     }
+    case "cell": {
+      // The solar cell that broke off the pod on landing: a cracked panel half in the ground, still glinting.
+      const a = -0.6 + t.v;
+      const p = () => poly(ctx, rectPts(x, y, 30, 18, a));
+      shadow(ctx, st, p, 3, 4); p(); finish(ctx, st, "#1c2a44", { x, y, r: 16 });
+      ctx.strokeStyle = "rgba(140,180,230,.4)"; ctx.lineWidth = 0.8; ctx.beginPath();
+      for (let k = -1; k <= 1; k++) { const [ax, ay] = rot(x, y, a, k * 7.5, -9), [bx, by] = rot(x, y, a, k * 7.5, 9); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); }
+      const [l1, l2] = [rot(x, y, a, -15, 0), rot(x, y, a, 15, 0)]; ctx.moveTo(...l1); ctx.lineTo(...l2); ctx.stroke();
+      ctx.strokeStyle = "rgba(255,255,255,.5)"; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(...rot(x, y, a, -4, -9)); ctx.lineTo(...rot(x, y, a, 2, 1)); ctx.lineTo(...rot(x, y, a, -1, 9)); ctx.stroke();
+      if (Math.sin(time * 1.7 + s) > 0.8) lights.push({ x, y, r: 45, c: "140,180,255", a: 0.8 });
+      lights.push({ x, y, r: 34, c: "120,160,255", a: 0.45 });
+      break;
+    }
     case "scrap": {
       for (let i = 0; i < 5; i++) {
         const a = hash2(22, s, i) * TAU, d = 3 + 8 * hash2(23, s, i);
@@ -433,7 +500,7 @@ function drawCrawler(ctx, c, st, time) {
     ctx.moveTo(i * 3, sd * 3); ctx.lineTo(i * 3 + w, sd * 9);
   }
   ctx.stroke();
-  ctx.beginPath(); ctx.ellipse(0, 0, 7, 5, 0, 0, TAU); finish(ctx, st, P.nest, { x: 0, y: 0, r: 7 });
+  ctx.beginPath(); ctx.ellipse(0, 0, 7, 5, 0, 0, TAU); finish(ctx, st, c.hit && time - c.hit < 0.12 ? "#dff4ff" : P.nest, { x: 0, y: 0, r: 7 });
   ctx.fillStyle = P.red; ctx.fillRect(4, -2.5, 1.8, 1.8); ctx.fillRect(4, 0.8, 1.8, 1.8);
   ctx.restore();
 }
@@ -468,6 +535,8 @@ export function drawIcon(c, kind, x, y, s) {
   c.beginPath();
   switch (kind) {
     case "pod": c.ellipse(0, 0, s * 1.1, s * 0.7, 0.4, 0, TAU); c.fill(); break;
+    case "cell": c.rect(-s, -s * 0.6, s * 2, s * 1.2); c.fill(); break;
+    case "dock": c.arc(0, 0, s, 0, TAU); c.stroke(); c.beginPath(); c.arc(0, 0, s * 0.4, 0, TAU); c.fill(); break;
     case "vent": c.moveTo(0, -s); c.quadraticCurveTo(s * 0.9, 0, 0, s); c.quadraticCurveTo(-s * 0.9, 0, 0, -s); c.fill(); break;
     case "wreck": c.moveTo(-s, -s * 0.3); c.lineTo(s * 0.5, -s * 0.6); c.lineTo(s, s * 0.2); c.lineTo(-s * 0.3, s * 0.6); c.closePath(); c.fill(); break;
     case "probe": c.arc(0, 0, s * 0.5, 0, TAU); c.fill(); c.beginPath(); c.arc(0, 0, s, 0, TAU); c.stroke(); break;

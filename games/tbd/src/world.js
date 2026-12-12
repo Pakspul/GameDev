@@ -7,20 +7,22 @@
 //   resources  iron and copper veins (long seams, not points), crystals, scrap
 //   places     cold vents, wrecks, probes, Forerunner ruins, mob camps, a dormant machine, caves
 // What you find depends on the ring around the pod (RING in config.js): the crash site has only the pod and its
-// wreckage, the next ring only veins, and everything else comes after that. A few things are fixed, so every planet
-// starts the same way. Distance from the pod sets how dark it is and the zone level; past DEEP is the Deep Dark.
+// wreckage (scrap, the solar cell that broke off), the next ring only veins, and everything else comes after that.
+// A few things are fixed, so every planet starts the same way (the first veins, a crawler nest, the first vent).
+// Distance from the pod sets how dark it is and the zone level; past DEEP is the Deep Dark.
+// Things can be taken (a scrap pile you picked up): take() removes them for good, also from chunks built later.
 //
 // Units are world units (wu): the hero is about 24 wu across.
-import { RING, DEEP, GRID, FILL, VEIN, VEIN_REACH } from "./config.js";
+import { RING, DEEP, GRID, FILL, VEIN, VEIN_REACH, CRASH_SCRAP, SQ } from "./config.js";
 
 export const CHUNK = 256;          // wu per chunk side
 export const SAMPLE = 2;           // wu between height samples
 export const N = CHUNK / SAMPLE;   // cells per chunk side (N + 1 samples, plus a margin of one)
 export const T = { ICE: 0, FROST: 1, ROCK: 2, RIDGE: 3, DUST: 4 };
 export { DEEP, RING };
-export const KINDS = ["pod", "vent", "wreck", "probe", "ruin", "camp", "machine", "cave", "iron", "copper", "crystal", "scrap"];
+export const KINDS = ["pod", "cell", "vent", "wreck", "probe", "ruin", "camp", "machine", "cave", "iron", "copper", "crystal", "scrap"];
 /** Places that show on the map once found (scrap is too common to be worth an icon). */
-export const MAPPED = new Set(["pod", "vent", "wreck", "probe", "ruin", "camp", "machine", "cave", "iron", "copper", "crystal"]);
+export const MAPPED = new Set(["pod", "cell", "vent", "wreck", "probe", "ruin", "camp", "machine", "cave", "iron", "copper", "crystal"]);
 /** Kinds that are veins: a seam of lines, found and stood next to anywhere along it. */
 export const VEINS = new Set(["iron", "copper"]);
 /** The ring a distance from the pod lies in: "crash", "veins", "open" or "deep". */
@@ -49,11 +51,14 @@ function fbm(seed, x, y, oct) {
 }
 const smooth = (e0, e1, x) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
 
-/** How dark the land is at this distance from the pod: 0 near the pod, 1 at the Deep Dark. */
-export const darkness = (d) => smooth(900, DEEP, d);
+/** How dark the land is at this distance from the pod: 0 near the pod, 1 at the Deep Dark. Quick at first, then slower. */
+export function darkness(d) {
+  const t = Math.min(1, Math.max(0, (d - 1000) / (DEEP - 1000)));
+  return 1 - (1 - t) * (1 - t);
+}
 /** Zone level at this distance: slow in the starting region, fast in the Deep Dark. */
 export function zoneLevel(d) {
-  if (d < DEEP) return Math.min(10, 1 + Math.floor(d / 700));
+  if (d < DEEP) return Math.min(10, 1 + Math.floor(d / 2500));
   return 10 + Math.floor(Math.pow((d - DEEP) / 200, 1.35));
 }
 
@@ -65,10 +70,13 @@ export class World {
   constructor(seed) {
     this.seed = seed >>> 0;
     this.chunks = new Map();
-    this.starters = STARTERS.map((t) => {
+    this.gone = new Set();   // ids of things taken for good (picked up)
+    this.built = new Set();  // build squares "i,j" with a building on them: no scenery there
+    this.starters = [...STARTERS, ...crashScrap(this.seed)].map((t) => {
       if (VEINS.has(t.kind)) t = { ...t, ...this.dry(t.x, t.y) }; // a vein in a frozen lake looks wrong: move it round to dry ground
-      const o = { r: RADIUS[t.kind] || 0, v: 0.5, ...t, id: "start:" + t.kind + ":" + t.x + "," + t.y, lvl: zoneLevel(Math.hypot(t.x, t.y)) };
-      if (VEINS.has(t.kind)) Object.assign(o, veinShape(this.seed, t.x, t.y, t.x, t.y));
+      const o = { r: RADIUS[t.kind] || 0, v: 0.5, ...t, id: t.id || "start:" + t.kind + ":" + t.x + "," + t.y, lvl: zoneLevel(Math.hypot(t.x, t.y)) };
+      if (t.kind === "scrap" && !t.n) o.n = 4;
+      if (VEINS.has(t.kind)) Object.assign(o, veinShape(this.seed, t.x, t.y, t.x, t.y, 440)); // the first veins are long: room for miners
       return o;
     });
   }
@@ -82,6 +90,27 @@ export class World {
     }
     return { x, y };
   }
+  /** Take a thing away for good (a scrap pile you picked up): from its chunk now, and from chunks built later. */
+  take(t) {
+    this.gone.add(t.id);
+    const cx = Math.floor(t.x / CHUNK), cy = Math.floor(t.y / CHUNK), key = cx + "," + cy;
+    for (const m of [this.chunks.get(key) && this.chunks.get(key).things, this.loose && this.loose.get(key)]) {
+      if (!m) continue;
+      const i = m.indexOf(t) >= 0 ? m.indexOf(t) : m.findIndex((o) => o.id === t.id);
+      if (i >= 0) m.splice(i, 1);
+    }
+  }
+  /** Mark build squares as built on: the scenery under them is gone. Returns the chunks to paint again. */
+  buildOn(squares) {
+    const out = new Set();
+    for (const [i, j] of squares) {
+      this.built.add(i + "," + j);
+      for (const [x, y] of [[i * SQ - 24, j * SQ - 24], [(i + 1) * SQ + 24, (j + 1) * SQ + 24], [i * SQ - 24, (j + 1) * SQ + 24], [(i + 1) * SQ + 24, j * SQ - 24]]) out.add(Math.floor(x / CHUNK) + "," + Math.floor(y / CHUNK));
+    }
+    for (const key of out) { const c = this.chunks.get(key); if (c) c.scenery = this.scenery(c.x0, c.y0); }
+    return [...out];
+  }
+
   /** Where the fixed thing of a kind lies on this planet (the pod, the first veins, vent, wreck, probe). */
   starterAt(kind) { const t = this.starters.find((s) => s.kind === kind); return t && { x: t.x, y: t.y }; }
 
@@ -98,7 +127,7 @@ export class World {
     for (let j = gy - 1; j <= gy + 1; j++) for (let i = gx - 1; i <= gx + 1; i++) {
       if (hash2(s + 31, i, j) > 0.4) continue;
       const cx = (i + 0.2 + 0.6 * hash2(s + 32, i, j)) * CRATER, cy = (j + 0.2 + 0.6 * hash2(s + 33, i, j)) * CRATER;
-      if (cx * cx + cy * cy < 800 * 800) continue; // no crater on top of the pod
+      if (cx * cx + cy * cy < RING.crash * RING.crash) continue; // no crater on top of the pod
       const r = 70 + 180 * hash2(s + 34, i, j);
       const q = Math.hypot(x - cx, y - cy) / r;
       if (q < 1) { h -= (1 - q * q) * 0.14 * (r / 150); floor = Math.max(floor, 1 - q); }
@@ -161,6 +190,7 @@ export class World {
         if (x < x0 - m || x > x0 + CHUNK + m || y < y0 - m || y > y0 + CHUNK + m) continue;
         if (p > 0.3) continue; // most of the ground is bare
         if (Math.hypot(x, y) < 90) continue; // keep the pod clear
+        if (this.built.size && this.built.has(Math.floor(x / SQ) + "," + Math.floor(y / SQ))) continue; // built over: cleared
         const { cls } = this.sample(x, y);
         const v = hash2(s + 54, gx, gy);
         let kind = null, r = 0;
@@ -178,7 +208,7 @@ export class World {
     const s = this.seed, out = [];
     const inside = (t) => t.x >= x0 && t.x < x0 + CHUNK && t.y >= y0 && t.y < y0 + CHUNK;
     const nearStarter = (x, y, r) => this.starters.some((t) => t.kind !== "scrap" && Math.hypot(t.x - x, t.y - y) < r);
-    for (const t of this.starters) if (inside(t)) out.push(t);
+    for (const t of this.starters) if (inside(t) && !this.gone.has(t.id)) out.push(t);
     for (let gy = Math.floor(y0 / G_RES); gy <= Math.floor((y0 + CHUNK) / G_RES); gy++)
       for (let gx = Math.floor(x0 / G_RES); gx <= Math.floor((x0 + CHUNK) / G_RES); gx++) {
         const x = (gx + 0.15 + 0.7 * hash2(s + 62, gx, gy)) * G_RES, y = (gy + 0.15 + 0.7 * hash2(s + 63, gx, gy)) * G_RES;
@@ -197,7 +227,9 @@ export class World {
         else if (cls === T.ICE || p > 0.8 - 0.05 * deep) kind = "crystal";
         else kind = p < 0.52 ? "iron" : "copper";
         const t = { kind, x, y, r: kind === "crystal" ? 10 : 0, v: hash2(s + 65, gx, gy), id: kind + ":" + gx + "," + gy, lvl: zoneLevel(d) };
+        if (this.gone.has(t.id)) continue;
         if (VEINS.has(kind)) Object.assign(t, veinShape(s, gx, gy, x, y));
+        if (kind === "scrap") t.n = 3 + Math.floor(t.v * 4);
         out.push(t);
       }
     for (let gy = Math.floor(y0 / G_PLACE); gy <= Math.floor((y0 + CHUNK) / G_PLACE); gy++)
@@ -265,9 +297,9 @@ export function distTo(t, x, y) {
  * The shape of a vein around its centre (x, y): a wandering seam, thick in the middle and thin at the ends, sometimes
  * with a branch. Lines are lists of [x, y, width]. (gx, gy) only pick the random numbers.
  */
-export function veinShape(seed, gx, gy, x, y) {
+export function veinShape(seed, gx, gy, x, y, minLen = 0) {
   const h = (k, i = 0) => hash2(seed + 200 + k, gx + i * 7919, gy - i * 104729);
-  const len = VEIN.len[0] + (VEIN.len[1] - VEIN.len[0]) * h(0), W = VEIN.width[0] + (VEIN.width[1] - VEIN.width[0]) * h(1);
+  const len = Math.max(minLen, VEIN.len[0] + (VEIN.len[1] - VEIN.len[0]) * h(0)), W = VEIN.width[0] + (VEIN.width[1] - VEIN.width[0]) * h(1);
   const a0 = h(2) * Math.PI, n = Math.max(3, Math.round(len / 2 / VEIN.seg));
   const arm = (dir, k) => {
     const pts = [];
@@ -303,7 +335,7 @@ export function veinShape(seed, gx, gy, x, y) {
 }
 
 /** Solid radius of each kind of place (0: you drive over it). */
-export const RADIUS = { pod: 22, wreck: 30, probe: 9, ruin: 0, camp: 18, machine: 16, crystal: 10 };
+export const RADIUS = { pod: 22, wreck: 30, probe: 9, ruin: 0, camp: 18, machine: 16, crystal: 10, cell: 0 };
 
 /** Behind the pod: the way it came in, so the skid mark and its wreckage lie there. */
 export const SKID = { a: 0.4, len: 380 };
@@ -312,18 +344,33 @@ const skid = (d, off) => {
   return { x: Math.round(-c * d - s * off), y: Math.round(-s * d + c * off) };
 };
 
-/** The fixed things, the same on every planet: the crash site, a vein of each in the vein ring, the first places beyond. */
+/**
+ * The fixed things, the same on every planet: the crash site (the pod, wreckage along its skid mark, the solar cell
+ * that broke off), a vein of each in the vein ring, and just past it a crawler nest, the first vent, a wreck, a probe.
+ */
 const STARTERS = [
   { kind: "pod", x: 0, y: 0, reach: SKID.len + 20 },
   { kind: "scrap", ...skid(110, 22) },
   { kind: "scrap", ...skid(205, -26) },
   { kind: "scrap", ...skid(300, 14) },
-  { kind: "iron", x: 860, y: 420 },
-  { kind: "copper", x: -760, y: -1080 },
-  { kind: "vent", x: 2350, y: -950 },
-  { kind: "wreck", x: -2450, y: 1250 },
-  { kind: "probe", x: 500, y: 2650 },
+  { kind: "cell", x: 360, y: -470 },
+  { kind: "iron", x: 1250, y: 600 },
+  { kind: "copper", x: -1100, y: -1600 },
+  { kind: "camp", x: 2000, y: 2870, id: "start:nest" },
+  { kind: "vent", x: 3700, y: -1500 },
+  { kind: "wreck", x: -3800, y: 1900 },
+  { kind: "probe", x: -400, y: 4300 },
 ];
+
+/** More wreckage of the landing, scattered over the crash site: seeded, so it differs from planet to planet. */
+function crashScrap(seed) {
+  const out = [], [a0, a1] = CRASH_SCRAP.amount;
+  for (let k = 0; k < CRASH_SCRAP.piles; k++) {
+    const a = hash2(seed + 81, k, 0) * Math.PI * 2, d = 160 + (RING.crash - 260) * hash2(seed + 82, k, 0);
+    out.push({ kind: "scrap", x: Math.round(Math.cos(a) * d), y: Math.round(Math.sin(a) * d), v: hash2(seed + 83, k, 0), n: a0 + Math.floor(hash2(seed + 84, k, 0) * (a1 - a0 + 1)), id: "crash:scrap:" + k });
+  }
+  return out;
+}
 
 /** Where the crawlers of a mob camp are at time t (seconds): wandering on a leash, turning toward the hero when close. */
 export function crawlers(camp, t, hx, hy) {
