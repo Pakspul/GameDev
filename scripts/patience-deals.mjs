@@ -5,7 +5,7 @@
 //
 //   npm run patience:deals                        every list (slow: Spider with four suits takes a while)
 //   npm run patience:deals -- spider-4 pyramid    only these lists (the rest of deals.js stays as it is)
-//   npm run patience:deals -- --jobs 4            several lists at once, one process each
+//   npm run patience:deals -- --jobs 4            four processes, each on a chunk of 25 deals at a time
 //
 // The lists are FROZEN once players have them: a saved game and a daily point at a deal number. Change one
 // only on purpose (the save key of the game would go up). docs/PATIENCE-PARLOUR.md has the numbers.
@@ -32,21 +32,19 @@ export const LISTS = {
 const variantOf = (key) => key.split("-")[0];
 const optOf = (key) => key.split("-")[1] || "";
 
-/** Tries for one list. Same as table.js candidate(): hash32("patience", key, n, k). */
-async function make(key) {
+/** Tries for deals a..b of one list. Same as table.js candidate(): hash32("patience", key, n, k). */
+async function make(key, a, b) {
   const V = await import(`../games/patience-parlour/src/variants/${variantOf(key)}.js`);
-  const { count, budget } = LISTS[key];
+  const { budget } = LISTS[key];
   const k = [];
   let tries = 0;
-  const t0 = Date.now();
-  for (let n = 1; n <= count; n++) {
+  for (let n = a; n <= b; n++) {
     for (let x = 0; ; x++) {
       tries++;
       if (solve(V, V.deal(hash32("patience", key, n, x), optOf(key)), budget).ok) { k.push(x); break; }
     }
-    if (n % 50 === 0) process.stderr.write(`  ${key}: ${n}/${count} (${tries} tries, ${Math.round((Date.now() - t0) / 1000)} s)\n`);
   }
-  return { budget, k, rate: +(count / tries).toFixed(3) };
+  return { k, tries };
 }
 
 function write(lists) {
@@ -69,26 +67,37 @@ function current() {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
-  if (args[0] === "--one") { process.stdout.write(JSON.stringify(await make(args[1]))); process.exit(0); }
+  if (args[0] === "--one") { process.stdout.write(JSON.stringify(await make(args[1], +args[2], +args[3]))); process.exit(0); }
   const ji = args.indexOf("--jobs"), jobs = ji >= 0 ? +args[ji + 1] : 1;
   const keys = args.filter((a, i) => !a.startsWith("--") && !(ji >= 0 && i === ji + 1));
   // The slowest first, so --jobs keeps every process busy.
   const todo = keys.length ? keys : ["spider-4", "spider-2", "spider-1", "klondike-1", "klondike-3", "pyramid", "freecell", "tripeaks"];
   for (const k of todo) if (!LISTS[k]) { console.error(`Unknown list "${k}". Lists: ${Object.keys(LISTS).join(", ")}`); process.exit(1); }
   const lists = current();
-  const run = (key) => new Promise((res, rej) => {
-    const p = spawn(process.execPath, [fileURLToPath(import.meta.url), "--one", key], { stdio: ["ignore", "pipe", "inherit"] });
+  const run = (key, a, b) => new Promise((res, rej) => {
+    const p = spawn(process.execPath, [fileURLToPath(import.meta.url), "--one", key, a, b], { stdio: ["ignore", "pipe", "inherit"] });
     let out = "";
     p.stdout.on("data", (d) => (out += d));
     p.on("close", (code) => (code ? rej(new Error(key + " failed")) : res(JSON.parse(out))));
   });
-  const queue = todo.slice();
+  // Every list in chunks of 25 deals: a deal's try does not depend on the others, so the chunks can run side by side.
+  const CHUNK = 25, parts = {}, queue = [];
+  for (const key of todo) {
+    parts[key] = { left: 0, k: [], tries: 0, t0: 0 };
+    for (let a = 1; a <= LISTS[key].count; a += CHUNK) { queue.push([key, a, Math.min(a + CHUNK - 1, LISTS[key].count)]); parts[key].left++; }
+  }
   await Promise.all(Array.from({ length: Math.max(1, jobs) }, async () => {
     while (queue.length) {
-      const key = queue.shift();
-      lists[key] = await run(key);
+      const [key, a, b] = queue.shift(), P = parts[key];
+      P.t0 ||= Date.now();
+      const r = await run(key, a, b);
+      P.k[a] = r.k; P.tries += r.tries;
+      process.stderr.write(`  ${key}: deals ${a}-${b} (${r.tries} tries)\n`);
+      if (--P.left) continue;
+      const k = P.k.flat(), { count, budget } = LISTS[key];
+      lists[key] = { budget, k, rate: +(count / P.tries).toFixed(3) };
       write(lists);
-      console.log(`${key}: ${lists[key].k.length} deals, ${Math.round(lists[key].rate * 100)}% of tries won`);
+      console.log(`${key}: ${k.length} deals, ${Math.round(lists[key].rate * 100)}% of tries won, ${Math.round((Date.now() - P.t0) / 1000)} s`);
     }
   }));
 }
