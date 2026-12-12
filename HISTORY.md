@@ -22,6 +22,7 @@ Template: copy this to the top for a new day
 ## 2026-12-12
 
 **Done**
+- **New game: Patience Parlour** (BACKLOG #2), when asked for Solitaire with fun variants. Five games on one card table: Klondike (draw 1 or 3), FreeCell, Spider (1, 2 or 4 suits), Pyramid and TriPeaks, each with a daily deal. Tap a card to send it where it fits, or drag it; undo and hints are free; Finish when the rest can go up. One solver for all five picked every deal offline, so every deal can be won (the solver also gives the hints). No coins: wins, best times and the daily streak are kept. See docs/PATIENCE-PARLOUR.md.
 - **New game: Block Party** (BACKLOG #3), after seeing a gem variant of the genre on a niece's phone. An 8×8 board, three pieces at a time, full rows and columns burst. Classic for a high score and Gems: levels where you collect rubies, sapphires, emeralds and topazes from the lines you clear, plus a daily gem board. Being stuck shows a card (help or End) instead of an ad. Every level is checked winnable by an autoplayer. See docs/BLOCK-PARTY.md.
 - **TBD: one art style, and its darker variant.** Atlas, Pixel and Signal are gone. Next to Frost there is now **Dead**: Frost taken toward a truly dead world (ash, black glass, wind-scoured streaks, dust blowing past, deeper darkness), to compare.
 - **TBD: the planet is laid out in rings**, with far more room between things: the crash site (only the pod, its skid mark and its wreckage), then only veins, then everything else; the Deep Dark moved out to 7000 wu. Every number is in `games/tbd/src/config.js`.
