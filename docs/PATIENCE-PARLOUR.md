@@ -23,7 +23,7 @@ It is #2 on [BACKLOG.md](BACKLOG.md) ("Patience Parlour"), built on 12 December 
 | Which games? | **The backlog's four, plus TriPeaks.** Klondike, FreeCell and Spider are what people mean by solitaire; Pyramid and TriPeaks are short and playful, a change of pace. |
 | Can a deal be lost from the start? | **No.** Every deal comes from a list made offline: deal *n* is the first seed the solver could win (`scripts/patience-deals.mjs`). The solver sees the face-down cards, so a person can still lose by playing, but never because the deal was dead. |
 | Lists or solving on the phone? | **Lists.** Solving can take seconds (Spider with four suits: up to a minute for a hard one), too slow for a tap on New. The lists hold only which try won per deal number (a small number each), so they cost a few KB. |
-| Doesn't that make the deals easier? | **A little.** The solver has a budget, so the very hardest winnable deals are left out. For a phone game that's welcome. Shares of random deals won within the budget: Klondike 78% (Draw 1) and 72% (Draw 3), FreeCell 97%, Spider 97% / 67% / about 10% (1 / 2 / 4 suits), Pyramid 63%, TriPeaks 92%. |
+| Doesn't that make the deals easier? | **A little.** The solver has a budget, so the very hardest winnable deals are left out. For a phone game that's welcome. Shares of random deals won within the budget: Klondike 78% (Draw 1) and 72% (Draw 3), FreeCell 97%, Spider 97% / 67% / 13% (1 / 2 / 4 suits), Pyramid 63%, TriPeaks 92%. |
 | Coins, stars, a shop? | **None.** Solitaire is about the deal, not a meta game: undo and hints are free and unlimited, like at a real table. What's kept is wins, best time and fewest moves per game, and the daily streak. So no `economy.js`. |
 | Tap or drag? | **Both.** A tap sends a card (or the run on it) to the best place: its foundation, then a column with cards, then an empty column (FreeCell: then a free cell). Drag for anything else. Pyramid: tap two cards (or drag one onto the other). |
 | Automatic moves? | **FreeCell only**, as is usual there: a card nothing could still want goes up by itself. Klondike and FreeCell offer **Finish** once the rest can go up without thinking. |
@@ -51,7 +51,7 @@ What makes it fast enough:
 
 The game uses the same solver for **hints**, with a small budget (6,000 positions, a few dozen milliseconds): if it finds a win from here, the hint is its first move; otherwise the best candidate move. Klondike's shortcut becomes "try the stock".
 
-`npm run patience:deals` remakes the lists (`-- --jobs 4` uses four processes, each working on a chunk of 25 deals at a time; `-- spider-4` only one list). Spider with four suits takes the longest: only about one random deal in ten is won within its budget, at about 5 seconds a try, so its 100 deals take about 1½ hours on one process and 25 minutes with `--jobs 4`.
+`npm run patience:deals` remakes the lists (`-- --jobs 4` uses four processes, each working on a chunk of 25 deals at a time; `-- spider-4` only one list). Spider with four suits takes the longest: only about one random deal in eight is won within its budget, at about 5 seconds a try, so its 100 deals take about 1½ hours on one process and 25 minutes with `--jobs 4`.
 
 ## Code
 

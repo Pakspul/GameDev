@@ -233,4 +233,4 @@ test("FROZEN: the first deal of every list and the randomness stay the same", ()
   for (const key of Object.keys(LISTS)) { const [v, o = ""] = key.split("-"); got[key] = fp(v, o); }
   assert.deepEqual(got, FINGERPRINTS);
 });
-const FINGERPRINTS = {};
+const FINGERPRINTS = { "klondike-1": 517915, "klondike-3": 78591, freecell: 581758, "spider-1": 864108, "spider-2": 465813, "spider-4": 420462, pyramid: 371384, tripeaks: 988479 };
