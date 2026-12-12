@@ -2,7 +2,7 @@
 
 *Working title.* A mobile game where automation and an RPG meet. You wake up as a robot on a dark, cold planet with a nearly empty battery. On foot, you explore, fight and gather, and you build a small base to make energy. That base grows into a factory network, and the network grows into a civilization that uses the energy of planets, then stars, then a galaxy. The world goes from dark to lit to alive. You don't know any of this at the start: the game zooms out as you grow.
 
-**Status: design in discussion, first prototype built.** Milestone M0 (look around) is in `games/tbd/`: walk a dark, cold planet and compare four art styles. See [Prototype](#prototype). The logistics design is in [LOGISTICS.md](LOGISTICS.md), including review notes. The design review of 2026-12-11 (about the risk that the game gets boring and repetitive) is included below: the four scales, pushback and the rule against grinding. Stage 1 (camps and the Field) was worked out on 2026-12-11: see [Stage 1: camps and the Field](#stage-1-camps-and-the-field).
+**Status: design in discussion, first prototype built.** Milestone M0 (look around) is in `games/tbd/`: drive over a dark, cold planet laid out in rings, in the Frost style or its darker variant Dead. See [Prototype](#prototype). How the planet is laid out (rings, veins, room to build) is in [The planet's layout](#the-planets-layout). Developed mostly from a phone in Claude Code cloud sessions and tested through Azure: see [CLOUD-WORKFLOW.md](../../CLOUD-WORKFLOW.md). The logistics design is in [LOGISTICS.md](LOGISTICS.md), including review notes. The design review of 2026-12-11 (about the risk that the game gets boring and repetitive) is included below: the four scales, pushback and the rule against grinding. Stage 1 (camps and the Field) was worked out on 2026-12-11: see [Stage 1: camps and the Field](#stage-1-camps-and-the-field).
 
 **Audience:** made first for the developer's own taste. The developer is the main player and decides what is fun. Design risks are judged by "do I enjoy this", not by guesses about other players.
 
@@ -52,6 +52,11 @@ Inspiration (genre, not content): Dyson Sphere Program and Satisfactory for auto
 | Late game | The player becomes an orchestrator who sends bots and fleets on missions. |
 | Story | None for now. Build first. |
 | Emberholm | Separate and deprecated. No reuse. |
+| Art style | **Frost** (2026-12-12). Atlas, Pixel and Signal are dropped. **Dead**, Frost taken further toward a truly dead world, is in the prototype to compare. |
+| Layout | **Rings around the pod**: the crash site, then only veins, then everything else. Lots of empty ground between things: room to build, and a sense of scale. See [The planet's layout](#the-planets-layout). |
+| Veins | **Seams, not points**: long, wandering lines of ore across the ground. |
+| Scenery | **Decoration only.** Rocks and pebbles are never in the way, and building over them clears them. |
+| Dev mode | `?dev`: scenarios ("after 1 hour"), teleport, lights, speed. Scenarios are code built from the seed, never recorded saves. See [Dev mode](#dev-mode). |
 
 ## Two modes: Field and Atlas
 
@@ -207,6 +212,40 @@ Beyond your light, the land gets darker and the zone level rises with distance. 
 - **The Forerunners:** more pieces of the mystery on every planet.
 - **Bots take over what you have done before.** Claim crews set up camps for you. The Field you play late in the game is only frontier content.
 
+## The planet's layout
+
+*Worked out on 2026-12-12, after playing M0 on the phone.* M0 showed a lot of different things close to the pod, and the world felt small and busy. The new layout is quiet at the start and opens up as you go out, with much more empty ground between things: room to build later, and a sense of how big the planet is.
+
+### Rings around the pod
+
+What you can find depends on how far you are from the pod. Distances are in world units (wu): the robot is 24 wu (about 1.5 m), so 1 m is about 16 wu, and at full speed the robot covers 1000 wu in 8 seconds. All numbers are in `games/tbd/src/config.js`.
+
+| Ring | From the pod | What is there |
+|---|---|---|
+| **Crash site** | 0 to 700 wu | Only your pod, its long skid mark, and the wreckage of the landing along it (scrap, to pick up by hand later). |
+| **Veins** | 700 to 2000 wu | Only iron and copper veins. One of each is always in the same place, so every planet starts the same way. |
+| **Open land** | 2000 wu to the Deep Dark | Everything: more veins, crystals, scrap, vents, wrecks, probes, ruins, nests, machines, caves. The first vent (the future factory site), a wreck and the probe are always in the same place, just past the vein ring. |
+| **The Deep Dark** | from 7000 wu | As before: the level rises fast. |
+
+This follows the first hour: wake up and look around the pod, find the ore you will need, then go further out for energy (the vent) and the first hints of more.
+
+### Veins are seams
+
+A vein is a long, wandering line of ore across the ground (240 to 560 wu, thick in the middle, thin at the ends, sometimes with a branch), not a single point. You find it, and stand next to it, anywhere along its length. On the map it shows as a line.
+
+**Proposed for building:** a miner goes anywhere on a vein, and a longer vein holds more miners. The length of a vein is its capacity. That fits "deposits never run out, the limit is the rate", and it makes choosing where along a vein to build a real choice (close to the vent, or close to the next vein).
+
+### Scenery, solids and building
+
+Rocks were nice to look at but a pain to drive around. So:
+
+- **Scenery is decoration.** Boulders, pebbles, drifts and cracks are painted into the ground and are never solid. There is also much less of it.
+- **Only things that mean something are solid:** the pod, wrecks, nests, machines, and later your buildings. They are few and far apart, so driving around them is no chore.
+- **Building over scenery clears it**, as in Dyson Sphere Program: place a building and the rocks under it are gone (the chunk is painted again without them). No clearing chores, ever.
+- **Open: blocking terrain.** Frozen lakes or ridges could be unbuildable, or cost more to build on, so sites differ. That would be a deliberate rule with its own look, not rocks in the way.
+
+The empty ground between the rings' content is where factories go: room around every vein and every vent.
+
 ## Energy: the thread through the whole game
 
 ### The hero runs on a battery
@@ -359,27 +398,42 @@ Each one starts dark and needs a hero expedition for the first claim. Each new p
 11. **Missions and fleets:** what are commanders or bots, how do you get them, how many can run at once? Fleet capacity per planet, or one large steerable fleet?
 12. **Technology:** engine and rendering for a zoomable 2D world, from street to galaxy, on a phone.
 13. **Name.**
-14. **Art style:** which of the four prototype styles (Frost, Atlas, Pixel, Signal) to go on with. See [Prototype](#prototype).
+14. **Art style:** Frost is chosen (2026-12-12). Still open: Frost or its darker variant Dead, and how the look changes as land goes from dark to lit to alive (Dead makes "alive" a bigger contrast).
+15. **Blocking terrain:** should some ground be unbuildable or cost more (frozen lakes, ridges), so sites have character? See [Scenery, solids and building](#scenery-solids-and-building).
 
 The logistics questions are in [LOGISTICS.md](LOGISTICS.md) (sections 14 and 16).
 
 ## Prototype
 
-### M0: look around (built 2026-12-11)
+### M0: look around (built 2026-12-11, reworked 2026-12-12)
 
-In `games/tbd/`, in release builds with a Prototype tag on the hub card. Goal: walk around a dark, cold planet and pick an art style. Nothing to gather, build or fight yet.
+In `games/tbd/`, in release builds with a Prototype tag on the hub card. Goal: drive around a dark, cold planet and settle the look and the layout. Nothing to gather, build or fight yet.
 
-- **A seeded planet** with no edge, generated in chunks: frost plains, rock fields, frozen lakes, ridges and craters.
-- **The things to find from [What you find](#what-you-find):** scrap, iron and copper veins, crystals, cold vents, wrecks, a crashed probe, a dormant machine, Forerunner ruins, mob camps with leashed crawlers, caves. They don't do anything yet.
-- **Darkness and light:** the hero's headlamp and a small glow; vents, crystals, ruins and the crashed pod give light too. The further from the pod, the darker. Past the edge of the starting region you are in **the Deep Dark** (zone level shown at the top).
-- **Scan:** a pulse that puts what is near you on the map as icons, and points at them on screen for a moment.
-- **Map:** only what you have seen, with the icons you found.
-- **Four art styles**, switchable at any time (the start screen, a button at the top, and the menu):
-  - **Frost:** painted and shaded, soft light.
-  - **Atlas:** flat map colours with clean edges (the "Google Maps" direction).
-  - **Pixel:** low-resolution pixels, hard light.
-  - **Signal:** the robot's own vision: contour lines on black, things as outlines.
-- **Controls:** drag anywhere to walk (a stick appears under your thumb), pinch or the mouse wheel to zoom, WASD or arrow keys on a computer.
-- Saves the planet, position, style, map and icons (`tbd.v1`). "New planet" in the menu starts over with another seed.
+- **A seeded planet** with no edge, generated in chunks: frost plains, rock fields, frozen lakes, ridges and craters, broader than in the first version.
+- **Laid out in rings** (see [The planet's layout](#the-planets-layout)): the crash site with the pod and its skid mark, then only veins, then everything else, with lots of room in between.
+- **The things to find from [What you find](#what-you-find):** scrap, iron and copper veins (seams, not points), crystals, cold vents, wrecks, a crashed probe, a dormant machine, Forerunner ruins, mob camps with leashed crawlers, caves. They don't do anything yet.
+- **Darkness and light:** the hero's headlamp and a small glow; vents, crystals, ruins and the crashed pod give light too. The further from the pod, the darker. Past 7000 wu you are in **the Deep Dark** (zone level shown at the top).
+- **Scan:** a pulse (1000 wu) that puts what is near you on the map as icons, and points at them on screen for a moment.
+- **Map:** only what you have seen, with the icons you found, and veins as lines.
+- **Two art styles** (the start screen, a button at the top, and the menu). The first version compared four (Frost, Atlas, Pixel, Signal); Frost won on 2026-12-11.
+  - **Frost:** painted and shaded, soft light, snow in the air, frost on the rocks.
+  - **Dead:** Frost taken further, to compare: pale ash and black glass where the lakes were, almost no colour, broad streaks scoured by the wind, dust blowing past instead of snow falling, deeper darkness. The pod's window, the vents, the ore and the ruins are the only colour left.
+- **Rocks are scenery:** nothing but the things themselves is solid.
+- **Controls:** drag anywhere to drive (a stick appears under your thumb), pinch or the mouse wheel to zoom, WASD or arrow keys on a computer.
+- Saves the planet, position, style, map and icons (`tbd.v1`, format 2; older saves start over on a new planet). "New planet" in the menu starts over with another seed.
+- **Dev mode** for testing, also on the phone: see below.
 
-Code: `src/world.js` (the seeded world, no browser), `src/styles.js` (the four styles: colours and how each draws), `src/render.js` (chunks, lighting, the hero), `game.js` (input, HUD, map, saving). Tests: `npm run test:tbd` and `tests/tbd/e2e.mjs`.
+Code: `src/config.js` (every number: rings, grids, veins, scan), `src/world.js` (the seeded world, no browser), `src/styles.js` (Frost and Dead: colours and how each paints the ground), `src/render.js` (chunks, veins, lighting, the hero), `src/dev.js` and `src/scenarios.js` (dev mode), `game.js` (input, HUD, map, saving). Tests: `npm run test:tbd` and `tests/tbd/e2e.mjs`.
+
+### Dev mode
+
+So you don't have to play the start twenty times to see how the game looks an hour in. It ships in release builds, switched off, so it works on the Azure site on the phone.
+
+- **Switch it on:** add `?dev` to the address (`…/games/tbd/index.html?dev`), or tap the TBD logo on the start screen five times. It stays on until `?dev=0` or "Switch dev mode off" in its panel.
+- **The DEV button** (above the map button) opens a panel with:
+  - **Scenarios:** *Wake up*, *After 20 minutes* (the crash site and the vein ring explored, both starter veins found), *After 1 hour* (out to the first vent, the vein ring scanned). They use the planet you are on.
+  - **Teleport:** to the pod, the nearest thing of each kind, or the edge of each ring.
+  - **Show:** lights on (no darkness), fast (5× speed), the rings on the ground and on the map.
+  - **Map:** reveal 3000 wu around you.
+
+**Scenarios are code, not recorded saves.** A scenario drives a route over the current planet and does what a player would have done on the way: see the land, find what it passes, scan now and then (`src/scenarios.js`). A recorded save breaks whenever the save format or the world changes; a scenario is built again from the seed every time, so it keeps working. As the game grows, each scenario grows with it: when camps exist (M1), *After 1 hour* also places the first camp with its dock, and later scenarios add the first production line. Later still, an autoplayer (as in Driftlight and Skyloop) can play the first hour for real, which also tests the pacing.
