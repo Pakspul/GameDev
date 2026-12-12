@@ -19,6 +19,24 @@ Template: copy this to the top for a new day
 -
 -->
 
+## 2026-12-12
+
+**Done**
+- **TBD: one art style, and its darker variant.** Atlas, Pixel and Signal are gone. Next to Frost there is now **Dead**: Frost taken toward a truly dead world (ash, black glass, wind-scoured streaks, dust blowing past, deeper darkness), to compare.
+- **TBD: the planet is laid out in rings**, with far more room between things: the crash site (only the pod, its skid mark and its wreckage), then only veins, then everything else; the Deep Dark moved out to 7000 wu. Every number is in `games/tbd/src/config.js`.
+- **TBD: veins are seams**, long wandering lines of ore, found anywhere along them and drawn as lines on the map.
+- **TBD: rocks are no longer in the way.** Scenery is decoration; only things with a meaning are solid. Building over scenery will clear it.
+- **TBD: dev mode** (`?dev`, or tap the logo five times): scenarios for "after 20 minutes" and "after 1 hour", teleport, lights on, 5× speed, the rings on the map. Works on the phone.
+- **Working from the road written down** in docs/CLOUD-WORKFLOW.md: cloud session → push → Azure preview or live site → test on the phone.
+
+**Decided**
+- TBD's art style is Frost (Dead is a variant of it, still being compared).
+- Dev scenarios are code built from the seed, not recorded saves, so they survive changes to the save format and the world.
+
+**Next**
+- Drive around TBD on the phone in both styles: Frost or Dead? Is the room between things right?
+- M1 for TBD: camps (dock, storage, fabricator) and gathering, and the scenarios grow with it.
+
 ## 2026-12-10
 
 **Done**

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// TBD end to end, in a headless phone-sized Chromium: the start screen with its four styles, waking up, walking with
-// the keys and with a drag (the floating stick), a scan that puts things on the map, the map, the style button,
-// keeping everything over a reload, the Deep Dark, and back to the start screen. Serves dist/ (run `npm run build`
+// TBD end to end, in a headless phone-sized Chromium: the start screen with its two styles, waking up, driving with
+// the keys and with a drag (the floating stick), a scan that puts things on the map, the map, a vein, the style
+// button, keeping everything over a reload, the Deep Dark, back to the start screen, and dev mode. Serves dist/ (run `npm run build`
 // first; `npm test` does it), or the source with --src.
 //
 //   node tests/tbd/e2e.mjs [--src]
@@ -40,19 +40,20 @@ const ev = (fn, arg) => page.evaluate(fn, arg);
 await page.goto(base);
 await page.waitForTimeout(1200);
 
-await check("the start screen shows four styles, Frost chosen, and Wake up", async () => {
+await check("the start screen shows two styles, Frost chosen, and Wake up", async () => {
   ok(await page.locator("#menu").isVisible(), "no start screen");
-  ok((await page.locator("#styles [role=radio]").count()) === 4, "not four styles");
+  ok((await page.locator("#styles [role=radio]").count()) === 2, "not two styles");
+  ok(!(await page.locator("#devBtn").isVisible()), "dev mode is on without asking");
   ok((await page.locator('#styles [data-style="frost"]').getAttribute("aria-checked")) === "true", "Frost is not chosen");
   ok(/Wake up/.test(await page.locator("#play").textContent()), "no Wake up button");
 });
 
 await check("choosing a style on the start screen switches it", async () => {
-  await page.locator('#styles [data-style="pixel"]').click();
-  ok((await ev(() => TBD.save.style)) === "pixel", "style not saved");
-  ok((await page.locator('#styles [data-style="pixel"]').getAttribute("aria-checked")) === "true", "Pixel not shown as chosen");
+  await page.locator('#styles [data-style="dead"]').click();
+  ok((await ev(() => TBD.save.style)) === "dead", "style not saved");
+  ok((await page.locator('#styles [data-style="dead"]').getAttribute("aria-checked")) === "true", "Dead not shown as chosen");
   await page.waitForTimeout(600);
-  await page.screenshot({ path: join(OUT, "tbd-menu-pixel.png") });
+  await page.screenshot({ path: join(OUT, "tbd-menu-dead.png") });
 });
 
 await check("waking up shows the HUD with the zone and its level", async () => {
@@ -102,6 +103,19 @@ await check("scanning puts new things on the map, then the button cools down", a
   await page.screenshot({ path: join(OUT, "tbd-scan.png") });
 });
 
+await check("a vein is a seam: standing next to its end, far from its centre, names it", async () => {
+  const end = await ev(() => {
+    const v = TBD.world.thingsNear(0, 0, 2000).find((t) => t.kind === "iron" && t.lines);
+    const L = v.lines[0], [x, y] = L[2];
+    TBD.teleport(x + 15, y + 15);
+    return { far: Math.hypot(x - v.x, y - v.y) };
+  });
+  ok(end.far > 80, "the end is close to the centre: " + end.far);
+  await page.waitForTimeout(500);
+  ok(/vein/i.test(await page.locator("#infoName").textContent()), "not a vein: " + (await page.locator("#infoName").textContent()));
+  await page.screenshot({ path: join(OUT, "tbd-vein.png") });
+});
+
 await check("the map shows what was found, and closes again", async () => {
   await page.locator("#mapBtn").click();
   ok(await page.locator("#map").isVisible(), "no map");
@@ -114,27 +128,27 @@ await check("the map shows what was found, and closes again", async () => {
 });
 
 await check("standing next to a place shows its name and what it is", async () => {
-  await ev(() => TBD.teleport(360, -225));
+  await ev(() => TBD.teleport(2350 - 40, -950 + 40));
   await page.waitForTimeout(500);
   ok(await page.locator("#info").isVisible(), "no info");
-  // The vent, or a resource that happens to lie closer on this planet.
-  ok(/vent|vein|crystal|scrap/i.test(await page.locator("#infoName").textContent()), "not the vent: " + (await page.locator("#infoName").textContent()));
+  ok(/vent/i.test(await page.locator("#infoName").textContent()), "not the vent: " + (await page.locator("#infoName").textContent()));
 });
 
-await check("the style button cycles through all four styles", async () => {
+await check("the style button switches between both styles", async () => {
   const seen = new Set();
-  for (let i = 0; i < 4; i++) {
+  await ev(() => TBD.teleport(700, 300));
+  for (let i = 0; i < 2; i++) {
     await page.locator("#styleBtn").click();
     await page.waitForTimeout(400);
     const s = await ev(() => TBD.save.style);
     seen.add(s);
     await page.screenshot({ path: join(OUT, `tbd-${s}.png`) });
   }
-  ok(seen.size === 4, "saw " + [...seen].join(", "));
+  ok(seen.size === 2, "saw " + [...seen].join(", "));
 });
 
 await check("the Deep Dark: a name of its own and a higher level", async () => {
-  await ev(() => TBD.teleport(4200, 0));
+  await ev(() => TBD.teleport(7600, 0));
   await page.waitForTimeout(600);
   ok(/Deep Dark/.test(await page.locator("#zoneName").textContent()), "not in the Deep Dark");
   const lvl = +(await page.locator("#zoneLvl").textContent()).replace(/\D/g, "");
@@ -164,6 +178,34 @@ await check("New planet in the menu: another seed, back at the pod", async () =>
   await ev(() => TBD.newPlanet());
   const s = await ev(() => ({ seed: TBD.save.seed, d: Math.hypot(TBD.hero.x, TBD.hero.y), found: TBD.found.size }));
   ok(s.seed !== seed && s.d < 100 && s.found === 0, JSON.stringify(s));
+});
+
+await check("dev mode: ?dev shows DEV, a scenario jumps to an hour in, the rings and the lights", async () => {
+  await page.goto(base + "?dev");
+  await page.waitForTimeout(800);
+  await page.locator("#play").click();
+  await page.waitForTimeout(300);
+  ok(await page.locator("#devBtn").isVisible(), "no DEV button");
+  await page.locator("#devBtn").click();
+  ok(await page.locator("#dev").isVisible(), "no dev panel");
+  await page.screenshot({ path: join(OUT, "tbd-dev.png") });
+  await page.locator("#devScen button", { hasText: "After 1 hour" }).click();
+  const s = await ev(() => ({ d: Math.hypot(TBD.hero.x, TBD.hero.y), found: TBD.found.size, seen: TBD.seen.size, state: TBD.state }));
+  ok(s.d > 2000 && s.found > 5 && s.seen > 500 && s.state === "play", JSON.stringify(s));
+  await page.locator("#devBtn").click();
+  await page.locator("#devOpt button", { hasText: "Rings" }).click();
+  await page.locator("#devOpt button", { hasText: "Lights on" }).click();
+  await page.locator("#dev [data-a=close]").click();
+  ok((await ev(() => TBD.dev.opt.rings && TBD.dev.opt.lights)), "toggles not on");
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: join(OUT, "tbd-dev-1h.png") });
+  await page.locator("#mapBtn").click();
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: join(OUT, "tbd-dev-map.png") });
+  await page.locator("#mapClose").click();
+  await page.goto(base + "?dev=0");
+  await page.waitForTimeout(500);
+  ok(!(await ev(() => TBD.dev.on)), "dev mode still on");
 });
 
 if (problems.length) { failures++; console.log("✗ no errors\n    " + [...new Set(problems)].join("\n    ")); }

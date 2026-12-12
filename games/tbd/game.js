@@ -1,24 +1,28 @@
-// TBD, milestone M0: look around. Walk a dark, cold planet, scan, read the map, and compare four art styles.
-// The world is in src/world.js (no browser), the styles in src/styles.js, the drawing in src/render.js.
+// TBD, milestone M0: look around. Drive over a dark, cold planet, scan, read the map, and compare two art styles.
+// The world is in src/world.js (no browser), every number in src/config.js, the styles in src/styles.js, the drawing
+// in src/render.js, dev mode in src/dev.js (with its scenarios in src/scenarios.js).
 // This file: input (a floating stick, pinch, keys), the hero and camera, discovering things, the HUD, the map,
 // the start screen, and saving (localStorage "tbd.v1"). See docs/games/tbd/DESIGN.md.
-import { World, DEEP, MAPPED, zoneLevel, ZONE, T } from "./src/world.js";
-import { Renderer, drawIcon, ICON } from "./src/render.js";
+import { World, DEEP, MAPPED, zoneLevel, ZONE, T, distTo } from "./src/world.js";
+import { Renderer, drawIcon, drawRings, ICON } from "./src/render.js";
 import { STYLES, STYLE_IDS } from "./src/styles.js";
+import { CELL, SPEED, SCAN, FIND_R } from "./src/config.js";
+import { Dev } from "./src/dev.js";
 
 const _t = I18n.t;
 const $ = (id) => document.getElementById(id);
 const KEY = "tbd.v1";
-const CELL = 64;           // wu per map cell
-const SPEED = 125;         // wu per second at full stick
-const SCAN_R = 650, SCAN_TIME = 1.4, SCAN_COOLDOWN = 4;
+const SAVE_V = 2; // 2: the planet laid out in rings, with veins (2026-12-12); older saves start over on a new planet
 
 // ---- Saving --------------------------------------------------------------------------------------------------------
 function fresh(style) {
-  return { v: 1, seed: (Math.random() * 4294967296) >>> 0, x: 46, y: 52, face: -0.7, style: style || "frost", zoom: 1, started: false, seen: [], found: [] };
+  return { v: SAVE_V, seed: (Math.random() * 4294967296) >>> 0, x: 46, y: 52, face: -0.7, style: style || "frost", zoom: 1, started: false, seen: [], found: [] };
 }
 function load() {
-  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === 1 && STYLES[s.style]) return s; } catch (e) { /* no save yet */ }
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if (s && s.v === SAVE_V) { if (!STYLES[s.style]) s.style = "frost"; return s; }
+  } catch (e) { /* no save yet */ }
   return fresh();
 }
 let save = load();
@@ -89,7 +93,7 @@ addEventListener("keydown", (e) => {
   if (e.code === "Space" && state === "play") { doScan(); e.preventDefault(); }
 });
 addEventListener("keyup", (e) => { if (KEYMAP[e.code]) keys.delete(KEYMAP[e.code]); });
-function setZoom(z) { cam.zoom = Math.max(0.6, Math.min(2.4, z)); dirty = true; }
+function setZoom(z) { cam.zoom = Math.max(0.45, Math.min(2.4, z)); dirty = true; }
 function clearInput() { pointers.clear(); stick = null; pinch = null; keys.clear(); }
 
 // ---- The frame loop ------------------------------------------------------------------------------------------------
@@ -114,7 +118,8 @@ function loop(now) {
   if (scan) stepScan(dt);
   pings = pings.filter((p) => (p.a -= dt / 5) > 0);
   if (scanReady > 0) { scanReady -= dt; $("scanCd").textContent = scanReady > 0 ? Math.ceil(scanReady) : ""; $("scanBtn").classList.toggle("cool", scanReady > 0); }
-  renderer.frame({ cam, hero, t: time, scan, pings, stick: state === "play" && stick, sleeping: !save.started, budget: state === "menu" ? 8 : 3 });
+  renderer.frame({ cam, hero, t: time, scan, pings, stick: state === "play" && stick, sleeping: !save.started, budget: state === "menu" ? 8 : 3, lights: dev.opt.lights, rings: dev.opt.rings });
+  if (dev.on) dev.tick();
   saveTimer -= dt;
   if (dirty && saveTimer <= 0) { saveTimer = 4; dirty = false; writeSave(); }
 }
@@ -133,9 +138,9 @@ function input() {
 function move(dt) {
   const v = input();
   if (v.d < 0.12) return;
-  const sp = SPEED * v.d;
+  const sp = SPEED * v.d * (dev.opt.fast ? 5 : 1);
   let nx = hero.x + v.x * sp * dt, ny = hero.y + v.y * sp * dt;
-  // Walk around solid things: push out of every circle we'd end up in.
+  // Drive around solid things (the pod, wrecks, nests…): push out of every circle we'd end up in. Scenery is never solid.
   for (const s of world.solidsNear(nx, ny)) {
     const dx = nx - s.x, dy = ny - s.y, d = Math.hypot(dx, dy) || 0.01, min = s.r + 11;
     if (d < min) { nx = s.x + (dx / d) * min; ny = s.y + (dy / d) * min; }
@@ -154,11 +159,11 @@ function sense() {
   const r = 3;
   const ci = Math.floor(hero.x / CELL), cj = Math.floor(hero.y / CELL);
   for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (i * i + j * j <= r * r + 1) seen.add(ci + i + "," + (cj + j));
-  for (const t of world.thingsNear(hero.x, hero.y, 150)) if (MAPPED.has(t.kind) && !found.has(t.id)) found.set(t.id, { kind: t.kind, x: t.x, y: t.y });
-  // What you stand next to.
+  for (const t of world.thingsNear(hero.x, hero.y, FIND_R)) if (MAPPED.has(t.kind) && !found.has(t.id)) found.set(t.id, { kind: t.kind, x: t.x, y: t.y });
+  // What you stand next to (anywhere along a vein).
   let near = null, nd = 1e9;
   for (const t of world.thingsNear(hero.x, hero.y, 110)) {
-    const d = Math.hypot(t.x - hero.x, t.y - hero.y) - (t.r || 0) - (t.kind === "ruin" ? 50 : t.kind === "camp" ? 30 : 0);
+    const d = distTo(t, hero.x, hero.y) - (t.kind === "ruin" ? 50 : t.kind === "camp" ? 30 : 0);
     if (d < 60 && d < nd) { nd = d; near = t; }
   }
   const info = $("info");
@@ -178,30 +183,28 @@ function sense() {
 
 function doScan() {
   if (state !== "play" || scan || scanReady > 0) return;
-  const targets = world.thingsNear(hero.x, hero.y, SCAN_R).filter((t) => MAPPED.has(t.kind) && !found.has(t.id))
-    .map((t) => ({ t, d: Math.hypot(t.x - hero.x, t.y - hero.y) })).sort((a, b) => a.d - b.d);
+  const targets = world.thingsNear(hero.x, hero.y, SCAN.r).filter((t) => MAPPED.has(t.kind) && !found.has(t.id))
+    .map((t) => ({ t, d: Math.max(0, distTo(t, hero.x, hero.y)) })).sort((a, b) => a.d - b.d);
   scan = { x: hero.x, y: hero.y, r: 0, a: 1, targets, n: 0 };
-  scanReady = SCAN_COOLDOWN;
+  scanReady = SCAN.cooldown;
   Platform.haptic && Platform.haptic(15);
 }
 function stepScan(dt) {
-  scan.r += (SCAN_R / SCAN_TIME) * dt;
-  scan.a = Math.max(0, 1 - scan.r / SCAN_R);
+  scan.r += (SCAN.r / SCAN.time) * dt;
+  scan.a = Math.max(0, 1 - scan.r / SCAN.r);
   while (scan.targets.length && scan.targets[0].d <= scan.r) {
     const { t } = scan.targets.shift();
     found.set(t.id, { kind: t.kind, x: t.x, y: t.y });
     pings.push({ x: t.x, y: t.y, kind: t.kind, a: 1 });
     scan.n++;
   }
-  if (scan.r >= SCAN_R) { toast(scan.n ? _t("scan.found", { n: scan.n }) : _t("scan.none")); scan = null; dirty = true; }
+  if (scan.r >= SCAN.r) { toast(scan.n ? _t("scan.found", { n: scan.n }) : _t("scan.none")); scan = null; dirty = true; }
 }
 
 // ---- The map -------------------------------------------------------------------------------------------------------
 const cellCls = new Map();
 function mapColor(cls) {
-  const st = renderer.st;
-  if (st.mode === "line") return cls === T.ICE ? "#0c3a44" : cls === T.RIDGE ? "#103f30" : "#0a2a20";
-  const c = st.ground[cls], f = 0.62;
+  const c = renderer.st.ground[cls], f = 0.62;
   return `rgb(${c[0] * f | 0},${c[1] * f | 0},${c[2] * f | 0})`;
 }
 function openMap() {
@@ -222,7 +225,7 @@ function drawMap() {
   const c = $("mapcv"), box = c.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
   c.width = Math.round(box.width * dpr); c.height = Math.round(box.height * dpr);
   const ctx = c.getContext("2d");
-  ctx.fillStyle = renderer.st.mode === "line" ? "#020709" : "#070a12";
+  ctx.fillStyle = "#070a12";
   ctx.fillRect(0, 0, c.width, c.height);
   // Fit what you've seen (and the pod, and you) into the box.
   let x0 = Math.min(0, hero.x), x1 = Math.max(0, hero.x), y0 = Math.min(0, hero.y), y1 = Math.max(0, hero.y);
@@ -239,9 +242,21 @@ function drawMap() {
     ctx.fillStyle = mapColor(cls);
     ctx.fillRect(Math.floor(X(i * CELL)), Math.floor(Y(j * CELL)), Math.ceil(CELL * s) + 1, Math.ceil(CELL * s) + 1);
   }
-  // The edge of the Deep Dark, if it is in view.
-  ctx.strokeStyle = "rgba(160,120,255,.45)"; ctx.setLineDash([6 * dpr, 6 * dpr]); ctx.lineWidth = 1.5 * dpr;
-  ctx.beginPath(); ctx.arc(X(0), Y(0), DEEP * s, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+  // The edge of the Deep Dark, if it is in view (dev mode: every ring).
+  if (dev.opt.rings) drawRings(ctx, X(0), Y(0), s, dpr);
+  else {
+    ctx.strokeStyle = "rgba(160,120,255,.45)"; ctx.setLineDash([6 * dpr, 6 * dpr]); ctx.lineWidth = 1.5 * dpr;
+    ctx.beginPath(); ctx.arc(X(0), Y(0), DEEP * s, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+  }
+  // Veins as the seams they are, under the icons.
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
+  for (const [id, f] of found) {
+    if (f.kind !== "iron" && f.kind !== "copper") continue;
+    const t = world.thingsNear(f.x, f.y, 1).find((t) => t.id === id);
+    if (!t || !t.lines) continue;
+    ctx.strokeStyle = ICON[f.kind]; ctx.lineWidth = Math.max(2 * dpr, 8 * s);
+    for (const L of t.lines) { ctx.beginPath(); L.forEach(([x, y], i) => (i ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y)))); ctx.stroke(); }
+  }
   const kinds = new Map();
   for (const f of found.values()) {
     kinds.set(f.kind, (kinds.get(f.kind) || 0) + 1);
@@ -262,7 +277,7 @@ function drawMap() {
 }
 
 // ---- Styles --------------------------------------------------------------------------------------------------------
-const SWATCH = { frost: "linear-gradient(135deg,#dfe8f2,#7fa6c4 55%,#ffb35c)", atlas: "linear-gradient(135deg,#c9d1da 50%,#8fb9d8 50%)", pixel: "conic-gradient(#94a3b8 25%,#5d8db5 0 50%,#94a3b8 0 75%,#5d8db5 0)", signal: "repeating-radial-gradient(circle at 30% 70%,#020709 0 3px,#43f5b0 3px 4px)" };
+const SWATCH = { frost: "linear-gradient(135deg,#dfe8f2,#7fa6c4 55%,#ffb35c)", dead: "linear-gradient(135deg,#8a8988,#262b31 60%,#ffaa50)" };
 function setStyle(id) {
   if (!STYLES[id]) return;
   save.style = id;
@@ -313,14 +328,20 @@ function toast(text) {
   toastTimer = setTimeout(() => el.classList.remove("on"), 2400);
 }
 
-function newPlanet() {
-  save = fresh(save.style);
-  world = new World(save.seed);
-  renderer.setWorld(world);
+/** Start from a save (a new planet, or a dev scenario). */
+function useSave(s) {
+  const sameSeed = s.seed === save.seed;
+  save = s;
+  if (!sameSeed) { world = new World(save.seed); renderer.setWorld(world); cellCls.clear(); }
   Object.assign(hero, { x: save.x, y: save.y, face: save.face, walk: 0 });
   Object.assign(cam, { x: hero.x, y: hero.y });
-  seen = new Set(); found = new Map(); cellCls.clear(); pings = []; scan = null; inDeep = false;
+  seen = new Set(save.seen);
+  found = new Map(save.found.map(([id, kind, x, y]) => [id, { kind, x, y }]));
+  pings = []; scan = null; inDeep = Math.hypot(hero.x, hero.y) > DEEP; senseTimer = 0;
   writeSave();
+}
+function newPlanet() {
+  useSave(fresh(save.style));
   setState("menu");
   toast(_t("newPlanet.done"));
 }
@@ -353,9 +374,20 @@ addEventListener("pagehide", writeSave);
 // For the tests (tests/tbd/e2e.mjs) and for poking around in the console.
 window.TBD = {
   get state() { return state; }, get world() { return world; }, hero, cam, get found() { return found; }, get seen() { return seen; },
-  get save() { return save; }, setStyle, doScan, openMap, closeMap, newPlanet, writeSave,
-  teleport(x, y) { hero.x = cam.x = x; hero.y = cam.y = y; senseTimer = 0; },
+  get save() { return save; }, setStyle, doScan, openMap, closeMap, newPlanet, writeSave, dev: null,
+  teleport(x, y) { hero.x = cam.x = x; hero.y = cam.y = y; senseTimer = 0; dirty = true; },
 };
+
+// Dev mode (?dev in the address, or tap the logo on the start screen five times): src/dev.js.
+const dev = new Dev({
+  get world() { return world; }, hero, get save() { return save; }, get seen() { return seen; }, toast,
+  teleport: window.TBD.teleport,
+  scenario(part) { useSave({ ...fresh(save.style), seed: save.seed, started: true, ...part }); if (state === "menu") $("play").click(); },
+  redrawMap() { if (state === "map") drawMap(); },
+  persist() { writeSave(); },
+});
+window.TBD.dev = dev;
+$("menu").querySelector(".logo").addEventListener("click", () => dev.tap());
 
 layout();
 setState("menu");

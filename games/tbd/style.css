@@ -134,6 +134,20 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 .how { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
 
-/* Signal: the interface follows the robot's sensors. */
-body[data-style="signal"] { --cyan: #43f5b0; --cyan-ink: #02140c; --edge: rgba(67, 245, 176, .28); --glass: rgba(2, 10, 8, .8); }
+/* Dead: the interface goes grey too; only what you can press keeps its colour. */
+body[data-style="dead"] { --glass: rgba(12, 12, 14, .8); --edge: rgba(200, 200, 200, .16); --muted: #9a9a9c; }
+
+/* ---------- Dev mode (src/dev.js) ---------- */
+#devBtn { left: max(18px, env(safe-area-inset-left, 0px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 86px); width: 56px; height: 36px; border-radius: 12px; font: 800 12px/1 var(--font); letter-spacing: .08em; color: var(--warm); border-color: rgba(255, 179, 92, .5); }
+#devBtn[hidden], .state-menu #devBtn, .state-map #devBtn { display: none; }
+#dev { z-index: 7; align-items: flex-end; padding: 10px 10px calc(env(safe-area-inset-bottom, 0px) + 10px); background: rgba(2, 4, 10, .55); }
+.devcard { width: min(100%, 560px); max-height: 86vh; overflow-y: auto; padding: 12px; border-radius: 22px; background: #0c1220; border: 1px solid rgba(255, 179, 92, .35); touch-action: pan-y; }
+.devcard h3 { margin: 12px 0 6px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--warm); }
+#devWhere { flex: 1; font: 600 11.5px/1.3 ui-monospace, monospace; color: var(--muted); }
+.devgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+.devgrid button { min-height: 40px; padding: 7px 10px; text-align: left; border-radius: 12px; background: rgba(255, 255, 255, .05); border: 1px solid var(--edge); }
+.devgrid button strong { display: block; font-size: 14px; }
+.devgrid button small { display: block; font-size: 11.5px; line-height: 1.25; color: var(--muted); }
+.devgrid button[aria-checked="true"] { border-color: var(--warm); background: rgba(255, 179, 92, .14); }
+.linkish { background: none; border: 0; color: var(--muted); text-decoration: underline; padding: 6px; }
 @media (prefers-reduced-motion: reduce) { #toast { transition: none; } }
