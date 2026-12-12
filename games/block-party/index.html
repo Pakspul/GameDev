@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#2a1a6b">
+<title>Block Party</title>
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="../../shared/css/gamenav.css">
+<link rel="stylesheet" href="../../shared/css/gamelobby.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="state-menu" data-mode="classic">
+
+<canvas id="cv" role="img" data-i18n-attr="aria-label:scene"></canvas>
+
+<!-- While playing: the score (classic) or the gems still to find (gem levels) -->
+<header id="hud">
+  <div class="hud-mid">
+    <div class="hud-classic">
+      <b id="hudScore" class="score">0</b>
+      <span class="best"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l4.5 3.5L12 5l4.5 6.5L21 8l-2 11H5z" fill="currentColor"/></svg><b id="hudBest">0</b></span>
+    </div>
+    <div class="hud-gems">
+      <span id="hudLevel" class="lvl"></span>
+      <div id="goals" class="goals" role="img"></div>
+      <span id="hudPieces" class="pieces"></span>
+    </div>
+  </div>
+</header>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<!-- Stuck: no piece fits. Help can get you out, or you end it. -->
+<section id="stuck" hidden>
+  <p><b data-i18n="stuck.title"></b> <span data-i18n="stuck.text"></span></p>
+  <button type="button" id="endBtn" class="secondary" data-i18n="stuck.end"></button>
+</section>
+
+<!-- Help, under the board -->
+<nav id="tools" data-i18n-attr="aria-label:tools" hidden>
+  <button type="button" class="tool" id="undoBtn">
+    <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></span>
+    <span class="cap" data-i18n="help.undo"></span><span class="cost" id="undoCost"></span>
+  </button>
+  <button type="button" class="tool" id="swapBtn">
+    <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.7"/><path d="M20 4v4.7h-4.7"/><path d="M20 12a8 8 0 0 1-13.7 5.6L4 15.3"/><path d="M4 20v-4.7h4.7"/></svg></span>
+    <span class="cap" data-i18n="help.swap"></span><span class="cost" id="swapCost"></span>
+  </button>
+  <span class="coins" id="coins"><i class="coin" aria-hidden="true"></i><b id="coinCount">0</b></span>
+  <button type="button" class="tool" id="bombBtn">
+    <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="14" r="6.5" fill="currentColor" stroke="none"/><path d="M14.5 9.5l2.5-2.5"/><path d="M17 7c.5-2 2-3 4-3"/><path d="M20 7.5l1.5.5M19 9l.5 1.5"/></svg></span>
+    <span class="cap" data-i18n="help.bomb"></span><span class="cost" id="bombCost"></span>
+  </button>
+</nav>
+
+<!-- Start screen -->
+<section id="menu" class="overlay" aria-label="Block Party">
+  <div class="card">
+    <h1 class="logo"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>Block <span class="hi">Party</span></span></h1>
+    <p class="lead" data-i18n="lead"></p>
+    <div class="lobby" id="lobby"></div>
+  </div>
+</section>
+
+<!-- Result -->
+<section id="result" class="overlay" data-i18n-attr="aria-label:result" hidden>
+  <div class="card narrow">
+    <span id="resultEyebrow" class="eyebrow"></span>
+    <div id="resultStars" class="stars" aria-hidden="true"></div>
+    <h2 id="resultTitle"></h2>
+    <p id="resultScore" class="big"></p>
+    <p id="resultText"></p>
+    <p id="resultCoins" class="coinline"></p>
+    <p id="resultNote" class="note"></p>
+    <button type="button" class="primary" id="resultMain"></button>
+    <button type="button" class="secondary" id="resultAlt"></button>
+  </div>
+</section>
+
+<script src="../../shared/js/platform.js"></script>
+<script src="../../shared/js/i18n.js"></script>
+<script src="../../shared/js/gamenav.js"></script>
+<script src="../../shared/js/gamelobby.js"></script>
+<script src="../../shared/js/economy.js"></script>
+<script src="economy.js"></script>
+<script src="strings.js"></script>
+<script type="module" src="game.js"></script>
+</body>
+</html>

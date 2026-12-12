@@ -29,6 +29,8 @@ The concrete, tickable list lives in **[TODO.md](../TODO.md)**, and what has bee
 
 The ideas below are sorted into a pick-list of ten puzzle games plus a chaotic single-player action game in **[BACKLOG.md](BACKLOG.md)**.
 
+**New: Block Party**, drag blocks onto an 8×8 board and fill rows and columns to make them burst. Classic (endless, for a high score) and Gems (levels where you collect rubies, sapphires, emeralds and topazes from the lines you clear), plus a daily gem board. Being stuck asks you whether to use help instead of ending at once. Playable; needs a playtest on a real phone. See [BLOCK-PARTY.md](BLOCK-PARTY.md).
+
 **New: Driftlight** (working title), an idle game about expansion in space, after a talk about what makes idle games fun ([IDLE-IDEAS.md](IDLE-IDEAS.md)). Mine and build on the worlds round a stranded ship, research, send the scout on expeditions into the fog, and claim one star after another. No logistics, no prestige, no dark patterns. Part one (about an hour) is a playable prototype with everything drawn in code. A second expansion followed a playtest ("the middle is buy the cheapest and wait, expeditions have no interaction"): expeditions you steer, finds (exotic matter, relics, crew, blueprints), specialisations, foremen, projects, events, and part two across the Rift. Next is a playtest of that. See [DRIFTLIGHT.md](DRIFTLIGHT.md).
 
 **New: Skyloop** (working title), a merge game in portrait: drag two planes together for a better one, the best ones fly a loop round the apron and earn coins. 30 planes from glider to starliner, seven airfields, no ads and no notifications; away time pays half for up to 8 hours. Playable prototype with planes drawn in code, to be replaced by Blender renders; published for playtesting on a phone. See [SKYLOOP.md](SKYLOOP.md).
@@ -72,6 +74,7 @@ Good candidates share three traits: **the store versions are notoriously ad-heav
 | **Nonograms (picross)**, also as a 3D carving variant | Endless generated puzzles, satisfying reveal | Seeded RNG, Unscrew's 3D object shapes as pictures |
 | **Untangle** (drag points until no lines cross) | Pure touch, tiny code | Touch input and tweens |
 | **Hexa stack sort** | Done (2 December 2026) as Honeycomb, a variant of Tenfold, see [TENFOLD.md](TENFOLD.md) | Nuts & Bolts' stacking logic in a hex grid |
+| **Block puzzle** (place three shapes, clear lines) | Done (12 December 2026) as Block Party, see [BLOCK-PARTY.md](BLOCK-PARTY.md) | Tenfold's shell and seeded RNG |
 | **Coin sort** (merge-sort columns) | Done (2 December 2026) as Chips, the other variant of Tenfold | Tenfold's `src/core.js` |
 | **Word game in Dutch and English** | Few good ad-free Dutch word games exist | Needs open word lists; daily seed like the others |
 
