@@ -29,6 +29,8 @@ The concrete, tickable list lives in **[TODO.md](../TODO.md)**, and what has bee
 
 The ideas below are sorted into a pick-list of ten puzzle games plus a chaotic single-player action game in **[BACKLOG.md](BACKLOG.md)**.
 
+**New: Patience Parlour**, solitaire in five games: Klondike (draw 1 or 3), FreeCell, Spider (1, 2 or 4 suits), Pyramid and TriPeaks, each with a daily deal. Tap or drag; undo and hints are free. Every deal was won by a solver before it was put in the game, so none is lost from the start. Playable; needs a playtest on a real phone. See [PATIENCE-PARLOUR.md](PATIENCE-PARLOUR.md).
+
 **New: Block Party**, drag blocks onto an 8×8 board and fill rows and columns to make them burst. Classic (endless, for a high score) and Gems (levels where you collect rubies, sapphires, emeralds and topazes from the lines you clear), plus a daily gem board. Being stuck asks you whether to use help instead of ending at once. Playable; needs a playtest on a real phone. See [BLOCK-PARTY.md](BLOCK-PARTY.md).
 
 **New: Driftlight** (working title), an idle game about expansion in space, after a talk about what makes idle games fun ([IDLE-IDEAS.md](IDLE-IDEAS.md)). Mine and build on the worlds round a stranded ship, research, send the scout on expeditions into the fog, and claim one star after another. No logistics, no prestige, no dark patterns. Part one (about an hour) is a playable prototype with everything drawn in code. A second expansion followed a playtest ("the middle is buy the cheapest and wait, expeditions have no interaction"): expeditions you steer, finds (exotic matter, relics, crew, blueprints), specialisations, foremen, projects, events, and part two across the Rift. Next is a playtest of that. See [DRIFTLIGHT.md](DRIFTLIGHT.md).
@@ -65,7 +67,7 @@ Good candidates share three traits: **the store versions are notoriously ad-heav
 
 | Idea | Why it fits | Reuses |
 |---|---|---|
-| **Solitaire collection** (Klondike, FreeCell, Spider) | Probably the most ad-infested genre there is. Rules are centuries old and free to use. Seeded deals give a daily deal. | Card rendering like Jade's tiles; Jade's undo/hint flow |
+| **Solitaire collection** (Klondike, FreeCell, Spider) | Done (12 December 2026) as Patience Parlour, with Pyramid and TriPeaks too, see [PATIENCE-PARLOUR.md](PATIENCE-PARLOUR.md) | Block Party's shell and seeded RNG |
 | **Triple tile match** (pick tiles into a 7-slot tray, match three) | Huge, ad-heavy genre | Jade's 3D tile stack, faces and free-tile logic |
 | **Sliding-car parking puzzle** (slide blocks to free the exit) | Same "free the right piece first" logic as Outbound, and just as ad-heavy in the stores | Outbound's solver approach; Unscrew's 3D toy look |
 | **Minesweeper on 3D shapes** | Classic logic, fresh twist | Outbound's surface generator (cube and shape surfaces with neighbours) |
