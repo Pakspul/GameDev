@@ -22,6 +22,7 @@
     "sortery:cover": "node scripts/sortery-cover.mjs",
     "jade:cover": "node scripts/jade-cover.mjs",
     "scrap:cover": "node scripts/scrap-cover.mjs",
+    "tenfold:cover": "node scripts/tenfold-cover.mjs",
     "test:sortery": "node scripts/run-tests.mjs tests/sortery",
     "test:wallbreaker": "node scripts/run-tests.mjs tests/wallbreaker",
     "wallbreaker:puzzles": "node scripts/wallbreaker-puzzles.mjs",

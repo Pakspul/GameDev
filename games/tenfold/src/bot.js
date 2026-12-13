@@ -88,8 +88,8 @@ export function stepChips(b, lastMove) {
 export function chooseHive(b) {
   let best = null, bestV = -Infinity;
   const free = b.freeCells();
-  b.tray.forEach((s, t) => {
-    if (!s) return;
+  [-1, ...b.tray.keys()].forEach((t) => {
+    if (!b.offered(t)) return;
     for (const i of free) {
       const v = tryOn(b, () => b.place(t, i));
       if (v > bestV) { bestV = v; best = [t, i]; }

@@ -153,6 +153,17 @@ Depot and Critters share the first three tiers; Orbit (sculptures of 10,000+ blo
 
 Levels 1–15 are Easy, 16–40 Medium, 41–80 Hard, then Expert; the daily level is Hard. Help exists only in Levels and the daily. Classic and Endless have no help to buy; they pay once for progress you haven't made before (a Classic stage cleared for the first time pays a level of its tier, and every 10 Endless rows past your best). Powers are collected on the board and can't be bought. Players start with 70. See [BUBBLEWORKS.md](BUBBLEWORKS.md#stardust-economy).
 
+### Tenfold: sparks ([`economy.js`](../games/tenfold/economy.js))
+
+| | Easy | Medium | Hard | Expert |
+|---|---|---|---|---|
+| 3-star level, or a new highest number in a run | 20 | 35 | 60 | 100 |
+| Hint (peek) | 10 | 18 | 30 | 50 |
+| Undo (boost) | 40 | 70 | 120 | 200 |
+| Clear (heavy) | 60 | 105 | 180 | 300 |
+
+The daily is Hard: 120 for 3 stars plus the streak; a past day pays 60 once. A sprint pays by score, at most 35; an order 0.3 of a level; a mission 18, 35 or 55. Players start with 70. A run is far longer than a level, so **in a run the doubling of rule 4 starts over at each new highest number**. See [TENFOLD.md](TENFOLD.md#beside-the-run).
+
 ## Games without a currency
 
 - **Graphite**: hints are free and unlimited, and they cost stars (3 with none, 2 with one or two, 1 with more). Its hints explain the logic, so they're part of learning the puzzles, and there's nothing to buy.

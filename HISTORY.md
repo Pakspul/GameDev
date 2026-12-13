@@ -19,6 +19,20 @@ Template: copy this to the top for a new day
 -
 -->
 
+## 2026-12-13
+
+**Done**
+- **Tenfold: ways to earn sparks beside your run.** Levels (endless, proven winnable), Sprint, Past days, orders inside a run and three missions that count everywhere. Each kind of game has its own save slot, and "New run" asks first.
+- **Tenfold: more to play with.** Hold, wild pieces, frozen stacks, a twist for the daily per weekday, and a Hint.
+- **Tenfold: a picture card on the hub** (npm run tenfold:cover).
+
+**Decided**
+- In a run, help starts again at its first price at each new highest number.
+- A run saved before this keeps its deals: it gets Hold and Orders, but no wild or frozen pieces.
+
+**Next**
+- Playtest on the phone: do levels, sprint and orders pay about right? Are the frozen stack and Tuesday's tight board fun?
+
 ## 2026-12-12
 
 **Done**

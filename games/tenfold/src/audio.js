@@ -59,6 +59,11 @@ export class Sound {
       case "undo": this.tone(700, 0.12, { type: "triangle", gain: 0.05, to: 400 }); break;
       case "won": this.chime([523, 659, 784, 1046, 1318], 0.09, "triangle", 0.09); break;
       case "lost": this.chime([440, 349, 294, 220], 0.15, "sawtooth", 0.04); break;
+      case "park": case "stash": this.tone(520, 0.08, { type: "triangle", gain: 0.06, to: 330 }); break;
+      case "unpark": this.tone(330, 0.08, { type: "triangle", gain: 0.06, to: 520 }); this.clack(e.n, delay + 0.18); break;
+      case "wild": this.chime([988, 1319], 0.05, "sine", 0.06); break;
+      case "thaw": this.noise(0.3, { gain: 0.09, freq: 5200 }); this.chime([1568, 2093], 0.07, "sine", 0.05); break;
+      case "order": this.chime([659, 880, 1175], 0.06, "triangle", 0.09); break;
       case "nope": this.tone(180, 0.1, { type: "square", gain: 0.035 }); break;
     }
   }

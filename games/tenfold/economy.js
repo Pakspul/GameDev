@@ -6,7 +6,15 @@ const ECO = Economy.register("tenfold", {
   rewards: { easy: 20, medium: 35, hard: 60, expert: 100 },
   anchor: "medium",
   items: {
+    hint: "peek",   // show a good move
     undo: "boost",  // take back the last move, placement or deal
     clear: "heavy", // take the top run off one stack
   },
 });
+
+// What the extras pay, counted in levels like everything else (Levels and past days use levelPay).
+ECO.extra = {
+  order: 0.3,               // of a level of the run's tier, per order handed in
+  mission: [0.5, 1, 1.5],   // of a Medium level, by the mission's size
+  sprint: { score: { chips: 35, hive: 25 }, max: 1 }, // one spark per this much score, at most a Medium level
+};

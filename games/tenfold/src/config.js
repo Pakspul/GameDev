@@ -54,6 +54,46 @@ export const CONFIG = {
   // is a loss. The autoplayer reaches 9 in nearly every seed (scripts/tenfold-sim.mjs), so 10 asks a bit more.
   daily: { chips: 10, hive: 10 },
 
+  // ---- Extras. A run keeps its own `rules`, so a saved run never changes under the player -----------------
+  hold: { cap: 3 },          // Chips: pieces the hold pocket takes (Honeycomb holds one whole stack)
+  wild: { chance: 0.12 },    // chance that a deal (or a new tray) brings one wild piece
+  ice: { pieces: 4 },        // a frozen stack holds this many pieces of one number, until a merge next to it
+  // An order asks for `n` of one number on top of a stack; after one is handed in (or skipped), the next
+  // arrives `wait` turns (deals in Chips, placements in Honeycomb) later.
+  orders: { n: { chips: [4, 7], hive: [4, 6] }, wait: 3 },
+
+  // ---- Levels: numbered, endless, each the same for everyone. Stars by turns used against the autoplayer's -
+  levels: {
+    tiers: [[1, "easy"], [11, "medium"], [26, "hard"], [51, "expert"]], // [from level, tier]
+    // What level of each tier asks: the number to make (from a fresh board), and the extras it has.
+    spec: {
+      easy:   { goal: 6, rules: {} },
+      medium: { goal: 7, rules: { wild: true } },
+      hard:   { goal: 8, rules: { wild: true, ice: true } },
+      expert: { goal: 9, rules: { wild: true, ice: true } },
+    },
+    // 3 stars at or under the autoplayer's turns, 2 up to this many times that, else 1.
+    two: 1.4,
+  },
+
+  // ---- Sprint: a small board and a fixed number of deals (or trays); sparks by score ----------------------
+  sprint: {
+    chips: { rules: { wild: true }, setup: { open: [4, 5, 6, 8, 9, 10], unlocks: [], deals: 12 } },
+    hive: { rules: { wild: true }, setup: { radius: 2, unlocks: [], deals: 8, startStacks: 2 } },
+  },
+
+  // ---- The daily's twist, by weekday (Sunday first). Past days have the twist of their own weekday --------
+  twists: ["classic", "classic", "tight", "noundo", "wild", "ice", "carnival"],
+  twist: {
+    classic: {},
+    tight: { goal: 9, chips: { setup: { open: [4, 5, 6, 8, 9, 10] } }, hive: { setup: { startStacks: 8 } } },
+    noundo: { rules: { noUndo: true } },
+    wild: { rules: { wild: true } },
+    ice: { rules: { ice: true } },
+    carnival: { rules: { wild: true, ice: true } },
+  },
+  launch: "2026-12-02",      // the first daily there ever was, for "Past days"
+
   // ---- Feel -------------------------------------------------------------------------------------------
   anim: {
     move: 0.22,              // seconds for pieces to fly from one stack to another

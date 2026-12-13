@@ -90,14 +90,15 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* ---------- Tools under the board ---------- */
 #tools {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 3;
-  display: flex; justify-content: center; align-items: center; gap: 22px;
-  padding: 10px 12px calc(env(safe-area-inset-bottom, 0px) + 12px);
+  display: flex; justify-content: center; align-items: center; gap: clamp(6px, 2.6vw, 20px);
+  padding: 10px 8px calc(env(safe-area-inset-bottom, 0px) + 12px);
 }
 #tools[hidden] { display: flex; visibility: hidden; }
 .state-menu #tools { visibility: hidden; }
-.tool { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 0; border: 0; background: none; min-width: 56px; }
+.tool { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 0; border: 0; background: none; min-width: 52px; }
+.tool[hidden] { display: none; }
 .tool .ico {
-  width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; color: var(--brown);
+  position: relative; width: clamp(46px, 13vw, 52px); height: clamp(46px, 13vw, 52px); border-radius: 16px; display: grid; place-items: center; color: var(--brown);
   background: linear-gradient(var(--cream), var(--cream-2)); box-shadow: inset 0 -3px 0 #d8c39b, 0 4px 10px rgba(0, 0, 0, .3);
 }
 .tool .ico svg { width: 26px; height: 26px; }
@@ -115,13 +116,32 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .tool .cost { position: absolute; top: -7px; right: -6px; }
 .tool.short .cost { background: #9fb8b2; color: #23403b; }
 .deal {
-  min-width: 150px; min-height: 58px; border: 0; border-radius: 18px; padding: 8px 26px;
-  font-weight: 800; font-size: 24px; letter-spacing: .01em; color: var(--accent-ink);
+  flex: 0 1 140px; min-width: 88px; min-height: 58px; border: 0; border-radius: 18px; padding: 8px 10px;
+  font-weight: 800; font-size: clamp(18px, 5.4vw, 23px); letter-spacing: .01em; white-space: nowrap; color: var(--accent-ink);
   background: linear-gradient(#ffd77a, var(--accent)); box-shadow: inset 0 -5px 0 var(--accent-dark), 0 6px 16px rgba(0, 0, 0, .35);
 }
 .deal:active { transform: translateY(2px); box-shadow: inset 0 -3px 0 var(--accent-dark), 0 3px 10px rgba(0, 0, 0, .35); }
 .deal:disabled { filter: grayscale(.8); opacity: .6; }
 .deal[hidden] { display: none; }
+.deal.hint, .tool.hint .ico { outline: 4px solid #4cd6ff; outline-offset: 2px; animation: blink 1s ease-in-out infinite; }
+@keyframes blink { 50% { outline-color: transparent; } }
+.tool .count { position: absolute; right: -4px; bottom: -4px; min-width: 18px; height: 18px; border-radius: 9px; display: grid; place-items: center; font-size: 11px; background: var(--brown); color: #fff; }
+.tool .ico .tok { width: 34px; height: 34px; }
+
+/* The order: what to hand in, and what it pays. */
+.order { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; max-width: 100%; padding: 3px 4px 3px 12px; border-radius: 14px; background: rgba(0, 0, 0, .22); font-size: 13.5px; font-weight: 600; }
+.order[hidden] { display: none; }
+#orderText { display: inline-flex; align-items: center; gap: 6px; padding-right: 4px; white-space: nowrap; }
+.order .tok, .order button { flex: none; white-space: nowrap; }
+.order .tok { width: 24px; height: 24px; font-size: 12px; }
+.order .pay, .mission .pay { display: inline-flex; align-items: center; gap: 2px; color: var(--spark); font-weight: 700; }
+.order .pay svg, .mission .pay svg { width: 12px; height: 12px; }
+.order button { min-height: 34px; border-radius: 11px; border: 1px solid var(--edge); background: rgba(255, 255, 255, .08); color: var(--muted); font-weight: 700; padding: 4px 12px; }
+.order button[hidden] { display: none; }
+.order button.ready { background: linear-gradient(#ffd77a, var(--accent)); color: var(--accent-ink); border-color: transparent; }
+.order button.on { outline: 3px solid #fff; }
+#orderSkip { width: 34px; padding: 0; display: grid; place-items: center; }
+#orderSkip svg { width: 17px; height: 17px; }
 .deal:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 
 /* ---------- Menu and result ---------- */
@@ -170,4 +190,26 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .how { margin: 0; padding-left: 1.1em; color: var(--muted); }
 .how li { margin: 4px 0; }
 .how b { color: var(--ink); }
-@media (prefers-reduced-motion: reduce) { #toast { transition: none; } .tool.on .ico { animation: none; } }
+/* ---------- Lobby: modes and missions ---------- */
+.lobby .lob-tab { min-width: 0; flex: 1 1 auto; align-items: center; padding: 10px 6px; }
+.lobby .lob-tab b { font-size: clamp(.82rem, 3.8vw, 1rem); }
+@media (max-width: 380px) {
+  .stat small, .lobby .lob-choice button > svg { display: none; }
+  #hudTitle { font-size: 15px; }
+}
+.missions { gap: 10px !important; }
+.mission { display: grid; grid-template-columns: 1fr auto; gap: 3px 10px; align-items: center; font-weight: 600; font-size: .92rem; }
+.mission .bar { grid-column: 1; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .12); overflow: hidden; }
+.mission .bar i { display: block; height: 100%; background: var(--accent); }
+.mission small { grid-column: 2; color: var(--muted); font-size: .76rem; font-variant-numeric: tabular-nums; text-align: right; }
+.days-info p { color: var(--muted); font-size: .9rem; }
+.days-info ~ .lob-levels .lob-n { font-size: .8rem; white-space: nowrap; }
+
+/* ---------- Confirm a new run ---------- */
+#confirm { width: min(100% - 32px, 340px); border-radius: 22px; padding: 20px; border: 1px solid var(--edge); background: #133f3b; color: var(--ink); text-align: center; }
+#confirm[open] { display: flex; flex-direction: column; gap: 10px; }
+#confirm::backdrop { background: rgba(4, 20, 18, .65); }
+#confirm h2 { margin: 0; font-size: 1.4rem; }
+#confirm p { margin: 0 0 6px; color: var(--muted); }
+
+@media (prefers-reduced-motion: reduce) { #toast { transition: none; } .tool.on .ico, .tool.hint .ico, .deal.hint { animation: none; } }

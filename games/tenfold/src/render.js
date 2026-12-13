@@ -4,7 +4,7 @@
 // events onto it one after another, with flights, pops and sparkles. So the game never waits for an
 // animation, and what you see always catches up with what is true. Frames run only while something moves.
 import { CONFIG } from "./config.js";
-import { MERGE } from "./core.js";
+import { MERGE, WILD } from "./core.js";
 
 const SQ3 = Math.sqrt(3);
 const TILT = 0.74;              // Honeycomb: how flat the board is drawn (1 = straight from above)
@@ -27,6 +27,7 @@ const PALETTE = [
   ["#ffbe0b", "#c98f00"], // 14 gold
 ];
 export function colourOf(v) {
+  if (v === WILD) return { fill: "#fdf8ee", side: "#9a86c8", ink: "#6a3fb5", lap: 0 };
   const [fill, side] = PALETTE[(v - 1) % PALETTE.length] || ["#999", "#666"];
   const lap = Math.floor((v - 1) / PALETTE.length); // 0 for 1–14, 1 for 15–28...
   const light = v === 1 || v === 14 || v === 7 || v === 6 || v === 9;
@@ -50,6 +51,7 @@ export class Renderer {
     this.shake = null;                // { i, t } a refused tap
     this.shine = new Map();           // stack index → time it opened
     this.sel = -1; this.selTray = -1; this.drag = null; this.clearArmed = false; this.hint = null;
+    this.holdPoint = [0, 0];          // where the hold button is, for pieces flying in and out
     this.game = null;
   }
 
@@ -81,7 +83,7 @@ export class Renderer {
       this.chip = { r: cr, ry, th: (sh - ry * 2 - 16) / (C.cap + 0.6) };
       this.frame = { x: x0 - 14, y: y0 - 14, w: gw + 28, h: gh + 28 };
     } else {
-      const R = CONFIG.hive.radius, across = 2 * R + 1;
+      const R = g.radius, across = 2 * R + 1;
       const trayH = Math.min(120, H * 0.2);
       const boardH = H - trayH - 10;
       // Rows take 1.5 sizes each, tilted; the stacks stick up above the top row.
@@ -135,7 +137,7 @@ export class Renderer {
   }
   copy() {
     const g = this.game;
-    return { stacks: g.stacks.map((s) => s.slice()), open: g.open.slice(), tray: g.tray ? g.tray.map((s) => (s ? s.slice() : null)) : null };
+    return { stacks: g.stacks.map((s) => s.slice()), open: g.open.slice(), ice: g.ice.slice(), tray: g.tray ? g.tray.map((s) => (s ? s.slice() : null)) : null };
   }
   onEvents(events, t) {
     // A new move while the last one is still playing: jump to where the last one ends, so fast play never
@@ -150,10 +152,15 @@ export class Renderer {
     for (const ev of events) {
       if (ev.type === "undo") { this.sync(); at = t; continue; }
       let dur = 0;
-      if (ev.type === "move") dur = A.move + A.stagger * (ev.n - 1);
+      // (+1 ms: the pieces must have landed before the next event begins)
+      if (ev.type === "move" || ev.type === "park" || ev.type === "unpark") dur = A.move + A.stagger * (ev.n - 1) + 0.001;
+      else if (ev.type === "wild") dur = 0.12;
+      else if (ev.type === "thaw") dur = 0.3;
+      else if (ev.type === "order") dur = 0.3;
+      else if (ev.type === "stash") dur = 0.12;
       else if (ev.type === "merge") dur = A.merge;
       else if (ev.type === "deal") dur = ev.put ? A.deal + 0.06 * ev.put.length : A.deal;
-      else if (ev.type === "place") dur = A.move;
+      else if (ev.type === "place") dur = A.move + 0.001;
       else if (ev.type === "clear") dur = 0.3;
       else if (ev.type === "unlock") dur = 0.25;
       else continue;
@@ -189,6 +196,7 @@ export class Renderer {
       if (g.open[i] !== d.open[i] || g.stacks[i].length !== d.stacks[i].length) return false;
       for (let k = 0; k < g.stacks[i].length; k++) if (g.stacks[i][k] !== d.stacks[i][k]) return false;
     }
+    if (g.ice.length !== d.ice.length) return false;
     if (g.tray) for (let k = 0; k < g.tray.length; k++) if (!!g.tray[k] !== !!(d.tray && d.tray[k])) return false;
     return true;
   }
@@ -215,6 +223,28 @@ export class Renderer {
       this.pops.set(ev.i, start);
       this.burst(p[0], p[1], colourOf(ev.v).fill, 16, start);
       this.fx.push({ kind: "pts", x: p[0], y: p[1] - 10, text: "+" + ev.pts, t0: start, life: 1.1, chain: ev.chain });
+    } else if (ev.type === "park") {
+      const src = d.stacks[ev.from];
+      for (let k = 0; k < ev.n; k++) {
+        const from = this.piecePos(ev.from, Math.max(0, src.length - 1 - k));
+        this.flights.push({ v: ev.v, start: start + A.stagger * k, dur: A.move, from, to: () => this.holdPoint, arc: 1, land: () => {} });
+      }
+      src.length = Math.max(0, src.length - ev.n);
+    } else if (ev.type === "unpark") {
+      const dst = d.stacks[ev.to], base = dst.length;
+      for (let k = 0; k < ev.n; k++) {
+        this.flights.push({ v: ev.v, start: start + A.stagger * k, dur: A.move, from: this.holdPoint, to: () => this.piecePos(ev.to, base + k), arc: 1, land: () => { dst.push(ev.v); } });
+      }
+    } else if (ev.type === "wild") {
+      for (let k = ev.from; k < ev.from + ev.n; k++) if (k < d.stacks[ev.i].length) d.stacks[ev.i][k] = ev.v;
+      this.pops.set(ev.i, start);
+    } else if (ev.type === "thaw") {
+      d.ice = d.ice.filter((i) => i !== ev.i);
+      const [x, y] = this.centreOf(ev.i);
+      this.burst(x, y, "#cfeeff", 22, start, true);
+      this.shine.set(ev.i, start);
+    } else if (ev.type === "stash") {
+      d.tray[ev.t] = ev.stack && ev.stack.slice();
     } else if (ev.type === "deal" && ev.put) {
       ev.put.forEach((p, j) => {
         const dst = d.stacks[p.i], base = dst.length;
@@ -231,13 +261,13 @@ export class Renderer {
     } else if (ev.type === "place") {
       const drop = this.dropFrom && this.dropFrom.t === ev.t ? this.dropFrom : null;
       this.dropFrom = null;
-      const from = drop ? [drop.x, drop.y] : this.trayPoint(ev.t);
-      d.tray[ev.t] = null;
+      const from = drop ? [drop.x, drop.y] : ev.t < 0 ? this.holdPoint : this.trayPoint(ev.t);
+      if (ev.t >= 0) d.tray[ev.t] = null;
       this.flights.push({
         stack: ev.stack, start, dur: A.move, from, to: () => this.centres[ev.i], arc: 0.3,
         land: () => { d.stacks[ev.i] = ev.stack.slice(); },
       });
-    } else if (ev.type === "clear") {
+    } else if (ev.type === "clear" || ev.type === "order") {
       const s = d.stacks[ev.i];
       const p = this.piecePos(ev.i, Math.max(0, s.length - 1));
       s.length = Math.max(0, s.length - ev.n);
@@ -246,6 +276,11 @@ export class Renderer {
       d.open[ev.i] = true;
       this.shine.set(ev.i, start);
     }
+  }
+  /** The middle of stack i, on screen. */
+  centreOf(i) {
+    if (this.game.variant === "chips") { const s = this.slots[i]; return [s.x + s.w / 2, s.y + s.h / 2]; }
+    return this.centres[i];
   }
   burst(x, y, colour, n, t0, big = false) {
     for (let k = 0; k < n; k++) {
@@ -326,8 +361,14 @@ export class Renderer {
           tag(ctx, cx, Math.max(s.y + 9, y), `${n}/${MERGE}`, sel ? "#ffb627" : "rgba(60,40,20,.75)", sel ? "#3a2500" : "#fff");
         }
       }
-      if (this.hint && (this.hint[0] === i || this.hint[1] === i) && (t * 2) % 1 < 0.6) {
-        roundRect(ctx, s.x - 3, s.y - 3, s.w + 6, s.h + 6, 18); ctx.strokeStyle = "#4cd6ff"; ctx.lineWidth = 3; ctx.stroke();
+      if (this.hint && (this.hint[0] === i || this.hint[1] === i)) {
+        roundRect(ctx, s.x - 3, s.y - 3, s.w + 6, s.h + 6, 18); ctx.strokeStyle = "#0e9fd8"; ctx.lineWidth = pulse(t); ctx.stroke();
+      }
+      if (d.ice.includes(i)) {
+        roundRect(ctx, s.x, s.y, s.w, s.h, 16);
+        ctx.fillStyle = "rgba(150,212,255,.5)"; ctx.fill();
+        ctx.strokeStyle = "#5fb8ea"; ctx.lineWidth = 2.5; ctx.stroke();
+        snowflake(ctx, s.x + s.w / 2, s.y + Math.min(24, s.h * 0.22), Math.min(13, s.w * 0.2));
       }
       ctx.restore();
     });
@@ -404,7 +445,7 @@ export class Renderer {
         if (at) this.drawToken(x, y, size * 0.34, at);
         continue;
       }
-      const sel = this.selTray >= 0 && !d.stacks[i].length;
+      const sel = this.selTray !== -1 && !d.stacks[i].length;
       ctx.fillStyle = sel ? "rgba(255,214,120,.22)" : "rgba(255,248,230,.13)"; ctx.fill();
       ctx.strokeStyle = this.drag && this.drag.over === i ? "#ffb627" : "rgba(255,255,255,.18)"; ctx.lineWidth = this.drag && this.drag.over === i ? 3 : 1.2; ctx.stroke();
       const shine = this.shine.get(i);
@@ -417,6 +458,19 @@ export class Renderer {
       if (this.shake && this.shake.i === i) { const a = t - this.shake.t; if (a < 0.35) dx = Math.sin(a * 60) * 5 * (1 - a / 0.35); }
       const [x, y] = this.centres[i];
       this.drawHexStack(x + dx, y, st, t, this.pops.get(i), this.ui.clear);
+      if (d.ice.includes(i)) {
+        const h = this.stackHeight(i);
+        hexPath(ctx, x, y - h, size * 0.96, TILT);
+        ctx.fillStyle = "rgba(170,222,255,.55)"; ctx.fill();
+        ctx.strokeStyle = "#d8f1ff"; ctx.lineWidth = 2.5; ctx.stroke();
+        snowflake(ctx, x, y - h - size * 0.42, size * 0.26);
+      }
+    }
+    if (this.hint && this.hint.i != null) {
+      const [x, y] = this.centres[this.hint.i];
+      hexPath(ctx, x, y, size * 1.02, TILT); ctx.strokeStyle = "#4cd6ff"; ctx.lineWidth = pulse(t); ctx.stroke();
+      const s = this.traySlots[this.hint.t];
+      if (s) { hexPath(ctx, s.x, s.y, size * 1.12, TILT); ctx.stroke(); }
     }
     // The tray: three stacks to place.
     if (d.tray) {
@@ -501,6 +555,8 @@ export class Renderer {
   }
 }
 
+/** The width of a hint's outline: it breathes, and never goes away. */
+const pulse = (t) => 4 + 2 * Math.sin(t * 7);
 function easeBack(x) { x = Math.min(1, Math.max(0, x)); const c1 = 2.2, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); }
 function roundRect(ctx, x, y, w, h, r) {
   ctx.beginPath();
@@ -518,8 +574,23 @@ function hexPath(ctx, x, y, s, tilt) {
   }
   ctx.closePath();
 }
+function snowflake(ctx, x, y, r) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.strokeStyle = "#fff"; ctx.lineWidth = Math.max(1.5, r * 0.18); ctx.lineCap = "round";
+  ctx.shadowColor = "rgba(20,80,120,.7)"; ctx.shadowBlur = 4;
+  for (let k = 0; k < 6; k++) {
+    ctx.rotate(Math.PI / 3);
+    ctx.beginPath();
+    ctx.moveTo(0, 0); ctx.lineTo(0, -r);
+    ctx.moveTo(0, -r * 0.55); ctx.lineTo(r * 0.28, -r * 0.82);
+    ctx.moveTo(0, -r * 0.55); ctx.lineTo(-r * 0.28, -r * 0.82);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
 function numberText(ctx, x, y, v, size, ink) {
-  const s = String(v);
+  const s = v === WILD ? "★" : String(v);
   const fs = Math.round(size * (s.length > 1 ? 0.82 : 1));
   ctx.font = `800 ${fs}px Rubik, system-ui, sans-serif`;
   ctx.textAlign = "center"; ctx.textBaseline = "middle";

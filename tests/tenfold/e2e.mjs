@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Tenfold end to end, in a headless phone-sized Chromium, through real taps where it matters: the lobby,
 // tapping one column then another, Deal, a merge reaching a target, Undo and Clear with their prices,
-// leaving and resuming a run (also after a reload), Honeycomb by dragging and by tapping, a run ending, and
-// the daily paying its stars. Serves dist/ (run `npm run build` first; `npm test` does it), or the source
+// leaving and resuming a run (also after a reload), Honeycomb by dragging and by tapping, a run ending,
+// the daily paying its stars, hold, hint, orders, levels, sprint, past days, and that none of those touch
+// the run in progress. Serves dist/ (run `npm run build` first; `npm test` does it), or the source
 // with --src.
 //
 //   node tests/tenfold/e2e.mjs [--src]
@@ -43,6 +44,7 @@ async function tapStack(i) { const [x, y] = await tf((i) => Tenfold.stackPoint(i
 const setBoard = (stacks, extra = {}) => tf(([stacks, extra]) => {
   const g = Tenfold.game;
   g.stacks = g.stacks.map((_, i) => (stacks[i] || []).slice());
+  g.ice = [];
   Object.assign(g, extra);
   g.prev = null;
   Tenfold.renderer.sync();
@@ -199,6 +201,125 @@ await check("the daily: reaching the goal gives three stars and pays", async () 
   ok((await page.locator("#resultStars svg.on").count()) === 3, "three stars");
   ok((await tf(() => Tenfold.sparks)) > before, "sparks paid");
   ok((await tf(() => Tenfold.save.daily.chips.stars)) === 3, "saved");
+});
+
+const toMenu = () => tf(() => Tenfold.toMenu());
+const tab = (name) => page.getByRole("tab", { name, exact: true }).click();
+
+await check("hold: park the top chips, then put them down elsewhere", async () => {
+  await toMenu();
+  await tf(() => Tenfold.start("run", "chips", true));
+  await setBoard({ 4: [1, 2, 2], 5: [3] });
+  await tapStack(4);
+  await page.locator("#holdBtn").click();
+  await idle();
+  ok(JSON.stringify(await tf(() => Tenfold.game.held)) === "[2,2]", "parked");
+  await page.locator("#holdBtn").click();
+  await tapStack(6);
+  await idle();
+  ok(JSON.stringify(await tf(() => Tenfold.game.stacks[6])) === "[2,2]", "put down");
+  ok((await tf(() => Tenfold.game.held.length)) === 0, "pocket empty");
+});
+
+await check("hint: costs sparks and shows a move, once", async () => {
+  await tf(() => { Tenfold.sparks = 500; });
+  await setBoard({ 4: [1, 1, 1], 5: [1, 1, 1, 1] });
+  await page.locator("#hintBtn").click();
+  const paid = 500 - (await tf(() => Tenfold.sparks));
+  ok(paid > 0, "paid");
+  ok(Array.isArray(await tf(() => Tenfold.hinted)), "a move is shown");
+  await page.locator("#hintBtn").click();
+  ok((await tf(() => Tenfold.sparks)) === 500 - paid, "not charged twice for the same hint");
+});
+
+await check("an order: hand it in for sparks", async () => {
+  await setBoard({ 4: [1, 2, 2, 2, 2, 2] }, { order: { v: 2, n: 5 } });
+  await tf(() => { Tenfold.sparks = 100; });
+  await page.locator("#orderBtn").click();
+  await idle();
+  ok(JSON.stringify(await tf(() => Tenfold.game.stacks[4])) === "[1]", "the chips are gone");
+  ok((await tf(() => Tenfold.sparks)) > 100, "paid");
+});
+
+await check("prices start over at a new highest number", async () => {
+  await tf(() => { Tenfold.sparks = 900; });
+  await setBoard({ 4: [1, 1], 5: [1] }, { high: 4 });
+  await tapStack(4); await tapStack(5); await idle();
+  const first = Number((await page.locator("#undoCost").textContent()).trim());
+  await page.locator("#undoBtn").click(); await idle();
+  ok(Number((await page.locator("#undoCost").textContent()).trim()) === 2 * first, "dearer the second time");
+  await setBoard({ 4: Array(9).fill(4), 5: [4] }, { high: 4 });
+  await tapStack(5); await tapStack(4); await idle();
+  ok(!(await tf(() => Tenfold.used.undo)), "counted from the start again");
+});
+
+let run = "";
+await check("New run asks first", async () => {
+  run = await tf(() => JSON.stringify(Tenfold.game.stacks));
+  await toMenu();
+  await tab("Run");
+  await page.getByRole("button", { name: "New run" }).click();
+  ok(await page.locator("#confirm").isVisible(), "asked");
+  await page.locator("#confirmNo").click();
+  ok((await tf(() => Tenfold.state)) === "menu", "nothing happened");
+});
+
+await check("a level: clear it, earn stars and sparks, the next one opens", async () => {
+  await tab("Levels");
+  await page.locator(".lob-play .lob-go").click();
+  ok((await tf(() => Tenfold.kind)) === "level" && (await tf(() => Tenfold.ref)) === 1, "level 1");
+  const goal = await tf(() => Tenfold.game.goal);
+  const before = await tf(() => Tenfold.sparks);
+  await setBoard({ 4: Array(9).fill(goal - 1), 5: [goal - 1] }, { high: goal - 1 });
+  await tapStack(5); await tapStack(4);
+  await page.waitForFunction(() => Tenfold.state === "over");
+  ok((await page.locator("#resultStars svg.on").count()) === 3, "three stars");
+  ok((await tf(() => Tenfold.sparks)) >= before + 20, "paid like an Easy level");
+  await page.locator("#resultMain").click();
+  ok((await tf(() => Tenfold.ref)) === 2, "on to level 2");
+  await toMenu();
+  ok((await page.locator(".lob-lvl .lob-stars").count()) === 1, "level 1 shows its stars");
+});
+
+await check("a sprint: deals run out, Finish pays by score", async () => {
+  await tab("Sprint");
+  await page.locator(".lob-play .lob-go").click();
+  ok(await page.locator("#undoBtn").isHidden(), "no help in a sprint");
+  await tf(() => { Tenfold.game.left = 0; Tenfold.game.score = 700; Tenfold.holdTap(); Tenfold.holdTap(); });
+  const before = await tf(() => Tenfold.sparks);
+  await page.locator("#dealBtn").click();
+  await page.waitForFunction(() => Tenfold.state === "over");
+  ok((await tf(() => Tenfold.sparks)) >= before + 20, "paid");
+  await page.locator("#resultAlt").click();
+});
+
+await check("a past day pays once", async () => {
+  await tab("Past days");
+  await page.locator(".lob-lvl").first().click();
+  ok((await tf(() => Tenfold.kind)) === "past", "a past day");
+  const goal = await tf(() => Tenfold.game.goal);
+  const before = await tf(() => Tenfold.sparks);
+  await setBoard({ 4: Array(9).fill(goal - 1), 5: [goal - 1] }, { high: goal - 1 });
+  await tapStack(5); await tapStack(4);
+  await page.waitForFunction(() => Tenfold.state === "over");
+  ok((await tf(() => Tenfold.sparks)) >= before + 60, "paid like a Hard level");
+  const date = await tf(() => Tenfold.ref);
+  ok((await tf((d) => Tenfold.save.daily.chips.history[d], date)) === 3, "remembered");
+  await page.locator("#resultMain").click();
+});
+
+await check("none of that touched the run", async () => {
+  await tab("Run");
+  await page.locator(".lob-play .lob-go").click();
+  ok((await tf(() => JSON.stringify(Tenfold.game.stacks))) === run, "the same board");
+});
+
+await check("a mission pays when it is done", async () => {
+  await tf(() => { Tenfold.save.missions = { open: [{ k: 0, have: 9 }], next: 1 }; Tenfold.sparks = 100; });
+  await setBoard({ 4: Array(9).fill(2), 5: [2] });
+  await tapStack(5); await tapStack(4); await idle();
+  ok((await tf(() => Tenfold.sparks)) > 100, "paid");
+  ok((await tf(() => Tenfold.save.missions.open.length)) === 3, "replaced");
 });
 
 await check("what's drawn always matched the game (no catch-up needed)", async () => {

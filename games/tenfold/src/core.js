@@ -6,6 +6,8 @@ import { CONFIG } from "./config.js";
 import { rng, hash32 } from "./rng.js";
 
 export const MERGE = CONFIG.merge;
+/** A wild piece. It takes the number of whatever it touches; on its own it never merges. */
+export const WILD = 99;
 
 /** The pieces of one number on top of a stack: { v, n } (v = 0 for an empty stack). */
 export function topRun(stack) {
@@ -64,22 +66,36 @@ export const dailySeed = (variant, date) => hash32("tenfold", variant, date);
 
 /**
  * What both boards have in common. A variant keeps its stacks in `this.stacks` (one per slot or cell, with
- * `this.open[i]`), says which stacks touch (`touching`), and how a run deals; this class does the rest.
+ * `this.open[i]`), says which stacks touch (`adjacent`), and how a run deals; this class does the rest.
+ *
+ * `rules` switches the extras on (hold, orders, wild, ice, noUndo) and `setup` shapes the board (open,
+ * unlocks, deals, radius, startStacks, strict). Both are saved with a run, and with both empty a seed
+ * plays exactly as it always has. The extras draw from their own generator (`this.x`), never from the deals'.
  */
 export class Board {
-  constructor(variant, seed, { goal = 0 } = {}) {
+  constructor(variant, seed, { goal = 0, rules = {}, setup = {} } = {}) {
     this.variant = variant;
     this.seed = seed >>> 0;
     this.r = rng(this.seed);
+    this.x = rng(hash32("tenfold", "extras", this.seed));
+    this.rules = { ...rules };
+    this.setup = { ...setup };
     this.high = CONFIG.startHigh;   // the highest number made in this run (or the start value)
     this.score = 0;
     this.merges = 0;
     this.actions = 0;               // moves, placements and deals: for the daily's tie-break and the stats
-    this.status = "play";           // play | won | lost
+    this.status = "play";           // play | won | lost | done (a sprint that used up its deals)
     this.goal = goal;               // daily: the number to reach; 0 in a run
     this.events = [];               // what happened, for the renderer and the sounds; the shell drains it
     this.prev = null;               // one step of undo
     this.chain = 0;                 // merges so far in the current action
+    this.turns = 0;                 // deals (Chips) or placements (Honeycomb): what a level's stars count
+    this.left = this.setup.deals ?? -1; // deals or trays still to come; -1 = no limit
+    this.held = [];                 // the hold pocket: pieces (Chips) or one stack (Honeycomb)
+    this.ice = [];                  // frozen stacks
+    this.thawed = [];               // ...and those freed during the current action
+    this.order = null;              // { v, n }
+    this.wait = 0;                  // turns until the next order
   }
 
   // ---- Shared rules ----------------------------------------------------------------------------------
@@ -89,7 +105,7 @@ export class Board {
     let made = 0;
     for (;;) {
       const { v, n } = topRun(s);
-      if (!v || n < MERGE) break;
+      if (!v || v === WILD || n < MERGE) break;
       s.length -= MERGE;
       s.push(v + 1);
       made++;
@@ -100,8 +116,30 @@ export class Board {
       this.events.push({ type: "merge", i, v, to: v + 1, pts, chain: this.chain });
       if (v + 1 > this.high) this.reach(v + 1);
     }
+    if (made) this.thaw(i);
     return made;
   }
+  /** A merge on stack i frees the frozen stacks next to it. */
+  thaw(i) {
+    if (!this.ice.length) return;
+    for (const j of this.adjacent(i)) {
+      if (!this.iced(j)) continue;
+      this.ice = this.ice.filter((k) => k !== j);
+      this.thawed.push(j);
+      this.events.push({ type: "thaw", i: j });
+    }
+  }
+  iced(i) { return this.ice.includes(i); }
+  /** Turn `n` wild pieces of stack i, from position `from` up, into number v. */
+  unwild(i, from, n, v) {
+    if (!n || v === WILD) return;
+    for (let k = from; k < from + n; k++) this.stacks[i][k] = v;
+    this.events.push({ type: "wild", i, from, n, v });
+  }
+  /** How many wild pieces lie on top of stack i. */
+  wildTop(i) { const t = topRun(this.stacks[i]); return t.v === WILD ? t.n : 0; }
+  /** A number for a frozen stack or an order: any in the deal window. */
+  windowNumber() { const [lo, hi] = dealWindow(this.high, this.win); return lo + this.x.int(hi - lo + 1); }
   /** A new highest number: the next target, maybe a slot or cell opens, maybe the daily is done. */
   reach(n) {
     const was = this.high;
@@ -129,10 +167,58 @@ export class Board {
   }
   lose() {
     if (this.status !== "play") return;
-    this.status = this.goal && this.stars() > 0 ? "won" : "lost";
+    this.status = this.goal && !this.setup.strict && this.stars() > 0 ? "won" : "lost";
     this.events.push({ type: this.status, stuck: true });
   }
-  begin() { this.chain = 0; this.prev = this.snapshot(); this.actions++; }
+  /** A sprint that has nothing left to deal. */
+  finish() {
+    if (this.status !== "play") return;
+    this.status = "done";
+    this.events.push({ type: "done" });
+  }
+  begin() { this.chain = 0; this.thawed = []; this.prev = this.snapshot(); this.actions++; }
+  turn() { this.turns++; if (this.wait > 0) this.wait--; }
+  /** After every action: keep the order possible, and see whether the board is stuck. */
+  check() {
+    this.upkeep();
+    if (this.status === "play" && this.stuck()) this.lose();
+  }
+
+  // ---- Orders ------------------------------------------------------------------------------------------
+  upkeep() {
+    if (!this.rules.orders || this.status !== "play") return;
+    // A number the deals have left behind and the board no longer holds can't be asked for.
+    if (this.order && this.order.v < dealWindow(this.high, this.win)[0] && !this.numbers().has(this.order.v)) this.order = null;
+    if (!this.order && this.wait <= 0) {
+      const [a, b] = CONFIG.orders.n[this.variant];
+      const v = this.windowNumber();
+      this.order = { v, n: a + this.x.int(b - a + 1) };
+    }
+  }
+  canFulfil(i) {
+    if (!this.order || this.status !== "play" || !this.open[i] || this.iced(i)) return false;
+    const t = topRun(this.stacks[i]);
+    return t.v === this.order.v && t.n >= this.order.n;
+  }
+  /** Hand the order in from stack i. It can't be undone (its sparks are paid at once). */
+  fulfil(i) {
+    if (!this.canFulfil(i)) return false;
+    this.begin();
+    const { v, n } = this.order;
+    this.stacks[i].length -= n;
+    this.order = null;
+    this.wait = CONFIG.orders.wait;
+    this.events.push({ type: "order", i, v, n });
+    this.prev = null;
+    this.afterClear(i);
+    return true;
+  }
+  skipOrder() {
+    if (!this.order || this.status !== "play") return false;
+    this.order = null;
+    this.wait = CONFIG.orders.wait;
+    return true;
+  }
 
   // ---- Help --------------------------------------------------------------------------------------------
   canUndo() { return !!this.prev && this.status === "play"; }
@@ -141,11 +227,12 @@ export class Board {
     const p = this.prev;
     this.restore(p);
     this.prev = null;
+    this.upkeep();
     this.events.push({ type: "undo" });
     return true;
   }
   /** Take the top run off stack i (the Clear help). */
-  canClear(i) { return this.status === "play" && this.open[i] && this.stacks[i].length > 0; }
+  canClear(i) { return this.status === "play" && this.open[i] && !this.iced(i) && this.stacks[i].length > 0; }
   clear(i) {
     if (!this.canClear(i)) return false;
     this.begin();
@@ -162,6 +249,7 @@ export class Board {
     return {
       stacks: this.stacks.map((s) => s.slice()), open: this.open.slice(), extra: this.saveExtra(),
       high: this.high, score: this.score, merges: this.merges, actions: this.actions, status: this.status, rs: this.r.state,
+      turns: this.turns, left: this.left, held: this.held.slice(), ice: this.ice.slice(), order: this.order && { ...this.order }, wait: this.wait, xs: this.x.state,
     };
   }
   restore(p) {
@@ -170,9 +258,18 @@ export class Board {
     this.loadExtra(p.extra);
     this.high = p.high; this.score = p.score; this.merges = p.merges; this.actions = p.actions; this.status = p.status;
     this.r.state = p.rs;
+    // Runs saved before the extras have none of these.
+    this.turns = p.turns ?? 0;
+    this.left = p.left ?? this.left;
+    this.held = (p.held || []).slice();
+    this.ice = (p.ice || []).slice();
+    this.order = p.order ? { ...p.order } : null;
+    this.wait = p.wait ?? 0;
+    if (p.xs != null) this.x.state = p.xs;
   }
-  toJSON() { return { variant: this.variant, seed: this.seed, goal: this.goal, now: this.snapshot(), prev: this.prev }; }
-  load(j) { this.restore(j.now); this.prev = j.prev || null; return this; }
+  toJSON() { return { variant: this.variant, seed: this.seed, goal: this.goal, rules: this.rules, setup: this.setup, now: this.snapshot(), prev: this.prev }; }
+  /** Carry on a saved game. The board must have been made with the same seed, rules and setup. */
+  load(j) { this.restore(j.now); this.prev = j.prev || null; this.upkeep(); return this; }
   saveExtra() { return null; }
   loadExtra() {}
   count() { return this.stacks.reduce((a, s) => a + s.length, 0); }
@@ -181,6 +278,8 @@ export class Board {
     const set = new Set();
     for (const s of this.stacks) for (const v of s) set.add(v);
     for (const s of this.tray || []) if (s) for (const v of s) set.add(v);
+    for (const v of this.held) set.add(v);
+    set.delete(WILD);
     return set;
   }
   /** The variant's own window (config.js), or the shared one. */
