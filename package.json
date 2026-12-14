@@ -23,6 +23,8 @@
     "jade:cover": "node scripts/jade-cover.mjs",
     "scrap:cover": "node scripts/scrap-cover.mjs",
     "tenfold:cover": "node scripts/tenfold-cover.mjs",
+    "bubbleworks:cover": "node scripts/bubbleworks-cover.mjs",
+    "block-party:cover": "node scripts/block-party-cover.mjs",
     "test:sortery": "node scripts/run-tests.mjs tests/sortery",
     "test:wallbreaker": "node scripts/run-tests.mjs tests/wallbreaker",
     "wallbreaker:puzzles": "node scripts/wallbreaker-puzzles.mjs",

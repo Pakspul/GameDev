@@ -61,7 +61,9 @@ games/block-party/
   src/render.js     the board, blocks and gems drawn in code (cached as sprites), drag preview, effects
   src/audio.js      WebAudio sounds, no files
   fonts/            Nunito (OFL)
+  cover.webp        the hub's card (npm run block-party:cover)
 scripts/block-party-sim.mjs   npm run block-party:sim
+scripts/block-party-cover.mjs npm run block-party:cover
 tests/block-party/            rules.test.mjs (Node), e2e.mjs (phone browser)
 ```
 
@@ -72,6 +74,10 @@ The game changes its state at once and lists what happened (`place`, `clear`, `p
 **Saving** (`block-party.v1`): mode, coins, Classic's best, the run in progress and how far Classic has paid, each level's stars and the highest level open, the level in progress, the daily (with its game of today), sound and vibration. A game in progress is stored whole (board, tray, random state, the one undo step), so it carries on exactly.
 
 **Frozen:** levels are made from their number, so `src/rng.js`, `src/shapes.js` (order and weights), `src/levels.js`, the deal code in `src/core.js` and the autoplayer (it checks levels) must not change, or saved stars would point at different boards and the daily would differ between versions. `rules.test.mjs` fingerprints the first levels, deals and the daily. Change them only on purpose, with a new save key.
+
+## The hub's card
+
+`cover.webp` is a still from the game: a staged board drawn by the real renderer on the game's own party lights, with a row bursting, a combo popping up and the next piece held over the line it would clear (`npm run block-party:cover`). Rerun it when the look changes.
 
 ## Tests
 
