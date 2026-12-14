@@ -101,10 +101,15 @@ Players start with 70. Help exists only in Levels and the daily (priced as Hard)
 | `src/audio.js` | Synthesised sounds |
 | `game.js` | Input, the frame loop, HUD, tray, help, stardust, the lobby (daily, modes, Play, levels), results, saving. Exposes `window.Bubbleworks` for the tests. |
 | `economy.js`, `strings.js` | Prices; English and Dutch |
+| `cover.webp` | The hub's card (`npm run bubbleworks:cover`, `scripts/bubbleworks-cover.mjs`) |
 
 Saves under `bubbleworks.v1`: mode, stardust, Levels' stars, best Classic and Endless runs and how far they've paid, the daily (date, stars, streak), sound and vibration.
 
 Tests: `npm run test:bubbleworks` (rules in Node: grid, flight never skips a bubble, pop/drop, stones and ice, every power, dealing, Classic's ceiling and stages, Endless' push, Freeze, the tray, Levels' goals and +5, levels 1–60 match `levels.gen.js` and are finished in budget, frozen fingerprints, introduction order, no hidden gaps on scrolled levels, the daily, the economy) and `tests/bubbleworks/e2e.mjs` (a phone browser: real touches to aim, cancel and swap, the tray, help, running out of shots, winning a level, every mode).
+
+## The hub's card
+
+`cover.webp` is a still from the game: a staged honeycomb drawn by the real renderer in its own sky, with a group bursting, bubbles dropping out under it and the aim line on its way up (`npm run bubbleworks:cover`). Rerun it when the look changes.
 
 ## Open questions
 

@@ -56,7 +56,9 @@ How the repository is organised, why, and how to improve it step by step without
 │   ├── unscrew-cover.mjs    npm run unscrew:cover: Unscrew's hub card, a still of the realism house in play (docs/UNSCREW-BLENDER.md)
 │   ├── outbound-cover.mjs   npm run outbound:cover: Outbound's hub card, a still from a 3D shape level (docs/OUTBOUND.md)
 │   ├── jade-cover.mjs       npm run jade:cover: Jade Pavilion's hub card, a still of a golden pair lifting off a Dragon table (docs/JADE-PAVILION.md)
-│   └── scrap-cover.mjs      npm run scrap:cover: Scrap Circuit's hub card, a still of a race on Rustyard with a car going up in flames (docs/SCRAP-CIRCUIT.md)
+│   ├── scrap-cover.mjs      npm run scrap:cover: Scrap Circuit's hub card, a still of a race on Rustyard with a car going up in flames (docs/SCRAP-CIRCUIT.md)
+│   ├── bubbleworks-cover.mjs  npm run bubbleworks:cover: Bubbleworks' hub card, a still of a staged honeycomb with a group bursting (docs/BUBBLEWORKS.md)
+│   └── block-party-cover.mjs  npm run block-party:cover: Block Party's hub card, a still of a staged board with a row bursting (docs/BLOCK-PARTY.md)
 ├── tests/smoke.mjs          npm test: opens every game in a headless phone browser
 ├── tests/puzzles.mjs        npm test: Graphite's generators give unique puzzles, and the same ones every time
 ├── tests/economy.mjs        npm test: every game's prices and rewards follow docs/ECONOMY.md
