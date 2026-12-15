@@ -413,6 +413,10 @@ The logistics questions are in [LOGISTICS.md](LOGISTICS.md) (sections 14 and 16)
 
 ## Prototype
 
+### M2: bases, portals and the first factory (built 2026-12-15)
+
+After playing M1 on the phone: far fewer veins (the vent got two short veins of its own), as many charging docks as you like (each starts a base with storage, portals and a quantum fabricator inside its circle), portals between bases that you can name, a power grid with a thermal tap on the vent and pylons, arc smelters, forming presses, an assembler, a research center with endless research (battery from kWh up past a GJ, weapon power, drone speed) and missiles, drone hubs that move items, building panels, dismantling, and a map that zooms like Google Maps with filters. All of it is in [BASES-AND-FACTORY.md](BASES-AND-FACTORY.md). It replaces part of [Camps](#camps-a-base-you-leave-behind): old bases don't go dormant (yet), every dock charges you, and the last one you charged at is home. Save format 4: older saves start over.
+
 ### M1: the first 20 minutes (built 2026-12-12)
 
 On top of M0: a battery and a hull, scrap and the pod's lost solar cell to pick up, a hand drill to mine veins, crawlers that chase and bite and drop cores, a square build grid with a charging dock, solar panels and miners, power, a goal card, and a shutdown. Dead is the default style, and the rings are scaled up. All of it is in [FIRST-20-MINUTES.md](FIRST-20-MINUTES.md). Save format 3: older saves start over.
@@ -443,9 +447,9 @@ So you don't have to play the start twenty times to see how the game looks an ho
 
 - **Switch it on:** add `?dev` to the address (`…/games/tbd/index.html?dev`), or tap the TBD logo on the start screen five times. It stays on until `?dev=0` or "Switch dev mode off" in its panel.
 - **The DEV button** (above the map button) opens a panel with:
-  - **Scenarios:** *Wake up*, *After 20 minutes* (the wreckage picked up, a dock by the pod, the drill, a powered miner on the first iron vein), *After 1 hour* (also a copper miner, the battery module, out to the first vent). They use the planet you are on.
-  - **Teleport:** to the pod, the nearest thing of each kind, or the edge of each ring.
+  - **Scenarios:** *Wake up*, *After 20 minutes* (the wreckage picked up, a dock by the pod, the drill, a powered miner on the first iron vein), *After 1 hour* (also a copper miner, the battery module, out to the first vent), *After 2 hours* (a second base at the vent, portals, and the first factory with drone hubs: see [BASES-AND-FACTORY.md](BASES-AND-FACTORY.md#dev-mode)). They use the planet you are on.
+  - **Teleport:** to the pod, each of your bases in turn, the nearest thing of each kind, or the edge of each ring.
   - **Show:** lights on (no darkness), fast (5× speed), the rings on the ground and on the map.
-  - **Map and pack:** reveal 3000 wu around you, fill the battery and hull, give 30 of everything.
+  - **Map and pack:** reveal 3000 wu around you, fill the battery and hull, give 30 of everything, finish the current research.
 
 **Scenarios are code, not recorded saves.** A scenario drives a route over the current planet and does what a player would have done on the way: see the land, find what it passes, scan now and then (`src/scenarios.js`). A recorded save breaks whenever the save format or the world changes; a scenario is built again from the seed every time, so it keeps working. As the game grows, each scenario grows with it: since M1 they also pick up the wreckage and build the dock and miners on the grid, and later scenarios add the first production line. Later still, an autoplayer (as in Driftlight and Skyloop) can play the first hour for real, which also tests the pacing.

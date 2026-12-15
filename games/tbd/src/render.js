@@ -3,13 +3,13 @@
 // rings) are drawn on the screen afterwards, so they stay sharp.
 import { CHUNK, crawlers, darkness, hash2, SKID, RING, DEEP } from "./world.js";
 import { STYLES, paintGround, stonePath } from "./styles.js";
-import { drawBuilding, drawLinks, drawGrid, ORE_COLOR } from "./drawBase.js";
+import { drawBuilding, drawLinks, drawGrid, drawDrones, drawAreas, ORE_COLOR } from "./drawBase.js";
 
 const TAU = Math.PI * 2;
 
 /** Colours of the map icons and markers, the same in every style. */
 export const ICON = {
-  pod: "#ffb35c", cell: "#7fb2ff", dock: "#7fe8ff", vent: "#ff8a3d", wreck: "#c3ccd6", probe: "#ff5a5a", ruin: "#5ff2d0", camp: "#ff4a6a",
+  pod: "#ffb35c", cell: "#7fb2ff", dock: "#7fe8ff", portal: "#b48cff", vent: "#ff8a3d", wreck: "#c3ccd6", probe: "#ff5a5a", ruin: "#5ff2d0", camp: "#ff4a6a",
   machine: "#ffbe3d", cave: "#9aa5b5", iron: "#d0784a", copper: "#4fd0b0", crystal: "#c08cff", scrap: "#a0a8b2",
 };
 
@@ -97,10 +97,12 @@ export class Renderer {
     // What you built: power links under the buildings.
     const base = v.base;
     if (base && base.buildings.length) {
+      if (base.areas) drawAreas(ctx, base.areas, v.t, false);
+      if (base.focus) drawAreas(ctx, base.focus, v.t, true);
       drawLinks(ctx, base.links, v.t);
       for (const b of base.buildings) {
         if (b.i * 64 > view.x1 + 80 || (b.i + 2) * 64 < view.x0 - 80 || b.j * 64 > view.y1 + 80 || (b.j + 2) * 64 < view.y0 - 80) continue;
-        drawBuilding(ctx, b, st, v.t, base.powered.has(b), lights, false);
+        drawBuilding(ctx, b, st, v.t, base.sat.has(b) ? base.sat.get(b) : 1, lights, false);
       }
     }
     for (const t of things) if (t.kind === "camp") {
@@ -124,6 +126,20 @@ export class Renderer {
     }
     for (const z of v.zaps || []) lights.push({ x: z.x2, y: z.y2, r: 70 * z.a, c: "150,220,255", a: z.a });
     drawHero(ctx, hero, st, v.t, v.sleeping);
+    // Drones fly above everything on the ground; missiles and their blasts too.
+    if (v.drones && v.drones.length) drawDrones(ctx, v.drones.filter((d) => d.x > view.x0 - 40 && d.x < view.x1 + 40 && d.y > view.y0 - 40 && d.y < view.y1 + 40), v.t, lights);
+    for (const m of v.missiles || []) {
+      ctx.save(); ctx.translate(m.x, m.y); ctx.rotate(m.face);
+      ctx.fillStyle = "rgba(255,180,90,.35)"; ctx.beginPath(); ctx.moveTo(-4, 0); ctx.lineTo(-22, -3); ctx.lineTo(-22, 3); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = "#dfe6ef"; ctx.fillRect(-5, -1.8, 10, 3.6); ctx.fillStyle = "#ff6a4a"; ctx.fillRect(4, -1.8, 2.5, 3.6);
+      ctx.restore();
+      lights.push({ x: m.x, y: m.y, r: 50, c: "255,170,90", a: 0.9 });
+    }
+    for (const b of v.booms || []) {
+      const r = b.r * (1.2 - b.a * 0.5);
+      ctx.fillStyle = `rgba(255,${150 + 80 * b.a | 0},80,${0.55 * b.a})`; ctx.beginPath(); ctx.arc(b.x, b.y, r, 0, TAU); ctx.fill();
+      lights.push({ x: b.x, y: b.y, r: b.r * 3, c: "255,160,80", a: b.a });
+    }
 
     // Darkness, with holes where there is light.
     const deep = darkness(Math.hypot(hero.x, hero.y));
@@ -537,6 +553,7 @@ export function drawIcon(c, kind, x, y, s) {
     case "pod": c.ellipse(0, 0, s * 1.1, s * 0.7, 0.4, 0, TAU); c.fill(); break;
     case "cell": c.rect(-s, -s * 0.6, s * 2, s * 1.2); c.fill(); break;
     case "dock": c.arc(0, 0, s, 0, TAU); c.stroke(); c.beginPath(); c.arc(0, 0, s * 0.4, 0, TAU); c.fill(); break;
+    case "portal": c.arc(0, 0, s * 0.85, 0, TAU); c.lineWidth = Math.max(1.5, s * 0.4); c.stroke(); c.beginPath(); c.arc(0, 0, s * 0.3, 0, TAU); c.fill(); break;
     case "vent": c.moveTo(0, -s); c.quadraticCurveTo(s * 0.9, 0, 0, s); c.quadraticCurveTo(-s * 0.9, 0, 0, -s); c.fill(); break;
     case "wreck": c.moveTo(-s, -s * 0.3); c.lineTo(s * 0.5, -s * 0.6); c.lineTo(s, s * 0.2); c.lineTo(-s * 0.3, s * 0.6); c.closePath(); c.fill(); break;
     case "probe": c.arc(0, 0, s * 0.5, 0, TAU); c.fill(); c.beginPath(); c.arc(0, 0, s, 0, TAU); c.stroke(); break;

@@ -2,13 +2,13 @@
 //
 // Switch it on with ?dev in the address (?dev=0 switches it off), or tap the logo on the start screen five times.
 // It stays on (localStorage "tbd.dev"). A DEV button then appears above the map button, with:
-//   scenarios   jump to how the game looks after 20 minutes or an hour of play (src/scenarios.js)
-//   teleport    to the pod, the nearest thing of each kind, or the edge of each ring
+//   scenarios   jump to how the game looks after 20 minutes, an hour or two hours of play (src/scenarios.js)
+//   teleport    to the pod, each of your bases, the nearest thing of each kind, or the edge of each ring
 //   toggles     lights on (no darkness), fast (5× speed), rings (on the ground and on the map)
 //   reveal      mark the map as seen around you
-//   cheats      fill the battery and hull, put 30 of everything in the pack
+//   cheats      fill the battery and hull, put 30 of everything in the pack, finish the current research
 // English only, like Unscrew's model inspector: it is a tool, not part of the game.
-import { RING, DEEP, CELL } from "./config.js";
+import { RING, DEEP, CELL, SQ } from "./config.js";
 import { ringOf, zoneLevel, RADIUS } from "./world.js";
 import { SCENARIOS, buildScenario } from "./scenarios.js";
 
@@ -63,7 +63,7 @@ export class Dev {
       <h3>Scenarios</h3><div class="devgrid" id="devScen"></div>
       <h3>Teleport</h3><div class="devgrid" id="devTp"></div>
       <h3>Show</h3><div class="devgrid" id="devOpt"></div>
-      <h3>Map and pack</h3><div class="devgrid"><button type="button" data-a="reveal"><strong>Reveal 3000 wu around</strong></button><button type="button" data-a="fill"><strong>Fill battery and hull</strong></button><button type="button" data-a="give"><strong>Give 30 of everything</strong><small>scrap, iron, copper, and 5 cores</small></button></div>
+      <h3>Map and pack</h3><div class="devgrid"><button type="button" data-a="reveal"><strong>Reveal 3000 wu around</strong></button><button type="button" data-a="fill"><strong>Fill battery and hull</strong></button><button type="button" data-a="give"><strong>Give 30 of everything</strong><small>ore, bars, plates, wire; 10 circuits, 5 frames, 5 cores, 2 drones</small></button><button type="button" data-a="research"><strong>Finish research</strong><small>the one the research center is on</small></button></div>
       <p class="small"><button type="button" class="linkish" data-a="off">Switch dev mode off</button></p>
     </div>`;
     document.body.append(p);
@@ -78,6 +78,7 @@ export class Dev {
     p.querySelector("#devScen").append(...SCENARIOS.map((s) => b(s.name, () => this.scenario(s.id), s.note)));
     p.querySelector("#devTp").append(
       b("Pod", () => this.go(60, 60)),
+      b("Next base", () => this.base()),
       ...KINDS.map(([k, name]) => b(name, () => this.nearest(k))),
       b("Vein ring", () => this.ring(RING.crash + 40)),
       b("Outer ring", () => this.ring(RING.veins + 40)),
@@ -94,6 +95,7 @@ export class Dev {
       if (a === "close" || e.target === p) this.close();
       else if (a === "reveal") this.reveal(3000);
       else if (a === "fill") { this.game.fill(); this.game.toast("Battery and hull full"); this.close(); }
+      else if (a === "research") { this.game.toast(this.game.finishResearch() ? "Research done" : "Nothing being researched"); this.close(); }
       else if (a === "give") { this.game.give(); this.game.toast("30 of everything"); this.close(); }
       else if (a === "off") { this.setOn(false); this.game.toast("Dev mode off"); }
     });
@@ -114,6 +116,14 @@ export class Dev {
   }
 
   go(x, y) { this.game.teleport(x, y); this.close(); }
+  /** Your bases in turn: next to the dock of each. */
+  base() {
+    const docks = this.game.buildings().filter((b) => b.type === "dock");
+    if (!docks.length) return this.game.toast("No base yet");
+    this.baseAt = ((this.baseAt ?? -1) + 1) % docks.length;
+    const d = docks[this.baseAt];
+    this.go((d.i + 1) * SQ + 40, (d.j + 3) * SQ);
+  }
   ring(d) {
     const { hero } = this.game, a = Math.hypot(hero.x, hero.y) > 1 ? Math.atan2(hero.y, hero.x) : 0.6;
     this.go(Math.cos(a) * d, Math.sin(a) * d);
