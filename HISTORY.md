@@ -19,6 +19,18 @@ Template: copy this to the top for a new day
 -
 -->
 
+## 2026-12-15
+
+**Done**
+- **TBD: scrap is a side branch.** Counted it: past the crash site there was about one scrap pile every 4 to 5 km, none in the vein ring, and none of it showed on the map, while solar panels, smelters, thermal taps, storage and later docks all cost scrap. Those now cost iron and copper; scrap pays for the hero's upgrades (battery module, hull plating, a new wide scanner, the missile rack, and the battery and weapon research). Scrap goes on the map when you pass or scan it. See docs/games/tbd/SCRAP.md.
+
+**Decided**
+- The factory never waits on scrap: only the crash-site start (the first dock, the drill) uses it. A test guards this.
+
+**Next**
+- Playtest on the phone: is there enough scrap for the upgrades, and do the new iron costs slow the first factory too much?
+- Falling wreckage with a smoke trail, later found by a radar (SCRAP.md, "Next").
+
 ## 2026-12-13
 
 **Done**

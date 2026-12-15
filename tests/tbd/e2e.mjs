@@ -146,14 +146,16 @@ await check("standing next to a place shows its name and what it is", async () =
 const pack = () => ev(() => ({ ...TBD.save.pack }));
 const press = async (sel) => { await page.locator(sel).click(); };
 
-await check("scrap: stand next to a pile, tap the button, and it goes into the pack", async () => {
+await check("scrap: a pile you pass goes on the map; tap the button, it goes into the pack and off the map", async () => {
   await ev(() => { TBD.save.bat = 15; const t = TBD.world.thingsNear(0, 0, 800).find((t) => t.kind === "scrap"); window._pile = t.id; TBD.teleport(t.x + 18, t.y + 10); });
   await page.waitForTimeout(400);
   ok(await page.locator("#actBtn").isVisible(), "no action button");
   ok(/Pick up ×\d/.test(await page.locator("#actLabel").textContent()), "label: " + (await page.locator("#actLabel").textContent()));
+  ok(await ev(() => TBD.found.has(window._pile)), "a scrap pile you stand next to is not on the map");
   await press("#actBtn");
   await page.waitForTimeout(1600);
   ok((await pack()).scrap >= 3, "scrap " + JSON.stringify(await pack()));
+  ok(!(await ev(() => TBD.found.has(window._pile))), "a picked-up pile is still on the map");
   ok(!(await ev(() => TBD.world.thingsNear(0, 0, 800).some((t) => t.id === window._pile))), "the pile is still there");
 });
 
@@ -407,6 +409,15 @@ await check("two hours in: a second base at the vent, opening buildings, storage
   await page.screenshot({ path: join(OUT, "tbd-panel-lab.png") });
   await page.locator('#bpanel [data-act="tech"][data-id="weapons"]').click();
   ok((await ev(() => TBD.factory.research.cur)) === "weapons", "research not started");
+  await ev(() => TBD.closePanel());
+  // The fabricator: the wide scanner, a hero upgrade paid in scrap.
+  await ev(() => TBD.give({ scrap: 20, wire: 10, circuit: 2 }));
+  const scrap0 = (await pack()).scrap;
+  await ev(() => TBD.openPanel(TBD.buildings.find((b) => b.type === "fab")));
+  await page.screenshot({ path: join(OUT, "tbd-panel-fab.png") });
+  await page.locator('#bpanel [data-act="fab"][data-id="scanner"]').click();
+  ok(await ev(() => !!TBD.save.tools.scanner), "no wide scanner");
+  ok((await pack()).scrap === scrap0 - 20, "the wide scanner didn't take 20 scrap");
   await ev(() => TBD.closePanel());
   // The pack panel shows the battery in energy.
   await page.locator("#pack").click();

@@ -126,7 +126,7 @@ export function buildScenario(id, seed, world = new World(seed)) {
     pack = { scrap: 14, iron: 22, copper: 15, core: 3 };
   }
   for (const b of built) if (b.type === "miner") b.hopper = 8;
-  const found2 = part.found.filter((f) => f[1] !== "cell");
+  const taken = new Set(gone), found2 = part.found.filter((f) => !taken.has(f[0])); // picked up: off the map
   const out = { ...part, found: found2, gone, built, pack, tools, bat: id === "20min" ? 80 : 110, hull: 100, collected: id === "20min" ? 24 : 60 };
   if (id === "2h") Object.assign(out, factoryAtVent(world, sq, built));
   return out;
@@ -160,7 +160,7 @@ function factoryAtVent(world, sq, built) {
   buildNear(sq, built, "press", vent.x - 260, vent.y - 120, { recipe: "plate", inv: { ironbar: 2 } });
   buildNear(sq, built, "press", vent.x + 230, vent.y - 260, { recipe: "wire", inv: { copperbar: 2 } });
   buildNear(sq, built, "assembler", vent.x + 330, vent.y + 60, { recipe: "circuit", inv: { plate: 2, wire: 6 }, out: { circuit: 2 } });
-  buildNear(sq, built, "lab", vent.x - 380, vent.y + 120, { inv: { circuit: 2, plate: 4 } });
+  buildNear(sq, built, "lab", vent.x - 380, vent.y + 120, { inv: { circuit: 2, scrap: 4 } });
   buildNear(sq, built, "hub", ...mid(iron, vent, 0.6), { drones: 3 });
   buildNear(sq, built, "hub", ...mid(copper, vent, 0.6), { drones: 3 });
   cover(sq, built);
