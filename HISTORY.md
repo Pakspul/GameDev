@@ -23,13 +23,17 @@ Template: copy this to the top for a new day
 
 **Done**
 - **TBD: scrap is a side branch.** Counted it: past the crash site there was about one scrap pile every 4 to 5 km, none in the vein ring, and none of it showed on the map, while solar panels, smelters, thermal taps, storage and later docks all cost scrap. Those now cost iron and copper; scrap pays for the hero's upgrades (battery module, hull plating, a new wide scanner, the missile rack, and the battery and weapon research). Scrap goes on the map when you pass or scan it. See docs/games/tbd/SCRAP.md.
+- **New prototype: Lasso** (working title), a connect-the-dots game in the genre of Two Dots, with our own twist: a closed loop lassoes everything inside it, and fireflies wander in the gaps between the dots, so the only way to catch one is to loop round it. Levels with goals and a move limit, and a daily. On the hub as Prototype. See docs/LASSO.md.
 
 **Decided**
 - The factory never waits on scrap: only the crash-site start (the first dock, the drill) uses it. A test guards this.
+- Lasso: fireflies fly into a square of one colour within two gaps of them, and stay there. Without that pull, catching the last firefly could take the autoplayer 200 moves.
+- Lasso: each level's par and move limit come from the autoplayer, which plays it five times without peeking at the new dots. Levels whose runs differ too much are skipped.
 
 **Next**
 - Playtest on the phone: is there enough scrap for the upgrades, and do the new iron costs slow the first factory too much?
 - Falling wreckage with a smoke trail, later found by a radar (SCRAP.md, "Next").
+- Playtest Lasso on the phone: is the 7×7 board comfortable to draw on, are fireflies fun or fiddly, are the move limits from level 9 on too generous?
 
 ## 2026-12-13
 

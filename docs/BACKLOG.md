@@ -1,10 +1,10 @@
 # Game backlog
 
-The next games, as a list to pick from. Two parts: **ten puzzle games** that fit the collection as it is, and **one bigger, chaotic action game** for when the collection needs something to *play* rather than *solve*.
+The next games, as a list to pick from. Two parts: **puzzle games** (ten to start with, one more since) that fit the collection as it is, and **one bigger, chaotic action game** for when the collection needs something to *play* rather than *solve*.
 
 All names are working titles. "Plays like" names a well-known game in the same genre so we know what we mean; it is a reference, not something to copy. Rules and genres are free; names, art, characters and levels are not (see [ROADMAP.md](ROADMAP.md#game-ideas)).
 
-## Part 1: ten puzzle games
+## Part 1: puzzle games
 
 Ordered roughly by value for effort: high on the list = ad-heavy genre in the stores, endless generated levels, and lots of reuse.
 
@@ -20,6 +20,7 @@ Ordered roughly by value for effort: high on the list = ad-heavy genre in the st
 | 8 | **Chisel** | Picross 3D (and plain Nonograms) | Nonograms carved in 3D: number clues on rows of a block tell you which cubes to keep; knock away the rest to reveal an object. Plain 2D nonograms are in Graphite since 27 November 2026; Chisel would reuse its line solver (`games/graphite/levels/nonogram.js`). | Unscrew's 3D objects as the hidden pictures; Graphite's line solver |
 | 9 | **Sonar** | Minesweeper | Minesweeper on the surface of 3D shapes (cube, torus, ring) that you rotate. Boards are generated so they never need a guess. | Outbound's surface generator (shapes with neighbours) |
 | 10 | **Letterwerk** | Wordle, Wordscapes | Word puzzles in Dutch **and** English: a daily guess-the-word and a "make words from these letters" grid. Few good ad-free Dutch word games exist. | Graphite's daily engine; needs open word lists (licence check) |
+| 11 | **Lasso** *prototype: [Lasso](LASSO.md), 15 December 2026* | Two Dots | Join dots of one colour; a closed loop clears its colour and lassoes everything inside it, including fireflies that wander between the dots. Levels with goals and a move limit, and a daily. | Block Party's shell, levels checked by an autoplayer |
 
 **Not a new game, but on the list too:** more 3D models for Unscrew, sorted by category, in [UNSCREW-MODELS.md](UNSCREW-MODELS.md).
 
