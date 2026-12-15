@@ -73,7 +73,7 @@ export class World {
     this.gone = new Set();   // ids of things taken for good (picked up)
     this.built = new Set();  // build squares "i,j" with a building on them: no scenery there
     this.starters = [...STARTERS, ...crashScrap(this.seed)].map((t) => {
-      if (VEINS.has(t.kind)) t = { ...t, ...this.dry(t.x, t.y) }; // a vein in a frozen lake looks wrong: move it round to dry ground
+      if (VEINS.has(t.kind)) t = { ...t, ...this.dry(t.x, t.y, t.ox || 0, t.oy || 0) }; // a vein in a frozen lake looks wrong: move it round to dry ground
       const o = { r: RADIUS[t.kind] || 0, v: 0.5, ...t, id: t.id || "start:" + t.kind + ":" + t.x + "," + t.y, lvl: zoneLevel(Math.hypot(t.x, t.y)) };
       if (t.kind === "scrap" && !t.n) o.n = 4;
       if (VEINS.has(t.kind)) Object.assign(o, veinShape(this.seed, t.x, t.y, t.x, t.y, 440)); // the first veins are long: room for miners
@@ -81,11 +81,11 @@ export class World {
     });
   }
 
-  /** The nearest point at the same distance from the pod, going round, that is not on a frozen lake. */
-  dry(x, y) {
-    const d = Math.hypot(x, y), a0 = Math.atan2(y, x);
+  /** The nearest point at the same distance from (ox, oy) (the pod), going round, that is not on a frozen lake. */
+  dry(x, y, ox = 0, oy = 0) {
+    const d = Math.hypot(x - ox, y - oy), a0 = Math.atan2(y - oy, x - ox), step = Math.min(0.13, 130 / d);
     for (let i = 0; i < 24; i++) {
-      const a = a0 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.13, px = Math.round(Math.cos(a) * d), py = Math.round(Math.sin(a) * d);
+      const a = a0 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * step, px = Math.round(ox + Math.cos(a) * d), py = Math.round(oy + Math.sin(a) * d);
       if (this.sample(px, py).cls !== T.ICE) return { x: px, y: py };
     }
     return { x, y };
@@ -224,7 +224,7 @@ export class World {
           if (cls === T.ICE) continue; // no veins under the frozen lakes this close to home
           kind = p < 0.55 ? "iron" : "copper";
         } else if (p < 0.2 - 0.1 * deep) kind = "scrap";
-        else if (cls === T.ICE || p > 0.8 - 0.05 * deep) kind = "crystal";
+        else if ((cls === T.ICE && p > 0.5) || p > 0.86 - 0.05 * deep) kind = "crystal";
         else kind = p < 0.52 ? "iron" : "copper";
         const t = { kind, x, y, r: kind === "crystal" ? 10 : 0, v: hash2(s + 65, gx, gy), id: kind + ":" + gx + "," + gy, lvl: zoneLevel(d) };
         if (this.gone.has(t.id)) continue;
@@ -358,6 +358,9 @@ const STARTERS = [
   { kind: "copper", x: -1100, y: -1600 },
   { kind: "camp", x: 2000, y: 2870, id: "start:nest" },
   { kind: "vent", x: 3700, y: -1500 },
+  // The first vent's own veins, a vein of each just next to it: the first factory starts there.
+  { kind: "iron", x: 3400, y: -1180, ox: 3700, oy: -1500, id: "start:iron2" },
+  { kind: "copper", x: 4040, y: -1760, ox: 3700, oy: -1500, id: "start:copper2" },
   { kind: "wreck", x: -3800, y: 1900 },
   { kind: "probe", x: -400, y: 4300 },
 ];

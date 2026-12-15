@@ -6,10 +6,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { World, T } from "../../games/tbd/src/world.js";
-import { Squares, canPlace, footprint, powerNet, gap, room, canPay, pay, needs, GOALS, currentGoal, squareAt } from "../../games/tbd/src/base.js";
+import { Squares, canPlace, footprint, powerNet, gap, room, canPay, pay, needs, GOALS, currentGoal, squareAt, costOf, baseAt, funds, payFrom } from "../../games/tbd/src/base.js";
 import { Mobs } from "../../games/tbd/src/mobs.js";
 import { spotNear } from "../../games/tbd/src/scenarios.js";
-import { SQ, BUILD, CRAWLER, PACK, POWER_R } from "../../games/tbd/src/config.js";
+import { SQ, BUILD, CRAWLER, PACK, POWER_R, BASE } from "../../games/tbd/src/config.js";
 
 test("the squares of the first veins take miners: several per vein, on every planet", () => {
   for (const seed of [1, 2, 3, 99, 4242, 777]) {
@@ -44,18 +44,36 @@ test("what goes where: miners only on ore, everything else only on free ground, 
   assert.equal(w.sample((i + 0.5) * SQ, (j + 0.5) * SQ).cls, T.ICE);
 });
 
-test("buildings take their footprint, can't overlap, and there is only one dock", () => {
+test("buildings take their footprint and can't overlap; more docks, each a base of its own, kept apart", () => {
   const w = new World(5), sq = new Squares(w), built = [];
   const at = spotNear(sq, built, "dock", 200, 150);
   assert.ok(at);
+  assert.deepEqual(costOf("dock", built), BUILD.dock.cost, "the first dock uses the solar cell");
   built.push({ type: "dock", i: at[0], j: at[1] });
+  assert.deepEqual(costOf("dock", built), BUILD.dock.costMore, "the next ones are built from ore");
   assert.equal(footprint("dock", ...at).length, 4);
   assert.equal(canPlace(sq, built, "solar", at[0] + 1, at[1] + 1).why, "taken");
-  const other = spotNear(sq, [], "dock", -400, 300);
-  assert.equal(canPlace(sq, built, "dock", ...other).why, "max");
+  // A second dock close by is refused; far enough away it is a new base.
+  const close = spotNear(sq, [], "dock", (at[0] + 6) * SQ, at[1] * SQ, 3);
+  assert.equal(canPlace(sq, built, "dock", ...close).why, "nearbase");
+  const far = spotNear(sq, built, "dock", (at[0] + BASE.apart + 4) * SQ, (at[1] + 2) * SQ);
+  assert.ok(far && canPlace(sq, built, "dock", ...far).ok, "a second base");
+  // Base buildings only inside a base; factory buildings anywhere.
+  const inBase = spotNear(sq, built, "storage", (at[0] + 4) * SQ, at[1] * SQ);
+  assert.ok(canPlace(sq, built, "storage", ...inBase).ok);
+  assert.ok(baseAt(built, (inBase[0] + 0.5) * SQ, (inBase[1] + 0.5) * SQ));
+  const out = spotNear(sq, built, "smelter", (at[0] + BASE.r + 6) * SQ, at[1] * SQ);
+  assert.ok(canPlace(sq, built, "smelter", ...out).ok, "a smelter outside the base");
+  assert.equal(canPlace(sq, built, "storage", ...out).why, "nobase");
+  // A thermal tap goes on a vent only.
+  const v = w.starterAt("vent"), [vi, vj] = squareAt(v.x, v.y);
+  assert.equal(sq.at(vi, vj).kind, "vent");
+  assert.ok(canPlace(sq, [], "thermal", vi, vj).ok);
+  assert.equal(canPlace(sq, [], "solar", vi, vj).why, "vent");
+  assert.equal(canPlace(sq, [], "thermal", ...out).why, "novent");
 });
 
-test("power: a source feeds machines within reach, as many as it has power for", () => {
+test("power: buildings within reach share one grid; short of power, everything in it runs slower", () => {
   const solar = { type: "solar", i: 0, j: 0 };
   const near = (i) => ({ type: "miner", i, j: 0 });
   assert.equal(gap(solar, near(1)), 0, "touching");
@@ -63,13 +81,23 @@ test("power: a source feeds machines within reach, as many as it has power for",
   assert.equal(gap({ type: "dock", i: 0, j: 0 }, near(2)), 0, "a dock is two squares wide");
   const ms = [near(2), near(3), near(4)];
   let net = powerNet([solar, ...ms]);
-  assert.equal(net.powered.size, BUILD.solar.power, "a solar panel powers two machines");
-  const far = near(POWER_R + 2);
-  net = powerNet([solar, far]);
+  assert.equal(net.powered.size, 3, "all three in the grid");
+  assert.ok(Math.abs(net.sat.get(ms[0]) - BUILD.solar.power / 3) < 1e-9, "two power for three miners");
+  net = powerNet([solar, near(POWER_R + 2)]);
   assert.equal(net.powered.size, 0, "out of reach");
-  net = powerNet([solar, { type: "solar", i: 10, j: 0 }, near(2), near(3), near(9)]);
+  net = powerNet([solar, { type: "solar", i: 10, j: 0 }, near(2), near(3), near(7)]);
   assert.equal(net.powered.size, 3);
-  assert.equal(net.links.length, 3);
+  assert.equal(net.grids.length, 1, "the miners in between link both panels");
+  assert.equal(net.sat.get(net.grids[0].members.find((b) => b.type === "miner")), 1);
+});
+
+test("paying from the pack first, then from a base's storage", () => {
+  const pack = { iron: 5 }, st = { type: "storage", inv: { iron: 10, copper: 3 } };
+  assert.deepEqual(funds(pack, [st]), { iron: 15, copper: 3 });
+  assert.ok(!payFrom(pack, [st], { iron: 20 }));
+  assert.equal(pack.iron, 5, "nothing taken when it can't pay");
+  assert.ok(payFrom(pack, [st], { iron: 8, copper: 3 }));
+  assert.deepEqual([pack.iron, st.inv.iron, st.inv.copper], [0, 7, undefined]);
 });
 
 test("the pack: room, paying, and what is still missing", () => {
@@ -82,19 +110,29 @@ test("the pack: room, paying, and what is still missing", () => {
   assert.equal(pack.scrap, 2);
 });
 
-test("the goals of the first 20 minutes come in order: dock, drill, ore, core, miner, power, haul, battery, vent", () => {
-  const g = { pack: {}, tools: {}, buildings: [], found: new Set(), collected: 0, powered: 0 };
+test("the goals come in order: the first 20 minutes, then the first factory", () => {
+  const g = { pack: {}, tools: {}, buildings: [], found: new Set(), collected: 0, powered: 0, made: {}, delivered: 0, research: {}, vent: { x: 3700, y: -1500 } };
   const order = [];
   const step = () => { const c = currentGoal(g); order.push(c ? c.id : null); return c; };
-  step(); g.buildings.push({ type: "dock" });
+  step(); g.buildings.push({ type: "dock", i: 0, j: 0 });
   step(); g.tools.drill = true;
   step(); g.pack.iron = 8; g.pack.copper = 4;
   step(); g.pack.core = 1;
-  step(); g.buildings.push({ type: "miner" });
+  step(); g.buildings.push({ type: "miner", i: 20, j: 9 });
   step(); g.powered = 1;
   step(); g.collected = 20;
   step(); g.tools.battery = true;
   step(); g.found.add("vent");
+  step(); g.buildings.push({ type: "dock", i: 54, j: -26 });
+  step(); g.buildings.push({ type: "thermal", i: 57, j: -24 });
+  step(); g.buildings.push({ type: "portal", i: 2, j: 3 }, { type: "portal", i: 50, j: -25 });
+  step(); g.made.ironbar = 10;
+  step(); g.delivered = 5;
+  step(); g.buildings.push({ type: "storage", i: 4, j: 4 });
+  step(); g.made.plate = 10; g.made.wire = 12;
+  step(); g.research.automation = 1;
+  step(); g.made.circuit = 5;
+  step(); g.research.battery = 1;
   step();
   assert.deepEqual(order, [...GOALS.map((x) => x.id), null]);
 });

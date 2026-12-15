@@ -6,7 +6,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { World, T, CHUNK, N, DEEP, RING, zoneLevel, darkness, crawlers, MAPPED, VEINS, ringOf, distTo, veinShape } from "../../games/tbd/src/world.js";
-import { SCENARIOS, buildScenario } from "../../games/tbd/src/scenarios.js";
+import { SCENARIOS, buildScenario, MAX_BAT } from "../../games/tbd/src/scenarios.js";
+import { powerNet, baseAt, centreOf } from "../../games/tbd/src/base.js";
+import { Factory } from "../../games/tbd/src/factory.js";
+import { BUILD } from "../../games/tbd/src/config.js";
 import { STYLES, STYLE_IDS } from "../../games/tbd/src/styles.js";
 
 test("the same seed makes the same planet, another seed another one", () => {
@@ -36,6 +39,9 @@ test("the pod lands on firm ground, with the same first finds on every planet", 
     assert.ok(scrap.length >= 10 && scrap.reduce((n, t) => n + t.n, 0) >= 30, `enough scrap at the crash site on planet ${seed}`);
     assert.ok(w.solidsNear(0, 0).some((s) => s.kind === "pod"), "the pod is solid");
     for (const k of ["iron", "copper"]) assert.notEqual(w.sample(w.starterAt(k).x, w.starterAt(k).y).cls, T.ICE, `the first ${k} vein in a lake on planet ${seed}`);
+    // The first vent has a vein of each close by: the first factory goes there.
+    const v = w.starterAt("vent");
+    for (const k of ["iron", "copper"]) assert.ok(w.thingsNear(v.x, v.y, 520).some((t) => t.kind === k && t.id.startsWith("start:")), `${k} by the vent on planet ${seed}`);
   }
 });
 
@@ -59,9 +65,10 @@ test("there is room: far fewer things than before, and scenery is never solid", 
     for (const t of w.thingsOf(i, j)) MAPPED.has(t.kind) && !VEINS.has(t.kind) && t.kind !== "crystal" ? places++ : res++;
     for (const s of w.chunk(i, j).scenery) if (s.solid) solidScenery++;
   }
-  // 20 × 20 chunks is 5120 wu square: the old layout had about 200 resources and 50 places here.
-  assert.ok(res < 90 && places < 25, `${res} resources and ${places} places`);
-  assert.ok(res > 15 && places > 3, `${res} resources and ${places} places: too empty`);
+  // 20 × 20 chunks is 5120 wu square: the M0 layout had about 200 resources and 50 places here, M1 about 40 resources.
+  // Since 2026-12-15 there are fewer veins and crystals again: room to build factories.
+  assert.ok(res < 40 && places < 25, `${res} resources and ${places} places`);
+  assert.ok(res > 6 && places > 3, `${res} resources and ${places} places: too empty`);
   assert.equal(solidScenery, 0);
   for (const s of w.solidsNear(5000, 5000)) assert.ok(s.r && s.kind, "only things are solid");
 });
@@ -70,7 +77,7 @@ test("veins are seams: long, thick in the middle, found anywhere along them", ()
   const w = new World(3);
   const veins = [];
   for (let j = -16; j < 16; j++) for (let i = -16; i < 16; i++) for (const t of w.thingsOf(i, j)) if (VEINS.has(t.kind)) veins.push(t);
-  assert.ok(veins.length > 10, veins.length + " veins");
+  assert.ok(veins.length > 6, veins.length + " veins");
   for (const v of veins) {
     const L = v.lines[0];
     let len = 0;
@@ -99,7 +106,7 @@ test("places spread over the planet, more mob camps further out", () => {
 
 test("dev scenarios: a fresh start, then more of the map seen, more found and more built the longer you played", () => {
   const seed = 4242, w = new World(seed);
-  const [fresh, m20, h1] = SCENARIOS.map((s) => buildScenario(s.id, seed, w));
+  const [fresh, m20, h1] = SCENARIOS.slice(0, 3).map((s) => buildScenario(s.id, seed, w));
   assert.equal(fresh.seen.length + fresh.found.length, 0);
   assert.equal(fresh.built, undefined, "nothing built when you wake up");
   const types = (s) => s.built.map((b) => b.type).sort().join(",");
@@ -115,6 +122,27 @@ test("dev scenarios: a fresh start, then more of the map seen, more found and mo
   assert.ok(ringOf(Math.hypot(h1.x, h1.y)) === "open", "an hour in, out past the vein ring");
   assert.deepEqual(buildScenario("1h", seed), h1, "the same every time");
   for (const f of h1.found) assert.ok(MAPPED.has(f[1]));
+});
+
+test("dev scenario after 2 hours: a second base at the vent, portals, and a factory where drones keep everything moving", () => {
+  for (const seed of [4242, 1, 123456]) {
+    const w = new World(seed), s = buildScenario("2h", seed, w), n = (t) => s.built.filter((b) => b.type === t).length;
+    assert.equal(n("dock"), 2, "two bases");
+    assert.equal(n("portal"), 2, "a portal in each base");
+    for (const t of ["thermal", "fab", "lab", "assembler"]) assert.equal(n(t), 1, t);
+    assert.ok(n("hub") >= 2 && n("smelter") === 2 && n("press") === 2 && n("miner") >= 5);
+    const net = powerNet(s.built);
+    for (const b of s.built) if (net.sat.has(b)) assert.equal(net.sat.get(b), 1, b.type + " has full power");
+    for (const b of s.built.filter((b) => BUILD[b.type].cat === "base")) assert.ok(baseAt(s.built, centreOf(b).x, centreOf(b).y), b.type + " in a base");
+    const f = new Factory(s.factory);
+    f.setup(s.built);
+    for (const b of s.built) if (["smelter", "press", "assembler", "lab"].includes(b.type)) assert.ok(f.hubOf.has(b), b.type + " in a hub's reach");
+    const made = { ...f.made };
+    for (let t = 0; t < 600; t++) f.step(0.1, net);
+    assert.ok(f.made.circuit > made.circuit && f.made.plate > made.plate, "a minute later it made more");
+    assert.ok(f.delivered > s.factory.delivered + 100, "drones moved things");
+    assert.ok(s.bat <= MAX_BAT);
+  }
 });
 
 test("two styles, Dead first (the look of the start of the game), then Frost", () => {

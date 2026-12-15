@@ -1,6 +1,6 @@
 # TBD: the first 20 minutes (milestone M1)
 
-*Worked out and built on 2026-12-12.* The first 20 minutes of TBD: hunting and gathering, and the first steps of building a base. It follows **Early (0 to 20 minutes)** in [DESIGN.md](DESIGN.md#pacing-inside-stage-1), and it is in `games/tbd/` (M1). All numbers are in `games/tbd/src/config.js`. Everything here is a first version to play and tune, not a final decision.
+*Worked out and built on 2026-12-12.* What comes after (more bases, portals, the power grid, the first factory and drone hubs, and fewer veins) is in [BASES-AND-FACTORY.md](BASES-AND-FACTORY.md); where it changed a rule below (power, how many docks), that page wins. The first 20 minutes of TBD: hunting and gathering, and the first steps of building a base. It follows **Early (0 to 20 minutes)** in [DESIGN.md](DESIGN.md#pacing-inside-stage-1), and it is in `games/tbd/` (M1). All numbers are in `games/tbd/src/config.js`. Everything here is a first version to play and tune, not a final decision.
 
 ## What changed before M1
 

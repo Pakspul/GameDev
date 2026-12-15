@@ -3,7 +3,8 @@
 // the keys and with a drag (the floating stick), a scan that puts things on the map, the map, a vein, the style
 // button, the first 20 minutes (scrap, the pod charging, the solar cell, the dock through the build panel, the drill,
 // mining, crawlers, a miner and its solar panel placed with a tap, collecting, a shutdown), keeping everything over a
-// reload, the Deep Dark, back to the start screen, and dev mode. Serves dist/ (run `npm run build`
+// reload, the Deep Dark, back to the start screen, and dev mode. Then two hours in (a dev scenario): opening buildings,
+// storage, recipes, research, drones at work, portals, where bases may go, the map's zoom and filters, dismantling. Serves dist/ (run `npm run build`
 // first; `npm test` does it), or the source with --src.
 //
 //   node tests/tbd/e2e.mjs [--src]
@@ -127,7 +128,7 @@ await check("the map shows what was found, and closes again", async () => {
   await page.locator("#mapBtn").click();
   ok(await page.locator("#map").isVisible(), "no map");
   ok(/things found/.test(await page.locator("#mapCount").textContent()), "no count");
-  ok((await page.locator("#legend span").count()) > 0, "empty legend");
+  ok((await page.locator("#legend button").count()) > 0, "empty legend");
   await page.screenshot({ path: join(OUT, "tbd-map.png") });
   await page.locator("#mapClose").click();
   ok(!(await page.locator("#map").isVisible()), "map still open");
@@ -371,6 +372,136 @@ await check("dev mode: ?dev shows DEV, a scenario jumps to an hour in, the rings
   await page.goto(base + "?dev=0");
   await page.waitForTimeout(500);
   ok(!(await ev(() => TBD.dev.on)), "dev mode still on");
+});
+
+await check("two hours in: a second base at the vent, opening buildings, storage, recipes and research", async () => {
+  await page.goto(base + "?dev");
+  await page.waitForTimeout(800);
+  await page.locator("#play").click();
+  await page.waitForTimeout(300);
+  await page.locator("#devBtn").click();
+  await page.locator("#devScen button", { hasText: "After 2 hours" }).click();
+  await page.waitForTimeout(1500);
+  const n = await ev(() => { const c = {}; for (const b of TBD.buildings) c[b.type] = (c[b.type] || 0) + 1; return c; });
+  ok(n.dock === 2 && n.portal === 2 && n.thermal === 1 && n.hub >= 2 && n.lab === 1, JSON.stringify(n));
+  await page.screenshot({ path: join(OUT, "tbd-2h.png") });
+  // Standing next to a building, the button opens it.
+  await ev(() => { const s = TBD.buildings.filter((b) => b.type === "storage")[1]; TBD.teleport((s.i + 0.5) * 64, (s.j + 1) * 64 + 20); });
+  await page.waitForTimeout(400);
+  ok(/Open/.test(await page.locator("#actLabel").textContent()), "no open button: " + (await page.locator("#actLabel").textContent()));
+  await press("#actBtn");
+  ok(await page.locator("#bpanel").isVisible(), "no building panel");
+  ok((await page.locator("#bpTitle").textContent()) === "Storage unit", "not the storage");
+  const before = await ev(() => Object.values(TBD.save.pack).reduce((a, b) => a + b, 0));
+  await page.locator('#bpanel [data-act="deposit"]').click();
+  ok((await ev(() => Object.values(TBD.save.pack).reduce((a, b) => a + b, 0))) < before, "nothing put in storage");
+  await page.locator("#bpanel [data-a=close]").click();
+  ok((await ev(() => TBD.state)) === "play", "panel didn't close");
+  // A smelter: switch its recipe; the research center: start a research.
+  await ev(() => TBD.openPanel(TBD.buildings.find((b) => b.type === "press" && b.recipe === "plate")));
+  await page.locator('#bpanel [data-act="recipe"][data-r="wire"]').click();
+  ok((await ev(() => TBD.sel.recipe)) === "wire", "recipe not switched");
+  await page.locator('#bpanel [data-act="recipe"][data-r="plate"]').click();
+  await ev(() => TBD.closePanel());
+  await ev(() => TBD.openPanel(TBD.buildings.find((b) => b.type === "lab")));
+  await page.screenshot({ path: join(OUT, "tbd-panel-lab.png") });
+  await page.locator('#bpanel [data-act="tech"][data-id="weapons"]').click();
+  ok((await ev(() => TBD.factory.research.cur)) === "weapons", "research not started");
+  await ev(() => TBD.closePanel());
+  // The pack panel shows the battery in energy.
+  await page.locator("#pack").click();
+  ok(/kWh/.test(await page.locator("#bpBody").textContent()), "no battery energy in the pack");
+  await ev(() => TBD.closePanel());
+});
+
+await check("drone hubs: drones fly, the factory makes things by itself", async () => {
+  const a = await ev(() => ({ d: TBD.factory.delivered, m: { ...TBD.factory.made } }));
+  await page.waitForTimeout(4000);
+  const b = await ev(() => ({ d: TBD.factory.delivered, m: { ...TBD.factory.made }, fly: TBD.factory.drones.filter((d) => d.job).length }));
+  ok(b.d > a.d, "drones moved nothing: " + JSON.stringify(b));
+  ok(Object.keys(b.m).some((k) => b.m[k] > (a.m[k] || 0)), "nothing made");
+  await page.screenshot({ path: join(OUT, "tbd-drones.png") });
+});
+
+await check("portals: rename one, travel to the other base and back", async () => {
+  const p = await ev(() => TBD.buildings.findIndex((b) => b.type === "portal" && b.name === "Vent"));
+  await ev((p) => { const b = TBD.buildings[p]; TBD.teleport((b.i + 1) * 64, (b.j + 2) * 64 + 30); TBD.openPanel(b); }, p);
+  await page.locator("#portalName").fill("Vent works");
+  await page.locator('#bpanel [data-act="rename"]').click();
+  ok((await ev((p) => TBD.buildings[p].name, p)) === "Vent works", "not renamed");
+  const bat = await ev(() => TBD.save.bat);
+  await page.locator('#bpanel [data-act="travel"]').first().click();
+  await page.waitForTimeout(300);
+  const at = await ev(() => Math.hypot(TBD.hero.x, TBD.hero.y));
+  ok(at < 800, "not at the crash site: " + Math.round(at));
+  ok((await ev(() => TBD.save.bat)) < bat, "travel was free");
+  await page.screenshot({ path: join(OUT, "tbd-portal.png") });
+  await ev(() => TBD.openPanel(TBD.buildings.find((b) => b.type === "portal" && b.name === "Crash site")));
+  ok(/Vent works/.test(await page.locator("#bpBody").textContent()), "the other portal's name isn't listed");
+  await page.locator('#bpanel [data-act="travel"]').first().click();
+  ok((await ev(() => Math.hypot(TBD.hero.x, TBD.hero.y))) > 3000, "not back at the vent");
+});
+
+await check("bases: base buildings only in a dock's circle, a new dock away from the others", async () => {
+  // A free spot of w×w squares near (x, y): the hint should be about bases, not about ice or rocks.
+  const free = (x, y, w) => ev(([x, y, w]) => {
+    const ci = Math.floor(x / 64), cj = Math.floor(y / 64);
+    for (let r = 0; r < 12; r++) for (let j = cj - r; j <= cj + r; j++) for (let i = ci - r; i <= ci + r; i++) {
+      let ok = true;
+      for (let b = 0; b < w; b++) for (let a = 0; a < w; a++) if (TBD.squares.at(i + a, j + b).kind !== "free" || TBD.buildings.some((o) => i + a >= o.i && i + a < o.i + 2 && j + b >= o.j && j + b < o.j + 2)) ok = false;
+      if (ok) return [i, j];
+    }
+    return null;
+  }, [x, y, w]);
+  await ev(() => TBD.give({ ironbar: 30, copperbar: 30, core: 5, scrap: 30, iron: 30, copper: 30 }));
+  const far = await free(2400, 600, 1);
+  ok(far, "no free square");
+  await ev(([i, j]) => { TBD.teleport(i * 64 + 32, j * 64 + 100); TBD.startBuild("storage"); TBD.setGhost(i, j); }, far);
+  await page.waitForTimeout(200);
+  const h1 = await page.locator("#buildHint").textContent();
+  await page.locator("#cancelBtn").click();
+  ok(/charging dock/.test(h1), "storage allowed outside a base: " + h1);
+  const d = await ev(() => { const d = TBD.buildings.find((b) => b.type === "dock"); return [(d.i + 6) * 64, (d.j + 1) * 64]; });
+  const near = await free(d[0], d[1], 2);
+  ok(near, "no free spot by the dock");
+  await ev(([i, j]) => { TBD.teleport(i * 64 + 64, j * 64 + 160); TBD.startBuild("dock"); TBD.setGhost(i, j); }, near);
+  await page.waitForTimeout(200);
+  const h2 = await page.locator("#buildHint").textContent();
+  await page.locator("#cancelBtn").click();
+  ok(/another base/.test(h2), "a dock allowed next to a base: " + h2);
+  ok((await ev(() => TBD.state)) === "play", "still building");
+});
+
+await check("the map zooms like a phone map, and the legend filters it", async () => {
+  await page.locator("#mapBtn").click();
+  await page.waitForTimeout(300);
+  const z = await ev(() => TBD.map.s);
+  await page.locator("#mapIn").click(); await page.locator("#mapIn").click();
+  ok((await ev(() => TBD.map.s)) > z * 1.5, "didn't zoom in");
+  await page.screenshot({ path: join(OUT, "tbd-map-in.png") });
+  for (let k = 0; k < 5; k++) await page.locator("#mapOut").click();
+  ok((await ev(() => TBD.map.s)) < z, "didn't zoom out");
+  await page.screenshot({ path: join(OUT, "tbd-map-out.png") });
+  await page.locator("#mapMe").click();
+  const chip = page.locator('#legend button[data-k="factory"]');
+  await chip.click();
+  ok((await chip.getAttribute("aria-pressed")) === "false", "filter not off");
+  ok(await page.locator('#legend button[data-k="*all"]').isVisible(), "no show all");
+  await page.screenshot({ path: join(OUT, "tbd-map-filter.png") });
+  await page.locator('#legend button[data-k="*all"]').click();
+  ok((await page.locator('#legend button[data-k="factory"]').getAttribute("aria-pressed")) === "true", "filter not back on");
+  await page.locator("#mapClose").click();
+});
+
+await check("dismantling takes two taps and gives the cost back", async () => {
+  const before = await ev(() => TBD.buildings.length);
+  await ev(() => { const b = TBD.buildings.find((b) => b.type === "pylon" || b.type === "solar"); TBD.teleport((b.i + 0.5) * 64, (b.j + 1) * 64 + 20); TBD.openPanel(b); });
+  await page.locator('#bpanel [data-act="dismantle"]').click();
+  ok((await ev(() => TBD.buildings.length)) === before, "gone after one tap");
+  await page.locator('#bpanel [data-act="dismantle"]').click();
+  ok((await ev(() => TBD.buildings.length)) === before - 1, "not dismantled");
+  await page.goto(base + "?dev=0");
+  await page.waitForTimeout(500);
 });
 
 if (problems.length) { failures++; console.log("✗ no errors\n    " + [...new Set(problems)].join("\n    ")); }

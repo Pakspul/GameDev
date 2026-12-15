@@ -24,7 +24,7 @@
   </div>
   <div class="hud-row under">
     <button type="button" id="goal" hidden><span class="eyebrow" data-i18n="next"></span><strong id="goalName"></strong><span id="goalChips" class="chips"></span><small id="goalHint"></small></button>
-    <div id="pack" class="pill"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8h12l-1 12H7zM9 8a3 3 0 0 1 6 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span id="packText"></span></div>
+    <button type="button" id="pack" class="pill" data-i18n-attr="aria-label:pack"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8h12l-1 12H7zM9 8a3 3 0 0 1 6 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span id="packText"></span></button>
   </div>
 </header>
 
@@ -40,6 +40,7 @@
   <button type="button" id="placeBtn" class="pill btn primaryish" data-i18n="place"></button>
 </div>
 <div id="hurt" aria-hidden="true"></div>
+<div id="flash" aria-hidden="true"></div>
 <div id="toast" role="status" aria-live="polite"></div>
 
 <!-- Shutdown: an empty battery or too much damage -->
@@ -55,12 +56,28 @@
   </div>
 </section>
 
-<!-- The map: what you have seen, and the icons of what you found -->
+<!-- A building's panel (or the pack): what it holds and does, and what you can do with it -->
+<section id="bpanel" class="overlay" role="dialog" aria-modal="true" aria-labelledby="bpTitle" hidden>
+  <div class="devcard buildcard">
+    <div class="maphead"><h2 id="bpTitle"></h2><span></span><button type="button" class="pill btn" data-a="close" data-i18n="close"></button></div>
+    <div id="bpBody"></div>
+  </div>
+</section>
+
+<!-- The map: drag to move, pinch to zoom; the legend filters what it shows -->
 <section id="map" class="overlay" role="dialog" aria-modal="true" aria-labelledby="mapTitle" hidden>
   <div class="mapcard">
     <div class="maphead"><h2 id="mapTitle" data-i18n="map"></h2><span id="mapCount"></span><button type="button" id="mapClose" class="pill btn" data-i18n="close"></button></div>
-    <canvas id="mapcv"></canvas>
-    <div id="legend"></div>
+    <div class="mapwrap">
+      <canvas id="mapcv"></canvas>
+      <div class="mapctl">
+        <button type="button" id="mapIn" class="pill btn" data-i18n-attr="aria-label:map.in">+</button>
+        <button type="button" id="mapOut" class="pill btn" data-i18n-attr="aria-label:map.out">−</button>
+        <button type="button" id="mapMe" class="pill btn" data-i18n-attr="aria-label:map.me"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.5" fill="currentColor"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+      </div>
+      <div id="mapInfo" hidden></div>
+    </div>
+    <div id="legend" role="group" data-i18n-attr="aria-label:map.filter"></div>
   </div>
 </section>
 

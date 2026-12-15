@@ -25,9 +25,9 @@ export const GRID = {
 };
 /** How many grid cells get something. */
 export const FILL = {
-  veinRing: 0.09, // resource cells in the vein ring (the ring is much bigger now: about a dozen veins)
-  res: 0.15,     // resource cells further out
-  place: 0.7,    // place cells further out
+  veinRing: 0.035, // resource cells in the vein ring: a handful of veins besides the two starters (was 0.09: too many)
+  res: 0.07,       // resource cells further out (was 0.15): fewer veins and crystals, more room to build
+  place: 0.7,      // place cells further out
 };
 
 /** Ore veins: long seams across the ground, not a single point. Lengths and widths in wu. */
@@ -60,14 +60,15 @@ export const BATTERY = {
   module: 50,      // a battery module adds this much capacity
 };
 /** The hero's hull: crawlers bite it. At 0, or with an empty battery, the hero shuts down. */
-export const HULL = { max: 100, dockRepair: 5 };
+export const HULL = { max: 100, dockRepair: 5, plating: 50 };
 /** Charging, crafting and repairing happen this close to the pod or a dock. */
 export const CAMP_R = 150;
 /** How long a shutdown takes before you reboot, in seconds. */
 export const SHUTDOWN = 2.2;
 
-/** The pack: the most you can carry of each item. No storage yet: what you have is what you carry. */
-export const PACK = { scrap: 60, iron: 60, copper: 60, core: 20, cell: 1 };
+/** The pack: the most you can carry of each item (anything else: PACK_DEFAULT). Storage at a base holds the rest. */
+export const PACK = { scrap: 60, iron: 60, copper: 60, core: 20, cell: 1, ironbar: 60, copperbar: 60, plate: 60, wire: 80, circuit: 40, frame: 20, drone: 6 };
+export const PACK_DEFAULT = 40;
 
 /** Gathering: how close you stand, and seconds per pile (scrap, the cell) or per ore (a vein, with the hand drill). */
 export const GATHER = { r: 34, scrap: 1.2, cell: 1.8, ore: 0.9 };
@@ -92,19 +93,93 @@ export const BUILD_R = 380;
 /** A machine takes power from a source this many squares away, or closer (between their edges). */
 export const POWER_R = 4;
 
-/** Things you make at your camp (the pod, or the charging dock): tools and upgrades for the hero. */
+/** Things you make at your camp (the pod, or any charging dock): tools and upgrades for the hero. */
 export const CRAFT = {
   drill: { cost: { scrap: 8 } },                      // mine veins by hand
   battery: { cost: { iron: 12, copper: 8, core: 2 } }, // +BATTERY.module capacity
 };
 /**
- * Buildings, placed on the grid. w × h in squares; on: "free" squares or "ore" squares (a vein runs through them).
- * power: what it gives (+) or needs (-). A miner fills its hopper with the ore of its square while it has power.
+ * Mid-tier things the quantum fabricator (a base building) makes for you, from your pack and the base's storage.
+ * tool: made once (an upgrade for the hero); otherwise an item that goes into the pack. needs: a research first.
+ */
+export const FAB = {
+  drone: { cost: { frame: 1, circuit: 2, core: 1 } },                       // a logistics drone, for a drone hub
+  plating: { cost: { plate: 30, frame: 2 }, tool: true },                     // +HULL.plating hull
+  missiles: { cost: { circuit: 12, frame: 4, core: 4 }, tool: true, needs: "missiles" }, // a missile rack on the hero
+};
+
+/**
+ * Buildings, placed on the grid. w × h in squares; on: "free" squares, "ore" squares (a vein runs through them) or
+ * "vent" squares. power: what it gives (+) or needs (-). cat: what it is for, which also sets where it may go:
+ *   base     only inside a base: within BASE.r squares of a charging dock (the dock is the base's main building)
+ *   power, factory, logistics   anywhere you can build
+ * needs: a research before you can build it. Costs are paid from the pack, then from the storage of the base you are in.
  */
 export const BUILD = {
-  dock: { w: 2, h: 2, on: "free", cost: { cell: 1, scrap: 10 }, power: 1, light: 330, max: 1 },
-  solar: { w: 1, h: 1, on: "free", cost: { scrap: 6, copper: 4 }, power: 2, light: 70 },
-  miner: { w: 1, h: 1, on: "ore", cost: { iron: 8, copper: 4, core: 1 }, power: -1, rate: 12, hopper: 30, light: 60 },
+  dock: { w: 2, h: 2, on: "free", cat: "base", cost: { cell: 1, scrap: 10 }, costMore: { scrap: 20, iron: 15, copper: 10, core: 1 }, power: 2, light: 330 },
+  storage: { w: 1, h: 1, on: "free", cat: "base", cost: { scrap: 12, iron: 10 }, power: 0, light: 60, cap: 240 },
+  portal: { w: 2, h: 2, on: "free", cat: "base", cost: { iron: 20, copper: 16, core: 3 }, power: -2, light: 180 },
+  fab: { w: 2, h: 2, on: "free", cat: "base", cost: { ironbar: 10, copperbar: 10, core: 2 }, power: -2, light: 110 },
+  solar: { w: 1, h: 1, on: "free", cat: "power", cost: { scrap: 6, copper: 4 }, power: 2, light: 70 },
+  thermal: { w: 1, h: 1, on: "vent", cat: "power", cost: { scrap: 10, iron: 20, copper: 12 }, power: 30, light: 160 },
+  pylon: { w: 1, h: 1, on: "free", cat: "power", cost: { iron: 4, copper: 4 }, power: 0, light: 50, reach: 10 },
+  miner: { w: 1, h: 1, on: "ore", cat: "factory", cost: { iron: 8, copper: 4, core: 1 }, power: -1, rate: 12, hopper: 30, light: 60 },
+  smelter: { w: 2, h: 2, on: "free", cat: "factory", cost: { scrap: 10, iron: 16, copper: 6 }, power: -2, light: 140, recipes: ["ironbar", "copperbar"] },
+  press: { w: 2, h: 2, on: "free", cat: "factory", cost: { ironbar: 10, copperbar: 4 }, power: -2, light: 90, recipes: ["plate", "wire"] },
+  assembler: { w: 2, h: 2, on: "free", cat: "factory", cost: { plate: 12, wire: 16, ironbar: 6 }, power: -3, light: 100, recipes: ["circuit", "frame"], needs: "automation" },
+  lab: { w: 2, h: 2, on: "free", cat: "factory", cost: { ironbar: 12, copperbar: 12, core: 4 }, power: -4, light: 120 },
+  hub: { w: 2, h: 2, on: "free", cat: "logistics", cost: { ironbar: 12, copperbar: 8, core: 2 }, power: -2, light: 110 },
 };
+/** The order of the build panel, by category. */
+export const BUILD_CATS = [["base", ["dock", "storage", "portal", "fab"]], ["power", ["solar", "thermal", "pylon"]], ["factory", ["miner", "smelter", "press", "assembler", "lab"]], ["logistics", ["hub"]]];
+
+/**
+ * A base: a charging dock is its main building. Base buildings (storage, portal, fabricator) go within BASE.r squares
+ * of a dock's centre. A new dock goes at least BASE.apart squares from any other dock: bases don't overlap.
+ */
+export const BASE = { r: 8, apart: 12 };
+
+/**
+ * Recipes: what a factory building makes. in: what one run uses, out: what it makes, time: seconds per run at full
+ * power (less power: slower). A machine keeps BUFFER runs of input, and stops when OUT_CAP of its product waits.
+ */
+export const RECIPES = {
+  ironbar: { by: "smelter", in: { iron: 1 }, out: 1, time: 3 },
+  copperbar: { by: "smelter", in: { copper: 1 }, out: 1, time: 3 },
+  plate: { by: "press", in: { ironbar: 1 }, out: 1, time: 2 },
+  wire: { by: "press", in: { copperbar: 1 }, out: 2, time: 2 },
+  circuit: { by: "assembler", in: { plate: 1, wire: 3 }, out: 1, time: 5 },
+  frame: { by: "assembler", in: { plate: 4, ironbar: 2 }, out: 1, time: 8 },
+};
+export const BUFFER = 4;
+export const OUT_CAP = 20;
+
+/**
+ * Drone hubs: drones carry items between buildings inside a hub's reach (squares, from the hub's centre to a
+ * building's centre). Hubs whose reach overlaps make one network. A drone flies hub → source → destination → hub;
+ * the hub nearest to the source (the one the source belongs to) does the delivery.
+ */
+export const HUB = { reach: 6, reachMore: 9, drones: 3, max: 6, maxMore: 10 };
+export const DRONE = { speed: 150, cargo: 5, handle: 0.5 };
+
+/**
+ * Research, in research centers: a tech takes `units` runs; every run uses `unit` (delivered by drones, or loaded by
+ * hand) and takes `time` seconds per center at full power. Endless techs never end: every level costs more
+ * (units × grow^level) and gives `per` more (battery capacity, weapon damage, drone speed).
+ */
+export const RESEARCH = {
+  automation: { unit: { plate: 1, wire: 1 }, units: 20, time: 4 },
+  logistics: { unit: { circuit: 1, plate: 1 }, units: 25, time: 5, after: "automation" },
+  missiles: { unit: { circuit: 1, frame: 1 }, units: 20, time: 6, after: "automation" },
+  battery: { unit: { circuit: 1, plate: 2 }, units: 10, time: 5, after: "automation", endless: true, grow: 1.35, per: 0.25 },
+  weapons: { unit: { circuit: 1, ironbar: 2 }, units: 10, time: 5, after: "automation", endless: true, grow: 1.35, per: 0.2 },
+  drones: { unit: { circuit: 1, wire: 2 }, units: 10, time: 5, after: "automation", endless: true, grow: 1.35, per: 0.15 },
+};
+/** The hero's battery in energy: a full battery without module or research is this many kWh. */
+export const KWH = 2;
+/** The missile rack (research, then made in the fabricator): fires by itself now and then, hits around where it lands. */
+export const MISSILE = { r: 300, cooldown: 2.6, dmg: 34, splash: 46, speed: 420, cost: 1.2 };
+/** Portals: travelling costs this much battery (%). */
+export const PORTAL = { cost: 2 };
 /** Ore in a miner's hopper is picked up when you drive this close. */
 export const COLLECT_R = 70;
