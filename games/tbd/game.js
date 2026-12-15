@@ -114,6 +114,8 @@ function changed() {
 const levels = () => factory.research.lvl;
 const cap = () => (100 + (save.tools.battery ? BATTERY.module : 0)) * bonus(levels(), "battery");
 const hullMax = () => HULL.max + (save.tools.plating ? HULL.plating : 0);
+/** How far a scan reaches: further with the wide scanner. */
+const scanR = () => SCAN.r * (save.tools.scanner ? SCAN.wide : 1);
 const keyOf = (b) => b.i + "," + b.j;
 const docks = () => buildings.filter((b) => b.type === "dock");
 /** Where you reboot after a shutdown: the dock you charged at last, or the first one. */
@@ -464,7 +466,7 @@ function stepWork(dt) {
     toast(t.kind === "cell" ? _t("got.cell") : _t("got", { n, item: _t("i.scrap") }));
     Platform.haptic && Platform.haptic(12);
     work = null; act = null;
-    if (t.kind === "cell") { found.delete(t.id); pings = pings.filter((p) => p.x !== t.x || p.y !== t.y); }
+    found.delete(t.id); pings = pings.filter((p) => p.x !== t.x || p.y !== t.y); // picked up: off the map
     senseTimer = 0; syncAct(); dirty = true;
     return;
   }
@@ -554,23 +556,24 @@ function buildingInfo(b) {
 
 function doScan() {
   if (state !== "play" || scan || scanReady > 0 || hero.down) return;
-  const targets = world.thingsNear(hero.x, hero.y, SCAN.r).filter((t) => MAPPED.has(t.kind) && !found.has(t.id))
-    .map((t) => ({ t, d: Math.max(0, distTo(t, hero.x, hero.y)) })).sort((a, b) => a.d - b.d);
-  scan = { x: hero.x, y: hero.y, r: 0, a: 1, targets, n: 0 };
+  const R = scanR();
+  const targets = world.thingsNear(hero.x, hero.y, R).filter((t) => MAPPED.has(t.kind) && !found.has(t.id))
+    .map((t) => ({ t, d: Math.max(0, distTo(t, hero.x, hero.y)) })).filter((o) => o.d <= R).sort((a, b) => a.d - b.d);
+  scan = { x: hero.x, y: hero.y, r: 0, a: 1, R, targets, n: 0 };
   scanReady = SCAN.cooldown;
   drain(BATTERY.scan);
   Platform.haptic && Platform.haptic(15);
 }
 function stepScan(dt) {
-  scan.r += (SCAN.r / SCAN.time) * dt;
-  scan.a = Math.max(0, 1 - scan.r / SCAN.r);
+  scan.r += (scan.R / SCAN.time) * dt;
+  scan.a = Math.max(0, 1 - scan.r / scan.R);
   while (scan.targets.length && scan.targets[0].d <= scan.r) {
     const { t } = scan.targets.shift();
     found.set(t.id, { kind: t.kind, x: t.x, y: t.y });
     pings.push({ x: t.x, y: t.y, kind: t.kind, a: 1 });
     scan.n++;
   }
-  if (scan.r >= SCAN.r) { toast(scan.n ? _t("scan.found", { n: scan.n }) : _t("scan.none")); scan = null; dirty = true; }
+  if (scan.r >= scan.R) { toast(scan.n ? _t("scan.found", { n: scan.n }) : _t("scan.none")); scan = null; dirty = true; }
 }
 
 // ---- The HUD: battery, hull, pack, and the goal card --------------------------------------------------------------

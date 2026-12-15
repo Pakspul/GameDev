@@ -37,7 +37,7 @@ export const VEIN_REACH = 480;
 
 export const SPEED = 125;          // wu per second at full stick
 export const CELL = 64;            // wu per map cell
-export const SCAN = { r: 1000, time: 1.8, cooldown: 4 };
+export const SCAN = { r: 1000, time: 1.8, cooldown: 4, wide: 1.6 }; // wide: the wide scanner (a fabricator upgrade) reaches this much further
 export const FIND_R = 150;         // things you drive past within this distance go on the map
 
 // ---- The first 20 minutes ------------------------------------------------------------------------------------------
@@ -93,10 +93,16 @@ export const BUILD_R = 380;
 /** A machine takes power from a source this many squares away, or closer (between their edges). */
 export const POWER_R = 4;
 
+/**
+ * Scrap is the side branch: it pays for the hero's upgrades (tools, the fabricator's upgrades, the hero's endless
+ * research), never for the factory. Power and factory buildings are paid in what miners dig up, so the factory grows
+ * through automation and never waits on how much scrap you found. Only the crash-site start (the first dock, the drill)
+ * uses scrap, because the wreckage of the landing is all you have then. See docs/games/tbd/SCRAP.md.
+ */
 /** Things you make at your camp (the pod, or any charging dock): tools and upgrades for the hero. */
 export const CRAFT = {
-  drill: { cost: { scrap: 8 } },                      // mine veins by hand
-  battery: { cost: { iron: 12, copper: 8, core: 2 } }, // +BATTERY.module capacity
+  drill: { cost: { scrap: 8 } },                        // mine veins by hand
+  battery: { cost: { scrap: 12, copper: 8, core: 2 } }, // +BATTERY.module capacity
 };
 /**
  * Mid-tier things the quantum fabricator (a base building) makes for you, from your pack and the base's storage.
@@ -104,8 +110,9 @@ export const CRAFT = {
  */
 export const FAB = {
   drone: { cost: { frame: 1, circuit: 2, core: 1 } },                       // a logistics drone, for a drone hub
-  plating: { cost: { plate: 30, frame: 2 }, tool: true },                     // +HULL.plating hull
-  missiles: { cost: { circuit: 12, frame: 4, core: 4 }, tool: true, needs: "missiles" }, // a missile rack on the hero
+  plating: { cost: { scrap: 25, plate: 20, frame: 2 }, tool: true },          // +HULL.plating hull
+  scanner: { cost: { scrap: 20, wire: 10, circuit: 2 }, tool: true },         // the scan reaches SCAN.wide times further
+  missiles: { cost: { scrap: 20, circuit: 12, frame: 4, core: 4 }, tool: true, needs: "missiles" }, // a missile rack on the hero
 };
 
 /**
@@ -116,15 +123,15 @@ export const FAB = {
  * needs: a research before you can build it. Costs are paid from the pack, then from the storage of the base you are in.
  */
 export const BUILD = {
-  dock: { w: 2, h: 2, on: "free", cat: "base", cost: { cell: 1, scrap: 10 }, costMore: { scrap: 20, iron: 15, copper: 10, core: 1 }, power: 2, light: 330 },
-  storage: { w: 1, h: 1, on: "free", cat: "base", cost: { scrap: 12, iron: 10 }, power: 0, light: 60, cap: 240 },
+  dock: { w: 2, h: 2, on: "free", cat: "base", cost: { cell: 1, scrap: 10 }, costMore: { iron: 25, copper: 15, core: 1 }, power: 2, light: 330 },
+  storage: { w: 1, h: 1, on: "free", cat: "base", cost: { iron: 16, copper: 4 }, power: 0, light: 60, cap: 240 },
   portal: { w: 2, h: 2, on: "free", cat: "base", cost: { iron: 20, copper: 16, core: 3 }, power: -2, light: 180 },
   fab: { w: 2, h: 2, on: "free", cat: "base", cost: { ironbar: 10, copperbar: 10, core: 2 }, power: -2, light: 110 },
-  solar: { w: 1, h: 1, on: "free", cat: "power", cost: { scrap: 6, copper: 4 }, power: 2, light: 70 },
-  thermal: { w: 1, h: 1, on: "vent", cat: "power", cost: { scrap: 10, iron: 20, copper: 12 }, power: 30, light: 160 },
+  solar: { w: 1, h: 1, on: "free", cat: "power", cost: { iron: 6, copper: 4 }, power: 2, light: 70 },
+  thermal: { w: 1, h: 1, on: "vent", cat: "power", cost: { iron: 26, copper: 16 }, power: 30, light: 160 },
   pylon: { w: 1, h: 1, on: "free", cat: "power", cost: { iron: 4, copper: 4 }, power: 0, light: 50, reach: 10 },
   miner: { w: 1, h: 1, on: "ore", cat: "factory", cost: { iron: 8, copper: 4, core: 1 }, power: -1, rate: 12, hopper: 30, light: 60 },
-  smelter: { w: 2, h: 2, on: "free", cat: "factory", cost: { scrap: 10, iron: 16, copper: 6 }, power: -2, light: 140, recipes: ["ironbar", "copperbar"] },
+  smelter: { w: 2, h: 2, on: "free", cat: "factory", cost: { iron: 22, copper: 8 }, power: -2, light: 140, recipes: ["ironbar", "copperbar"] },
   press: { w: 2, h: 2, on: "free", cat: "factory", cost: { ironbar: 10, copperbar: 4 }, power: -2, light: 90, recipes: ["plate", "wire"] },
   assembler: { w: 2, h: 2, on: "free", cat: "factory", cost: { plate: 12, wire: 16, ironbar: 6 }, power: -3, light: 100, recipes: ["circuit", "frame"], needs: "automation" },
   lab: { w: 2, h: 2, on: "free", cat: "factory", cost: { ironbar: 12, copperbar: 12, core: 4 }, power: -4, light: 120 },
@@ -165,14 +172,15 @@ export const DRONE = { speed: 150, cargo: 5, handle: 0.5 };
 /**
  * Research, in research centers: a tech takes `units` runs; every run uses `unit` (delivered by drones, or loaded by
  * hand) and takes `time` seconds per center at full power. Endless techs never end: every level costs more
- * (units × grow^level) and gives `per` more (battery capacity, weapon damage, drone speed).
+ * (units × grow^level) and gives `per` more (battery capacity, weapon damage, drone speed). The hero's endless techs
+ * (battery, weapons) run on scrap; the factory's (drones) don't.
  */
 export const RESEARCH = {
   automation: { unit: { plate: 1, wire: 1 }, units: 20, time: 4 },
   logistics: { unit: { circuit: 1, plate: 1 }, units: 25, time: 5, after: "automation" },
   missiles: { unit: { circuit: 1, frame: 1 }, units: 20, time: 6, after: "automation" },
-  battery: { unit: { circuit: 1, plate: 2 }, units: 10, time: 5, after: "automation", endless: true, grow: 1.35, per: 0.25 },
-  weapons: { unit: { circuit: 1, ironbar: 2 }, units: 10, time: 5, after: "automation", endless: true, grow: 1.35, per: 0.2 },
+  battery: { unit: { circuit: 1, scrap: 2 }, units: 10, time: 5, after: "automation", endless: true, grow: 1.35, per: 0.25 },
+  weapons: { unit: { circuit: 1, scrap: 2 }, units: 10, time: 5, after: "automation", endless: true, grow: 1.35, per: 0.2 },
   drones: { unit: { circuit: 1, wire: 2 }, units: 10, time: 5, after: "automation", endless: true, grow: 1.35, per: 0.15 },
 };
 /** The hero's battery in energy: a full battery without module or research is this many kWh. */

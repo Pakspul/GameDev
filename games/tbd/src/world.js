@@ -21,8 +21,8 @@ export const N = CHUNK / SAMPLE;   // cells per chunk side (N + 1 samples, plus 
 export const T = { ICE: 0, FROST: 1, ROCK: 2, RIDGE: 3, DUST: 4 };
 export { DEEP, RING };
 export const KINDS = ["pod", "cell", "vent", "wreck", "probe", "ruin", "camp", "machine", "cave", "iron", "copper", "crystal", "scrap"];
-/** Places that show on the map once found (scrap is too common to be worth an icon). */
-export const MAPPED = new Set(["pod", "cell", "vent", "wreck", "probe", "ruin", "camp", "machine", "cave", "iron", "copper", "crystal"]);
+/** Things that show on the map once found (passed or scanned). Scrap too: it is rare past the crash site. */
+export const MAPPED = new Set(["pod", "cell", "vent", "wreck", "probe", "ruin", "camp", "machine", "cave", "iron", "copper", "crystal", "scrap"]);
 /** Kinds that are veins: a seam of lines, found and stood next to anywhere along it. */
 export const VEINS = new Set(["iron", "copper"]);
 /** The ring a distance from the pod lies in: "crash", "veins", "open" or "deep". */

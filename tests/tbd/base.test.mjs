@@ -9,7 +9,8 @@ import { World, T } from "../../games/tbd/src/world.js";
 import { Squares, canPlace, footprint, powerNet, gap, room, canPay, pay, needs, GOALS, currentGoal, squareAt, costOf, baseAt, funds, payFrom } from "../../games/tbd/src/base.js";
 import { Mobs } from "../../games/tbd/src/mobs.js";
 import { spotNear } from "../../games/tbd/src/scenarios.js";
-import { SQ, BUILD, CRAWLER, PACK, POWER_R, BASE } from "../../games/tbd/src/config.js";
+import { SQ, BUILD, CRAWLER, PACK, POWER_R, BASE, CRAFT, FAB, RESEARCH } from "../../games/tbd/src/config.js";
+import { MAPPED } from "../../games/tbd/src/world.js";
 
 test("the squares of the first veins take miners: several per vein, on every planet", () => {
   for (const seed of [1, 2, 3, 99, 4242, 777]) {
@@ -163,4 +164,19 @@ test("crawlers chase on a leash, bite, die from the zapper and come back later",
   let quiet = 0;
   for (let k = 0; k < 40; k++) quiet += m.update(0.05, w, hero, t + 200 + k * 0.05).length;
   assert.equal(quiet, 0);
+});
+
+test("scrap is a side branch: the hero's upgrades, never the factory", () => {
+  // Only the crash-site start pays in scrap: the first dock (with the pod's cell). Every dock after it, power,
+  // factory and logistics buildings are paid in what miners dig up, so the factory never waits on scrap you found.
+  for (const [id, b] of Object.entries(BUILD)) {
+    assert.ok(!(b.costMore && b.costMore.scrap), id + ": a later dock costs scrap");
+    if (id !== "dock") assert.ok(!b.cost.scrap, id + " costs scrap");
+  }
+  assert.ok(!RESEARCH.automation.unit.scrap && !RESEARCH.logistics.unit.scrap && !RESEARCH.drones.unit.scrap, "factory research uses scrap");
+  // Scrap does buy things: the hero's upgrades and the hero's endless research.
+  assert.ok(CRAFT.battery.cost.scrap && FAB.plating.cost.scrap && FAB.scanner.cost.scrap && FAB.missiles.cost.scrap);
+  assert.ok(RESEARCH.battery.unit.scrap && RESEARCH.weapons.unit.scrap);
+  // And it can be found: scrap goes on the map when you pass it or scan it.
+  assert.ok(MAPPED.has("scrap"));
 });

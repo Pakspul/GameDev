@@ -169,7 +169,7 @@ A separate survey screen can come later if the icons are not enough.
 
 | Kind | In hour 1 | Pays off later |
 |---|---|---|
-| Surface scrap | picked up by hand | becomes worthless (on purpose) |
+| Surface scrap | picked up by hand: the first dock and the drill | the hero's upgrades only, never the factory ([SCRAP.md](SCRAP.md)) |
 | Veins (iron, copper) | need a tool | the first automated mines |
 | Deep nodes | can only be seen | need a building: Planet scale |
 | Anomalies, crystals | can only be scanned | need a hero module |

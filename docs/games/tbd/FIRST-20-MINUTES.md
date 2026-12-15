@@ -29,9 +29,9 @@ The goal card at the top left always shows the next step, what is still missing 
 | 3 | **Mine iron and copper** | Drive out to the starter veins (about 10 to 15 s from the pod) and mine 8 iron and 4 copper by hand. | Veins are seams, the pack |
 | 4 | **Get a crawler core** | Just past the vein ring lies a crawler nest (level 2). Your zapper fires by itself; the crawlers bite back; each one drops a core. | Fighting, the hull, shutdown |
 | 5 | **Build a miner on a vein** | Iron 8, copper 4, a core. Only on a vein's squares. | The grid: vein squares are for miners |
-| 6 | **Power your miner** | A solar panel (6 scrap, 4 copper) within 4 squares. A blinking red light means no power. | Power |
+| 6 | **Power your miner** | A solar panel (6 iron, 4 copper) within 4 squares. A blinking red light means no power. | Power |
 | 7 | **Collect ore from your miners** | Drive past the miner to empty its hopper into your pack (20 ore in total). | Automation does the hand work now |
-| 8 | **Make a battery module** | 12 iron, 8 copper, 2 cores: +50% battery. | Upgrades push the range out |
+| 8 | **Make a battery module** | 12 scrap, 8 copper, 2 cores: +50% battery. | Upgrades push the range out |
 | 9 | **Find a cold vent** | The first vent is just past the vein ring, on every planet. "The factory will start there." | The pull into the next stage |
 
 Steps 1 to 7 are the hunter-gatherer part and the first base. Steps 8 and 9 are the bridge to the middle of stage 1 (20 to 60 minutes: the first full camp, the vent, the factory).
@@ -47,7 +47,7 @@ Steps 1 to 7 are the hunter-gatherer part and the first base. Steps 8 and 9 are 
 ## Gathering
 
 - Stand next to scrap, the solar cell or a vein, and tap the button at the bottom (*Pick up ×4*, *Mine iron*). Driving off stops it, and so does a second tap.
-- A scrap pile is picked up whole (3 to 5 scrap) and is then gone for good (saved). The crash site has 10 piles: the 3 along the skid mark and 7 seeded ones, about 40 scrap in all.
+- A scrap pile goes on the map when you drive past it or scan it, and comes off when you pick it up. It is picked up whole (3 to 5 scrap) and is then gone for good (saved). The crash site has 10 piles: the 3 along the skid mark and 7 seeded ones, about 40 scrap in all.
 - A vein never runs out (resources are infinite: the limit is the rate). By hand you mine about one ore a second, until your pack is full.
 - **The pack** holds up to 60 each of scrap, iron and copper, 20 cores and one cell. There is no storage yet: what you have is what you carry.
 
@@ -76,14 +76,14 @@ The world has a square grid, fixed to the world: **squares of 64 wu** (4 m, the 
 | Building | Size | Goes on | Cost | Does |
 |---|---|---|---|---|
 | Charging dock | 2×2 | free | solar cell, 10 scrap | Charges fully, repairs, lights the camp (a big lit circle), spawn point, crafting. Gives power to 1 machine. Only one. |
-| Solar panel | 1×1 | free | 6 scrap, 4 copper | Power for 2 machines. |
+| Solar panel | 1×1 | free | 6 iron, 4 copper | Power for 2 machines. |
 | Miner | 1×1 | ore | 8 iron, 4 copper, 1 core | 12 ore a minute into its hopper (30) while it has power. |
 
 **Power:** a machine takes power from the nearest source with power to spare, within 4 squares (edge to edge). The links are drawn as thin lines with a pulse running along them. Machines run while you play, also with the map open. Nothing runs offline.
 
 ### Crafting
 
-At your camp (within reach of the pod or the dock): the **hand drill** (8 scrap) and the **battery module** (12 iron, 8 copper, 2 cores: +50% battery). They are tools and upgrades for the hero, made once.
+At your camp (within reach of the pod or the dock): the **hand drill** (8 scrap) and the **battery module** (12 scrap, 8 copper, 2 cores: +50% battery). They are tools and upgrades for the hero, made once, and paid in scrap: the crash site's ~40 scrap covers the dock, the drill and the module. After that, scrap only buys the hero's upgrades, never the factory (see [SCRAP.md](SCRAP.md)).
 
 ## Dev mode
 

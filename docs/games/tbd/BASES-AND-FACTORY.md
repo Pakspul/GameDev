@@ -30,7 +30,7 @@ A planet now has 4 to 9 veins in the vein ring (besides the two starters) and ab
 
 | | First dock | Every next dock |
 |---|---|---|
-| Cost | the pod's solar cell + 10 scrap | 20 scrap, 15 iron, 10 copper, 1 core |
+| Cost | the pod's solar cell + 10 scrap | 25 iron, 15 copper, 1 core |
 
 **Home.** Every dock charges you fully and repairs your hull. The one you charged at last is your home: you reboot there after a shutdown. A dock's panel can also make it home by hand.
 
@@ -38,19 +38,19 @@ A planet now has 4 to 9 veins in the vein ring (besides the two starters) and ab
 
 ## Buildings
 
-Everything is on the square grid (1 square = 64 wu). Tap a building, or drive up to it and tap the button, to open its panel.
+Everything is on the square grid (1 square = 64 wu). Power and factory buildings are paid in ore and what the factory makes, never in scrap: scrap goes to the hero's upgrades (see [SCRAP.md](SCRAP.md)). Tap a building, or drive up to it and tap the button, to open its panel.
 
 | Category | Building | Size | Power | Cost | What it does |
 |---|---|---|---|---|---|
 | Base | Charging dock | 2×2 | +2 | see above | Starts a base. Charges, repairs, your home. |
-| Base | Storage unit | 1×1 | 0 | 12 scrap, 10 iron | Holds 240 items. Put your pack in, take things out. Drones bring surplus here. |
+| Base | Storage unit | 1×1 | 0 | 16 iron, 4 copper | Holds 240 items. Put your pack in, take things out. Drones bring surplus here. |
 | Base | Portal | 2×2 | −2 | 20 iron, 16 copper, 3 cores | Travel to any other powered portal (costs 2% battery). Nameable. |
 | Base | Quantum fabricator | 2×2 | −2 | 10 iron bars, 10 copper bars, 2 cores | Makes mid-tier things from parts (see below). |
-| Power | Solar panel | 1×1 | +2 | 6 scrap, 4 copper | |
-| Power | Thermal tap | 1×1 | +30 | 10 scrap, 20 iron, 12 copper | Only on a cold vent's squares. The big power source. |
+| Power | Solar panel | 1×1 | +2 | 6 iron, 4 copper | |
+| Power | Thermal tap | 1×1 | +30 | 26 iron, 16 copper | Only on a cold vent's squares. The big power source. |
 | Power | Pylon | 1×1 | 0 | 4 iron, 4 copper | Carries power up to 10 squares to the next building. |
 | Factory | Miner | 1×1 | −1 | 8 iron, 4 copper, 1 core | On a vein's squares. 12 ore a minute, hopper of 30. |
-| Factory | Arc smelter | 2×2 | −2 | 10 scrap, 16 iron, 6 copper | Ore → bars. |
+| Factory | Arc smelter | 2×2 | −2 | 22 iron, 8 copper | Ore → bars. |
 | Factory | Forming press | 2×2 | −2 | 10 iron bars, 4 copper bars | Bars → plates and wire. |
 | Factory | Assembler | 2×2 | −3 | 12 plates, 16 wire, 6 iron bars | Circuits and frames. Needs the Automation research. |
 | Factory | Research center | 2×2 | −4 | 12 iron bars, 12 copper bars, 4 cores | Uses up parts to research. |
@@ -76,8 +76,9 @@ A machine has one recipe at a time (tap a recipe chip in its panel to switch). I
 | Makes | From | |
 |---|---|---|
 | Drone | 1 frame, 2 circuits, 1 core | Into your pack; put it in a hub (hub panel, *Add drone*). |
-| Hull plating | 30 plates, 2 frames | +50 hull, once. |
-| Missile rack | 12 circuits, 4 frames, 4 cores | Needs the Missiles research. Fires a missile at crawlers up to 300 wu away every 2.6 s, with splash; each missile costs a little battery. |
+| Hull plating | 25 scrap, 20 plates, 2 frames | +50 hull, once. |
+| Wide scanner | 20 scrap, 10 wire, 2 circuits | Your scan reaches 60% further (1600 wu instead of 1000), once. |
+| Missile rack | 20 scrap, 12 circuits, 4 frames, 4 cores | Needs the Missiles research. Fires a missile at crawlers up to 300 wu away every 2.6 s, with splash; each missile costs a little battery. |
 
 The hand drill and the battery module are still made at a dock or the pod (the Build panel). The fabricator is where mid-tier things go; it will grow later.
 
@@ -106,8 +107,8 @@ The research center has one research at a time. It takes **units** (a set of par
 | Automation | 1 plate, 1 wire | 20 | | The assembler |
 | Logistics | 1 circuit, 1 plate | 25 | Automation | Hubs reach 9 squares and hold 10 drones |
 | Missiles | 1 circuit, 1 frame | 20 | Automation | The missile rack |
-| Battery capacity | 1 circuit, 2 plates | 10 × 1.35 per level | Automation | **Endless:** +25% battery per level |
-| Weapon power | 1 circuit, 2 iron bars | 10 × 1.35 per level | Automation | **Endless:** +20% damage (zapper and missiles) per level |
+| Battery capacity | 1 circuit, 2 scrap | 10 × 1.35 per level | Automation | **Endless:** +25% battery per level |
+| Weapon power | 1 circuit, 2 scrap | 10 × 1.35 per level | Automation | **Endless:** +20% damage (zapper and missiles) per level |
 | Drone speed | 1 circuit, 2 wire | 10 × 1.35 per level | Automation | **Endless:** +15% drone speed per level |
 
 Endless research gets more expensive each level (×1.35 units), and the bonus multiplies (×1.25 per level for the battery), so it keeps going: that is what keeps the factory busy and what lets you go further out.
