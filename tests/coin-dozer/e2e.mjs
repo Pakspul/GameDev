@@ -131,8 +131,9 @@ await check("Pause stops the physics and shows Resume, Workshop, Settings and Ex
   for (const b of ["Resume", "Workshop", "Settings", "Exit to the arcade"]) ok(await page.getByRole("button", { name: b }).count(), `no ${b} button`);
   await page.screenshot({ path: join(OUT, "coin-dozer-pause.png"), timeout: 30000 });
   await page.getByRole("button", { name: "Resume" }).click();
-  await page.waitForTimeout(300);
-  ok((await cd("CoinDozer.machine.time")) > t, "Resume didn't restart the board");
+  // Wait for the board to move rather than a fixed time: the headless browser draws in software, at a few
+  // frames a second.
+  ok(await page.waitForFunction((t0) => CoinDozer.machine.time > t0, t, { timeout: 3000 }).then(() => true, () => false), "Resume didn't restart the board");
 });
 
 await check("Machines: the free drop aims anywhere (clamped); switching keeps the bank and parks the other board", async () => {

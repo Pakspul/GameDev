@@ -630,7 +630,7 @@ async function init() {
   sound = new Sound();
   applyTheme();
   applySettings();
-  await initPhysics();
+  await Promise.all([initPhysics(), R.loadCabinet()]);
   machine = new Machine({ progress: save.progress, type: save.machine, onEvent: (t, d) => onMachine(t, d) });
   let restored = false;
   if (save.board) {
