@@ -177,6 +177,7 @@ export class Renderer {
     this.shakeAmp = 0;
     this.shakeOn = true;
     this.prizeMeshes = new Map();
+    this.twins = new Map();    // material name → its copy with baked shading, for the Blender cabinet
     this.ghosts = [];          // coins leaving the board: still drawn for a moment as they drop and shrink
     this.parts = [];           // particles
     this.view = { w: 1, h: 1, top: 0, bottom: 0 };
@@ -184,9 +185,9 @@ export class Renderer {
     // far it looks down (degrees), the point it looks at ([y, z]) and where spare height goes (0 all
     // below the machine, 1 all above it), per machine.
     this.lens = {
-      hfov: 54, fovMin: 50, fovMax: 76,
-      pitchPins: 28, targetPins: [2.8, -1], anchorPins: 0.5,
-      pitchClassic: 34, targetClassic: [0.8, 0], anchorClassic: 0.8,
+      hfov: 66, fovMin: 56, fovMax: 84, fitX: OUTER - 0.1,
+      pitchPins: 22, targetPins: [2.8, -1], anchorPins: 0.25,
+      pitchClassic: 28, targetClassic: [0.8, 0], anchorClassic: 0.8,
     };
     this.tmpM = new THREE.Matrix4(); this.tmpP = new THREE.Vector3(); this.tmpQ = new THREE.Quaternion(); this.tmpS = new THREE.Vector3(1, 1, 1);
     this.tmpC = new THREE.Color();
@@ -196,11 +197,18 @@ export class Renderer {
 
   build() {
     const s = this.scene, W = B.width, D = B.depth, back = -D / 2;
-    // Light: the room's reflections do most of it (scene.environment, set per theme); a warm key light
-    // casts the shadows, a cool fill keeps the shadow side readable, and two neon lights by the back panel.
-    this.hemi = new THREE.HemisphereLight(0xffffff, 0x1a1820, 0.35);
+    // Light: the room's reflections do most of it (scene.environment, set per theme); a lamp over the shelf
+    // lights the coins from the front, a warm key light casts the shadows, and two neon lights by the back panel.
+    // (The lamp took the place of a cool fill light: every light costs on every pixel.)
+    // A lamp over the shelf, as in a real cabinet, puts a pool of light on the coins: bright in the middle and
+    // toward the player, falling off into the corners and the back. That falloff is most of the depth.
+    this.hemi = new THREE.HemisphereLight(0xffffff, 0x1a1820, 0.22);
     s.add(this.hemi);
-    const sun = new THREE.DirectionalLight(0xfff0dc, 1.7);
+    const lamp = this.lamp = new THREE.SpotLight(0xfff1dd, 2.1, 26, 0.6, 0.8, 1.1);
+    lamp.position.set(0, 10.5, 4.5);
+    lamp.target.position.set(0, 0, -0.6);
+    s.add(lamp, lamp.target);
+    const sun = new THREE.DirectionalLight(0xfff0dc, 0.9);
     sun.position.set(-3, 15, 9);
     sun.target.position.set(0, 0, 0.5);
     sun.castShadow = true;
@@ -210,9 +218,6 @@ export class Renderer {
     sun.shadow.bias = -0.0008;
     s.add(sun, sun.target);
     this.sun = sun;
-    const fill = new THREE.DirectionalLight(0xc8dcff, 0.45);
-    fill.position.set(7, 5, 12);
-    s.add(fill);
     this.neonLights = [-1, 1].map((sx) => { const l = new THREE.PointLight(0xffffff, 0.9, 11, 2); l.position.set(sx * 2.4, 3.2, back + 0.8); s.add(l); return l; });
     this.feverLight = new THREE.PointLight(0xffcc33, 0, 18);
     this.feverLight.position.set(0, 6, 1);
@@ -225,7 +230,7 @@ export class Renderer {
       steel: Std({ color: lin(0xc9ced6), map: steel.map, roughnessMap: steel.roughnessMap, metalness: 0.9, roughness: 0.5 }),
       chrome: Std({ color: lin(0xf0f3f7), metalness: 1, roughness: 0.12 }),
       brass: Std({ color: lin(0xe6b04a), metalness: 1, roughness: 0.22 }),
-      lacquer: Std({ color: 0xffffff, metalness: 0.05, roughness: 0.38, envMapIntensity: 0.35 }),
+      lacquer: Std({ color: 0xffffff, metalness: 0.05, roughness: 0.3, envMapIntensity: 0.6 }),
       trim: Std({ color: 0xffffff, metalness: 1, roughness: 0.2 }),
       dark: Std({ color: lin(0x09080c), roughness: 0.9, metalness: 0, envMapIntensity: 0.25 }),
       rubber: Std({ color: lin(0xd22a3a), roughness: 0.5, metalness: 0 }),
@@ -238,6 +243,9 @@ export class Renderer {
     };
     steel.map.repeat.set(1.5, 2);
     steel.roughnessMap.repeat.set(1.5, 2);
+    // The cabinet drawn in code: shown only until (or if never) the Blender cabinet loads (loadCabinet).
+    const plain = this.plain = new THREE.Group();
+    s.add(plain);
     const box = (w, h, d, mat, x, y, z, o = {}) => {
       const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
       m.position.set(x, y, z);
@@ -256,35 +264,35 @@ export class Renderer {
 
     // The shelf (brushed steel) ends exactly where the physics shelf does, with a chrome lip on its front edge.
     const front = D / 2, shelfBack = back - B.stroke - 2, d = this.mats.dark;
-    box(W, 1, front - shelfBack, [d, d, this.mats.shelf, d, d, d], 0, -0.5, (front + shelfBack) / 2);
+    box(W, 1, front - shelfBack, [d, d, this.mats.shelf, d, d, d], 0, -0.5, (front + shelfBack) / 2, { to: plain });
     rod(0.06, W + 0.1, this.mats.chrome, 0, -0.03, front, "x");
     // Where coins leave the board. Over the front edge (won): the payout chute, a dark drop, with a gold
     // light along the shelf's front. Off the open sides in front of the rails (lost): the gutters, dark pits
     // with a red light along their outer wall. So it's clear where a coin will go.
     const GUT = OUTER - W / 2, chute = 0.9, pitY = -2.4;
-    box(2 * OUTER, 0.2, chute, d, 0, pitY, front + chute / 2, { receive: false });
+    box(2 * OUTER, 0.2, chute, d, 0, pitY, front + chute / 2, { receive: false, to: plain });
     this.mats.win = new THREE.MeshBasicMaterial({ color: lin(0xffc23d), toneMapped: false });
     this.mats.lose = new THREE.MeshBasicMaterial({ color: lin(0xff2a3c), toneMapped: false });
     box(W - 0.2, 0.1, 0.02, this.mats.win, 0, -0.18, front + 0.01, { receive: false });
     const gutFrom = B.sideOpenFrom, gutLen = front - gutFrom;
     for (const sx of [-1, 1]) {
-      box(GUT, 0.2, gutLen + chute, d, sx * (W / 2 + GUT / 2), pitY, gutFrom + (gutLen + chute) / 2, { receive: false });
-      box(0.04, -pitY, front + chute - shelfBack, d, sx * (OUTER - 0.02), pitY / 2, (front + chute + shelfBack) / 2, { receive: false });
+      box(GUT, 0.2, gutLen + chute, d, sx * (W / 2 + GUT / 2), pitY, gutFrom + (gutLen + chute) / 2, { receive: false, to: plain });
+      box(0.04, -pitY, front + chute - shelfBack, d, sx * (OUTER - 0.02), pitY / 2, (front + chute + shelfBack) / 2, { receive: false, to: plain });
       box(0.03, 0.13, gutLen + chute, this.mats.lose, sx * (OUTER - 0.05), -0.1, gutFrom + (gutLen + chute) / 2, { receive: false });
     }
     // The front apron below the chute: lacquer with a trim rod and bulbs, a little below the shelf so the
     // chute shows.
-    box(2 * OUTER + 0.9, 3, 0.4, this.mats.lacquer, 0, -1.85, front + chute + 0.2);
+    box(2 * OUTER + 0.9, 3, 0.4, this.mats.lacquer, 0, -1.85, front + chute + 0.2, { to: plain });
     rod(0.07, 2 * OUTER + 0.9, this.mats.trim, 0, -0.33, front + chute + 0.4, "x");
     // The rails: solid lacquered walls with a chrome cap, from the back to where the gutters open, filling
     // the width of the gutter so nothing shows behind them. A chrome post ends each one: in front of it coins
     // can fall off the side.
     const railFrom = shelfBack, railLen = gutFrom - railFrom;
     for (const sx of [-1, 1]) {
-      box(GUT, B.railHeight + 1, railLen, this.mats.lacquer, sx * (W / 2 + GUT / 2), (B.railHeight - 1) / 2, railFrom + railLen / 2);
+      box(GUT, B.railHeight + 1, railLen, this.mats.lacquer, sx * (W / 2 + GUT / 2), (B.railHeight - 1) / 2, railFrom + railLen / 2, { to: plain });
       rod(0.06, railLen, this.mats.chrome, sx * (W / 2 + 0.05), B.railHeight, railFrom + railLen / 2, "z");
       box(0.04, 0.05, railLen, this.mats.led, sx * (W / 2 + 0.005), B.railHeight - 0.12, railFrom + railLen / 2, { receive: false });
-      const post = rod(GUT / 2, B.railHeight + 0.2, this.mats.chrome, sx * (W / 2 + GUT / 2), B.railHeight / 2 + 0.1, gutFrom, "y");
+      const post = rod(GUT / 2, B.railHeight + 0.2, this.mats.chrome, sx * (W / 2 + GUT / 2), B.railHeight / 2 + 0.1, gutFrom, "y", plain);
       post.castShadow = true;
     }
     // The cabinet sides beyond the gutters: tall at the back, sloping down toward the player, with a trim
@@ -298,22 +306,22 @@ export class Renderer {
       const m = new THREE.Mesh(sideGeo, this.mats.lacquer);
       m.position.x = sx > 0 ? OUTER + 0.45 : -OUTER;
       m.receiveShadow = true;
-      s.add(m);
+      plain.add(m);
       const r = rod(0.09, slopeLen, this.mats.trim, sx * (OUTER + 0.22), (hBack + hFront) / 2, (sideBack + sideFront) / 2, "z");
       r.rotation.x = Math.PI / 2 + slope;
     }
     // The back wall above the pusher, with a steel lip where riders are swept off, and the neon panel above it.
     const wallBottom = B.pusherHeight + 0.04, panelTop = PANEL_TOP;
-    box(W + 2.2, panelTop + 2, 0.4, this.mats.dark, 0, panelTop / 2 - 1, back - 0.45);
+    box(W + 2.2, panelTop + 2, 0.4, this.mats.dark, 0, panelTop / 2 - 1, back - 0.45, { to: plain });
     box(W, 0.36, 0.32, this.mats.steel, 0, wallBottom + 0.18, back - 0.16);
     rod(0.04, W, this.mats.chrome, 0, wallBottom + 0.36, back, "x");
     this.panel = new THREE.Mesh(new THREE.PlaneGeometry(W + 0.6, panelTop - wallBottom - 0.36), this.mats.panel);
     this.panel.position.set(0, (panelTop + wallBottom + 0.36) / 2, back - 0.01);
     s.add(this.panel);
     // The top of the back panel: a chrome header with a row of chasing bulbs, and the marquee above it.
-    box(W + 2.2, 0.5, 0.7, this.mats.lacquer, 0, panelTop + 0.25, back - 0.1);
+    box(W + 2.2, 0.5, 0.7, this.mats.lacquer, 0, panelTop + 0.25, back - 0.1, { to: plain });
     rod(0.06, W + 2.2, this.mats.trim, 0, panelTop, back + 0.25, "x");
-    box(W + 2.2, MARQUEE, 0.5, this.mats.lacquer, 0, panelTop + 0.5 + MARQUEE / 2, back - 0.2);
+    box(W + 2.2, MARQUEE, 0.5, this.mats.lacquer, 0, panelTop + 0.5 + MARQUEE / 2, back - 0.2, { to: plain });
     this.marquee = new THREE.Mesh(new THREE.PlaneGeometry(W + 1.6, MARQUEE - 0.24), this.mats.marquee);
     this.marquee.position.set(0, panelTop + 0.5 + MARQUEE / 2, back + 0.06);
     s.add(this.marquee);
@@ -424,10 +432,12 @@ export class Renderer {
     glass.renderOrder = 2;
     g.add(glass);
     // The frame: lacquered columns at the sides, a chrome strip along the bottom edge of the glass.
+    const plain = this.plainPins = new THREE.Group();   // the frame drawn in code, until the Blender one loads
+    g.add(plain);
     for (const sx of [-1, 1]) {
       const c = new THREE.Mesh(new THREE.BoxGeometry(0.34, h, 0.5), this.mats.lacquer);
       c.position.set(sx * (W / 2 + 0.17), cy, back + 0.2);
-      g.add(c);
+      plain.add(c);
     }
     const bottomBar = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, W, 12), this.mats.chrome);
     bottomBar.rotation.z = Math.PI / 2; bottomBar.position.set(0, PW.bottom, glassZ + 0.04);
@@ -435,7 +445,7 @@ export class Renderer {
     // The slot plate across the top, with an opening and a light for each slot.
     const plate = new THREE.Mesh(new THREE.BoxGeometry(W + 0.68, 0.42, 0.62), this.mats.lacquer);
     plate.position.set(0, PW.top + 0.75, PW.z + 0.05);
-    g.add(plate);
+    plain.add(plate);
     for (const y of [PW.top + 0.96, PW.top + 0.54]) {
       const r = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, W + 0.68, 12), this.mats.trim);
       r.rotation.z = Math.PI / 2; r.position.set(0, y, PW.z + 0.37);
@@ -501,8 +511,53 @@ export class Renderer {
     this.feverLight.color.copy(lin(T.bulbs));
     this.bulbColor = lin(T.bulbs);
     this.slotColor = lin(T.neon[1]);
+    this.syncTwins();
     for (const m of this.prizeMeshes.values()) this.scene.remove(m.obj);
     this.prizeMeshes.clear();   // rebuilt with the new theme's figures and gem colours on the next frame
+  }
+
+  /**
+   * The cabinet made in Blender (blender/coin-dozer/cabinet.py): the same parts as the plain boxes above,
+   * with rounded edges and the light baked into vertex colours, which the materials here multiply with
+   * their own colour (so themes still recolour it). If it can't load, the plain cabinet stays.
+   */
+  async loadCabinet(url = new URL("../models/cabinet.glb", import.meta.url).href) {
+    if (!THREE.GLTFLoader) return false;
+    let gltf;
+    try { gltf = await new THREE.GLTFLoader().loadAsync(url); }
+    catch (e) { console.warn("Coin Dozer: the cabinet model didn't load, using the plain one", e); return false; }
+    const twin = (name) => {
+      if (!this.twins.has(name)) {
+        const m = this.mats[name].clone();
+        m.vertexColors = true;
+        this.twins.set(name, m);
+      }
+      return this.twins.get(name);
+    };
+    const root = gltf.scene;
+    root.traverse((o) => {
+      if (!o.isMesh) return;
+      const name = o.material && o.material.name;
+      o.material = twin(this.mats[name] ? name : "dark");
+      o.receiveShadow = true;
+      o.castShadow = name === "lacquer" || name === "chrome";
+    });
+    const pins = root.getObjectByName("pins");
+    if (pins) { pins.parent.remove(pins); this.pinGroup.add(pins); this.plainPins.visible = false; }
+    this.scene.add(root);
+    this.plain.visible = false;
+    this.cabinet = root;
+    this.syncTwins();
+    return true;
+  }
+
+  /** The Blender cabinet's materials follow the theme's colours. */
+  syncTwins() {
+    for (const [name, m] of this.twins) {
+      const src = this.mats[name];
+      m.color.copy(src.color);
+      if (m.map !== src.map) { m.map = src.map; m.needsUpdate = true; }
+    }
   }
 
   /** Show the pin wall or the drop rail, and frame the camera for that machine. */
@@ -543,7 +598,7 @@ export class Renderer {
     const tilt = (pins ? L.pitchPins : L.pitchClassic) * Math.PI / 180;
     const target = new THREE.Vector3(0, pins ? L.targetPins[0] : L.targetClassic[0], pins ? L.targetPins[1] : L.targetClassic[1]);
     const dir = new THREE.Vector3(0, Math.sin(tilt), Math.cos(tilt));
-    const X = OUTER + 0.1, back = -B.depth / 2, front = B.depth / 2, topY = pins ? PANEL_TOP + 0.6 + MARQUEE : B.dropHeight + 2.4;
+    const X = L.fitX, back = -B.depth / 2, front = B.depth / 2, topY = pins ? PANEL_TOP + 0.6 + MARQUEE : B.dropHeight + 2.4;
     // The front edge and its gutters fill the width (the apron below may run off the sides); the height
     // runs from the apron's top to the top of the back.
     const pts = [[-X, 0, front], [X, 0, front], [0, -0.35, front + 0.9], [-B.width / 2, topY, back], [B.width / 2, topY, back]].map((p) => new THREE.Vector3(...p));

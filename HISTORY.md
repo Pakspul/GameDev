@@ -19,6 +19,18 @@ Template: copy this to the top for a new day
 -
 -->
 
+## 2026-12-17
+
+**Done**
+- **Coin Dozer: more depth.** Feedback: the machine looked flat. A wider, lower camera (near coins bigger, the shelf runs away from you), a lamp over the shelf in place of the fill light (a pool of light that falls off toward the corners), a vignette, and a cabinet made in Blender: rounded edges, light baked in (darker where parts meet, lighter edges), and a back tower whose cheeks frame the neon panel in a recess. Themes still recolour it; if the model can't load, the old cabinet drawn in code stays. Built by `blender/coin-dozer/cabinet.py` from the game's own config; a test fails when the config changes and the model wasn't rebuilt. See docs/COIN-DOZER.md, "More depth".
+
+**Decided**
+- Only the still parts of the cabinet come from Blender; what moves, glows or changes per theme stays in code.
+- Camera 22° down on the pin wall: lower looked deeper but squashed the pile.
+
+**Next**
+- Look on the phone: does it feel deeper, and is the frame rate still fine with the lamp?
+
 ## 2026-12-15
 
 **Done**

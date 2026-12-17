@@ -34,6 +34,10 @@ body {
 }
 button { font: inherit; color: inherit; cursor: pointer; }
 #cv { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+/* A vignette over the machine: the edges of the picture fall off into the dark, like a lens and a dim arcade,
+   so the lit shelf in the middle stands out. Under every control, and touches pass through. */
+body::before { content: ""; position: fixed; inset: 0; z-index: 1; pointer-events: none;
+  background: radial-gradient(ellipse 80% 62% at 50% 56%, transparent 58%, rgba(0, 0, 0, 0.5) 100%); }
 
 /* ---------- Top bar: read-only counters (every button sits in the bottom bar) ---------- */
 #top {

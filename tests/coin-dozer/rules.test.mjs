@@ -666,3 +666,19 @@ test("Text: every string exists in English and Dutch, and every prize has a name
   used.delete("key");                       // the example in the strings.js comment
   for (const k of used) assert.ok(k in dict.en, `missing text: ${k}`);
 });
+
+test("Look: the Blender cabinet was built from the current board and pin wall sizes", () => {
+  // blender/coin-dozer/cabinet.py stores the numbers it was built from; when config.js changes them, run the
+  // script again (docs/COIN-DOZER.md, "The cabinet from Blender"), or the cabinet no longer fits the physics.
+  const glb = readFileSync(join(GAME, "models/cabinet.glb"));
+  assert.equal(glb.readUInt32LE(0), 0x46546c67, "not a glb file");
+  const gltf = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString("utf8"));
+  const built = JSON.parse(gltf.scenes[gltf.scene || 0].extras.built_from);
+  const B = CONFIG.board, PW = CONFIG.pinWall;
+  const now = { width: B.width, depth: B.depth, stroke: B.stroke, pusherHeight: B.pusherHeight, sideOpenFrom: B.sideOpenFrom, railHeight: B.railHeight, pinTop: PW.top, pinBottom: PW.bottom, pinZ: PW.z };
+  assert.deepEqual(built, now, "config.js changed since the cabinet was built: run blender/coin-dozer/cabinet.py");
+  const names = new Set(gltf.materials.map((m) => m.name));
+  for (const n of names) assert.ok(["lacquer", "dark", "shelf", "chrome"].includes(n), `unknown material ${n}: render.js has no twin for it`);
+  assert.ok(gltf.nodes.some((n) => n.name === "pins"), "the pin wall's frame (node \"pins\") is missing");
+  assert.ok(glb.length < 800 * 1024, `the cabinet is ${Math.round(glb.length / 1024)} KB`);
+});
