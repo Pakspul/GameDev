@@ -23,13 +23,18 @@ Template: copy this to the top for a new day
 
 **Done**
 - **Coin Dozer: more depth.** Feedback: the machine looked flat. A wider, lower camera (near coins bigger, the shelf runs away from you), a lamp over the shelf in place of the fill light (a pool of light that falls off toward the corners), a vignette, and a cabinet made in Blender: rounded edges, light baked in (darker where parts meet, lighter edges), and a back tower whose cheeks frame the neon panel in a recess. Themes still recolour it; if the model can't load, the old cabinet drawn in code stays. Built by `blender/coin-dozer/cabinet.py` from the game's own config; a test fails when the config changes and the model wasn't rebuilt. See docs/COIN-DOZER.md, "More depth".
+- **New prototype: Gates** (working title), a sliding-block puzzle after a screenshot of the genre ("Color Block Jam" in the stores), with our own look: a wooden toy tray, glossy blocks with a square button on every cell. Drag blocks out through the gate of their colour; one-way blocks, iced blocks and stones on later levels. 200 levels and 60 daily boards, built backwards from an empty board (so each can be cleared) and made harder with a solver, made offline (`npm run gates:levels`); par from the solver, free undo and hints. The board's sprites and the hub card are rendered in Blender (`blender/gates/`). On the hub as Prototype. See docs/GATES.md.
 
 **Decided**
 - Only the still parts of the cabinet come from Blender; what moves, glows or changes per theme stays in code.
 - Camera 22° down on the pin wall: lower looked deeper but squashed the pile.
+- Gates is a game of its own rather than a mode of Block Party: Block Party places new blocks, here every block is on the board from the start and moves. Double Parked (BACKLOG #5) is the closer cousin and could become its second mode.
+- No timer: par and stars, like Lasso. Undo is free but still counts the move.
+- Blocks and gates are rendered grey in Blender and coloured in the game (hard-light), and any block shape is put together from quarter cells of two renders, so the art doesn't grow with colours or shapes.
 
 **Next**
 - Look on the phone: does it feel deeper, and is the frame rate still fine with the lamp?
+- Playtest Gates on a phone: the drag, the size of cells on 7×9 boards, whether one-way arrows and ice read well.
 
 ## 2026-12-15
 
