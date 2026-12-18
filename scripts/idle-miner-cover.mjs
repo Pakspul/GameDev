@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Idle Miner's card in the hub: a still from the game itself, with the Blender models. A staged mine some way
-// in: the pit at about 80 m in copper with miners, excavators and the drill rig, haulers on the ramp and the haul
-// road, and a two-line wash plant.
+// Idle Miner's card in the hub: a still from the game itself, with the Blender models. The autoplayer runs the
+// company for a while: dig sites that have grown into each other with workers, excavators and the drill rig, haulers
+// on the roads, and the wash plants.
 // Rerun it when the look changes (docs/IDLE-MINER.md, "The hub's card").
 //
 //   npm run idle-miner:cover      writes games/idle-miner/cover.webp (1080 × 540)
@@ -26,25 +26,22 @@ page.on("pageerror", (e) => problems.push(e.message));
 await page.addInitScript(() => localStorage.clear());
 await page.goto(`http://127.0.0.1:${server.address().port}/games/idle-miner/index.html`);
 await page.waitForFunction(() => window.IdleMiner && IdleMiner.view.models);
-await page.evaluate(() => {
-  const sim = IdleMiner.sim, s = sim.s;
+await page.evaluate(async () => {
+  const { Bot } = await import("./src/bot.js");
+  const sim = IdleMiner.sim, bot = new Bot(sim);
   IdleMiner.freeze();
-  const buy = (id, n = 1) => { for (let i = 0; i < n; i++) { s.cash = 1e15; sim.buy(id); } };
-  buy("worker", 6);
-  s.dug = 3400;
-  buy("truck", 6); buy("excavator", 3); buy("fleet", 3); buy("excTier", 3); buy("blasting", 2);
-  buy("plantRate", 5); buy("recovery", 4); buy("road", 2);
-  s.cash = 4.2e6;
+  for (let t = 0; t < 110 * 60; t += 0.25) { bot.step(0.25); sim.events.length = 0; }
   IdleMiner.setState("play");
-  document.querySelectorAll("#hud, #shopBtn, #hint, #labels, .gnav-bar, #toast, #steps, #zoomBtn").forEach((el) => (el.style.display = "none"));
-  // Run the site a while so everybody is somewhere along their way.
-  for (let i = 0; i < 6000; i++) { sim.tick(0.1); sim.events.length = 0; }
-  s.player.x = 9; s.player.z = 9;
+  document.querySelectorAll("#hud, #shopBtn, #hint, #labels, .gnav-bar, #toast, #steps, #zoomBtn, #panel").forEach((el) => (el.style.display = "none"));
 });
 await page.waitForTimeout(2500);
-// Frame the pit, the ramp and the plant.
-await page.evaluate(() => { const v = IdleMiner.view; v.pinned = true; v.zoom = 1; v.camTarget.set(7, -1, -5); });
-await page.waitForTimeout(2500);
+// Frame the sites, between the merged pits and a plant.
+await page.evaluate(() => {
+  const v = IdleMiner.view, sim = IdleMiner.sim, h = sim.shapes;
+  const x = h.reduce((a, s) => a + s.x, 0) / h.length, z = h.reduce((a, s) => a + s.z, 0) / h.length;
+  v.zoom = 0.55; v.camTarget.set(x - 4, -1, z); v.goTo = null;
+});
+await page.waitForTimeout(3000);
 const png = await page.screenshot({ type: "png" });
 const webp = await page.evaluate(async (b64) => {
   const img = new Image();

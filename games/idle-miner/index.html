@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#5aa83a">
-<meta name="description" content="Run a mine: dig an open pit, haul the dirt to your wash plant and grow both. No ads, no purchases, no tracking." data-i18n-attr="content:metaDesc">
+<meta name="description" content="Run a mining company: choose where to dig, put workers and excavators on the job, keep the wash plants out of the way. No ads, no purchases, no tracking." data-i18n-attr="content:metaDesc">
 <title>Idle Miner</title>
 <link rel="stylesheet" href="fonts/fonts.css">
 <link rel="stylesheet" href="../../shared/css/gamenav.css">
@@ -15,9 +15,8 @@
 
 <canvas id="cv" role="img" data-i18n-attr="aria-label:scene"></canvas>
 <div id="labels" aria-hidden="true"></div>
-<!-- Takes the touches while playing: a stick appears wherever the thumb lands -->
+<!-- Takes the touches while playing: drag to look around, pinch to zoom, tap to pick a site, a plant or open ground -->
 <div id="touch" aria-hidden="true"></div>
-<div id="stick" aria-hidden="true"><div id="knob"></div></div>
 
 <!-- Heads-up display -->
 <header id="hud">
@@ -37,10 +36,13 @@
 <button type="button" id="shopBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h16l-1.5 11h-13zM8 9V7a4 4 0 0 1 8 0v2" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/></svg><span data-i18n="shop"></span></button>
 <div id="dev" hidden></div>
 
+<!-- What's picked: a dig site and its crew, a wash plant, open ground, or where a plant goes -->
+<section id="panel" hidden aria-live="polite"></section>
+
 <!-- The shop: a sheet from the bottom -->
 <section id="shop" hidden aria-labelledby="shopTitle">
   <div class="sheet">
-    <div class="head"><h2 id="shopTitle"></h2><button type="button" id="shopClose" data-i18n-attr="aria-label:close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></svg></button></div>
+    <div class="head"><h2 id="shopTitle" data-i18n="shop"></h2><button type="button" id="shopClose" data-i18n-attr="aria-label:close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></svg></button></div>
     <div id="shopList"></div>
   </div>
 </section>

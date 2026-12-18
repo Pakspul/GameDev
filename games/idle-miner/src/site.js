@@ -1,116 +1,177 @@
 // Idle Miner: the shape of the site, without a browser (docs/IDLE-MINER.md, "The site"). Everything here is a
-// function of the real depth, so the simulation (walking, paths) and the renderer (the ground's mesh) agree.
+// function of the game's state, so the simulation (what blocks what, routes) and the renderer (the ground's mesh)
+// agree.
 //
-// The pit is a rounded rectangle with benches: from the floor outward, a wall one bench high, a ledge, a wall …
-// up to the rim. It deepens and widens as it is dug; the newest bench grows out of the floor, so the shape never
-// jumps. A straight ramp runs down the north wall from the north-east rim to the floor's north-west corner.
+// A dig site is a round hole with benches: from the floor outward, a wall one bench high, a ledge, a wall … up to
+// the rim. It deepens and widens as it is dug; the newest bench grows out of the floor, so the shape never jumps.
+// Two holes that touch are joined by a link: a channel along the line between their centres that deepens and
+// widens as the ridge between them is dug away, until the two are one pit (m = 1).
 import { CONFIG } from "./config.js";
 
-const S = CONFIG.site, B = S.bench;
+const S = CONFIG.site, H = CONFIG.hole;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const lerp = (a, b, t) => a + (b - a) * t;
 const smooth = (t) => t * t * (3 - 2 * t);
 export const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
-/** How deep the pit looks (metres on screen) at a real depth. */
-export const shownDepth = (depth) => S.maxShown * (1 - Math.exp(-Math.sqrt(Math.max(0, depth)) / 6));
+/** Real depth (m) after so many tonnes dug, and back. */
+export const depthOf = (t) => Math.pow(Math.max(0, t) / CONFIG.depth.per, CONFIG.depth.pow);
+export const tonnesAt = (m) => CONFIG.depth.per * Math.pow(m, 1 / CONFIG.depth.pow);
 
-/** The pit at a real depth: shown depth D, floor and rim half sizes, corner radius, the ramp (A on top, B on the floor). */
-export function pitShape(depth) {
-  const D = shownDepth(depth), g = clamp(D / 3, 0, 1);
-  const fx = lerp(S.floor.x[0], S.floor.x[1], g), fz = lerp(S.floor.z[0], S.floor.z[1], g);
-  const wide = D * B.step / B.h, ox = fx + wide, oz = fz + wide;
-  const r = Math.min(fx, fz) * 0.7;
-  const A = [ox * 0.72 + 0.6, -(oz + 0.9)], Bp = [-fx + 1.3, -fz + 1.05];
-  return { depth, D, fx, fz, ox, oz, r, wide, A, B: Bp, rampLen: dist(A, Bp) };
+/** How deep a hole looks (metres on screen) at a real depth. */
+export const shownDepth = (depth) => H.maxShown * (1 - Math.exp(-Math.sqrt(Math.max(0, depth)) / 6));
+
+/** The rim isn't a perfect circle: it wobbles by up to this much. */
+const WOBBLE = 0.08;
+const wobble = (sh, x, z) => {
+  const a = Math.atan2(z - sh.z, x - sh.x);
+  return 1 + 0.05 * Math.sin(3 * a + sh.seed) + 0.03 * Math.sin(5 * a + sh.seed * 2.3);
+};
+
+/** A hole as it is now: centre, real depth d, shown depth D, floor radius rf and rim radius R. `reach` is the
+ *  furthest its rim gets (with the wobble). */
+export function holeShape(site) {
+  const d = depthOf(site.t), D = shownDepth(d), g = clamp(D / 3, 0, 1);
+  const rf = lerp(H.floor[0], H.floor[1], g), R = rf + D * H.step / H.bench;
+  return { x: site.x, z: site.z, d, D, rf, R, reach: R * (1 + WOBBLE), seed: site.seed || 0 };
 }
 
-/** Distance from the floor's rounded rectangle (negative inside). */
-function floorDist(sh, x, z) {
-  const qx = Math.abs(x) - (sh.fx - sh.r), qz = Math.abs(z) - (sh.fz - sh.r);
-  const ax = Math.max(qx, 0), az = Math.max(qz, 0);
-  return Math.hypot(ax, az) + Math.min(Math.max(qx, qz), 0) - sh.r;
+/** The radius a hole would have at a real depth (for "how deep can it get before it hits that?"). */
+export function radiusAt(d) {
+  const D = shownDepth(d), g = clamp(D / 3, 0, 1);
+  return (lerp(H.floor[0], H.floor[1], g) + D * H.step / H.bench) * (1 + WOBBLE);
 }
 
-/** How far inside the rim a point is (negative outside). */
-export const rimDist = (sh, x, z) => sh.wide - floorDist(sh, x, z);
-
-/** The pit's own height at a point: 0 on the grass, -D on the floor, terraces between. */
-function pitHeight(sh, x, z) {
-  const e = rimDist(sh, x, z);
-  if (e <= 0 || sh.D <= 0) return 0;
-  const j = Math.floor(e / B.step), v = e - j * B.step;
-  return -Math.min(sh.D, B.h * (j + smooth(Math.min(1, v / B.wall))));
+/** Benches: the height at a distance e inside the rim of a hole D deep (0 on the rim, -D on the floor). */
+function terrace(e, D) {
+  if (e <= 0 || D <= 0) return 0;
+  const j = Math.floor(e / H.step), v = e - j * H.step;
+  return -Math.min(D, H.bench * (j + smooth(Math.min(1, v / H.wall))));
 }
 
-/** Where a point is along the ramp: t (0 at the top, 1 at the bottom) and its distance from the centre line. */
-export function onRamp(sh, x, z) {
-  const ax = sh.A[0], az = sh.A[1], dx = sh.B[0] - ax, dz = sh.B[1] - az, l2 = dx * dx + dz * dz || 1;
-  const t = clamp(((x - ax) * dx + (z - az) * dz) / l2, 0, 1);
-  return { t, d: Math.hypot(x - ax - dx * t, z - az - dz * t) };
+/** How far inside a hole's rim a point is (negative outside). */
+export function rimDist(sh, x, z) { return sh.R - Math.hypot(x - sh.x, z - sh.z) / wobble(sh, x, z); }
+
+/** A link's channel at a point: t along the line from a to b, and the distance from it. */
+function onLine(a, b, x, z) {
+  const dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz || 1;
+  const t = clamp(((x - a.x) * dx + (z - a.z) * dz) / l2, 0, 1);
+  return { t, d: Math.hypot(x - a.x - dx * t, z - a.z - dz * t) };
+}
+/** How wide a link's channel is at t (its radius), at merge m. */
+const channelR = (a, b, t, m) => lerp(a.R, b.R, t) * Math.pow(m, 0.75);
+
+/** The world for heights: { holes: [shape], links: [{ a, b, m }] } with a and b indexes into holes. */
+export function world(sites, links = []) {
+  const holes = sites.map(holeShape);
+  return { holes, links: links.filter((l) => l.m > 0.001).map((l) => ({ a: l.a, b: l.b, m: Math.min(1, l.m) })) };
 }
 
-/** The ground's height at (x, z): the pit with the ramp cut into it (and built up where it crosses deeper ground). */
-export function height(sh, x, z) {
-  const h = pitHeight(sh, x, z);
-  if (sh.D <= 0) return h;
-  const { t, d } = onRamp(sh, x, z), w = CONFIG.site.ramp.w / 2, m = CONFIG.site.ramp.margin;
-  if (d >= w + m) return h;
-  const rh = -sh.D * t;
-  if (d <= w) return rh;
-  return lerp(rh, h, smooth((d - w) / m));
-}
-
-/** Is (x, z) on the pit floor (where you can dig)? Before there's a pit, the floor is the staked-out patch. */
-export function onFloor(sh, x, z) { return Math.abs(x) < sh.fx - 0.2 && Math.abs(z) < sh.fz - 0.2; }
-
-// ---- Spots on the floor ----------------------------------------------------------------------------------------
-/** Where miner i digs: along the walls of the floor (not in the corners, not at the ramp's foot), facing the wall.
- *  Returns [x, z, facing]. */
-export function minerSpot(sh, i) {
-  const ix = sh.fx - 0.5, iz = sh.fz - 0.45;
-  // The usable stretches: the south wall, the east wall and the south part of the west wall (the ramp comes down
-  // the north wall).
-  const runs = [
-    { a: [-ix + 1.6, iz], b: [ix - 1.6, iz], face: 0 },
-    { a: [ix, iz - 1.4], b: [ix, -iz + 1.4], face: Math.PI / 2 },
-    { a: [-ix, iz - 1.3], b: [-ix, 0.2], face: -Math.PI / 2 },
-  ];
-  const lens = runs.map((r) => Math.max(0.01, dist(r.a, r.b))), total = lens.reduce((a, b) => a + b, 0);
-  // Evenly spread for a full crew, and the first few far apart too.
-  const order = [0, 3, 1, 4, 2, 5], n = CONFIG.worker.max, k = i < n ? order[i % order.length] % n : i;
-  let u = (((k + 0.5) / n) % 1) * total;
-  for (let k = 0; k < runs.length; k++) {
-    if (u <= lens[k] || k === runs.length - 1) {
-      const f = clamp(u / lens[k], 0, 1), r = runs[k];
-      return [lerp(r.a[0], r.b[0], f), lerp(r.a[1], r.b[1], f), r.face];
-    }
-    u -= lens[k];
+/** The ground at (x, z): its height h, and the real depth `d` of the rock there (for its colour), or d = -1 on
+ *  untouched ground. `own` is the hole it belongs to (or -1). */
+export function probe(w, x, z) {
+  let h = 0, d = -1, own = -1;
+  for (let i = 0; i < w.holes.length; i++) {
+    const sh = w.holes[i], dx = x - sh.x, dz = z - sh.z;
+    if (dx * dx + dz * dz > sh.reach * sh.reach) continue;
+    const e = rimDist(sh, x, z);
+    if (e <= 0) continue;
+    const y = terrace(e, sh.D);
+    if (y < h || own < 0) { if (y < h) h = y; d = sh.D > 0 ? sh.d * clamp(-y / sh.D, 0, 1) : 0; own = i; }
   }
-  return [0, iz, 0];
+  for (const l of w.links) {
+    const a = w.holes[l.a], b = w.holes[l.b], { t, d: off } = onLine(a, b, x, z);
+    const r = channelR(a, b, t, l.m);
+    if (off >= r) continue;
+    const D = lerp(a.D, b.D, t), y = terrace(r - off, D);
+    if (y < h) { h = y; d = lerp(a.d, b.d, t) * clamp(-y / Math.max(1e-6, D), 0, 1); own = t < 0.5 ? l.a : l.b; }
+  }
+  return { h, d, own };
+}
+export const heightAt = (w, x, z) => probe(w, x, z).h;
+
+// ---- Wash plants -------------------------------------------------------------------------------------------
+// A plant's own layout, from its hopper at (0, 0): the lines run east (+x), more lines are added to the north
+// (-z). Haulers come from the south: a truck stops at `turn`, backs up to `tip` and dumps on the stockpile at
+// `pile`; a wheelbarrow tips at `byHand` (in the sluice box at first, on the stockpile later).
+export const PLANT = { pile: [-4.7, 1.8], tip: [-3.1, 4.0], turn: [0.4, 6.7], byHand0: [0, 2.2], byHand: [-3.6, 2.9], line: 4.4 };
+
+/** The plant's size at a level: lines, how much bigger the machines are, and its footprint (local). */
+export function plantLayout(level, rec = 0) {
+  if (level <= 0) return { lines: 0, big: 1, x0: -1.6, x1: 1.6, z0: -2.4, z1: 3.2 };
+  const lines = level >= 5 ? 3 : level >= 4 ? 2 : 1, big = level >= 6 ? 1.2 : 1;
+  const end = 4.6 + 3.6 * big + (level >= 3 ? 2.5 * big : 0) + 4.4 * big;
+  return { lines, big, end, x0: -6.4, x1: Math.max(end + 0.4, 8.6), z0: -(lines - 1) * PLANT.line - 1.9, z1: rec >= 2 ? 6.4 : 6.0 };
 }
 
-/** Excavator i's corner: south-west, south-east, north-east. [x, z, facing] (facing the corner it digs). */
-export function excavatorSpot(sh, i) {
-  const c = [[-1, 1], [1, 1], [1, -1]][i % 3], x = c[0] * (sh.fx - 1.05), z = c[1] * (sh.fz - 0.95);
-  return [x, z, Math.atan2(c[0], c[1])];
+/** A plant's footprint on the site: { x0, x1, z0, z1 }. */
+export function plantRect(w, level, rec, at = [w.x, w.z]) {
+  const L = plantLayout(level, rec);
+  return { x0: at[0] + L.x0, x1: at[0] + L.x1, z0: at[1] + L.z0, z1: at[1] + L.z1 };
+}
+export const rectDist = (r, x, z) => Math.hypot(Math.max(r.x0 - x, 0, x - r.x1), Math.max(r.z0 - z, 0, z - r.z1));
+export const local = (w, p) => [w.x + p[0], w.z + p[1]];
+
+// ---- What stops a hole ---------------------------------------------------------------------------------------
+/** How far a hole centred at (x, z) can reach before it hits something, and what: the nearest plant (washer, with
+ *  its index), the office or the fence. */
+export function limit(x, z, washers, level, rec) {
+  let best = { r: Infinity, by: "", i: -1 };
+  washers.forEach((w, i) => {
+    const r = rectDist(plantRect(w, level, rec), x, z) - S.gap;
+    if (r < best.r) best = { r, by: "washer", i };
+  });
+  const o = Math.hypot(x - S.office[0], z - S.office[1]) - S.officeR;
+  if (o < best.r) best = { r: o, by: "office", i: -1 };
+  const b = S.bounds, f = Math.min(x - b.x0, b.x1 - x, z - b.z0, b.z1 - z) - S.fenceGap;
+  if (f < best.r) best = { r: f, by: "fence", i: -1 };
+  return best;
 }
 
-/** The muck pile in the middle of the floor, and the spot a miner tips at (on the pile's edge, toward them). */
-export const muckAt = () => [0, -0.15];
-export function tipSpot(sh, from) {
-  const m = muckAt(), d = dist(from, m) || 1, r = 0.9;
-  return [m[0] + (from[0] - m[0]) / d * r, m[1] + (from[1] - m[1]) / d * r];
+/** How wide a link's channel reaches toward a point: does growing it to merge m run into that point (radius r)? */
+export function linkHits(a, b, m, x, z, r) {
+  const { t, d } = onLine(a, b, x, z);
+  return d - r < channelR(a, b, t, m) * (1 + WOBBLE);
 }
 
-/** The loop trucks drive on the floor: an ellipse round the muck pile; they stop on its south side to load. */
-function loopPoint(sh, a) {
-  const rx = Math.max(0.6, sh.fx - 1.45), rz = Math.max(0.5, sh.fz - 1.25), m = muckAt();
-  return [m[0] + rx * Math.cos(a), m[1] + rz * Math.sin(a)];
+// ---- Spots for the crew ----------------------------------------------------------------------------------------
+/** Where the crew of a hole works: excavators and workers spread round the floor, facing the wall.
+ *  Returns { workers: [[x, z, face]], excavators: [[x, z, face]] }. */
+export function crewSpots(sh, nw, ne) {
+  const out = { workers: [], excavators: [] }, slots = nw + 3 * ne;
+  if (!slots) return out;
+  const step = (Math.PI * 2) / Math.max(slots, 3), a0 = sh.seed, taken = new Array(slots).fill(false);
+  const at = (k, r) => { const a = a0 + k * step; return [sh.x + Math.cos(a) * r, sh.z + Math.sin(a) * r, Math.atan2(Math.cos(a), Math.sin(a))]; };
+  // An excavator takes the room of three workers, and they spread evenly round the floor; workers fill the rest.
+  for (let j = 0; j < ne; j++) {
+    const c = Math.floor((j * slots) / ne);
+    taken[c] = taken[c + 1] = taken[c + 2] = true;
+    out.excavators.push(at(c + 1.5, Math.max(0.4, sh.rf - 1.0)));
+  }
+  for (let k = 0; k < slots && out.workers.length < nw; k++) if (!taken[k]) out.workers.push(at(k + 0.5, Math.max(0.3, sh.rf - 0.45)));
+  return out;
 }
-export const loadSpot = (sh) => loopPoint(sh, Math.PI / 2);
 
-// ---- Paths ---------------------------------------------------------------------------------------------------
+/** Room for workers and excavators in a hole. */
+export function room(sh) {
+  const E = CONFIG.excavator.needsDepth;
+  return {
+    workers: Math.min(CONFIG.worker.perSite, 2 + Math.floor(sh.D * 1.5)),
+    excavators: E.filter((m) => sh.d >= m).length,
+  };
+}
+
+/** The spoil heap: on the rim, on the side toward `toward` (a plant), or the nearest free side. */
+export function heapSpot(sh, toward, others = []) {
+  const a0 = Math.atan2(toward[1] - sh.z, toward[0] - sh.x), r = sh.reach + 1.6;
+  for (const da of [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2.1, -2.1, 2.7, -2.7, Math.PI]) {
+    const p = [sh.x + Math.cos(a0 + da) * r, sh.z + Math.sin(a0 + da) * r];
+    if (!others.some((o) => rimDist(o, p[0], p[1]) > -1.2)) return p;
+  }
+  return [sh.x + Math.cos(a0) * r, sh.z + Math.sin(a0) * r];
+}
+
+// ---- Routes ------------------------------------------------------------------------------------------------
 /** A path as a list of points, with its length. */
 export function path(points) {
   const pts = points.filter((p, i) => i === 0 || dist(p, points[i - 1]) > 1e-3);
@@ -136,84 +197,34 @@ export function along(p, s) {
   return { x: b[0], z: b[1], dx: 0, dz: 1 };
 }
 
-/** Is a straight walk on the surface clear of the pit? */
-function clear(sh, a, b) {
-  const n = Math.ceil(dist(a, b) / 0.5);
-  for (let i = 0; i <= n; i++) {
-    const x = lerp(a[0], b[0], i / n), z = lerp(a[1], b[1], i / n);
-    if (rimDist(sh, x, z) > -0.9 && onRamp(sh, x, z).d > CONFIG.site.ramp.w / 2) return false;
+/** Circles a hauler drives round: every hole, and a merging link as a few circles along its channel. */
+export function obstacles(w) {
+  const out = w.holes.filter((h) => h.D > 0.2).map((h) => [h.x, h.z, h.reach + 1.1]);
+  for (const l of w.links) {
+    const a = w.holes[l.a], b = w.holes[l.b];
+    for (const t of [0.25, 0.5, 0.75]) out.push([lerp(a.x, b.x, t), lerp(a.z, b.z, t), channelR(a, b, t, l.m) * (1 + WOBBLE) + 1.1]);
   }
-  return true;
-}
-
-/** A walk on the surface from a to b, round the pit if it's in the way (via the corners of its bounding box). */
-export function surfacePath(sh, a, b) {
-  if (sh.D <= 0.05 || clear(sh, a, b)) return [a, b];
-  const m = 2.4, nodes = [[sh.ox + m, sh.oz + m], [sh.ox + m, -sh.oz - m], [-sh.ox - m, -sh.oz - m], [-sh.ox - m, sh.oz + m]];
-  const all = [a, b, ...nodes], n = all.length, best = Array(n).fill(Infinity), prev = Array(n).fill(-1), done = Array(n).fill(false);
-  best[0] = 0;
-  for (;;) {
-    let u = -1;
-    for (let i = 0; i < n; i++) if (!done[i] && best[i] < Infinity && (u < 0 || best[i] < best[u])) u = i;
-    if (u < 0 || u === 1) break;
-    done[u] = true;
-    for (let v = 0; v < n; v++) {
-      if (done[v] || v === u || !clear(sh, all[u], all[v])) continue;
-      const d = best[u] + dist(all[u], all[v]);
-      if (d < best[v]) { best[v] = d; prev[v] = u; }
-    }
-  }
-  if (prev[1] < 0) return [a, b];
-  const out = [];
-  for (let i = 1; i >= 0; i = prev[i]) out.unshift(all[i]);
   return out;
 }
 
-/** On foot from the floor (or the surface) to anywhere: down or up the ramp as needed. */
-export function walkPath(sh, from, to, fromPit, toPit) {
-  const top = [sh.A[0] + 0.4, sh.A[1] - 0.5];
-  if (fromPit && toPit) return path([from, to]);
-  if (fromPit) return path([from, sh.B, sh.A, ...surfacePath(sh, top, to).slice(1)]);
-  if (toPit) return path([...surfacePath(sh, from, top), sh.A, sh.B, to]);
-  return path(surfacePath(sh, from, to));
+/** A drive from a to b round the holes in the way: at each hole the line crosses, a detour past its side. */
+export function route(a, b, circles, depth = 0) {
+  if (depth > 3) return [a, b];
+  let hit = null, best = Infinity;
+  const dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz;
+  if (l2 < 1e-6) return [a, b];
+  for (const c of circles) {
+    if (Math.hypot(a[0] - c[0], a[1] - c[1]) < c[2] || Math.hypot(b[0] - c[0], b[1] - c[1]) < c[2]) continue;
+    const t = clamp(((c[0] - a[0]) * dx + (c[1] - a[1]) * dz) / l2, 0, 1);
+    const px = a[0] + dx * t, pz = a[1] + dz * t, d = Math.hypot(px - c[0], pz - c[1]);
+    if (d < c[2] && t < best) { best = t; hit = { c, px, pz, d }; }
+  }
+  if (!hit) return [a, b];
+  const { c, px, pz, d } = hit, l = Math.sqrt(l2);
+  let nx = px - c[0], nz = pz - c[1];
+  if (d < 1e-3) { nx = -dz / l; nz = dx / l; } else { nx /= d; nz /= d; }
+  const r = c[2] + 0.6, B = S.bounds;
+  const p = [clamp(c[0] + nx * r, B.x0 + 1, B.x1 - 1), clamp(c[1] + nz * r, B.z0 + 1, B.z1 - 1)];
+  const first = route(a, p, circles, depth + 1), second = route(p, b, circles, depth + 1);
+  return [...first, ...second.slice(1)];
 }
-
-/** Offset a path to the right of its direction (so trucks keep to their lane). */
-function lane(points, off) {
-  return points.map((p, i) => {
-    const a = points[Math.max(0, i - 1)], b = points[Math.min(points.length - 1, i + 1)];
-    const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1;
-    return [p[0] - dz / l * off, p[1] + dx / l * off];
-  });
-}
-
-/** The haul road from the top of the ramp to the pad (and the same back, in the other lane). */
-function haulRoad(sh) {
-  const A = sh.A, j = S.roadJoin;
-  return [A, [A[0] + 1.2, A[1] - 0.8], [lerp(A[0], j[0], 0.6), Math.min(A[1] - 1.2, j[1] + 0.3)], j];
-}
-export const roadPoints = haulRoad;
-
-/** A truck's legs. down: from the pad's exit to the loading spot; up: from there to the turn at the pad;
- *  back: reversing from the turn to the tip (a straight line); out: from the tip back to the road. */
-export function truckPaths(sh) {
-  const road = haulRoad(sh), N = 12, loop = [];
-  // Round the floor loop: from its north-west point the long way round to the south (to load) …
-  const a0 = -0.75 * Math.PI + 2 * Math.PI, a1 = 0.5 * Math.PI;
-  for (let i = 0; i <= N; i++) loop.push(loopPoint(sh, lerp(a0, a1, i / N)));
-  // … and on round the east and north back to the ramp's foot.
-  const back = [];
-  for (let i = 0; i <= N; i++) back.push(loopPoint(sh, lerp(a1, -0.75 * Math.PI, i / N)));
-  const ramp = [sh.A, sh.B];
-  const roadIn = lane([...road].reverse(), 0.8), roadOut = lane(road, 0.8);
-  return {
-    down: path([...roadIn, ...lane(ramp, 0.5), ...loop]),
-    up: path([...back, ...lane([...ramp].reverse(), 0.5), ...roadOut, [S.roadJoin[0] + 3.5, S.roadJoin[1] + 0.6], S.turn]),
-    back: path([S.turn, S.tip]),
-    out: path([S.tip, S.turn, [S.turn[0] + 1.5, S.turn[1] + 2.5], [S.roadJoin[0] + 2, S.roadJoin[1] + 1.4], roadIn[0]]),
-    rampLen: sh.rampLen,
-  };
-}
-
-/** How much of a path's length runs on the ramp (slower going) — roughly the ramp's own length. */
-export const rampShare = (sh) => sh.rampLen;
