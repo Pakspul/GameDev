@@ -17,6 +17,7 @@ const turnTo = (a, b, k) => a + wrap(b - a) * clamp(k, 0, 1);
 const LAYER_COLOR = Object.fromEntries(C.layers.map((l) => [l.id, new THREE.Color(l.color)]));
 const TOOL = C.tools.name;
 const CELL = 0.4;            // the ground's grid
+const BANDS = 8;             // a full repaint after the first is spread over this many frames
 
 /** Keyframes: [[t, value], …] with t from 0 to 1, eased between. */
 function keys(k, t) {
@@ -292,12 +293,15 @@ export class View {
     if (!this.segs) this.segs = segs || [];
     if (this.paintAll) {
       this.paintAll = false;
-      this.paintGround(sim, null);
       this.shown = sim.shapes.map((h) => h.D + h.R);
       this.shownLinks = sim.w.links.map((l) => l.m).join();
       this.paintT = 0.3;
-      return;
+      if (!this.painted) { this.painted = true; this.bands = null; this.paintGround(sim, null); return; }
+      // The site is big: after the first time, repaint it in bands, one a frame, so a new road doesn't stall a frame.
+      const b = S.bounds, m = 5, n = BANDS, h = (b.z1 - b.z0 + 2 * m) / n;
+      this.bands = Array.from({ length: n }, (_, k) => ({ x0: b.x0 - m, x1: b.x1 + m, z0: b.z0 - m + k * h - CELL, z1: b.z0 - m + (k + 1) * h + CELL }));
     }
+    if (this.bands && this.bands.length) { this.paintGround(sim, this.bands.shift()); this.paintT = 0; return; }
     // Only round the holes that changed.
     let box = null;
     const grow = (x0, x1, z0, z1) => { box = box ? { x0: Math.min(box.x0, x0), x1: Math.max(box.x1, x1), z0: Math.min(box.z0, z0), z1: Math.max(box.z1, z1) } : { x0, x1, z0, z1 }; };
@@ -340,7 +344,7 @@ export class View {
     const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     const kinds = { tree_round: [], tree_pine: [], bush: [], rock: [] };
     const m4 = (x, z, r, sc) => new THREE.Matrix4().compose(V3(x, 0, z), new THREE.Quaternion().setFromAxisAngle(V3(0, 1, 0), r), V3(sc, sc, sc));
-    for (let i = 0; i < 560; i++) {
+    for (let i = 0; i < 900; i++) {
       const x = lerp(b.x0 - 45, b.x1 + 45, rnd()), z = lerp(b.z0 - 45, b.z1 + 35, rnd());
       if (x > b.x0 - 1.5 && x < b.x1 + 1.5 && z > b.z0 - 1.5 && z < b.z1 + 1.5) continue;
       const k = rnd(), kind = k < 0.42 ? "tree_round" : k < 0.8 ? "tree_pine" : k < 0.92 ? "bush" : "rock";
@@ -1066,8 +1070,8 @@ export class View {
   syncCamera(sim, dt) {
     this.zoomK = lerp(this.zoomK, this.zoom, Math.min(1, dt * 3));
     const portrait = this.w < this.h;
-    const close = this.distFor(portrait ? 22 : 38), far = this.distFor(portrait ? 56 : 84);
-    const d = lerp(Math.max(18, Math.min(42, close)), Math.max(36, Math.min(110, far)), this.zoomK);
+    const close = this.distFor(portrait ? 22 : 38), far = this.distFor(portrait ? 72 : 110);
+    const d = lerp(Math.max(18, Math.min(42, close)), Math.max(44, Math.min(140, far)), this.zoomK);
     if (this.goTo) {
       this.camTarget.lerp(this.goTo, Math.min(1, dt * 4));
       if (this.camTarget.distanceTo(this.goTo) < 0.1) this.goTo = null;
@@ -1083,7 +1087,7 @@ export class View {
       this.camera.position.x += (Math.random() - 0.5) * k; this.camera.position.y += (Math.random() - 0.5) * k;
     }
     this.camera.lookAt(this.camTarget);
-    const span = clamp(d * 0.85, 18, 60), sc = this.sun.shadow.camera;
+    const span = clamp(d * 0.85, 18, 75), sc = this.sun.shadow.camera;
     if (Math.abs(sc.right - span) > 0.5) { sc.left = -span; sc.right = span; sc.top = span; sc.bottom = -span; sc.far = 140; sc.updateProjectionMatrix(); }
     this.sun.position.set(this.camTarget.x - 10, 34, this.camTarget.z + 14);
     this.sun.target.position.copy(this.camTarget);

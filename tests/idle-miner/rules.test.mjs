@@ -246,7 +246,7 @@ test("a new site can't start on a plant, the office, the fence or in a hole", ()
   assert.equal(sim.pick(0.5, 0.5).kind, "site");
   assert.equal(sim.pick(w.x, w.z).kind, "washer");
   assert.equal(sim.pick(-15, 10).kind, "ground");
-  for (let k = 1; k < S.maxSites; k++) sim.newSite(-30 + k * 7, -20);
+  for (let k = 1; k < S.maxSites; k++) assert.ok(sim.newSite(-75 + (k % 8) * 20, -58 + Math.floor(k / 8) * 9 + (k >= 16 ? 60 : 0)) >= 0, `site ${k}`);
   assert.equal(sim.siteProblem(-10, 12), "max");
 });
 
