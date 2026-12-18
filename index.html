@@ -128,6 +128,10 @@ header p{margin:0;color:var(--muted);max-width:34em}
 /* Gates' card is a still of the tray rendered in Blender (npm run gates:cover): the text needs a little help on top of it */
 .g-gates h2,.g-gates p{text-shadow:0 1px 3px rgba(0,0,0,.75)}
 .g-gates p{opacity:.94}
+.g-mine{--c-bg:#2f5d25;--c-ink:#ffffff;--c-accent:#ffc83a;--c-accent-ink:#3a2700;--c-font:700 2.3rem/1 "Fredoka",system-ui,sans-serif;--c-track:0;
+  --c-art:linear-gradient(90deg,rgba(38,74,30,.94),rgba(38,74,30,.62) 44%,rgba(38,74,30,.04) 78%),linear-gradient(to top,rgba(38,74,30,.82),rgba(38,74,30,.25) 55%,transparent 72%),url(games/idle-miner/cover.webp) right center/cover no-repeat}
+/* Idle Miner's card is a still from the game, with its Blender models (npm run idle-miner:cover) */
+.g-mine h2,.g-mine p{text-shadow:0 1px 3px rgba(0,0,0,.75)}
 .g-pat{--c-bg:#14482f;--c-ink:#fbf4e4;--c-accent:#e4b45a;--c-accent-ink:#2b1a05;--c-font:800 2.2rem/1 "Fraunces",Georgia,serif;--c-track:-.01em;
   --c-art:radial-gradient(circle 4.5px at calc(100% - 75px) 27px,#c3203a 0 90%,transparent),linear-gradient(#fbf6ea,#ece2cb) right 64px top 11px/22px 31px no-repeat,radial-gradient(circle 4.5px at calc(100% - 100px) 23px,#1d1d29 0 90%,transparent),linear-gradient(#fbf6ea,#ece2cb) right 89px top 7px/22px 31px no-repeat,linear-gradient(135deg,#7a1f2b,#521119) right 115px top 12px/20px 29px no-repeat,linear-gradient(#e3b85a,#e3b85a) right 114px top 11px/22px 31px no-repeat,radial-gradient(110% 80% at 90% 0%,rgba(228,180,90,.25),transparent 60%)}
 .g-ember{--c-bg:#1f252b;--c-ink:#f1e8d6;--c-accent:#f08a3c;--c-accent-ink:#241307;--c-font:600 2.2rem/1 Georgia,"Iowan Old Style","Palatino Linotype",serif;--c-track:.01em;
@@ -303,6 +307,12 @@ dialog form button{font:inherit;font-weight:700;color:var(--bg);background:var(-
       <h2>Gates</h2>
       <p data-i18n="gates.blurb"></p>
     </a>
+    <a class="card g-mine" href="games/idle-miner/index.html">
+      <span class="play" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M4 2.5v11l9-5.5z" fill="currentColor"/></svg></span>
+      <div class="meta"><span>3D</span><span data-i18n="tag.idle"></span><span data-i18n="tag.prototype"></span></div>
+      <h2>Idle Miner</h2>
+      <p data-i18n="mine.blurb"></p>
+    </a>
     <a class="card g-camp" href="games/camper-crew/index.html">
       <span class="play" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M4 2.5v11l9-5.5z" fill="currentColor"/></svg></span>
       <div class="meta"><span>3D</span><span data-i18n="tag.action"></span><span data-i18n="tag.prototype"></span></div>
@@ -455,6 +465,7 @@ I18n.add({
     "bub.blurb": "A bubble shooter in space: aim, bounce and pop. Classic, Levels with goals, Endless and a daily level, with powers to collect.",
     "pat.blurb": "Solitaire in five flavours: Klondike, FreeCell, Spider, Pyramid and TriPeaks. Free undo and hints, a daily deal for each, and every deal one that can be won.",
     "gates.blurb": "Slide blocks out of a wooden tray through the gate of their colour. Some stand in the way, some only slide one way, some are frozen: find the order.",
+    "mine.blurb": "Dig a pit by hand, hire miners, build a lift and bring in excavators and dynamite. The deeper you go, the more the ground is worth.",
     "lasso.blurb": "Join dots of one colour. Close a loop and it lassoes everything inside: other dots, and the fireflies that wander between them.",
     "block.blurb": "Drag blocks onto the board and fill rows and columns to make them burst. Endless Classic for a high score, or gem levels where you hunt for rubies, sapphires and more.",
     "ten.blurb": "Ten of a kind become one of the next. Sort chips or stack a honeycomb: push a long run, clear levels, race a sprint and take on the daily.",
@@ -529,6 +540,7 @@ I18n.add({
     "bub.blurb": "Bellenschieten in de ruimte: mik, kaats en knal. Klassiek, Levels met doelen, Eindeloos en een level van de dag, met krachten om te verzamelen.",
     "pat.blurb": "Patience in vijf smaken: Klondike, FreeCell, Spider, Piramide en TriPeaks. Gratis terugnemen en tips, voor elk een spel van de dag, en elk spel is te winnen.",
     "gates.blurb": "Schuif blokken een houten bakje uit door het poortje van hun kleur. Sommige staan in de weg, sommige schuiven maar één kant op, sommige zijn bevroren: zoek de volgorde.",
+    "mine.blurb": "Graaf met de hand een put, neem mijnwerkers aan, bouw een lift en zet graafmachines en dynamiet in. Hoe dieper, hoe meer de grond waard is.",
     "lasso.blurb": "Verbind stippen van één kleur. Maak een lus en je vangt alles wat erin zit: andere stippen, en de vuurvliegjes die ertussen rondvliegen.",
     "block.blurb": "Sleep blokken op het bord en maak rijen en kolommen vol om ze weg te laten springen. Eindeloos Klassiek voor een topscore, of edelsteenlevels waarin je robijnen, saffieren en meer zoekt.",
     "ten.blurb": "Tien dezelfde worden één van de volgende. Sorteer fiches of stapel een honingraat: rek een lang potje, haal levels, doe een sprint en de uitdaging van de dag.",
