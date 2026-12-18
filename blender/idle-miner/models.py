@@ -1,30 +1,39 @@
 """Idle Miner's models, built in Blender (docs/IDLE-MINER.md, "Models from Blender").
 
 One file, games/idle-miner/models/site.glb, holds every model as a top-level node with its parts as children.
-The game clones a model by its name and moves the parts it animates (legs, arms, the excavator's boom), so a
-part that moves has its origin at its joint:
+The game clones a model by its name and moves the parts it animates, so a part that moves has its origin at its
+joint (or axle). Blender's -Y is a model's front; the game turns it to face where it goes.
 
-    miner           a miner, about 1.6 m tall, facing -Y (toward the camera). miner_body (the vest, "paint"),
-                    miner_legL/R (hips), miner_armL/R (shoulders) with miner_handL/R, miner_head (neck) with
-                    the helmet ("hat"), eyes and lamp, miner_sack on the back (shown when carrying)
+    miner           about 1.75 m with the helmet. miner_hips (bob and sway) > miner_body (the torso, bends and twists;
+                    "paint" is the vest) > miner_head, miner_armL/R (shoulders) > miner_foreL/R (elbows) >
+                    miner_handL/R; miner_hips > miner_legL/R (hips) > miner_shinL/R (knees) > boots. miner_sack on
+                    the back (shown when carrying). "paint" and "hat" are tinted per miner.
     tool_shovel, tool_pick, tool_jackhammer, tool_drill
                     held in miner_handR: origin at the grip, the tool hanging down along -Z
-    ladder_seg      a metre of ladder (the game stacks them down the pit wall)
-    headframe       the lift's tower on the rim, with headframe_wheel (spins on X)
-    lift_cage       the cage that runs up and down; lift_rail: a metre of its guide rails
-    bin             the wooden bin you tip ore into
-    excavator       exc_tracks, exc_house (turns on Z) > exc_boom (pitch) > exc_stick (pitch) > exc_bucket (pitch)
-    tnt             a crate of dynamite with the plunger box; tnt_handle (pushed down for a blast)
-    office          the site cabin
+    excavator       exc_tracks, exc_house (turns) > exc_boom (pitch) > exc_stick (pitch) > exc_bucket (pitch)
+    tipper          the first truck, a small four-wheel tipper. Origin under the rear axle; tipper_body tips about
+                    its rear hinge; tipper_dirt is the load (scaled and tinted by the game)
+    hauler_front, hauler_rear
+                    an articulated hauler in two halves, both with their origin under the articulation joint: the
+                    front (cab, engine, front axle) reaches forward, the rear (two axles, the body) backward.
+                    hauler_body tips about its rear hinge; hauler_dirt is the load
+    rigid           a big rigid hauler: origin under the rear axle, rigid_body, rigid_dirt
+                    Wheels: every mesh with "_wheel" in its name spins about its own X axis (origin at the axle).
+    loader          a wheel loader at the plant: loader_arm (pitch) > loader_bucket (pitch)
+    drill_rig       a tracked drill: drill_head slides on the mast, drill_rod spins
+    sluice_box, hopper, conveyor (a metre of belt along +Y), post (a metre of steel leg), trommel (trommel_drum
+    spins about Y), screen (screen_deck shakes), sluice_run, water_tank, gold_room, pump
+                    the wash plant, built up in the game from these as it grows
+    office, workshop, fuel_tank, light_tower, portaloo, stake, cone, barrier
     tree_round, tree_pine, bush, rock, fence_seg, sign, ore
                     scenery; ore is one lump, tinted in the game by its layer
 
-Materials are named by what they are; the game keeps their colours, except "paint" (each miner's vest), "hat"
-and "ore", which it tints. The light is baked into vertex colours (bake_shading from Unscrew's kit), which the
-game multiplies with the material colour.
+Materials are named by what they are; the game keeps their colours, except "paint" (each miner's vest), "hat",
+"ore" (tinted by layer) and "water" (animated). The light is baked into vertex colours (bake_shading from
+Unscrew's kit), which the game multiplies with the material colour.
 
     python3.13 -m venv .blender-venv && .blender-venv/bin/pip install bpy==5.3.0   # once, about 400 MB
-    .blender-venv/bin/python blender/idle-miner/models.py                          # about 20 s
+    .blender-venv/bin/python blender/idle-miner/models.py                          # about a minute
 """
 import math
 import os
@@ -33,7 +42,7 @@ import sys
 
 import bpy  # first: bmesh comes with it
 import bmesh  # noqa: E402
-from mathutils import Vector, noise  # noqa: E402
+from mathutils import Vector, Matrix, noise  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
@@ -51,8 +60,10 @@ M = {
     'skin': K.mat('skin', '#f0c08e', rough=0.75),
     'pants': K.mat('pants', '#34476e', rough=0.8),
     'boot': K.mat('boot', '#4a3322', rough=0.8),
+    'glove': K.mat('glove', '#d9c27a', rough=0.85),
     'dark': K.mat('dark', '#26292d', rough=0.6),
     'lamp': K.mat('lamp', '#fff3c4', rough=0.3, emit=2.0),
+    'redlamp': K.mat('redlamp', '#ff5040', rough=0.3, emit=1.5),
     'sack': K.mat('sack', '#c7a46a', rough=0.95),
     'wood': K.mat('wood', '#b07a43', rough=0.85),
     'woodDark': K.mat('woodDark', '#7a5230', rough=0.85),
@@ -63,12 +74,17 @@ M = {
     'red': K.mat('red', '#d23b2a', rough=0.5),
     'cabin': K.mat('cabin', '#ece7dc', rough=0.7),
     'trim': K.mat('trim', '#3c6fb8', rough=0.5),
+    'plant': K.mat('plant', '#2f6fa8', rough=0.5),
+    'green': K.mat('green', '#4f8a3c', rough=0.6),
+    'concrete': K.mat('concrete', '#bdb8ad', rough=0.9),
     'bark': K.mat('bark', '#6d4a2b', rough=0.95),
     'leaf': K.mat('leaf', '#5db33a', rough=0.85),
     'pine': K.mat('pine', '#3f8f3a', rough=0.85),
     'rock': K.mat('rock', '#8d8a84', rough=0.9),
     'ore': K.mat('ore', '#ffffff', rough=0.8),
+    'water': K.mat('water', '#5fb6d9', rough=0.1),
     'white': K.mat('white', '#f6f4ee', rough=0.6),
+    'orange': K.mat('orange', '#ff7a1a', rough=0.5),
 }
 
 # ---- Helpers -----------------------------------------------------------------------------------------------
@@ -118,20 +134,55 @@ def empty(name, parent, at=(0, 0, 0)):
     return attach(e, parent, at)
 
 
+
+
+def wheel(name, parent, at, r, w, hub='steel', lugs=12):
+    """A tyre with chunky treads (so you can see it turn) and a hub on both faces; turns about X at its origin."""
+    def tire(s):
+        s.cyl((0, 0, 0), r * 0.88, w, axis=(1, 0, 0), seg=20)
+        for k in range(lugs):
+            fr = Matrix.Rotation(2 * math.pi * k / lugs, 4, 'X')
+            s.box((-w / 2 * 0.97, -0.055 * r / 0.5, r * 0.8), (w / 2 * 0.97, 0.06 * r / 0.5, r), bev=0, frame=fr)
+    t = shape(name, 'rubber', tire, parent, at)
+
+    def hb(s):
+        for sx in (-1, 1):
+            s.cyl((sx * (w / 2 + 0.004), 0, 0), r * 0.52, 0.04, axis=(1, 0, 0), seg=20)
+            s.cyl((sx * (w / 2 + 0.03), 0, 0), r * 0.17, 0.06, axis=(1, 0, 0), seg=12)
+    shape(name + '_hub', hub, hb, t)
+    return t
+
+
+def dirt(name, parent, center, radii, seed):
+    """A heap of dirt in a truck's body; the game scales it with the load and tints it by layer."""
+    return shape(name, 'ore', lambda s: s.blob(center, radii, seg=18, rings=8, shape=lumpy(0.22, 2.6, seed)), parent)
+
+
 # ---- The miner ---------------------------------------------------------------------------------------------
 def build_miner():
     r = model('miner')
-    body = shape('miner_body', 'paint', lambda s: s.blob((0, 0, 0.98), (0.31, 0.25, 0.36), seg=20, rings=12), r)
-    shape('miner_belt', 'pants', lambda s: s.cyl((0, 0, 0.66), 0.27, 0.16, seg=20), body)
-    shape('miner_stripe', 'white', lambda s: s.cyl((0, 0, 0.92), 0.315, 0.06, seg=24), body)
-    shape('miner_sack', 'sack', lambda s: s.blob((0, 0, 0), (0.25, 0.17, 0.27), seg=14, rings=8, shape=lumpy(0.12, 3, 1)).cyl((0, 0, 0.27), 0.07, 0.08, seg=10), body, at=(0, 0.33, 1.02))
+    hips = empty('miner_hips', r, at=(0, 0, 0.62))
+    shape('miner_pelvis', 'pants', lambda s: s.blob((0, 0, 0.02), (0.25, 0.2, 0.13), seg=16, rings=8), hips)
+    body = empty('miner_body', hips, at=(0, 0, 0.0))
+    shape('miner_torso', 'paint', lambda s: s.blob((0, 0, 0.36), (0.31, 0.25, 0.35), seg=20, rings=12), body)
+    shape('miner_belt', 'pants', lambda s: s.cyl((0, 0, 0.07), 0.27, 0.13, seg=20), body)
+    shape('miner_stripe', 'white', lambda s: s.cyl((0, 0, 0.3), 0.315, 0.06, seg=24).cyl((0, 0, 0.46), 0.3, 0.05, seg=24), body)
+    shape('miner_sack', 'sack', lambda s: s.blob((0, 0, 0), (0.25, 0.17, 0.27), seg=14, rings=8, shape=lumpy(0.12, 3, 1)).cyl((0, 0, 0.27), 0.07, 0.08, seg=10), body, at=(0, 0.33, 0.4))
     for side, sx in (('L', -1), ('R', 1)):
-        leg = shape(f'miner_leg{side}', 'pants', lambda s: s.cyl((0, 0, -0.22), 0.105, 0.44, seg=12), r, at=(sx * 0.13, 0, 0.62))
-        shape(f'miner_boot{side}', 'boot', lambda s: s.box((-0.1, -0.16, -0.1), (0.1, 0.1, 0.04), bev=0.04), leg, at=(0, 0, -0.5))
-        arm = shape(f'miner_arm{side}', 'paint', lambda s: s.cyl((0, 0, -0.2), 0.085, 0.42, seg=12).blob((0, 0, 0), (0.1, 0.1, 0.1), seg=10, rings=6), r, at=(sx * 0.36, 0, 1.18))
-        shape(f'miner_hand{side}', 'skin', lambda s: s.blob((0, 0, 0), (0.085, 0.085, 0.09), seg=10, rings=6), arm, at=(0, 0, -0.45))
-    head = empty('miner_head', r, at=(0, 0, 1.32))
+        leg = empty(f'miner_leg{side}', hips, at=(sx * 0.13, 0, 0))
+        shape(f'miner_thigh{side}', 'pants', lambda s: s.cyl((0, 0, -0.13), 0.11, 0.28, seg=12).blob((0, 0, -0.27), (0.1, 0.1, 0.07), seg=10, rings=6), leg)
+        shin = empty(f'miner_shin{side}', leg, at=(0, 0, -0.27))
+        shape(f'miner_calf{side}', 'pants', lambda s: s.cyl((0, 0, -0.12), 0.095, 0.24, seg=12), shin)
+        shape(f'miner_boot{side}', 'boot', lambda s: s.box((-0.1, -0.17, -0.06), (0.1, 0.1, 0.06), bev=0.04).cyl((0, 0.0, 0.08), 0.1, 0.1, seg=12), shin, at=(0, 0, -0.29))
+        arm = empty(f'miner_arm{side}', body, at=(sx * 0.36, 0, 0.56))
+        shape(f'miner_upper{side}', 'paint', lambda s: s.cyl((0, 0, -0.12), 0.085, 0.24, seg=12).blob((0, 0, 0), (0.105, 0.105, 0.1), seg=10, rings=6), arm)
+        fore = empty(f'miner_fore{side}', arm, at=(0, 0, -0.24))
+        shape(f'miner_forearm{side}', 'skin', lambda s: s.cyl((0, 0, -0.1), 0.07, 0.22, seg=12).blob((0, 0, 0), (0.08, 0.08, 0.07), seg=10, rings=6), fore)
+        hand = empty(f'miner_hand{side}', fore, at=(0, 0, -0.23))
+        shape(f'miner_glove{side}', 'glove', lambda s: s.blob((0, 0, 0), (0.085, 0.085, 0.09), seg=10, rings=6), hand)
+    head = empty('miner_head', body, at=(0, 0, 0.7))
     shape('miner_face', 'skin', lambda s: s.blob((0, 0, 0.2), (0.22, 0.21, 0.22), seg=20, rings=12), head)
+    shape('miner_nose', 'skin', lambda s: s.blob((0, -0.21, 0.17), (0.04, 0.035, 0.04), seg=10, rings=6), head)
     shape('miner_eyes', 'dark', lambda s: s.blob((-0.075, -0.2, 0.22), (0.032, 0.02, 0.045), seg=8, rings=5).blob((0.075, -0.2, 0.22), (0.032, 0.02, 0.045), seg=8, rings=5), head)
     shape('miner_hat', 'hat', lambda s: s.lathe([(0.0, 0.3), (0.235, 0.3), (0.24, 0.36), (0.22, 0.44), (0.17, 0.5), (0.09, 0.535), (0.0, 0.545)], seg=24).cyl((0, -0.03, 0.31), 0.29, 0.035, seg=24), head)
     shape('miner_lamp', 'lamp', lambda s: s.cyl((0, -0.235, 0.39), 0.05, 0.05, axis=(0, 1, 0), seg=12), head)
@@ -155,85 +206,6 @@ def build_tools():
     shape('drill_body', 'red', lambda s: s.cyl((0, 0, -0.32), 0.1, 0.4, seg=14).cyl((0, 0, -0.1), 0.12, 0.06, seg=14), r)
     shape('drill_bit', 'steel', lambda s: s.cyl((0, 0, -0.72), 0.03, 0.42, seg=8, r2=0.006), r)
 
-
-# ---- The site ----------------------------------------------------------------------------------------------
-def build_ladder():
-    r = model('ladder_seg')
-
-    def b(s):
-        for x in (-0.28, 0.28):
-            s.box((x - 0.035, -0.03, 0), (x + 0.035, 0.03, 1.0), bev=0.01)
-        for z in (0.17, 0.5, 0.83):
-            s.cyl((0, 0, z), 0.025, 0.56, axis=(1, 0, 0), seg=8)
-    shape('ladder_wood', 'wood', b, r)
-
-
-def build_lift():
-    r = model('headframe')
-    H, W = 4.4, 0.85
-
-    def legs(s):
-        for x in (-W, W):
-            for y in (-0.55, 0.55):
-                s.tube([(x, y, 0), (x * 0.55, y * 0.6, H)], [0.07, 0.06], seg=8)
-        for z in (1.2, 2.4, 3.5):
-            k = 1 - 0.45 * z / H
-            for y in (-0.55, 0.55):
-                s.cyl((0, y * (1 - 0.4 * z / H), z), 0.035, 2 * W * k, axis=(1, 0, 0), seg=6)
-            for x in (-W, W):
-                s.cyl((x * k, 0, z), 0.035, 1.1 * (1 - 0.4 * z / H), axis=(0, 1, 0), seg=6)
-        s.box((-0.62, -0.45, H - 0.05), (0.62, 0.45, H + 0.08))
-    shape('headframe_steel', 'trim', legs, r)
-    shape('headframe_feet', 'dark', lambda s: [s.box((x - 0.16, y - 0.16, -0.05), (x + 0.16, y + 0.16, 0.12)) for x in (-W, W) for y in (-0.55, 0.55)] and s, r)
-    wheel = empty('headframe_wheel', r, at=(0, 0, H + 0.45))
-
-    def wh(s):
-        s.cyl((0, 0, 0), 0.48, 0.07, axis=(1, 0, 0), seg=28)
-        s.cyl((0, 0, 0), 0.09, 0.2, axis=(1, 0, 0), seg=12)
-    shape('headframe_disc', 'red', wh, wheel)
-    shape('headframe_axle', 'dark', lambda s: s.box((-0.22, -0.08, -0.5), (0.22, 0.08, -0.38)), wheel)
-
-    r = model('lift_cage')
-
-    def cage(s):
-        for x in (-0.55, 0.55):
-            for y in (-0.5, 0.5):
-                s.box((x - 0.05, y - 0.05, 0), (x + 0.05, y + 0.05, 1.45))
-        for z in (0.75, 1.4):
-            s.box((-0.6, -0.55, z), (0.6, -0.47, z + 0.06)).box((-0.6, 0.47, z), (0.6, 0.55, z + 0.06))
-            s.box((-0.6, -0.55, z), (-0.52, 0.55, z + 0.06)).box((0.52, -0.55, z), (0.6, 0.55, z + 0.06))
-    shape('cage_frame', 'yellow', cage, r)
-    shape('cage_floor', 'steel', lambda s: s.box((-0.62, -0.57, -0.06), (0.62, 0.57, 0.06), bev=0.02), r)
-    shape('cage_hook', 'dark', lambda s: s.cyl((0, 0, 1.55), 0.06, 0.2, seg=8).box((-0.6, -0.04, 1.45), (0.6, 0.04, 1.52)), r)
-
-    r = model('lift_rail')
-
-    def rail(s):
-        for x in (-0.68, 0.68):
-            s.box((x - 0.05, -0.04, 0), (x + 0.05, 0.04, 1.0))
-        s.box((-0.7, 0.02, 0.45), (0.7, 0.08, 0.55))
-    shape('rail_steel', 'steel', rail, r)
-
-
-def build_bin():
-    r = model('bin')
-    W, D, H = 0.95, 0.7, 0.85
-
-    def walls(s):
-        t = 0.08
-        s.box((-W, -D, 0.08), (W, -D + t, H), bev=0.02).box((-W, D - t, 0.08), (W, D, H + 0.25), bev=0.02)
-        s.box((-W, -D, 0.08), (-W + t, D, H), bev=0.02).box((W - t, -D, 0.08), (W, D, H), bev=0.02)
-        s.box((-W + 0.05, -D + 0.05, 0.08), (W - 0.05, D - 0.05, 0.22))
-        for z in (0.32, 0.6):
-            s.box((-W - 0.01, -D - 0.012, z), (W + 0.01, -D + 0.02, z + 0.05))
-    shape('bin_wood', 'wood', walls, r)
-
-    def bands(s):
-        for x in (-W, W):
-            for y in (-D, D):
-                s.box((x - 0.07, y - 0.07, 0), (x + 0.07, y + 0.07, H + 0.06), bev=0.015)
-    shape('bin_bands', 'dark', bands, r)
-    shape('bin_sign', 'yellow', lambda s: s.box((-0.55, -D - 0.06, 0.32), (0.55, -D - 0.02, 0.62), bev=0.015), r)
 
 
 def build_excavator():
@@ -260,8 +232,8 @@ def build_excavator():
     shape('exc_glass', 'glass', lambda s: s.box((-0.76, -0.84, 0.62), (-0.16, -0.8, 1.27)).box((-0.84, -0.76, 0.62), (-0.8, -0.22, 1.27)), house)
     shape('exc_weight', 'dark', lambda s: s.box((-0.86, 0.95, 0.05), (0.86, 1.22, 0.62), bev=0.08).cyl((0.55, 0.55, 0.95), 0.05, 0.45, seg=8), house)
     boom = empty('exc_boom', house, at=(0.35, -0.3, 0.55))
-
-    shape('exc_boom_ram', 'steel', lambda s: s.tube([(0, 0.1, -0.35), (0, -0.85, 0.12)], [0.05, 0.05], seg=8), boom)
+    shape('exc_boom_arm', 'yellow', lambda s: s.tube([(0, 0.08, 0), (0, -0.95, 0.78), (0, -2.0, 0.22)], [0.14, 0.13, 0.1], seg=8), boom)
+    shape('exc_boom_ram', 'steel', lambda s: s.tube([(0, 0.05, -0.4), (0, -0.75, 0.5)], [0.055, 0.055], seg=8).tube([(0, -0.95, 0.98), (0, -1.9, 0.62)], [0.045, 0.045], seg=8), boom)
     stick = empty('exc_stick', boom, at=(0, -2.0, 0.2))
     shape('exc_stick_arm', 'yellow', lambda s: s.tube([(0, 0, 0), (0, -0.3, -0.6), (0, -0.45, -1.35)], [0.1, 0.09, 0.08], seg=6), stick)
     bucket = empty('exc_bucket', stick, at=(0, -0.45, -1.35))
@@ -276,19 +248,271 @@ def build_excavator():
     shape('exc_teeth', 'steel', lambda s: [s.box((x - 0.04, -0.5, -0.2), (x + 0.04, -0.38, -0.13)) for x in (-0.2, 0, 0.2)] and s, bucket)
 
 
-def build_tnt():
-    r = model('tnt')
-    shape('tnt_crate', 'wood', lambda s: s.box((-0.4, -0.3, 0), (0.4, 0.3, 0.42), bev=0.03), r)
 
-    def sticks(s):
-        for i, (x, y) in enumerate([(-0.2, -0.08), (-0.06, -0.1), (0.08, -0.08), (0.22, -0.1), (-0.13, 0.1), (0.01, 0.1), (0.15, 0.1)]):
-            s.cyl((x, y, 0.5), 0.06, 0.18, seg=10)
-    shape('tnt_sticks', 'red', sticks, r)
-    shape('tnt_box', 'woodDark', lambda s: s.box((0.55, -0.22, 0), (0.95, 0.22, 0.36), bev=0.03), r)
-    handle = empty('tnt_handle', r, at=(0.75, 0, 0.36))
-    shape('tnt_rod', 'steel', lambda s: s.cyl((0, 0, 0.22), 0.025, 0.44, seg=8), handle)
-    shape('tnt_t', 'dark', lambda s: s.cyl((0, 0, 0.45), 0.04, 0.42, axis=(1, 0, 0), seg=8), handle)
-    shape('tnt_wire', 'dark', lambda s: s.tube([(0.55, 0, 0.1), (0.3, -0.35, 0.02), (0, -0.45, 0.02), (-0.25, -0.2, 0.3)], [0.015] * 4, seg=5), r)
+
+# ---- Trucks ------------------------------------------------------------------------------------------------
+def body_shell(s, y0, y1, w, h, floor=0.0, lip=0.35, rise=0.12, front=None):
+    """A dump body: a floor from y0 (front) to y1 (the hinge end), sides rising toward the front, a front wall
+    (`front` high, if it's taller than the sides) and a canopy lip reaching forward over the cab."""
+    t = 0.09
+    hw = front or h
+    s.box((-w, y0, floor), (w, y1, floor + 0.12), bev=0.03)
+    for x in (-w, w - t):
+        s.prism([(x, y0, floor), (x, y1 + 0.02, floor + rise), (x, y1 + 0.05, floor + h * 0.82), (x, y0 - 0.08, floor + h)], (t, 0, 0), bev=0.02)
+    s.box((-w, y0 - 0.1, floor), (w, y0 + 0.05, floor + hw + 0.1), bev=0.03)
+    s.box((-w, y0 - lip, floor + hw), (w, y0 + 0.05, floor + hw + 0.12), bev=0.03)
+
+
+def body_ribs(s, y0, y1, w, h, floor=0.0, n=4):
+    for i in range(n):
+        y = y0 + (y1 - y0) * (i + 0.5) / n
+        for x in (-w - 0.04, w):
+            s.box((x, y - 0.05, floor + 0.15), (x + 0.04, y + 0.05, floor + h * 0.75), bev=0.01)
+
+
+def build_tipper():
+    r = model('tipper')
+    R, W = 0.42, 0.3
+    shape('tipper_chassis', 'dark', lambda s: s.box((-0.4, -2.55, 0.42), (0.4, 0.55, 0.7), bev=0.04), r)
+    shape('tipper_cab', 'red', lambda s: s.box((-0.78, -2.75, 0.62), (0.78, -1.75, 1.75), bev=0.1).box((-0.75, -3.0, 0.55), (0.75, -2.6, 1.05), bev=0.08), r, bev=0.02)
+    shape('tipper_glass', 'glass', lambda s: s.box((-0.66, -2.77, 1.2), (0.66, -2.73, 1.65)).box((-0.8, -2.55, 1.2), (-0.76, -1.95, 1.62)).box((0.76, -2.55, 1.2), (0.8, -1.95, 1.62)), r)
+    shape('tipper_bumper', 'dark', lambda s: s.box((-0.8, -3.1, 0.4), (0.8, -2.92, 0.58), bev=0.03).box((-0.35, -3.02, 0.62), (0.35, -2.98, 0.95)), r)
+    shape('tipper_lights', 'lamp', lambda s: s.box((-0.68, -3.03, 0.75), (-0.46, -2.98, 0.9)).box((0.46, -3.03, 0.75), (0.68, -2.98, 0.9)), r)
+    shape('tipper_beacon', 'orange', lambda s: s.cyl((0, -2.2, 1.82), 0.08, 0.14, seg=10), r)
+    shape('tipper_guards', 'dark', lambda s: [s.box((x - 0.2, y - 0.5, 0.78), (x + 0.2, y + 0.5, 0.86)) for x in (-0.66, 0.66) for y in (-2.0, 0.0)] and s, r)
+    for name, x, y in (('FL', -0.66, -2.0), ('FR', 0.66, -2.0), ('RL', -0.66, 0.0), ('RR', 0.66, 0.0)):
+        wheel(f'tipper_wheel{name}', r, (x, y, R), R, W, hub='yellow', lugs=10)
+    body = empty('tipper_body', r, at=(0, 0.6, 0.86))
+
+    def b(s):
+        body_shell(s, -2.25, 0.0, 0.82, 0.62, lip=0.25)
+        body_ribs(s, -2.25, 0.0, 0.82, 0.62, n=3)
+    shape('tipper_bin', 'yellow', b, body)
+    dirt('tipper_dirt', body, (0, -1.1, 0.25), (0.72, 1.05, 0.42), 11)
+
+
+def build_hauler():
+    # The front half: cab, engine and the front axle.
+    r = model('hauler_front')
+    R, W = 0.56, 0.44
+    shape('hauler_hitch', 'dark', lambda s: s.box((-0.38, -0.55, 0.45), (0.38, 0.12, 0.85), bev=0.05).cyl((0, 0, 0.65), 0.2, 0.5, seg=12), r)
+    shape('hauler_frontframe', 'dark', lambda s: s.box((-0.45, -2.25, 0.5), (0.45, -0.4, 0.85), bev=0.04), r)
+
+    def hood(s):
+        s.box((-0.78, -2.2, 0.72), (0.78, -1.05, 1.4), bev=0.1)
+        s.prism([(-0.78, -2.2, 1.4), (-0.78, -1.05, 1.4), (-0.78, -1.05, 1.55), (-0.78, -1.9, 1.5)], (1.56, 0, 0), bev=0.04)
+        s.box((-0.75, -1.15, 0.95), (0.75, -0.25, 2.25), bev=0.1)                 # the cab
+        for x in (-0.82, 0.82):                                                    # wheel arches
+            s.box((x - 0.27, -1.95, 1.08), (x + 0.27, -0.75, 1.18), bev=0.04)
+    shape('hauler_paint', 'yellow', hood, r, bev=0.02)
+    shape('hauler_roof', 'white', lambda s: s.box((-0.8, -1.2, 2.22), (0.8, -0.2, 2.34), bev=0.04), r)
+    shape('hauler_glass', 'glass', lambda s: s.box((-0.64, -1.17, 1.55), (0.64, -1.13, 2.12)).box((-0.77, -1.05, 1.5), (-0.73, -0.35, 2.1)).box((0.73, -1.05, 1.5), (0.77, -0.35, 2.1)), r)
+    shape('hauler_grille', 'dark', lambda s: s.box((-0.58, -2.24, 0.8), (0.58, -2.18, 1.3)).box((-0.88, -2.42, 0.48), (0.88, -2.15, 0.68), bev=0.03), r)
+    shape('hauler_lights', 'lamp', lambda s: s.box((-0.72, -2.25, 1.05), (-0.6, -2.2, 1.25)).box((0.6, -2.25, 1.05), (0.72, -2.2, 1.25)).box((-0.5, -1.22, 2.18), (-0.35, -1.18, 2.26)).box((0.35, -1.22, 2.18), (0.5, -1.18, 2.26)), r)
+    shape('hauler_extras', 'dark', lambda s: s.cyl((0.55, -1.25, 1.75), 0.06, 0.7, seg=8).box((-1.0, -1.15, 1.75), (-0.92, -1.05, 2.0)).box((0.92, -1.15, 1.75), (1.0, -1.05, 2.0))
+          .box((-0.95, -1.12, 1.9), (-0.75, -1.08, 1.93)).box((0.75, -1.12, 1.9), (0.95, -1.08, 1.93)), r)
+    shape('hauler_beacon', 'orange', lambda s: s.cyl((0.4, -0.5, 2.42), 0.08, 0.14, seg=10), r)
+    for name, x in (('FL', -0.84), ('FR', 0.84)):
+        wheel(f'hauler_wheel{name}', r, (x, -1.45, R), R, W, hub='yellow')
+
+    # The rear half: two axles on a bogie and the body.
+    r = model('hauler_rear')
+    shape('hauler_rearframe', 'dark', lambda s: s.box((-0.36, -0.15, 0.5), (0.36, 3.3, 0.86), bev=0.04).box((-0.28, -0.3, 0.48), (0.28, 0.2, 0.82), bev=0.04)
+          .box((-1.0, 1.6, 0.62), (1.0, 3.05, 0.72)), r)
+    for name, x, y in (('ML', -0.84, 1.75), ('MR', 0.84, 1.75), ('RL', -0.84, 2.9), ('RR', 0.84, 2.9)):
+        wheel(f'hauler_wheel{name}', r, (x, y, R), R, W, hub='yellow')
+    shape('hauler_tail', 'redlamp', lambda s: s.box((-0.85, 3.3, 0.75), (-0.65, 3.36, 0.88)).box((0.65, 3.3, 0.75), (0.85, 3.36, 0.88)), r)
+    body = empty('hauler_body', r, at=(0, 3.3, 1.0))
+
+    def b(s):
+        body_shell(s, -3.35, 0.0, 0.98, 1.05, lip=0.45, rise=0.18)
+        body_ribs(s, -3.35, 0.0, 0.98, 1.05, n=4)
+    shape('hauler_bin', 'yellow', b, body)
+    dirt('hauler_dirt', body, (0, -1.6, 0.32), (0.9, 1.6, 0.6), 12)
+
+
+def build_rigid():
+    r = model('rigid')
+    R, W = 0.72, 0.5
+    shape('rigid_frame', 'dark', lambda s: s.box((-0.55, -3.9, 0.65), (0.55, 0.7, 1.15), bev=0.05), r)
+
+    def paint(s):
+        s.box((-0.85, -4.25, 0.85), (0.85, -3.15, 2.0), bev=0.1)                 # engine
+        s.box((-1.35, -4.3, 2.0), (1.35, -2.75, 2.12), bev=0.03)                 # the deck
+        s.box((-1.3, -3.75, 2.12), (-0.25, -2.8, 3.15), bev=0.08)                # cab, on the left
+        for x in (-1.0, 1.0):
+            s.box((x - 0.4, -3.55, 1.6), (x + 0.4, -2.25, 1.7), bev=0.04)       # front arches
+    shape('rigid_paint', 'yellow', paint, r, bev=0.02)
+    shape('rigid_glass', 'glass', lambda s: s.box((-1.2, -3.78, 2.55), (-0.35, -3.74, 3.05)).box((-1.33, -3.6, 2.5), (-1.29, -2.95, 3.05)), r)
+    shape('rigid_grille', 'dark', lambda s: s.box((-0.65, -4.29, 0.95), (0.65, -4.23, 1.85)).box((-1.05, -4.5, 0.6), (1.05, -4.2, 0.85), bev=0.03)
+          .box((0.4, -4.45, 0.85), (0.55, -4.35, 2.0)).box((0.3, -4.5, 0.95), (0.65, -4.44, 1.0)).box((0.3, -4.5, 1.4), (0.65, -4.44, 1.45))
+          .box((-1.36, -4.3, 2.12), (1.36, -4.24, 2.5)).cyl((0.9, -3.0, 2.5), 0.07, 0.8, seg=8), r)
+    shape('rigid_lights', 'lamp', lambda s: s.box((-0.8, -4.32, 1.55), (-0.62, -4.27, 1.8)).box((0.62, -4.32, 1.55), (0.8, -4.27, 1.8)), r)
+    shape('rigid_beacon', 'orange', lambda s: s.cyl((-0.75, -3.0, 3.25), 0.09, 0.16, seg=10), r)
+    for name, x, y in (('FL', -1.0, -2.9), ('FR', 1.0, -2.9), ('RL', -0.75, 0.0), ('RR', 0.75, 0.0), ('RL2', -1.27, 0.0), ('RR2', 1.27, 0.0)):
+        wheel(f'rigid_wheel{name}', r, (x, y, R), R, W if '2' not in name else W * 0.9, hub='yellow')
+    body = empty('rigid_body', r, at=(0, 1.05, 1.35))
+
+    def b(s):
+        body_shell(s, -3.85, 0.0, 1.4, 1.35, lip=1.25, rise=0.3, front=2.05)
+        body_ribs(s, -3.85, 0.0, 1.4, 1.35, n=4)
+    shape('rigid_bin', 'yellow', b, body)
+    shape('rigid_tail', 'redlamp', lambda s: s.box((-1.2, 0.02, 0.3), (-0.95, 0.08, 0.45)).box((0.95, 0.02, 0.3), (1.2, 0.08, 0.45)), body)
+    dirt('rigid_dirt', body, (0, -1.9, 0.42), (1.3, 1.85, 0.8), 13)
+
+
+def build_loader():
+    r = model('loader')
+    R, W = 0.55, 0.46
+    shape('loader_frame', 'dark', lambda s: s.box((-0.45, -1.5, 0.5), (0.45, 1.9, 0.9), bev=0.05), r)
+
+    def paint(s):
+        s.box((-0.85, 0.25, 0.75), (0.85, 1.95, 1.55), bev=0.1)                 # engine, at the back
+        s.box((-0.72, -0.45, 0.85), (0.72, 0.4, 2.3), bev=0.1)                  # cab
+        s.box((-0.9, 1.75, 0.55), (0.9, 2.1, 1.1), bev=0.06)                   # counterweight
+        for x in (-0.84, 0.84):
+            for y in (-1.0, 1.1):
+                s.box((x - 0.26, y - 0.55, 1.12), (x + 0.26, y + 0.55, 1.2), bev=0.03)
+    shape('loader_paint', 'yellow', paint, r, bev=0.02)
+    shape('loader_roof', 'white', lambda s: s.box((-0.78, -0.5, 2.28), (0.78, 0.45, 2.38), bev=0.04), r)
+    shape('loader_glass', 'glass', lambda s: s.box((-0.62, -0.47, 1.4), (0.62, -0.43, 2.2)).box((-0.74, -0.35, 1.4), (-0.7, 0.3, 2.2)).box((0.7, -0.35, 1.4), (0.74, 0.3, 2.2)), r)
+    shape('loader_beacon', 'orange', lambda s: s.cyl((0, 0.2, 2.46), 0.08, 0.14, seg=10), r)
+    for name, x, y in (('FL', -0.84, -1.0), ('FR', 0.84, -1.0), ('RL', -0.84, 1.1), ('RR', 0.84, 1.1)):
+        wheel(f'loader_wheel{name}', r, (x, y, R), R, W, hub='yellow')
+    arm = empty('loader_arm', r, at=(0, -0.55, 1.25))
+    shape('loader_arms', 'yellow', lambda s: s.tube([(-0.5, 0, 0), (-0.5, -0.9, -0.15), (-0.5, -1.6, -0.75)], [0.09, 0.08, 0.08], seg=6)
+          .tube([(0.5, 0, 0), (0.5, -0.9, -0.15), (0.5, -1.6, -0.75)], [0.09, 0.08, 0.08], seg=6).box((-0.5, -0.9, -0.22), (0.5, -0.75, -0.08)), arm)
+    shape('loader_rams', 'steel', lambda s: s.tube([(-0.32, 0.25, -0.45), (-0.32, -0.8, -0.2)], [0.05, 0.05], seg=8).tube([(0.32, 0.25, -0.45), (0.32, -0.8, -0.2)], [0.05, 0.05], seg=8), arm)
+    bucket = empty('loader_bucket', arm, at=(0, -1.6, -0.75))
+
+    def bk(s):
+        s.box((-1.0, 0.05, -0.1), (1.0, 0.16, 0.6), bev=0.03)
+        s.box((-1.0, -0.6, -0.2), (1.0, 0.12, -0.1), bev=0.03)
+        s.box((-1.04, -0.6, -0.2), (-0.96, 0.16, 0.6)).box((0.96, -0.6, -0.2), (1.04, 0.16, 0.6))
+    shape('loader_scoop', 'yellow', bk, bucket)
+    shape('loader_edge', 'steel', lambda s: s.box((-1.0, -0.72, -0.2), (1.0, -0.58, -0.14)), bucket)
+    dirt('loader_dirt', bucket, (0, -0.25, 0.05), (0.85, 0.32, 0.25), 14)
+
+
+def build_drill():
+    r = model('drill_rig')
+
+    def tracks(s):
+        for x in (-0.65, 0.65):
+            s.box((x - 0.24, -1.2, 0.02), (x + 0.24, 1.0, 0.46), bev=0.13)
+    shape('drill_tracks', 'rubber', tracks, r, bev=0.03)
+    shape('drill_paint', 'yellow', lambda s: s.box((-0.8, -0.6, 0.48), (0.8, 1.1, 1.2), bev=0.08).box((-0.75, -0.5, 1.2), (0.05, 0.35, 2.15), bev=0.08), r, bev=0.02)
+    shape('drill_glass', 'glass', lambda s: s.box((-0.68, -0.52, 1.55), (-0.02, -0.48, 2.05)), r)
+    shape('drill_mast', 'red', lambda s: s.box((0.3, -1.35, 0.45), (0.6, -1.05, 4.6), bev=0.03).box((0.25, -1.4, 0.4), (0.65, -0.6, 0.55)).tube([(0.45, -0.7, 0.6), (0.45, -1.05, 3.0)], [0.05, 0.05], seg=8), r)
+    head = empty('drill_head', r, at=(0.45, -1.2, 3.6))
+    shape('drill_motor', 'dark', lambda s: s.box((-0.22, -0.22, -0.3), (0.22, 0.22, 0.3), bev=0.05), head)
+    rod = empty('drill_rod', head, at=(0, -0.05, -0.3))
+    shape('drill_steel', 'steel', lambda s: s.cyl((0, 0, -1.6), 0.05, 3.2, seg=8).box((-0.08, -0.02, -0.6), (0.08, 0.02, -0.4)), rod)
+
+
+# ---- The wash plant ----------------------------------------------------------------------------------------
+def legs(s, pts, z1, r=0.06):
+    for x, y in pts:
+        s.box((x - r, y - r, 0), (x + r, y + r, z1))
+    return s
+
+
+def build_plant():
+    # The first plant: a wooden sluice box on trestles with a tub at the top end. Origin under the tub; the run
+    # goes toward +Y and down.
+    r = model('sluice_box')
+    shape('sbox_legs', 'woodDark', lambda s: legs(s, [(-0.45, -0.4), (0.45, -0.4), (-0.45, 0.4), (0.45, 0.4)], 1.0).box((-0.5, -0.45, 0.4), (0.5, 0.45, 0.48))
+          .box((-0.35, 2.4, 0), (-0.27, 2.5, 0.62)).box((0.27, 2.4, 0), (0.35, 2.5, 0.62)), r)
+    shape('sbox_tub', 'wood', lambda s: s.box((-0.55, -0.5, 1.0), (0.55, 0.5, 1.1)).box((-0.55, -0.5, 1.0), (-0.47, 0.5, 1.6)).box((0.47, -0.5, 1.0), (0.55, 0.5, 1.6))
+          .box((-0.55, -0.5, 1.0), (0.55, -0.42, 1.6)).box((-0.55, 0.42, 1.0), (0.55, 0.5, 1.25)), r, bev=0.01)
+    trough = [(-0.3, 0.45, 1.02), (-0.3, 2.9, 0.58), (-0.3, 2.9, 0.78), (-0.3, 0.45, 1.24)]
+
+    def tr(s):
+        s.prism([(x, y, z - 0.06) for x, y, z in [(-0.3, 0.45, 1.06), (-0.3, 2.9, 0.62), (-0.3, 2.9, 0.68), (-0.3, 0.45, 1.12)]], (0.6, 0, 0))
+        for x in (-0.33, 0.27):
+            s.prism([(x, y, z) for _, y, z in trough], (0.06, 0, 0))
+    shape('sbox_trough', 'wood', tr, r)
+    shape('sbox_riffles', 'dark', lambda s: [s.box((-0.27, 0.6 + i * 0.3, 1.04 - i * 0.054), (0.27, 0.64 + i * 0.3, 1.08 - i * 0.054)) for i in range(8)] and s, r)
+    shape('sbox_water', 'water', lambda s: s.prism([(-0.27, 0.45, 1.075), (-0.27, 2.9, 0.635), (0.27, 2.9, 0.635), (0.27, 0.45, 1.075)], (0, 0, 0.012)), r)
+
+    # The feed hopper: trucks tip on the stockpile, the loader fills this. Origin in the middle under it.
+    r = model('hopper')
+    shape('hopper_legs', 'steel', lambda s: legs(s, [(-0.9, -0.9), (0.9, -0.9), (-0.9, 0.9), (0.9, 0.9)], 1.5, 0.08).box((-1.0, -1.0, 1.0), (1.0, 1.0, 1.1)), r)
+
+    def bin_(s):
+        s.lathe([(0.45, 1.35), (0.5, 1.45), (1.55, 2.55), (1.6, 2.7), (1.45, 2.7), (0.4, 1.5)], seg=4)
+    o = shape('hopper_bin', 'plant', bin_, r)
+    o.rotation_euler.z = math.pi / 4
+    shape('hopper_grizzly', 'dark', lambda s: [s.cyl((x, 0, 2.66), 0.04, 2.1, axis=(0, 1, 0), seg=6) for x in (-0.75, -0.45, -0.15, 0.15, 0.45, 0.75)] and s, r)
+    shape('hopper_rail', 'yellow', lambda s: s.box((-1.15, 1.1, 2.7), (1.15, 1.16, 3.4)).box((-1.15, 1.1, 3.35), (1.15, 1.25, 3.42)), r)
+    shape('hopper_feeder', 'dark', lambda s: s.box((-0.4, -0.4, 1.0), (0.4, 1.4, 1.35), bev=0.03), r)
+
+    # A metre of conveyor along +Y, belt on top at 0.25 above its origin (posts under it are separate).
+    r = model('conveyor')
+    shape('conv_frame', 'plant', lambda s: s.box((-0.42, 0, 0), (-0.36, 1.0, 0.2)).box((0.36, 0, 0), (0.42, 1.0, 0.2)), r)
+    shape('conv_belt', 'rubber', lambda s: s.box((-0.34, 0, 0.18), (0.34, 1.0, 0.24)), r)
+    shape('conv_idlers', 'steel', lambda s: s.cyl((0, 0.5, 0.14), 0.06, 0.72, axis=(1, 0, 0), seg=8), r)
+    r = model('post')
+    shape('post_steel', 'steel', lambda s: s.box((-0.06, -0.06, 0), (0.06, 0.06, 1.0)).box((-0.4, -0.05, 0.94), (0.4, 0.05, 1.0)), r)
+
+    # The trommel: a turning drum that washes and screens. Origin under the feed end; the drum runs to +Y.
+    r = model('trommel')
+    shape('trommel_frame', 'plant', lambda s: legs(s, [(-0.9, 0.2), (0.9, 0.2), (-0.9, 3.4), (0.9, 3.4)], 1.0, 0.09).box((-1.0, 0.1, 0.9), (1.0, 3.5, 1.05))
+          .box((-0.95, 0.1, 1.05), (-0.85, 3.5, 1.3)).box((0.85, 0.1, 1.05), (0.95, 3.5, 1.3)), r)
+    shape('trommel_rollers', 'dark', lambda s: [s.cyl((x, y, 1.12), 0.12, 0.2, axis=(0, 1, 0), seg=10) for x in (-0.6, 0.6) for y in (0.6, 3.0)] and s, r)
+    drum = empty('trommel_drum', r, at=(0, 1.8, 1.95))
+
+    def dr(s):
+        s.cyl((0, 0, 0), 0.8, 3.4, axis=(0, 1, 0), seg=24)
+        for y in (-1.45, -0.5, 0.5, 1.45):
+            s.cyl((0, y, 0), 0.86, 0.12, axis=(0, 1, 0), seg=24)
+    shape('trommel_shell', 'steel', dr, drum)
+    shape('trommel_bars', 'dark', lambda s: [s.box((-0.05, -1.7, 0.78), (0.05, 1.7, 0.86), frame=Matrix.Rotation(2 * math.pi * k / 6, 4, 'Y')) for k in range(6)] and s, drum)
+    shape('trommel_spray', 'trim', lambda s: s.tube([(0.5, 0.0, 3.0), (0.5, 3.6, 3.0)], [0.05, 0.05], seg=8).box((0.42, 0.0, 1.0), (0.58, 0.1, 3.0)), r)
+    shape('trommel_chute', 'plant', lambda s: s.prism([(-0.6, -0.6, 2.7), (-0.6, 0.3, 2.2), (-0.6, 0.3, 2.5), (-0.6, -0.6, 3.0)], (1.2, 0, 0)), r)
+
+    # A vibrating screen: the deck shakes. Origin under its high end; it slopes down toward +Y.
+    r = model('screen')
+    shape('screen_frame', 'plant', lambda s: legs(s, [(-0.8, 0.1), (0.8, 0.1), (-0.8, 2.3), (0.8, 2.3)], 1.6, 0.08).box((-0.9, 0.0, 1.0), (0.9, 2.4, 1.1)), r)
+    deck = empty('screen_deck', r, at=(0, 1.2, 1.7))
+
+    def dk(s):
+        s.prism([(-0.85, -1.2, 0.35), (-0.85, 1.2, -0.25), (-0.85, 1.2, 0.2), (-0.85, -1.2, 0.8)], (0.1, 0, 0))
+        s.prism([(0.75, -1.2, 0.35), (0.75, 1.2, -0.25), (0.75, 1.2, 0.2), (0.75, -1.2, 0.8)], (0.1, 0, 0))
+        s.prism([(-0.75, -1.2, 0.35), (-0.75, 1.2, -0.25), (-0.75, 1.2, -0.18), (-0.75, -1.2, 0.42)], (1.5, 0, 0))
+    shape('screen_box', 'plant', dk, deck)
+    shape('screen_mesh', 'dark', lambda s: [s.box((-0.75, -1.15 + i * 0.29, 0.42 - i * 0.073), (0.75, -1.1 + i * 0.29, 0.46 - i * 0.073)) for i in range(8)] and s, deck)
+    shape('screen_motor', 'dark', lambda s: s.cyl((1.0, 0, 0.3), 0.2, 0.3, axis=(1, 0, 0), seg=12), deck)
+
+    # A long sluice run: riffles and running water. Origin under its high end; it runs down toward +Y.
+    r = model('sluice_run')
+    L, z0, z1 = 4.0, 1.25, 0.6
+    shape('srun_legs', 'steel', lambda s: legs(legs(legs(s, [(-0.45, 0.2), (0.45, 0.2)], 1.15, 0.05), [(-0.45, 2.0), (0.45, 2.0)], 0.9, 0.05), [(-0.45, 3.8), (0.45, 3.8)], 0.6, 0.05)
+          .box((-0.5, 0.15, 1.12), (0.5, 0.25, 1.2)).box((-0.5, 1.95, 0.86), (0.5, 2.05, 0.94)).box((-0.5, 3.75, 0.55), (0.5, 3.85, 0.63)), r)
+
+    def run_(s):
+        s.prism([(-0.45, 0, z0), (-0.45, L, z1), (-0.45, L, z1 + 0.06), (-0.45, 0, z0 + 0.06)], (0.9, 0, 0))
+        for x in (-0.5, 0.44):
+            s.prism([(x, 0, z0), (x, L, z1), (x, L, z1 + 0.3), (x, 0, z0 + 0.3)], (0.06, 0, 0))
+    shape('srun_trough', 'steel', run_, r)
+    shape('srun_riffles', 'dark', lambda s: [s.box((-0.44, 0.2 + i * 0.32, z0 + 0.06 - (z0 - z1) * (0.2 + i * 0.32) / L), (0.44, 0.24 + i * 0.32, z0 + 0.11 - (z0 - z1) * (0.2 + i * 0.32) / L)) for i in range(12)] and s, r)
+    shape('srun_water', 'water', lambda s: s.prism([(-0.44, 0, z0 + 0.09), (-0.44, L, z1 + 0.09), (0.44, L, z1 + 0.09), (0.44, 0, z0 + 0.09)], (0, 0, 0.012)), r)
+
+    r = model('water_tank')
+    shape('tank_shell', 'green', lambda s: s.cyl((0, 0, 1.15), 1.3, 2.2, seg=28).cyl((0, 0, 2.3), 1.0, 0.15, seg=28, r2=0.2), r)
+    shape('tank_bands', 'dark', lambda s: s.cyl((0, 0, 0.6), 1.32, 0.06, seg=28).cyl((0, 0, 1.6), 1.32, 0.06, seg=28).box((-1.35, -0.15, 0.0), (-1.25, 0.15, 2.3)), r)
+    shape('tank_ladder', 'yellow', lambda s: s.box((1.3, -0.25, 0), (1.36, -0.2, 2.5)).box((1.3, 0.2, 0), (1.36, 0.25, 2.5)), r)
+
+    r = model('pump')
+    shape('pump_base', 'dark', lambda s: s.box((-0.5, -0.35, 0), (0.5, 0.35, 0.15)), r)
+    shape('pump_body', 'trim', lambda s: s.cyl((-0.15, 0, 0.42), 0.25, 0.5, axis=(1, 0, 0), seg=14).cyl((0.3, 0, 0.42), 0.2, 0.3, axis=(0, 0, 1), seg=14), r)
+
+    r = model('gold_room')
+    shape('groom_walls', 'concrete', lambda s: s.box((-1.4, -1.1, 0), (1.4, 1.1, 2.3), bev=0.04), r)
+    shape('groom_roof', 'steel', lambda s: s.box((-1.55, -1.25, 2.3), (1.55, 1.25, 2.42), bev=0.03), r)
+    shape('groom_door', 'dark', lambda s: s.box((-0.4, -1.13, 0), (0.4, -1.08, 1.9)), r)
+    shape('groom_stripe', 'yellow', lambda s: s.box((-1.41, -1.11, 2.0), (1.41, 1.11, 2.12)).box((0.6, -1.13, 1.3), (1.2, -1.09, 1.75)), r)
+    shape('groom_bars', 'dark', lambda s: [s.box((x - 0.02, -1.14, 1.3), (x + 0.02, -1.1, 1.75)) for x in (0.7, 0.85, 1.0, 1.15)] and s, r)
 
 
 def build_office():
@@ -350,14 +574,60 @@ def build_scenery():
     shape('ore_lump', 'ore', lambda s: s.blob((0, 0, 0.1), (0.15, 0.13, 0.11), seg=10, rings=6, shape=lumpy(0.3, 2.0, 9)), r)
 
 
+
+
+# ---- Buildings and bits around the site ----------------------------------------------------------------------
+def build_buildings():
+    r = model('workshop')
+    W, D, H = 3.2, 2.6, 3.4
+    shape('ws_walls', 'steel', lambda s: s.box((-W, -D, 0), (W, D, H), bev=0.05), r)
+    shape('ws_roof', 'trim', lambda s: s.prism([(-W - 0.2, -D - 0.2, H), (-W - 0.2, D + 0.2, H), (-W - 0.2, 0, H + 1.0)], (2 * W + 0.4, 0, 0), bev=0.03), r)
+    shape('ws_door', 'dark', lambda s: s.box((-2.2, -D - 0.04, 0), (0.6, -D + 0.02, 2.8)), r)
+    shape('ws_slats', 'steel', lambda s: [s.box((-2.15, -D - 0.06, 0.2 + i * 0.32), (0.55, -D - 0.03, 0.26 + i * 0.32)) for i in range(8)] and s, r)
+    shape('ws_stripe', 'yellow', lambda s: s.box((-2.3, -D - 0.05, 2.8), (0.7, -D + 0.01, 2.95)), r)
+    shape('ws_window', 'glass', lambda s: s.box((1.3, -D - 0.04, 1.4), (2.6, -D + 0.02, 2.3)), r)
+    shape('ws_door2', 'trim', lambda s: s.box((1.5, -D - 0.04, 0), (2.4, -D + 0.02, 1.1)), r)
+
+    r = model('fuel_tank')
+    shape('fuel_saddles', 'dark', lambda s: s.box((-1.3, -0.6, 0), (-1.0, 0.6, 0.6)).box((1.0, -0.6, 0), (1.3, 0.6, 0.6)), r)
+    shape('fuel_shell', 'white', lambda s: s.cyl((0, 0, 1.05), 0.75, 3.2, axis=(1, 0, 0), seg=24), r)
+    shape('fuel_band', 'red', lambda s: s.cyl((0, 0, 1.05), 0.77, 0.4, axis=(1, 0, 0), seg=24), r)
+    shape('fuel_pump', 'red', lambda s: s.box((1.9, -0.3, 0), (2.4, 0.3, 1.4), bev=0.05), r)
+    shape('fuel_hose', 'dark', lambda s: s.tube([(1.9, -0.2, 1.1), (1.75, -0.4, 0.6), (1.85, -0.45, 0.2)], [0.03] * 3, seg=6), r)
+
+    r = model('light_tower')
+    shape('lt_trailer', 'yellow', lambda s: s.box((-0.55, -0.9, 0.35), (0.55, 0.9, 1.0), bev=0.06).box((-0.08, -1.6, 0.4), (0.08, -0.9, 0.5)), r)
+    shape('lt_wheels', 'rubber', lambda s: s.cyl((-0.6, 0.2, 0.3), 0.3, 0.2, axis=(1, 0, 0), seg=14).cyl((0.6, 0.2, 0.3), 0.3, 0.2, axis=(1, 0, 0), seg=14), r)
+    shape('lt_mast', 'steel', lambda s: s.box((-0.06, 0.4, 1.0), (0.06, 0.52, 5.2)).box((-0.8, 0.38, 5.1), (0.8, 0.54, 5.2)), r)
+    shape('lt_lamps', 'lamp', lambda s: [s.box((x - 0.17, 0.25, 4.85 + dz), (x + 0.17, 0.35, 5.1 + dz)) for x in (-0.55, 0.55) for dz in (0, 0.32)] and s, r)
+
+    r = model('portaloo')
+    shape('loo_box', 'trim', lambda s: s.box((-0.55, -0.55, 0), (0.55, 0.55, 2.2), bev=0.05).box((-0.6, -0.6, 2.2), (0.6, 0.6, 2.32), bev=0.04), r)
+    shape('loo_door', 'white', lambda s: s.box((-0.4, -0.57, 0.1), (0.4, -0.54, 2.0)), r)
+
+    r = model('stake')
+    shape('stake_wood', 'wood', lambda s: s.box((-0.04, -0.04, 0), (0.04, 0.04, 0.75), bev=0.01), r)
+    shape('stake_flag', 'orange', lambda s: s.box((-0.05, -0.05, 0.6), (0.05, 0.05, 0.75)).box((0.04, -0.01, 0.6), (0.3, 0.01, 0.72)), r)
+
+    r = model('cone')
+    shape('cone_body', 'orange', lambda s: s.cyl((0, 0, 0.3), 0.15, 0.56, r2=0.03, seg=14).box((-0.22, -0.22, 0), (0.22, 0.22, 0.05)), r)
+    shape('cone_band', 'white', lambda s: s.cyl((0, 0, 0.34), 0.112, 0.1, r2=0.096, seg=14), r)
+
+    r = model('barrier')
+    shape('barrier_concrete', 'concrete', lambda s: s.prism([(-0.9, -0.3, 0), (-0.9, 0.3, 0), (-0.9, 0.12, 0.3), (-0.9, 0.08, 0.75), (-0.9, -0.08, 0.75), (-0.9, -0.12, 0.3)], (1.8, 0, 0), bev=0.02), r)
+
+
 build_miner()
 build_tools()
-build_ladder()
-build_lift()
-build_bin()
 build_excavator()
-build_tnt()
+build_tipper()
+build_hauler()
+build_rigid()
+build_loader()
+build_drill()
+build_plant()
 build_office()
+build_buildings()
 build_scenery()
 
 # Light and wear, baked into vertex colours.
