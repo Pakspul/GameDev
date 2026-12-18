@@ -1,12 +1,11 @@
 // Idle Miner: the 3D scene (three.js r128, the global THREE, with GLTFLoader for the Blender models).
-// It reads the simulation every frame and draws it: the ground as one height map (grass, the yard, the pit with
-// its benches and ramp, the roads), the models from blender/idle-miner/models.py (miners, excavators, trucks,
-// the wash plant, buildings, trees), dirt flying and dust, and the camera. Labels are HTML, drawn by game.js.
+// It reads the simulation every frame and draws it: the ground as one height map (grass, yards, the dig sites with
+// their benches, merging where they touch, the roads), the models from blender/idle-miner/models.py (workers,
+// excavators, haulers, the wash plants, buildings, trees), dirt flying and dust, and the camera, which you pan
+// with a finger. Labels are HTML, drawn by game.js.
 import { CONFIG } from "./config.js";
 import { layerAt } from "./sim.js";
-import {
-  pitShape, height, rimDist, onRamp, minerSpot, excavatorSpot, muckAt, loadSpot, roadPoints, truckPaths, path, along, dist,
-} from "./site.js";
+import { heightAt, probe, crewSpots, plantLayout, plantRect, PLANT, local, path, along, dist, route, obstacles } from "./site.js";
 
 const C = CONFIG, S = C.site;
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -17,6 +16,7 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const turnTo = (a, b, k) => a + wrap(b - a) * clamp(k, 0, 1);
 const LAYER_COLOR = Object.fromEntries(C.layers.map((l) => [l.id, new THREE.Color(l.color)]));
 const TOOL = C.tools.name;
+const CELL = 0.4;            // the ground's grid
 
 /** Keyframes: [[t, value], …] with t from 0 to 1, eased between. */
 function keys(k, t) {
@@ -41,9 +41,9 @@ export class View {
     this.gl.setClearColor(0x9fd6f5);
     this.scene = new THREE.Scene();
     this.scene.fog = new THREE.Fog(0x9fd6f5, 45, 110);
-    this.camera = new THREE.PerspectiveCamera(42, 1, 0.5, 200);
-    this.camTarget = V3(3, 0, 0);
-    this.zoom = 0;                     // 0: close to you, 1: the whole site
+    this.camera = new THREE.PerspectiveCamera(42, 1, 0.5, 260);
+    this.camTarget = V3(S.start[0] + 2, 0, S.start[1] - 2);
+    this.zoom = 0;                     // where the zoom is heading: 0 close, 1 the whole site
     this.zoomK = 0;
     this.shake = 0;
     this.t = 0;
@@ -53,8 +53,11 @@ export class View {
     this.puffs = [];                   // dust
     this.workers = [];
     this.exc = [];
-    this.trucks = [];
-    this.key = {};                     // what the scene was last built for
+    this.haulers = [];
+    this.sites = [];                   // per dig site: stakes, heap
+    this.plants = [];                  // per wash plant: its group and moving parts
+    this.key = {};
+    this.ray = new THREE.Raycaster();
     this.lights();
     this.textures();
   }
@@ -161,121 +164,163 @@ export class View {
   }
 
   // ---- The ground -----------------------------------------------------------------------------------------
-  /** The height map: fine around the pit, coarser further out. Built once; heights and colours change. */
+  /** The height map over the whole site, a fine grid. Built once; heights and colours change where needed. */
   buildGround() {
-    const axis = (a, b, f0, f1, fine, coarse) => {
-      const out = [];
-      for (let x = a; x < f0; x += coarse) out.push(x);
-      for (let x = f0; x < f1; x += fine) out.push(x);
-      for (let x = f1; x <= b + 1e-6; x += coarse) out.push(x);
-      return out;
-    };
-    const b = S.bounds;
-    this.gx = axis(b.x0 - 6, b.x1 + 6, -17, 17, 0.3, 0.7);
-    this.gz = axis(b.z0 - 6, b.z1 + 6, -17, 17, 0.3, 0.7);
-    const nx = this.gx.length, nz = this.gz.length;
-    const pos = new Float32Array(nx * nz * 3), col = new Float32Array(nx * nz * 3), uv = new Float32Array(nx * nz * 2);
+    const b = S.bounds, m = 5;
+    this.gx0 = b.x0 - m; this.gz0 = b.z0 - m;
+    const nx = this.nx = Math.round((b.x1 - b.x0 + 2 * m) / CELL) + 1, nz = this.nz = Math.round((b.z1 - b.z0 + 2 * m) / CELL) + 1;
+    const pos = new Float32Array(nx * nz * 3), col = new Float32Array(nx * nz * 3), nor = new Float32Array(nx * nz * 3), uv = new Float32Array(nx * nz * 2);
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-      const k = j * nx + i;
-      pos[k * 3] = this.gx[i]; pos[k * 3 + 2] = this.gz[j];
-      uv[k * 2] = this.gx[i] / 4; uv[k * 2 + 1] = this.gz[j] / 4;
+      const k = j * nx + i, x = this.gx0 + i * CELL, z = this.gz0 + j * CELL;
+      pos[k * 3] = x; pos[k * 3 + 2] = z; nor[k * 3 + 1] = 1;
+      uv[k * 2] = x / 4; uv[k * 2 + 1] = z / 4;
     }
-    const idx = [];
+    const idx = new Uint32Array((nx - 1) * (nz - 1) * 6);
+    let n = 0;
     for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) {
       const a = j * nx + i, b2 = a + 1, c = a + nx, d = c + 1;
-      idx.push(a, c, b2, b2, c, d);
+      idx[n++] = a; idx[n++] = c; idx[n++] = b2; idx[n++] = b2; idx[n++] = c; idx[n++] = d;
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
     geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
     geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
-    geo.setIndex(idx);
+    geo.setIndex(new THREE.BufferAttribute(idx, 1));
+    this.heights = new Float32Array(nx * nz);
     this.ground = new THREE.Mesh(geo, this.groundMat);
     this.ground.receiveShadow = true;
     this.scene.add(this.ground);
-    // Grass to the horizon, with a hole where the height map is (so it doesn't cover the pit).
-    const g0 = [this.gx[0] + 0.5, this.gz[0] + 0.5], g1 = [this.gx[nx - 1] - 0.5, this.gz[nz - 1] - 0.5];
-    const ring = new THREE.Shape([[-200, -200], [200, -200], [200, 200], [-200, 200]].map(([x, y]) => new THREE.Vector2(x, y)));
+    // Grass to the horizon, with a hole where the height map is.
+    const g0 = [this.gx0 + 0.5, this.gz0 + 0.5], g1 = [this.gx0 + (nx - 1) * CELL - 0.5, this.gz0 + (nz - 1) * CELL - 0.5];
+    const ring = new THREE.Shape([[-300, -300], [300, -300], [300, 300], [-300, 300]].map(([x, y]) => new THREE.Vector2(x, y)));
     ring.holes.push(new THREE.Path([[g0[0], -g0[1]], [g0[0], -g1[1]], [g1[0], -g1[1]], [g1[0], -g0[1]]].map(([x, y]) => new THREE.Vector2(x, y))));
     const far = new THREE.Mesh(new THREE.ShapeGeometry(ring), new THREE.MeshLambertMaterial({ color: 0x6fb43f }));
     far.rotation.x = -Math.PI / 2;
     far.position.y = -0.03;
     far.receiveShadow = true;
     this.scene.add(far);
+    this.paintAll = true;
   }
 
-  /** Heights and colours for the pit as it is now: grass, the yard round the pit and the plant, the roads, the
-   *  pit's walls in the colours of the layers dug through. */
-  paintGround(sim) {
-    const sh = sim.shape, s = sim.s, depth = sim.depth;
-    const geo = this.ground.geometry, pos = geo.attributes.position.array, col = geo.attributes.color.array;
-    const nx = this.gx.length, nz = this.gz.length;
-    const trucks = s.trucks.length > 0, roadW = trucks ? 1.7 + 0.15 * s.road : 0.55;
-    // The roads: the haul road and the pad's loop (or, before trucks, a footpath to the plant).
-    const lines = [];
-    const road = roadPoints(sh);
-    lines.push(road);
-    if (trucks) { const P = truckPaths(sh); lines.push(P.up.pts.slice(-3), P.out.pts, [S.turn, S.tip]); }
-    else lines.push([S.roadJoin, [S.roadJoin[0] + 3, S.roadJoin[1] - 2.2], S.tipByHand]);
-    const segs = [];
-    for (const l of lines) for (let i = 1; i < l.length; i++) segs.push([l[i - 1], l[i]]);
+  /** The roads: from each working site's heap to its plant (a footpath while the dirt goes by wheelbarrow). */
+  roads(sim) {
+    const s = sim.s, segs = [], circles = obstacles(sim.w);
+    s.sites.forEach((_, i) => {
+      const c = sim.crew(i);
+      if (!c.workers && !c.excavators) return;
+      const heap = sim.heap(i), w = sim.nearestWasher(heap), stop = sim.stopAt(w);
+      const pts = route(heap, stop, circles);
+      if (!sim.byHand()) pts.push(local(w, PLANT.tip));
+      for (let k = 1; k < pts.length; k++) segs.push([pts[k - 1], pts[k]]);
+    });
+    return segs;
+  }
+
+  /** Repaint the ground where it changed: heights, colours and normals in a box (or everywhere). */
+  paintGround(sim, box) {
+    const s = sim.s, w = sim.w, geo = this.ground.geometry, pos = geo.attributes.position.array, col = geo.attributes.color.array;
+    const nor = geo.attributes.normal.array, H = this.heights, nx = this.nx, nz = this.nz;
+    const trucks = !sim.byHand(), roadW = trucks ? 1.8 + 0.15 * s.road : 0.6;
+    const segs = this.segs;
     const segDist = (x, z) => {
       let best = Infinity;
       for (const [a, b] of segs) {
         const dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz || 1;
         const t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / l2, 0, 1);
-        best = Math.min(best, Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t));
+        const d = Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t);
+        if (d < best) best = d;
       }
       return best;
     };
-    const lvl = s.plant.rate;
-    const pad = { x0: 14.5 - lvl * 0.3, x1: 25 + lvl * 2.2, z0: -24 - Math.min(lvl, 5) * 0.9, z1: -16.5 };
-    const grass = new THREE.Color(0x74b843), grass2 = new THREE.Color(0x67a83a), yard = new THREE.Color(0xc9a46e), roadC = new THREE.Color(s.road >= 3 ? 0x6f6c68 : 0x9d8a70);
-    const foot = new THREE.Color(0xb39368), c = new THREE.Color();
+    const rects = s.washers.map((_, i) => sim.rect(i));
+    const grass = new THREE.Color(0x74b843), grass2 = new THREE.Color(0x67a83a), yard = new THREE.Color(0xc9a46e);
+    const roadC = new THREE.Color(s.road >= 3 ? 0x6f6c68 : 0x9d8a70), foot = new THREE.Color(0xb39368), c = new THREE.Color();
     const hash = (x, z) => { const v = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return v - Math.floor(v); };
-    const yardR = trucks ? 2.6 + Math.min(3, sh.D) : 1.0;
-    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-      const k = j * nx + i, x = this.gx[i], z = this.gz[j];
-      const h = height(sh, x, z);
-      pos[k * 3 + 1] = h;
-      const e = rimDist(sh, x, z), r = onRamp(sh, x, z);
-      if (h < -0.03 || e > 0) {
-        // The pit: the layer of the depth this bit of wall was dug at.
-        const frac = sh.D > 0 ? clamp(-h / sh.D, 0, 1) : 0;
-        c.copy(LAYER_COLOR[layerAt(depth * frac).id]).multiplyScalar(0.95 - 0.25 * frac);
-        if (r.d < C.site.ramp.w / 2 && sh.D > 0.2) c.lerp(roadC, 0.55);
+    const i0 = box ? clamp(Math.floor((box.x0 - this.gx0) / CELL), 0, nx - 1) : 0, i1 = box ? clamp(Math.ceil((box.x1 - this.gx0) / CELL), 0, nx - 1) : nx - 1;
+    const j0 = box ? clamp(Math.floor((box.z0 - this.gz0) / CELL), 0, nz - 1) : 0, j1 = box ? clamp(Math.ceil((box.z1 - this.gz0) / CELL), 0, nz - 1) : nz - 1;
+    const bounds = S.bounds;
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const k = j * nx + i, x = this.gx0 + i * CELL, z = this.gz0 + j * CELL;
+      const p = probe(w, x, z), h = p.h;
+      H[k] = h; pos[k * 3 + 1] = h;
+      if (p.d >= 0 && h < -0.02) {
+        // In a hole: the layer of the depth this bit of wall was dug at.
+        const frac = clamp(-h / 6.5, 0, 1);
+        c.copy(LAYER_COLOR[layerAt(p.d).id]).multiplyScalar(0.98 - 0.3 * frac);
       } else {
-        const rd = segDist(x, z);
-        const inPad = x > pad.x0 && x < pad.x1 && z > pad.z0 && z < pad.z1 && (trucks || lvl > 0);
+        const inside = x > bounds.x0 && x < bounds.x1 && z > bounds.z0 && z < bounds.z1;
+        let near = false;
+        for (const sh of w.holes) if (Math.hypot(x - sh.x, z - sh.z) < sh.reach + (sh.D > 0.2 ? 1.6 : 0.5)) { near = true; break; }
+        const rd = inside && segs.length ? segDist(x, z) : Infinity;
+        const inYard = rects.some((r) => x > r.x0 - 1.2 && x < r.x1 + 1.2 && z > r.z0 - 1.2 && z < r.z1 + 1.2);
         if (rd < roadW / 2) c.copy(trucks ? roadC : foot);
-        else if (e > -yardR || inPad || rd < roadW / 2 + (trucks ? 1.4 : 0.2) || (trucks && Math.hypot(x - S.office[0], z - S.office[1] - 1) < 5)) c.copy(yard);
+        else if (near || inYard || rd < roadW / 2 + (trucks ? 1.2 : 0.15) || Math.hypot(x - S.office[0], z - S.office[1] - 1) < S.officeR + 0.8 || Math.hypot(x - S.yard[0], z - S.yard[1] - 1) < 4) c.copy(yard);
         else c.copy(hash(Math.floor(x / 2), Math.floor(z / 2)) < 0.5 ? grass : grass2);
       }
       const n = 0.94 + hash(x, z) * 0.1;
       col[k * 3] = c.r * n; col[k * 3 + 1] = c.g * n; col[k * 3 + 2] = c.b * n;
     }
+    // Normals from the grid's neighbours.
+    for (let j = Math.max(0, j0 - 1); j <= Math.min(nz - 1, j1 + 1); j++) for (let i = Math.max(0, i0 - 1); i <= Math.min(nx - 1, i1 + 1); i++) {
+      const k = j * nx + i;
+      const hl = H[j * nx + Math.max(0, i - 1)], hr = H[j * nx + Math.min(nx - 1, i + 1)];
+      const hu = H[Math.max(0, j - 1) * nx + i], hd = H[Math.min(nz - 1, j + 1) * nx + i];
+      const ax = (hl - hr) / (2 * CELL), az = (hu - hd) / (2 * CELL), l = Math.hypot(ax, 1, az);
+      nor[k * 3] = ax / l; nor[k * 3 + 1] = 1 / l; nor[k * 3 + 2] = az / l;
+    }
     geo.attributes.position.needsUpdate = true;
     geo.attributes.color.needsUpdate = true;
-    geo.computeVertexNormals();
-    geo.computeBoundingSphere();
-    this.shownD = sh.D;
-    // Concrete barriers along the open side of the ramp, once trucks use it.
-    if (this.barriers) this.scene.remove(this.barriers);
-    this.barriers = null;
-    if (trucks && sh.D > 1.2) {
-      const dx = sh.B[0] - sh.A[0], dz = sh.B[1] - sh.A[1], l = Math.hypot(dx, dz), ux = dx / l, uz = dz / l;
-      const nxv = -uz, nzv = ux;   // the side toward the middle of the pit
-      const side = (nxv * (0 - sh.A[0]) + nzv * (0 - sh.A[1])) > 0 ? 1 : -1, off = (C.site.ramp.w / 2 + 0.25) * side;
-      const ms = [];
-      for (let d = 2.2; d < l - 1.5; d += 1.45) {
-        const x = sh.A[0] + ux * d + nxv * off, z = sh.A[1] + uz * d + nzv * off, y = height(sh, x - nxv * off * 0.4, z - nzv * off * 0.4);
-        const q = new THREE.Quaternion().setFromAxisAngle(V3(0, 1, 0), Math.atan2(ux, uz) + Math.PI / 2);
-        ms.push(new THREE.Matrix4().compose(V3(x, y, z), q, V3(0.6, 0.6, 0.6)));
-      }
-      this.barriers = this.instances("barrier", ms);
-      this.scene.add(this.barriers);
-    }
+    geo.attributes.normal.needsUpdate = true;
+    if (!box) geo.computeBoundingSphere();
   }
+
+  /** Repaint what changed since the last time: everywhere when the roads or plants moved, else round the holes
+   *  that grew. At most a few times a second. */
+  syncGround(sim, dt) {
+    this.paintT = (this.paintT || 0) - dt;
+    if (this.paintT > 0 && !this.paintAll) return;
+    const s = sim.s;
+    const roadKey = [s.fleet > 0, s.road, ...s.washers.map((w) => `${w.x},${w.z}`), s.plant.rate, s.plant.rec, ...s.sites.map((_, i) => { const c = sim.crew(i); return c.workers + c.excavators > 0; })].join();
+    let segs = this.segs;
+    if (this.paintAll || roadKey !== this.key.roads || (this.roadT = (this.roadT || 0) + 1) > 8) {
+      this.roadT = 0;
+      segs = this.roads(sim);
+      const sk = segs.map(([a, b]) => `${Math.round(a[0] / 1.5)},${Math.round(a[1] / 1.5)},${Math.round(b[0] / 1.5)},${Math.round(b[1] / 1.5)}`).join();
+      if (sk !== this.key.segs || roadKey !== this.key.roads) { this.key.segs = sk; this.key.roads = roadKey; this.segs = segs; this.paintAll = true; }
+    }
+    if (!this.segs) this.segs = segs || [];
+    if (this.paintAll) {
+      this.paintAll = false;
+      this.paintGround(sim, null);
+      this.shown = sim.shapes.map((h) => h.D + h.R);
+      this.shownLinks = sim.w.links.map((l) => l.m).join();
+      this.paintT = 0.3;
+      return;
+    }
+    // Only round the holes that changed.
+    let box = null;
+    const grow = (x0, x1, z0, z1) => { box = box ? { x0: Math.min(box.x0, x0), x1: Math.max(box.x1, x1), z0: Math.min(box.z0, z0), z1: Math.max(box.z1, z1) } : { x0, x1, z0, z1 }; };
+    sim.shapes.forEach((h, i) => {
+      const k = h.D + h.R;
+      if (this.shown[i] !== undefined && Math.abs(k - this.shown[i]) < 0.015) return;
+      this.shown[i] = k;
+      const r = h.reach + 2;
+      grow(h.x - r, h.x + r, h.z - r, h.z + r);
+    });
+    const lk = sim.w.links.map((l) => l.m.toFixed(3)).join();
+    if (lk !== this.shownLinks) {
+      this.shownLinks = lk;
+      for (const l of sim.w.links) {
+        const a = sim.shapes[l.a], b = sim.shapes[l.b], r = Math.max(a.reach, b.reach) + 2;
+        grow(Math.min(a.x, b.x) - r, Math.max(a.x, b.x) + r, Math.min(a.z, b.z) - r, Math.max(a.z, b.z) + r);
+      }
+    }
+    if (box) { this.paintGround(sim, box); this.paintT = 0.25; }
+  }
+
+  /** The ground's height (as drawn) at (x, z). */
+  y(sim, x, z) { return heightAt(sim.w, x, z); }
 
   // ---- The site: everything that doesn't move, built when something new was bought -------------------------
   build(sim) {
@@ -284,8 +329,8 @@ export class View {
       this.buildGround();
       this.buildScenery();
     }
-    const key = [s.plant.rate, s.plant.rec, s.trucks.length > 0, s.trucks.length >= 3, s.road, s.blast > 0, s.fleet].join();
-    if (key !== this.key.site) { this.key.site = key; this.buildSite(sim); this.paintGround(sim); }
+    const key = [s.fleet > 0, s.haulers.length >= 4, s.blast > 0, s.plant.rate >= 4].join();
+    if (key !== this.key.site) { this.key.site = key; this.buildExtras(sim); }
   }
 
   buildScenery() {
@@ -295,14 +340,12 @@ export class View {
     const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     const kinds = { tree_round: [], tree_pine: [], bush: [], rock: [] };
     const m4 = (x, z, r, sc) => new THREE.Matrix4().compose(V3(x, 0, z), new THREE.Quaternion().setFromAxisAngle(V3(0, 1, 0), r), V3(sc, sc, sc));
-    for (let i = 0; i < 420; i++) {
-      const x = lerp(b.x0 - 40, b.x1 + 40, rnd()), z = lerp(b.z0 - 40, b.z1 + 30, rnd());
+    for (let i = 0; i < 560; i++) {
+      const x = lerp(b.x0 - 45, b.x1 + 45, rnd()), z = lerp(b.z0 - 45, b.z1 + 35, rnd());
       if (x > b.x0 - 1.5 && x < b.x1 + 1.5 && z > b.z0 - 1.5 && z < b.z1 + 1.5) continue;
       const k = rnd(), kind = k < 0.42 ? "tree_round" : k < 0.8 ? "tree_pine" : k < 0.92 ? "bush" : "rock";
       kinds[kind].push(m4(x, z, rnd() * 6.28, 0.9 + rnd() * 0.7));
     }
-    // A few inside the fence, where nothing will be built.
-    for (const [x, z] of [[-20, 16], [-18, 18], [-21, -6], [-20, -24], [34, 15], [37, 12], [-8, 18], [12, 17], [38, -2]]) kinds[rnd() < 0.6 ? "tree_round" : "bush"].push(m4(x, z, rnd() * 6, 0.9 + rnd() * 0.4));
     for (const k in kinds) G.add(this.instances(k, kinds[k]));
     const fence = [];
     for (let z = b.z0 + 1; z < b.z1; z += 2) for (const x of [b.x0, b.x1]) fence.push(new THREE.Matrix4().compose(V3(x, 0, z), new THREE.Quaternion().setFromAxisAngle(V3(0, 1, 0), Math.PI / 2), V3(1, 1, 1)));
@@ -313,15 +356,42 @@ export class View {
     this.place("portaloo", S.office[0] + 3.2, S.office[1] + 0.4, -0.3);
     this.place("cone", S.office[0] - 2.6, S.office[1] + 2.2, 0);
     this.place("cone", S.office[0] - 3.4, S.office[1] + 2.4, 0);
-    // The stakes round the patch you start digging.
-    this.stakes = new THREE.Group();
-    const sh = pitShape(0);
-    for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, -1], [0, 1], [-1, 0], [1, 0]]) this.place("stake", x * sh.fx, z * sh.fz, x + z, this.stakes);
-    this.scene.add(this.stakes);
-    // The piles: on the pit floor, and the stockpile at the plant.
-    this.muck = this.pile(1.6);
-    this.stock = this.pile(2.6);
-    this.scene.add(this.muck, this.stock);
+    // The preview of a new site or a plant's new spot, and the ring round what's selected.
+    this.ghostMat = new THREE.MeshBasicMaterial({ color: 0x5cff6a, transparent: true, opacity: 0.4, depthWrite: false });
+    this.ghost = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.ghostMat);
+    this.ghost.rotation.x = -Math.PI / 2;
+    this.ghost.visible = false;
+    this.ghostRing = new THREE.Mesh(new THREE.RingGeometry(0.82, 1, 40), this.ghostMat);
+    this.ghostRing.rotation.x = -Math.PI / 2;
+    this.ghostRing.visible = false;
+    this.selRing = new THREE.Mesh(new THREE.RingGeometry(0.94, 1, 64), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false }));
+    this.selRing.rotation.x = -Math.PI / 2;
+    this.selRing.visible = false;
+    this.selBox = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([V3(0, 0, 0), V3(1, 0, 0), V3(1, 0, 1), V3(0, 0, 1)]), new THREE.LineBasicMaterial({ color: 0xffffff }));
+    this.selBox.visible = false;
+    this.scene.add(this.ghost, this.ghostRing, this.selRing, this.selBox);
+  }
+
+  /** Things that come with what's bought: the fuel tank and lights for trucks, the workshop, the drill rig. */
+  buildExtras(sim) {
+    const s = sim.s;
+    if (this.extras) this.scene.remove(this.extras);
+    const g = this.extras = new THREE.Group();
+    this.scene.add(g);
+    if (s.fleet > 0) {
+      this.place("fuel_tank", S.fuel[0], S.fuel[1], 0.1, g);
+      this.place("light_tower", S.yard[0] - 6, S.yard[1] - 3, 2.4, g);
+    }
+    if (s.haulers.length >= 4 && s.fleet > 0) this.place("workshop", S.workshop[0], S.workshop[1], 0, g);
+    if (s.plant.rate >= 4) {
+      this.place("light_tower", 30, -14, 3.0, g);
+      this.place("light_tower", -14, 12, 0.7, g);
+    }
+    this.drill = null;
+    if (s.blast > 0) {
+      const m = this.place("drill_rig", 0, 0, 0, g);
+      this.drill = { m, head: this.part(m, "drill_head"), rod: this.part(m, "drill_rod") };
+    }
   }
 
   /** A heap of dirt: a lumpy cone, scaled by how much is on it. */
@@ -342,82 +412,57 @@ export class View {
     return m;
   }
 
-  /** The wash plant (it grows in place), the stockpile's pad, the machines' yard. */
-  buildSite(sim) {
-    const s = sim.s, lvl = s.plant.rate, rec = s.plant.rec;
-    if (this.site) this.scene.remove(this.site);
-    const g = this.site = new THREE.Group();
-    this.scene.add(g);
-    this.plant = { drums: [], decks: [], belts: [], sprays: [], out: [] };
-    const H = S.hopper, line = (k) => H[1] - k * 4.4, E = -Math.PI / 2;
-    if (lvl === 0) {
-      const sb = this.place("sluice_box", S.tipByHand[0], S.tipByHand[1] - 0.9, 0, g);
-      this.plant.out.push(V3(sb.position.x, 0.8, sb.position.z - 2.9));
+  // ---- Wash plants ---------------------------------------------------------------------------------------------
+  /** A wash plant at its level, in its own space (the hopper at 0, 0): a sluice box at first, then a hopper,
+   *  conveyors, trommels, screens and sluice runs, more lines, a water tank, a loader, gold rooms. */
+  buildPlant(level, rec) {
+    const g = new THREE.Group(), P = { g, drums: [], decks: [], belts: [], sprays: [], out: [], loader: null, level, rec };
+    const E = -Math.PI / 2, L = plantLayout(level, rec), line = (k) => -k * PLANT.line;
+    if (level === 0) {
+      this.place("sluice_box", PLANT.byHand0[0], PLANT.byHand0[1] - 0.9, 0, g);
+      P.out.push(V3(0, 0.8, PLANT.byHand0[1] - 3.8));
     } else {
-      this.place("hopper", H[0], H[1], E, g);
-      const lines = lvl >= 7 ? 4 : lvl >= 5 ? 3 : lvl >= 4 ? 2 : 1, big = lvl >= 6 ? 1.2 : 1;
-      for (let k = 0; k < lines; k++) {
-        const z = line(k);
-        // A conveyor from the hopper's feeder up to the trommel.
-        if (k > 0) this.conveyor(g, V3(H[0] + 1.3, 1.2, H[1] - 0.5), V3(H[0] + 2.6, 1.6, z), false);
-        this.conveyor(g, V3(H[0] + (k ? 2.6 : 1.3), k ? 1.6 : 1.2, z), V3(H[0] + 4.4, 2.75 * big, z));
-        const tr = this.place("trommel", H[0] + 4.6, z, E, g);
+      this.place("hopper", 0, 0, E, g);
+      for (let k = 0; k < L.lines; k++) {
+        const z = line(k), big = L.big;
+        if (k > 0) this.conveyor(g, V3(1.3, 1.2, -0.5), V3(2.6, 1.6, z), false, P.belts);
+        this.conveyor(g, V3(k ? 2.6 : 1.3, k ? 1.6 : 1.2, z), V3(4.4, 2.75 * big, z), true, P.belts);
+        const tr = this.place("trommel", 4.6, z, E, g);
         tr.scale.setScalar(big);
-        this.plant.drums.push(this.part(tr, "trommel_drum"));
-        this.plant.sprays.push(V3(H[0] + 4.6 + 1.8 * big, 3.1 * big, z));
-        let x = H[0] + 4.6 + 3.6 * big;
-        if (lvl >= 3) {
+        P.drums.push(this.part(tr, "trommel_drum"));
+        P.sprays.push(V3(4.6 + 1.8 * big, 3.1 * big, z));
+        let x = 4.6 + 3.6 * big;
+        if (level >= 3) {
           const sc = this.place("screen", x + 0.1, z, E, g);
           sc.scale.setScalar(big);
-          this.plant.decks.push(this.part(sc, "screen_deck"));
+          P.decks.push(this.part(sc, "screen_deck"));
           x += 2.5 * big;
         }
-        const runs = lvl >= 2 ? 2 : 1;
+        const runs = level >= 2 ? 2 : 1;
         for (let r = 0; r < runs; r++) {
           const rz = z + (runs > 1 ? (r - 0.5) * 1.1 : 0);
           this.place("sluice_run", x + 0.1, rz, E, g).scale.setScalar(big);
-          this.plant.out.push(V3(x + 4.2 * big, 0.6, rz));
+          P.out.push(V3(x + 4.2 * big, 0.6, rz));
         }
       }
-      this.place("pump", H[0] + 3.4, H[1] + 2.0, 0.2, g);
-      if (lvl >= 2) {
-        this.place("water_tank", H[0] + 7.2, H[1] + 3.4, 0, g);
-        // The loader takes from the stockpile and fills the hopper.
-        this.loader = { m: this.place("loader", S.pile[0] + 2, S.pile[1], 0, g), t: 0 };
-        this.loader.arm = this.part(this.loader.m, "loader_arm");
-        this.loader.bucket = this.part(this.loader.m, "loader_bucket");
-        this.loader.dirt = this.part(this.loader.m, "loader_dirt");
-        this.loader.wheels = this.parts(this.loader.m, (n) => n.includes("_wheel") && !n.includes("hub"));
-      } else this.loader = null;
-      // The tailings pond the sluices run into.
-      const pw = 4 + lvl * 1.2, px = H[0] + 4.6 + 3.6 * big + (lvl >= 3 ? 2.5 : 0) + 4.4 + pw / 2;
-      const pond = new THREE.Mesh(new THREE.CircleGeometry(1, 28), new THREE.MeshLambertMaterial({ color: 0x7a9c9a }));
-      pond.rotation.x = -Math.PI / 2;
-      pond.scale.set(pw / 2, Math.max(3, lines * 2.6), 1);
-      pond.position.set(Math.min(px, S.bounds.x1 - pw / 2 - 0.5), 0.03, H[1] - (lines - 1) * 2.2);
-      g.add(pond);
+      this.place("pump", 3.4, 2.0, 0.2, g);
+      if (level >= 2) {
+        this.place("water_tank", 7.2, 3.4, 0, g);
+        const m = this.place("loader", PLANT.pile[0] + 2, PLANT.pile[1], 0, g);
+        P.loader = { m, t: 0, arm: this.part(m, "loader_arm"), bucket: this.part(m, "loader_bucket"), dirt: this.part(m, "loader_dirt"),
+          wheels: this.parts(m, (n) => n.includes("_wheel") && !n.includes("hub")) };
+      }
     }
-    if (rec >= 2) this.place("gold_room", H[0] + 1.0, H[1] + 4.6, 0, g);
-    if (rec >= 4) this.place("gold_room", H[0] + 4.4, H[1] + 4.6, 0, g);
-    if (s.trucks.length) {
-      this.place("fuel_tank", S.fuel[0], S.fuel[1], 0.1, g);
-      this.place("light_tower", S.roadJoin[0] - 1.5, S.roadJoin[1] + 2.4, 2.4, g);
-    }
-    if (s.trucks.length >= 3) this.place("workshop", S.workshop[0], S.workshop[1], 0, g);
-    if (lvl >= 4) {
-      this.place("light_tower", 30, -14, 3.0, g);
-      this.place("light_tower", -14, 12, 0.7, g);
-    }
-    // The drill rig sits on the east bench once there's blasting.
-    this.drill = null;
-    if (s.blast > 0) {
-      const m = this.place("drill_rig", 0, 0, 0, g);
-      this.drill = { m, head: this.part(m, "drill_head"), rod: this.part(m, "drill_rod") };
-    }
+    if (rec >= 2) this.place("gold_room", 1.0, 4.6, 0, g);
+    if (rec >= 4) this.place("gold_room", 4.4, 4.6, 0, g);
+    P.stock = this.pile(2.6);
+    P.stock.position.set(PLANT.pile[0], 0, PLANT.pile[1]);
+    g.add(P.stock);
+    return P;
   }
 
   /** A conveyor from a to b (belt height), on posts. */
-  conveyor(g, a, b, posts = true) {
+  conveyor(g, a, b, posts = true, belts = []) {
     const d = b.clone().sub(a), len = Math.hypot(d.x, d.z), n = Math.max(1, Math.round(len));
     const yaw = Math.atan2(d.x, d.z) + Math.PI, pitch = Math.atan2(d.y, len);
     for (let i = 0; i < n; i++) {
@@ -436,24 +481,91 @@ export class View {
         g.add(p);
       }
     }
-    this.plant.belts.push({ a, b });
+    belts.push({ a, b });
+  }
+
+  syncPlants(sim, dt) {
+    const s = sim.s, layer = sim.layer().id;
+    s.washers.forEach((w, i) => {
+      let P = this.plants[i];
+      if (!P || P.level !== s.plant.rate || P.rec !== s.plant.rec) {
+        if (P) this.scene.remove(P.g);
+        P = this.plants[i] = this.buildPlant(s.plant.rate, s.plant.rec);
+        this.scene.add(P.g);
+        P.x = null;
+      }
+      if (P.x !== w.x || P.z !== w.z) {
+        P.x = w.x; P.z = w.z;
+        P.g.position.set(w.x, 0, w.z);
+        this.paintAll = true;
+      }
+      // Being moved: it drops into place.
+      const mv = w.move > 0 ? w.move / C.plant.move : 0;
+      P.g.position.y = mv > 0 ? ease(mv) * 3 : 0;
+      P.g.visible = true;
+      const on = w.feed.t > 1e-6 && !w.move;
+      P.on = lerp(P.on || 0, on ? 1 : 0, Math.min(1, dt * 2));
+      for (const d of P.drums) if (d) d.rotation.z += dt * 2.2 * P.on;
+      for (const d of P.decks) if (d) d.position.y = 1.7 + Math.sin(this.t * 40) * 0.025 * P.on;
+      if (this.waterMat) this.waterMat.emissiveIntensity = 0.6 + 0.4 * Math.sin(this.t * 6) * P.on;
+      const at = P.g.position;
+      if (P.on > 0.5 && P.sprays.length && Math.random() < dt * 6 * P.sprays.length && this.near(at)) {
+        const sp = P.sprays[Math.floor(Math.random() * P.sprays.length)];
+        this.dust(sp.clone().add(at).add(V3((Math.random() - 0.5) * 2.6, 0, (Math.random() - 0.5) * 0.6)), 1, 0xeaf6ff, 0.45);
+      }
+      // Lumps riding the belts.
+      if (!P.bits && this.models) {
+        P.bits = [];
+        for (const b of P.belts) for (let k = 0; k < 4; k++) { const m = this.clone("ore"); m.scale.setScalar(1.3); P.g.add(m); P.bits.push({ m, b, k }); }
+      }
+      if (P.bits) for (const bb of P.bits) {
+        bb.m.visible = P.on > 0.3;
+        bb.m.position.lerpVectors(bb.b.a, bb.b.b, (this.t * 0.35 + bb.k / 4) % 1).add(V3(0, 0.05, 0));
+      }
+      // The stockpile.
+      const st = w.feed.t / Math.max(1e-6, sim.feedCap());
+      P.stock.visible = s.plant.rate > 0 && st > 0.01;
+      P.stock.scale.setScalar(0.3 + 0.8 * Math.sqrt(st));
+      this.tint(P.stock, layer);
+      // The loader shuttles between the stockpile and the hopper while there's something to wash.
+      const L = P.loader;
+      if (L) {
+        if (on || L.t % 1 > 0.02) L.t += dt / 9;
+        const t = L.t % 1, pile = PLANT.pile, A = [pile[0] + 2.6, pile[1] - 0.2], M = [pile[0] + 3.6, pile[1] + 1.4], B = [-3.0, 0.3];
+        const pt = (q, r, u) => [lerp(q[0], r[0], ease(u)), lerp(q[1], r[1], ease(u))];
+        let p, face, arm = -0.2, bucket = 0;
+        if (t < 0.15) { p = A; face = Math.atan2(pile[0] - A[0], pile[1] - A[1]); arm = 0.25; bucket = keys([[0, 0.3], [1, -0.4]], t / 0.15); }
+        else if (t < 0.35) { p = pt(A, M, (t - 0.15) / 0.2); face = Math.atan2(pile[0] - A[0], pile[1] - A[1]); arm = 0; bucket = -0.5; }
+        else if (t < 0.55) { p = pt(M, B, (t - 0.35) / 0.2); face = Math.atan2(B[0] - M[0], B[1] - M[1]); arm = -0.3; bucket = -0.5; }
+        else if (t < 0.72) { p = B; face = Math.atan2(-B[0], -B[1]); arm = keys([[0, -0.3], [0.4, -1.0], [1, -1.0]], (t - 0.55) / 0.17); bucket = keys([[0, -0.5], [0.5, -0.5], [0.8, 1.0], [1, 1.0]], (t - 0.55) / 0.17); }
+        else if (t < 0.86) { p = pt(B, M, (t - 0.72) / 0.14); face = Math.atan2(-B[0], -B[1]); arm = -0.4; bucket = 0.3; }
+        else { p = pt(M, A, (t - 0.86) / 0.14); face = Math.atan2(A[0] - M[0], A[1] - M[1]); arm = 0.1; bucket = 0.3; }
+        const before = L.m.position.clone();
+        L.m.position.set(p[0], 0, p[1]);
+        L.face = turnTo(L.face ?? face, face, dt * 4);
+        L.m.rotation.y = L.face;
+        if (L.arm) L.arm.rotation.x = arm;
+        if (L.bucket) L.bucket.rotation.x = bucket;
+        if (L.dirt) L.dirt.visible = t > 0.12 && t < 0.66;
+        const mvd = before.distanceTo(L.m.position);
+        for (const wh of L.wheels) wh.rotation.x += mvd / 0.55;
+      }
+    });
+    while (this.plants.length > s.washers.length) this.scene.remove(this.plants.pop().g);
   }
 
   // ---- Every frame ----------------------------------------------------------------------------------------
   sync(sim, dt) {
     this.t += dt;
     this.dt = dt;
-    const s = sim.s, sh = sim.shape;
     this.build(sim);
-    if (Math.abs(sh.D - this.shownD) > 0.012 || s.trucks.length > 0 !== this.key.trucks) { this.key.trucks = s.trucks.length > 0; this.paintGround(sim); }
-    this.stakes.visible = sh.D < 0.35;
     for (const e of sim.events) this.event(sim, e);
-    this.syncPiles(sim);
-    this.syncWorkers(sim, dt);
-    this.syncExcavators(sim, dt);
-    this.syncTrucks(sim, dt);
-    this.syncPlant(sim, dt);
-    this.syncPlayer(sim, dt);
+    this.syncPlants(sim, dt);
+    this.syncGround(sim, dt);
+    this.syncSites(sim, dt);
+    this.syncCrew(sim, dt);
+    this.syncHaulers(sim, dt);
+    this.syncDrill(sim, dt);
     this.syncBits(dt);
     this.syncPuffs(dt);
     this.syncCamera(sim, dt);
@@ -466,19 +578,24 @@ export class View {
     m.material.color.copy(LAYER_COLOR[layer]).multiplyScalar(0.8);
   }
 
-  syncPiles(sim) {
-    const s = sim.s, sh = sim.shape, layer = sim.layer().id;
-    const mk = s.trucks.length ? s.muck.t / Math.max(1e-6, sim.muckCap()) : 0;
-    this.muck.visible = mk > 0.01;
-    const m = muckAt();
-    this.muck.position.set(m[0], -sh.D, m[1]);
-    this.muck.scale.setScalar(0.35 + 0.75 * Math.sqrt(mk));
-    this.tint(this.muck, layer);
-    const st = s.feed.t / Math.max(1e-6, sim.feedCap());
-    this.stock.visible = s.plant.rate > 0 && st > 0.01;
-    this.stock.position.set(S.pile[0], 0, S.pile[1]);
-    this.stock.scale.setScalar(0.3 + 0.8 * Math.sqrt(st));
-    this.tint(this.stock, layer);
+  /** Each dig site: stakes round it while it's new, its spoil heap. */
+  syncSites(sim) {
+    const s = sim.s;
+    s.sites.forEach((site, i) => {
+      let v = this.sites[i];
+      const sh = sim.shapes[i];
+      if (!v) {
+        v = this.sites[i] = { stakes: new THREE.Group(), heap: this.pile(1.5) };
+        for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2; this.place("stake", sh.x + Math.cos(a) * 1.05, sh.z + Math.sin(a) * 1.05, a, v.stakes); }
+        this.scene.add(v.stakes, v.heap);
+      }
+      v.stakes.visible = sh.D < 0.35;
+      const fill = site.heap.t / Math.max(1e-6, sim.heapCap()), at = sim.heap(i);
+      v.heap.visible = fill > 0.01 || sh.D > 0.3;
+      v.heap.position.set(at[0], 0, at[1]);
+      v.heap.scale.setScalar(0.35 + 0.8 * Math.sqrt(Math.max(fill, 0.08)));
+      this.tint(v.heap, layerAt(sh.d).id);
+    });
   }
 
   // ---- Miners ---------------------------------------------------------------------------------------------
@@ -568,80 +685,87 @@ export class View {
 
   /** Put a miner at (x, z) on the ground, turning smoothly toward `face`. */
   stand(m, sim, x, z, face, dt, k = 10) {
-    m.root.position.set(x, height(sim.shape, x, z), z);
+    m.root.position.set(x, this.y(sim, x, z), z);
     m.face = turnTo(m.face, face, dt * k);
     m.root.rotation.y = m.face;
   }
 
-  syncWorkers(sim, dt) {
-    const s = sim.s, sh = sim.shape, tool = TOOL[s.tools];
+  /** Where the crew of each site stands now: their spots by order of arrival. */
+  spots(sim) {
+    const out = new Map();
+    sim.s.sites.forEach((_, i) => {
+      const w = sim.s.workers.filter((u) => u.site === i && u.s === "dig"), e = sim.s.exc.filter((u) => u.site === i && u.s === "dig");
+      const sp = crewSpots(sim.shapes[i], w.length, e.length);
+      w.forEach((u, k) => out.set(u, sp.workers[k]));
+      e.forEach((u, k) => out.set(u, sp.excavators[k]));
+    });
+    return out;
+  }
+
+  syncCrew(sim, dt) {
+    const s = sim.s, tool = TOOL[s.tools], spots = this.spots(sim), tier = sim.excTier();
+    // Workers.
     while (this.workers.length < s.workers.length) {
       const hats = ["#ffd23a", "#ffffff", "#ffd23a", "#ff8a3a", "#ffd23a", "#9fd3ff"];
       const m = this.miner({ paint: "#f28a1e", hat: hats[this.workers.length % hats.length] });
       this.scene.add(m.root);
       this.workers.push(m);
     }
-    s.workers.forEach((w, i) => {
-      const m = this.workers[i];
+    let digT = this.digT = (this.digT || 0) - dt;
+    s.workers.forEach((u, i) => {
+      const m = this.workers[i], sp = spots.get(u);
       this.setTool(m, tool);
-      const p = path(w.pts), f = clamp(w.t / w.dur, 0, 1), a = along(p, p.len * f);
-      const moving = p.len > 0.01 && (w.s === "toSpot" || w.s === "toPlant" || w.s === "toMuck");
-      const carrying = w.bag.t > 0 && w.s !== "dig";
-      let face = m.face;
-      if (moving) face = Math.atan2(a.dx, a.dz);
-      else if (w.s === "dig") face = minerSpot(sh, w.i)[2];
-      this.stand(m, sim, a.x, a.z, face, dt);
-      this.pose(m, moving ? "walk" : w.s === "dig" ? "dig" : "idle", dt, carrying, C.worker.walk / 3);
+      if (sp) {
+        this.stand(m, sim, sp[0], sp[1], sp[2], dt);
+        const working = sim.status(u.site) === "dig";
+        this.pose(m, working ? "dig" : "idle", dt, false);
+        if (working && digT <= 0 && this.near(m.root.position)) {
+          digT = this.digT = 0.12;
+          this.burst(m.root.position.clone().add(V3(Math.sin(sp[2]) * 0.7, 0.1, Math.cos(sp[2]) * 0.7)), layerAt(sim.shapes[u.site].d).id, 2, 2.2);
+        }
+        return;
+      }
+      const p = path(u.pts), a = along(p, p.len * clamp(u.t / u.dur, 0, 1));
+      const moving = p.len > 0.01 && (u.s === "go" || u.s === "home") && u.t < u.dur;
+      this.stand(m, sim, a.x, a.z, moving ? Math.atan2(a.dx, a.dz) : m.face, dt);
+      this.pose(m, moving ? "walk" : "idle", dt, false, C.worker.walk / 3);
     });
-  }
-
-  syncPlayer(sim, dt) {
-    const pl = sim.s.player;
-    if (!this.me) {
-      this.me = this.miner({ paint: "#2f86e8", hat: "#ffffff" });
-      this.scene.add(this.me.root);
-      this.me.root.scale.setScalar(1.08);
-    }
-    const m = this.me;
-    this.setTool(m, C.player.upgrades.tool.name[pl.tool]);
-    const moving = pl.still < 0.05;
-    this.stand(m, sim, pl.x, pl.z, moving ? pl.face : m.face, dt, 14);
-    const dig = !moving && pl.still >= 0.15 && sim.canDig() && pl.bag.n < sim.playerBag();
-    this.pose(m, moving ? "walk" : dig ? "dig" : "idle", dt, pl.bag.n > 0 && !dig, sim.playerSpeed() / 3.6);
-  }
-
-  // ---- Excavators -----------------------------------------------------------------------------------------
-  syncExcavators(sim, dt) {
-    const s = sim.s, sh = sim.shape, tier = sim.excTier();
+    // Excavators.
     while (this.exc.length < s.exc.length) {
       const m = this.clone("excavator");
       this.scene.add(m);
-      this.exc.push({ root: m, house: this.part(m, "exc_house"), boom: this.part(m, "exc_boom"), stick: this.part(m, "exc_stick"), bucket: this.part(m, "exc_bucket"), yaw: 0, last: 0, pop: 0 });
+      this.exc.push({ root: m, house: this.part(m, "exc_house"), boom: this.part(m, "exc_boom"), stick: this.part(m, "exc_stick"), bucket: this.part(m, "exc_bucket"),
+        tracks: this.parts(m, (n) => n.includes("track")), yaw: 0, last: 0, pop: 0, phase: Math.random(), face: 0 });
     }
-    const loading = s.trucks.find((t) => t.s === "load" || t.s === "loadWait");
-    const target = loading ? loadSpot(sh) : muckAt();
-    s.exc.forEach((e, i) => {
-      const v = this.exc[i], sp = excavatorSpot(sh, i);
+    s.exc.forEach((u, i) => {
+      const v = this.exc[i], sp = spots.get(u);
       v.pop = Math.min(1, v.pop + dt * 2);
-      v.root.position.set(sp[0], -sh.D, sp[1]);
-      v.root.rotation.y = sp[2];
       v.root.scale.setScalar(tier.scale * (0.6 + 0.4 * ease(v.pop)));
-      const f = e.wait ? 0.42 : clamp(e.t / sim.excCycle(), 0, 1);
-      // The swing toward the truck (or the pile), relative to where the tracks point.
-      const want = wrap(Math.atan2(target[0] - sp[0], target[1] - sp[1]) - sp[2]);
+      let x, z, face, working = false;
+      if (sp) { [x, z, face] = sp; working = sim.status(u.site) === "dig"; }
+      else {
+        const p = path(u.pts), a = along(p, p.len * clamp(u.t / u.dur, 0, 1));
+        x = a.x; z = a.z; face = p.len > 0.01 && u.t < u.dur ? Math.atan2(a.dx, a.dz) : v.face;
+      }
+      v.face = turnTo(v.face, face, dt * 3);
+      v.root.position.set(x, this.y(sim, x, z), z);
+      v.root.rotation.y = v.face;
+      if (working) v.phase += dt / (C.excavator.cycle * sim.hard(u.site));
+      const f = working ? v.phase % 1 : 0.42;
+      // Dig the wall in front, swing toward the heap, dump, swing back.
+      const heap = sim.heap(u.site >= 0 ? u.site : 0) || [x, z];
+      const want = wrap(Math.atan2(heap[0] - x, heap[1] - z) - v.face);
       const swing = keys([[0, 0], [0.3, 0], [0.48, 1], [0.66, 1], [0.9, 0], [1, 0]], f);
-      v.yaw = want * swing;
+      v.yaw = working ? want * swing : turnTo(v.yaw, 0, dt * 2);
       if (v.house) v.house.rotation.y = v.yaw;
-      // Boom down and out, curl the bucket full, lift, swing, open over the truck, swing back.
       if (v.boom) v.boom.rotation.x = keys([[0, -0.15], [0.12, 0.28], [0.28, 0.18], [0.42, -0.35], [0.58, -0.25], [0.8, -0.3], [1, -0.15]], f);
       if (v.stick) v.stick.rotation.x = keys([[0, -0.45], [0.12, -0.6], [0.28, 0.25], [0.42, 0.35], [0.56, -0.2], [0.66, -0.25], [1, -0.45]], f);
       if (v.bucket) v.bucket.rotation.x = keys([[0, -0.6], [0.12, -0.7], [0.28, 1.1], [0.48, 1.2], [0.6, -1.0], [0.68, -1.0], [0.85, -0.5], [1, -0.6]], f);
-      // Dust where the bucket bites, dirt falling where it opens.
-      const near = this.near(v.root.position);
-      if (near && v.last < 0.14 && f >= 0.14) this.dust(v.root.position.clone().add(V3(Math.sin(sp[2]) * 2.2, 0.3, Math.cos(sp[2]) * 2.2)), 3, 0x9c7a55, 0.8);
+      const near = working && this.near(v.root.position);
+      if (near && v.last < 0.14 && f >= 0.14) this.dust(v.root.position.clone().add(V3(Math.sin(v.face) * 2.2, 0.3, Math.cos(v.face) * 2.2)), 3, 0x9c7a55, 0.8);
       if (near && v.last < 0.58 && f >= 0.58) {
-        const at = V3(lerp(sp[0], target[0], 0.75), -sh.D + 1.6, lerp(sp[1], target[1], 0.75));
-        this.burst(at, sim.layer().id, 6, 1.2);
+        const a = v.face + v.yaw, at = v.root.position.clone().add(V3(Math.sin(a) * 2.6, 1.6, Math.cos(a) * 2.6));
+        this.burst(at, layerAt(sim.shapes[u.site].d).id, 6, 1.2);
         this.dust(at, 2, 0x9c7a55, 0.6);
       }
       v.last = f;
@@ -670,32 +794,51 @@ export class View {
     return v;
   }
 
-  syncTrucks(sim, dt) {
-    const s = sim.s, sh = sim.shape, tier = sim.tier(), kind = tier.model, layer = sim.layer().id;
-    // A new model for the whole fleet: swap them.
-    for (let i = 0; i < this.trucks.length; i++) {
-      const v = this.trucks[i];
-      if (v.kind !== kind || v.scale !== tier.scale) { this.scene.remove(v.front); if (v.rear) this.scene.remove(v.rear); this.trucks[i] = null; }
+  /** A wheelbarrow is a worker with a sack; trucks are the fleet's model. */
+  haulerModel(kind, tier) {
+    if (kind === "barrow") {
+      const m = this.miner({ paint: "#3fb24a", hat: "#ffd23a" });
+      this.scene.add(m.root);
+      return { kind, man: m, scale: tier.scale };
     }
-    // Trucks waiting in line for the loading spot or the tip: each a truck's length behind the one before.
-    const line = { queueLoad: 0, queueTip: 0 };
-    s.trucks.forEach((tr, i) => {
-      let v = this.trucks[i];
-      if (!v) {
-        v = this.trucks[i] = this.truckModel(kind);
-        v.scale = tier.scale;
-        v.front.scale.setScalar(tier.scale);
-        if (v.rear) v.rear.scale.setScalar(tier.scale);
-        v.spin = 0; v.h = null; v.hr = null; v.tilt = 0; v.dust = 0;
+    const v = this.truckModel(kind);
+    v.scale = tier.scale;
+    v.front.scale.setScalar(tier.scale);
+    if (v.rear) v.rear.scale.setScalar(tier.scale);
+    v.spin = 0; v.h = null; v.hr = null; v.tilt = 0; v.dust = 0;
+    return v;
+  }
+  dropHauler(v) {
+    if (!v) return;
+    if (v.man) this.scene.remove(v.man.root);
+    if (v.front) this.scene.remove(v.front);
+    if (v.rear) this.scene.remove(v.rear);
+  }
+
+  syncHaulers(sim, dt) {
+    const s = sim.s, tier = sim.tier(), kind = tier.model;
+    for (let i = 0; i < this.haulers.length; i++) {
+      const v = this.haulers[i];
+      if (v && (v.kind !== kind || v.scale !== tier.scale)) { this.dropHauler(v); this.haulers[i] = null; }
+    }
+    s.haulers.forEach((h, i) => {
+      let v = this.haulers[i];
+      if (!v) v = this.haulers[i] = this.haulerModel(kind, tier);
+      const p = path(h.pts), f = clamp(h.t / h.dur, 0, 1), a = along(p, p.len * f), x = a.x, z = a.z;
+      const loaded = h.load.t > 0;
+      const site = s.sites[h.site], layer = site ? layerAt(sim.shapes[h.site].d).id : sim.layer().id;
+      if (v.man) {
+        const moving = p.len > 0.01 && (h.s === "go" || h.s === "haul");
+        this.setTool(v.man, "shovel");
+        this.stand(v.man, sim, x, z, moving ? Math.atan2(a.dx, a.dz) : v.man.face, dt);
+        this.pose(v.man, moving ? "walk" : "idle", dt, loaded || h.s === "load", C.hauler.tiers[0].speed / 3);
+        if (v.man.tool) v.man.tool.visible = false;
+        return;
       }
-      const p = path(tr.pts), f = clamp(tr.t / tr.dur, 0, 1);
-      let sAt = p.len * f;
-      if (tr.s in line) { sAt = Math.max(0, p.len - 6.5 * tier.scale * line[tr.s]++); }
-      const a = along(p, sAt), x = a.x, z = a.z;
-      const reverse = tr.s === "back";
-      // Heading: along the road ahead; backing up, it turns to face away from the tip.
+      const reverse = h.s === "back";
+      const w = s.washers[h.w] || s.washers[0];
       let want = Math.atan2(a.dx, a.dz);
-      if (reverse) want = Math.atan2(S.turn[0] - S.tip[0], S.turn[1] - S.tip[1]);
+      if (reverse) want = Math.atan2(PLANT.turn[0] - PLANT.tip[0], PLANT.turn[1] - PLANT.tip[1]);
       if (p.len < 0.01) want = v.h ?? want;
       if (v.h === null) { v.h = want; v.hr = want; v.x = x; v.z = z; }
       const moved = Math.hypot(x - v.x, z - v.z);
@@ -704,10 +847,9 @@ export class View {
       v.hr = turnTo(v.hr, v.h, Math.min(1, moved / 2.2));
       v.spin += (reverse ? -moved : moved) / (v.T.r * tier.scale);
       v.x = x; v.z = z;
-      // On the ground, pitched with the slope under the axles.
-      const L = 1.4 * tier.scale, hx = Math.sin(v.h), hz = Math.cos(v.h);
-      const yF = height(sh, x + hx * L, z + hz * L), yR = height(sh, x - hx * L, z - hz * L), y = (yF + yR) / 2;
-      const pitch = -Math.atan2(yF - yR, 2 * L);
+      const Lw = 1.4 * tier.scale, hx = Math.sin(v.h), hz = Math.cos(v.h);
+      const yF = this.y(sim, x + hx * Lw, z + hz * Lw), yR = this.y(sim, x - hx * Lw, z - hz * Lw), y = (yF + yR) / 2;
+      const pitch = -Math.atan2(yF - yR, 2 * Lw);
       if (kind === "hauler") {
         v.front.position.set(x, y, z); v.front.rotation.set(pitch, v.h, 0);
         v.rear.position.set(x, y, z); v.rear.rotation.set(pitch, v.hr, 0);
@@ -715,13 +857,10 @@ export class View {
         const back = v.T.half * tier.scale;
         v.front.position.set(x - hx * back, y, z - hz * back); v.front.rotation.set(pitch, v.h, 0);
       }
-      for (const w of v.wheels) w.rotation.x = v.spin;
+      for (const wh of v.wheels) wh.rotation.x = v.spin;
       // The load, and tipping it.
-      const carrying = ["up", "queueTip", "back", "waitRoom", "dump"].includes(tr.s);
-      let fill = carrying ? tr.load.t / sim.payload() : tr.s === "load" ? f * Math.min(1, s.muck.t + 1) : 0;
-      let tilt = 0;
-      if (tr.s === "dump") { tilt = keys([[0, 0], [0.35, 1], [0.75, 1], [1, 0]], f); fill *= 1 - clamp((f - 0.2) / 0.45, 0, 1); }
-      v.tilt = tilt;
+      let fill = loaded ? h.load.t / sim.payload() : h.s === "load" ? f : 0, tilt = 0;
+      if (h.s === "dump") { tilt = keys([[0, 0], [0.35, 1], [0.75, 1], [1, 0]], f); fill *= 1 - clamp((f - 0.2) / 0.45, 0, 1); }
       if (v.body) v.body.rotation.x = -tilt * 0.95;
       if (v.dirt) { v.dirt.visible = fill > 0.02; v.dirt.scale.set(1, Math.max(0.05, fill), 0.6 + 0.4 * fill); }
       if (v.dirtMat && v.dirtMat.userData.layer !== layer) { v.dirtMat.userData.layer = layer; v.dirtMat.color.copy(LAYER_COLOR[layer]).multiplyScalar(0.8); }
@@ -731,98 +870,58 @@ export class View {
         v.dust = s.road >= 2 ? 0.6 : 0.22;
         this.dust(V3(x - hx * 2.4 * tier.scale, y + 0.3, z - hz * 2.4 * tier.scale), 1, 0xc8a77a, 0.5 + 0.2 * tier.scale);
       }
-      if (tr.s === "dump" && f > 0.3 && f < 0.6 && Math.random() < dt * 8) this.dust(V3(S.pile[0], 1, S.pile[1]), 1, 0xb08d65, 1.2);
+      if (h.s === "dump" && f > 0.3 && f < 0.6 && Math.random() < dt * 8) { const pp = local(w, PLANT.pile); this.dust(V3(pp[0], 1, pp[1]), 1, 0xb08d65, 1.2); }
     });
+    while (this.haulers.length > s.haulers.length) this.dropHauler(this.haulers.pop());
   }
 
-  // ---- The plant ------------------------------------------------------------------------------------------
-  syncPlant(sim, dt) {
-    const s = sim.s, on = s.feed.t > 1e-6, P = this.plant;
-    if (!P) return;
-    this.plantOn = lerp(this.plantOn || 0, on ? 1 : 0, Math.min(1, dt * 2));
-    for (const d of P.drums) if (d) d.rotation.z += dt * 2.2 * this.plantOn;
-    for (const d of P.decks) if (d) d.position.y = 1.7 + Math.sin(this.t * 40) * 0.025 * this.plantOn;
-    if (this.waterMat) this.waterMat.emissiveIntensity = 0.6 + 0.4 * Math.sin(this.t * 6) * this.plantOn;
-    if (this.plantOn > 0.5 && Math.random() < dt * 6 * P.sprays.length) {
-      const sp = P.sprays[Math.floor(Math.random() * P.sprays.length)];
-      this.dust(sp.clone().add(V3((Math.random() - 0.5) * 2.6, 0, (Math.random() - 0.5) * 0.6)), 1, 0xeaf6ff, 0.45);
-    }
-    // Lumps riding the belts.
-    if (!this.beltBits) { this.beltBits = []; }
-    if (P.belts.length && this.models && this.beltBits.length < P.belts.length * 4) {
-      for (const b of P.belts) for (let k = 0; k < 4; k++) { const m = this.clone("ore"); m.scale.setScalar(1.3); this.scene.add(m); this.beltBits.push({ m, b, k }); }
-    }
-    if (this.beltBits) for (const bb of this.beltBits) {
-      if (!P.belts.includes(bb.b)) { this.scene.remove(bb.m); bb.dead = true; continue; }
-      bb.m.visible = this.plantOn > 0.3;
-      const u = ((this.t * 0.35 + bb.k / 4) % 1);
-      bb.m.position.lerpVectors(bb.b.a, bb.b.b, u).add(V3(0, 0.05, 0));
-    }
-    if (this.beltBits) this.beltBits = this.beltBits.filter((b) => !b.dead);
-    // The loader shuttles between the stockpile and the hopper while there's something to wash.
-    const L = this.loader;
-    if (L && L.m) {
-      if (on || L.t % 1 > 0.02) L.t += dt / 9;
-      const t = L.t % 1, A = [S.pile[0] + 2.6, S.pile[1] - 0.2], M = [S.pile[0] + 3.6, S.pile[1] + 1.4], B = [S.hopper[0] - 3.0, S.hopper[1] + 0.3];
-      const pt = (q, r, u) => [lerp(q[0], r[0], ease(u)), lerp(q[1], r[1], ease(u))];
-      let at, face, arm = -0.2, bucket = 0;
-      if (t < 0.15) { at = A; face = Math.atan2(S.pile[0] - A[0], S.pile[1] - A[1]); arm = 0.25; bucket = keys([[0, 0.3], [1, -0.4]], t / 0.15); }
-      else if (t < 0.35) { at = pt(A, M, (t - 0.15) / 0.2); face = Math.atan2(S.pile[0] - A[0], S.pile[1] - A[1]); arm = 0; bucket = -0.5; }
-      else if (t < 0.55) { at = pt(M, B, (t - 0.35) / 0.2); face = Math.atan2(B[0] - M[0], B[1] - M[1]); arm = -0.3; bucket = -0.5; }
-      else if (t < 0.72) { at = B; face = Math.atan2(S.hopper[0] - B[0], S.hopper[1] - B[1]); arm = keys([[0, -0.3], [0.4, -1.0], [1, -1.0]], (t - 0.55) / 0.17); bucket = keys([[0, -0.5], [0.5, -0.5], [0.8, 1.0], [1, 1.0]], (t - 0.55) / 0.17); }
-      else if (t < 0.86) { at = pt(B, M, (t - 0.72) / 0.14); face = Math.atan2(S.hopper[0] - B[0], S.hopper[1] - B[1]); arm = -0.4; bucket = 0.3; }
-      else { at = pt(M, A, (t - 0.86) / 0.14); face = Math.atan2(A[0] - M[0], A[1] - M[1]); arm = 0.1; bucket = 0.3; }
-      const before = L.m.position.clone();
-      L.m.position.set(at[0], 0, at[1]);
-      L.face = turnTo(L.face ?? face, face, dt * 4);
-      L.m.rotation.y = L.face;
-      if (L.arm) L.arm.rotation.x = arm;
-      if (L.bucket) L.bucket.rotation.x = bucket;
-      if (L.dirt) L.dirt.visible = t > 0.12 && t < 0.66;
-      const mv = before.distanceTo(L.m.position);
-      for (const w of L.wheels) w.rotation.x += mv / 0.55;
-    }
-    // The drill: up and down on the east bench, the rod turning.
-    if (this.drill) {
-      const sh = sim.shape, x = sh.fx + 2.7, z = -0.5, y = height(sh, x, z);
-      this.drill.m.position.set(Math.min(x, sh.ox - 1), Math.max(-sh.D, y), z);
-      this.drill.m.rotation.y = -Math.PI / 2;
-      const c = (this.t / 7) % 1;
-      if (this.drill.head) this.drill.head.position.y = 3.6 - keys([[0, 0], [0.7, 2.2], [0.85, 2.2], [1, 0]], c);
-      if (this.drill.rod) this.drill.rod.rotation.y += dt * (c < 0.7 ? 14 : 0);
-      if (c < 0.7 && Math.random() < dt * 3 && this.near(this.drill.m.position)) this.dust(this.drill.m.position.clone().add(V3(-1.2, 0.2, 0.45)), 1, 0xb8a58a, 0.5);
-    }
+  /** The drill rig: on a bench of the deepest site once there's blasting, up and down, the rod turning. */
+  syncDrill(sim, dt) {
+    if (!this.drill) return;
+    const i = sim.deepest(), sh = sim.shapes[i];
+    if (!sh) { this.drill.m.visible = false; return; }
+    const a = sh.seed + Math.PI, r = Math.min(sh.R - 1.3, sh.rf + 1.6), x = sh.x + Math.cos(a) * r, z = sh.z + Math.sin(a) * r;
+    this.drill.m.visible = true;
+    this.drill.m.position.set(x, this.y(sim, x, z), z);
+    this.drill.m.rotation.y = Math.atan2(-Math.cos(a), -Math.sin(a));
+    const c = (this.t / 7) % 1;
+    if (this.drill.head) this.drill.head.position.y = 3.6 - keys([[0, 0], [0.7, 2.2], [0.85, 2.2], [1, 0]], c);
+    if (this.drill.rod) this.drill.rod.rotation.y += dt * (c < 0.7 ? 14 : 0);
+    if (c < 0.7 && Math.random() < dt * 3 && this.near(this.drill.m.position)) this.dust(this.drill.m.position.clone().add(V3(0, 0.2, 0)), 1, 0xb8a58a, 0.5);
   }
 
-  // ---- Events: dirt flying, blasts, cash --------------------------------------------------------------------
+  // ---- Events: dirt flying, blasts, cash, plants moving ---------------------------------------------------
   event(sim, e) {
-    const s = sim.s, layer = sim.layer().id, sh = sim.shape;
-    if (e.type === "dig") {
-      if (e.who === "player") {
-        const pl = s.player, f = this.me ? this.me.face : 0;
-        this.burst(V3(pl.x + Math.sin(f) * 0.7, height(sh, pl.x, pl.z) + 0.1, pl.z + Math.cos(f) * 0.7), layer, 3, 2.2);
-      } else this.burst(V3(e.x, -sh.D + 0.1, e.z), layer, 2, 2);
-    } else if (e.type === "tip") {
-      const at = e.where === "plant" ? V3(S.tipByHand[0], 1.2, S.tipByHand[1] - 0.8) : V3(muckAt()[0], -sh.D + 0.6, muckAt()[1]);
-      this.burst(at, layer, 3, 1.5);
-    } else if (e.type === "dump") {
-      this.burst(V3(S.pile[0], 1.8, S.pile[1]), layer, 10, 2.5);
+    const s = sim.s;
+    if (e.type === "dump") {
+      const w = s.washers[e.w] || s.washers[0], p = local(w, e.hand ? (s.plant.rate ? PLANT.byHand : PLANT.byHand0) : PLANT.pile);
+      this.burst(V3(p[0], e.hand ? 1.2 : 1.8, p[1]), sim.layer().id, e.hand ? 3 : 10, e.hand ? 1.5 : 2.5);
     } else if (e.type === "blast") {
-      // A row of charges on the south-east bench.
-      const x = sh.fx * 0.4, z = sh.fz + 1.2, c = V3(x, height(sh, x, z) + 0.3, z);
-      this.burst(c, layer, 20, 7);
+      const sh = sim.shapes[e.site];
+      if (!sh) return;
+      const a = sh.seed + 2, r = sh.rf + 1.2, x = sh.x + Math.cos(a) * r, z = sh.z + Math.sin(a) * r, c = V3(x, this.y(sim, x, z) + 0.3, z);
+      this.burst(c, layerAt(sh.d).id, 20, 7);
       for (let i = 0; i < 8; i++) this.dust(c.clone().add(V3((Math.random() - 0.5) * 4, Math.random(), (Math.random() - 0.5) * 2)), 1, 0xb59a7a, 2.4);
       this.flash.position.copy(c).add(V3(0, 2, 0));
       this.flash.intensity = 5;
       if (this.near(c)) this.shake = 0.6;
-    } else if (e.type === "cash" && this.plant) {
-      const out = this.plant.out[Math.floor(Math.random() * this.plant.out.length)] || V3(S.hopper[0], 1, S.hopper[1]);
-      this.floating.push({ at: out.clone().add(V3(0, 1.4, 0)), t: 0, text: "+$" + fmt(e.amount), big: e.amount > s.cash * 0.1 });
+    } else if (e.type === "cash") {
+      const P = this.plants.find((p) => p && p.on > 0.3) || this.plants[0];
+      if (!P) return;
+      const out = P.out[Math.floor(Math.random() * P.out.length)] || V3(0, 1, 0);
+      this.floating.push({ at: out.clone().add(P.g.position).add(V3(0, 1.4, 0)), t: 0, text: "+$" + fmt(e.amount), big: e.amount > s.cash * 0.1 });
       if (this.floating.length > 12) this.floating.shift();
+    } else if (e.type === "move") {
+      const w = s.washers[e.w];
+      if (e.from) for (let i = 0; i < 6; i++) this.dust(V3(e.from[0] + (Math.random() - 0.5) * 5, 0.4, e.from[1] + (Math.random() - 0.5) * 4), 1, 0xc8a77a, 1.6);
+      if (w) for (let i = 0; i < 6; i++) this.dust(V3(w.x + (Math.random() - 0.5) * 5, 0.4, w.z + (Math.random() - 0.5) * 4), 1, 0xc8a77a, 1.6);
+    } else if (e.type === "site") {
+      const sh = sim.shapes[e.i];
+      if (sh) for (let i = 0; i < 4; i++) this.dust(V3(sh.x + (Math.random() - 0.5) * 2, 0.3, sh.z + (Math.random() - 0.5) * 2), 1, 0xc8a77a, 1);
     }
   }
 
-  near(p) { return p.distanceTo(this.camTarget) < (this.zoomK > 0.5 ? 45 : 26); }
+  near(p) { return p.distanceTo(this.camTarget) < (this.zoomK > 0.5 ? 70 : 34); }
 
   oreMat(layer) {
     this._ore = this._ore || {};
@@ -898,6 +997,46 @@ export class View {
     }
   }
 
+  // ---- Showing what's picked, and what would go where ----------------------------------------------------------
+  /** Select a site (ring on its rim) or a plant (box round it), or nothing. */
+  select(sim, sel) {
+    if (!this.selRing) return;
+    this.selRing.visible = false; this.selBox.visible = false;
+    if (!sel) return;
+    if (sel.kind === "site" && sim.shapes[sel.i]) {
+      const sh = sim.shapes[sel.i], r = Math.max(1.4, sh.reach + 0.35);
+      this.selRing.visible = true;
+      this.selRing.position.set(sh.x, 0.08, sh.z);
+      this.selRing.scale.setScalar(r);
+      this.selRing.material.opacity = 0.6 + 0.3 * Math.sin(this.t * 5);
+    } else if (sel.kind === "washer" && sim.s.washers[sel.i]) {
+      const r = sim.rect(sel.i), m = 0.6;
+      const p = this.selBox.geometry.attributes.position;
+      p.setXYZ(0, r.x0 - m, 0.1, r.z0 - m); p.setXYZ(1, r.x1 + m, 0.1, r.z0 - m); p.setXYZ(2, r.x1 + m, 0.1, r.z1 + m); p.setXYZ(3, r.x0 - m, 0.1, r.z1 + m);
+      p.needsUpdate = true;
+      this.selBox.geometry.computeBoundingSphere();
+      this.selBox.visible = true;
+    }
+  }
+
+  /** The preview of a new site (a ring) or of plant wi at a new spot (its footprint), green when it fits. */
+  preview(sim, g) {
+    if (!this.ghost) return;
+    this.ghost.visible = false; this.ghostRing.visible = false;
+    if (!g) return;
+    this.ghostMat.color.set(g.ok ? 0x5cff6a : 0xff5a3c);
+    if (g.kind === "site") {
+      this.ghostRing.visible = true;
+      this.ghostRing.position.set(g.x, 0.09, g.z);
+      this.ghostRing.scale.setScalar(1.3);
+    } else {
+      const r = plantRect({ x: g.x, z: g.z }, sim.s.plant.rate, sim.s.plant.rec);
+      this.ghost.visible = true;
+      this.ghost.position.set((r.x0 + r.x1) / 2, 0.09, (r.z0 + r.z1) / 2);
+      this.ghost.scale.set(r.x1 - r.x0, r.z1 - r.z0, 1);
+    }
+  }
+
   // ---- Camera ---------------------------------------------------------------------------------------------
   resize(w, h) {
     this.w = w; this.h = h;
@@ -913,19 +1052,30 @@ export class View {
     return across / 2 / Math.tan(hfov / 2);
   }
 
+  /** Drag the ground under a finger by (dx, dy) pixels. */
+  pan(dx, dy) {
+    const k = 2 * (this.dist || 30) * Math.tan(this.camera.fov * Math.PI / 360) / (this.h || 800);
+    const b = S.bounds;
+    this.camTarget.x = clamp(this.camTarget.x - dx * k, b.x0, b.x1);
+    this.camTarget.z = clamp(this.camTarget.z - dy * k / Math.sin(this.pitch || 1), b.z0 + 4, b.z1);
+  }
+
+  /** Look at (x, z). */
+  lookAt(x, z) { this.goTo = V3(x, 0, z); }
+
   syncCamera(sim, dt) {
-    const pl = sim.s.player, me = this.me ? this.me.root.position : V3(pl.x, 0, pl.z);
     this.zoomK = lerp(this.zoomK, this.zoom, Math.min(1, dt * 3));
     const portrait = this.w < this.h;
-    const close = this.distFor(portrait ? 13 : 34), far = this.distFor(portrait ? 40 : 66);
-    const d = lerp(Math.max(17, Math.min(32, close)), Math.max(34, Math.min(90, far)), this.zoomK);
-    // Close: follow you. Far: frame the pit and the plant, drifting a little toward you.
-    const want = V3(lerp(me.x * 0.85, lerp(portrait ? 10 : 8, me.x, 0.25), this.zoomK), lerp(Math.min(0, me.y) * 0.6, -1, this.zoomK), lerp(me.z - 1.2, lerp(-6, me.z, 0.2) , this.zoomK));
-    if (!this.pinned) this.camTarget.lerp(want, Math.min(1, dt * 4));
-    const pitch = lerp(0.98, 1.02, this.zoomK);
+    const close = this.distFor(portrait ? 22 : 38), far = this.distFor(portrait ? 56 : 84);
+    const d = lerp(Math.max(18, Math.min(42, close)), Math.max(36, Math.min(110, far)), this.zoomK);
+    if (this.goTo) {
+      this.camTarget.lerp(this.goTo, Math.min(1, dt * 4));
+      if (this.camTarget.distanceTo(this.goTo) < 0.1) this.goTo = null;
+    }
+    const pitch = this.pitch = lerp(0.98, 1.05, this.zoomK);
     this.dist = d;
-    this.scene.fog.near = d * 1.1 + 10;
-    this.scene.fog.far = d * 2.4 + 50;
+    this.scene.fog.near = d * 1.1 + 14;
+    this.scene.fog.far = d * 2.4 + 60;
     this.camera.position.set(this.camTarget.x, this.camTarget.y + Math.sin(pitch) * d, this.camTarget.z + Math.cos(pitch) * d);
     if (this.shake > 0) {
       this.shake = Math.max(0, this.shake - dt);
@@ -933,10 +1083,18 @@ export class View {
       this.camera.position.x += (Math.random() - 0.5) * k; this.camera.position.y += (Math.random() - 0.5) * k;
     }
     this.camera.lookAt(this.camTarget);
-    const span = lerp(16, 42, this.zoomK), sc = this.sun.shadow.camera;
-    if (Math.abs(sc.right - span) > 0.5) { sc.left = -span; sc.right = span; sc.top = span; sc.bottom = -span; sc.far = 90; sc.updateProjectionMatrix(); }
-    this.sun.position.set(this.camTarget.x - 10, 28, this.camTarget.z + 14);
+    const span = clamp(d * 0.85, 18, 60), sc = this.sun.shadow.camera;
+    if (Math.abs(sc.right - span) > 0.5) { sc.left = -span; sc.right = span; sc.top = span; sc.bottom = -span; sc.far = 140; sc.updateProjectionMatrix(); }
+    this.sun.position.set(this.camTarget.x - 10, 34, this.camTarget.z + 14);
     this.sun.target.position.copy(this.camTarget);
+  }
+
+  /** The point on the ground under a screen position (CSS pixels), or null. */
+  groundAt(px, py) {
+    if (!this.ground) return null;
+    this.ray.setFromCamera({ x: (px / this.w) * 2 - 1, y: -(py / this.h) * 2 + 1 }, this.camera);
+    const hit = this.ray.intersectObject(this.ground, false)[0];
+    return hit ? [hit.point.x, hit.point.z] : null;
   }
 
   /** Screen position (CSS pixels) of a world point, or null when it's behind the camera. */

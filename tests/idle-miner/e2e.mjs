@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// Idle Miner end to end, in a headless phone-sized Chromium, through a real thumb on the stick: the menu, the
-// Blender models loading, walking to the stakes, digging a full bag, carrying it to the sluice box at the wash
-// plant and getting paid once it's washed, hiring a miner in the shop, the three steps shown at the bottom, the
-// zoom button, the game kept after a reload, and time away paid out.
+// Idle Miner end to end, in a headless phone-sized Chromium, with real taps and drags: the menu, the Blender
+// models loading, tapping the ground and digging there, the wheelbarrow and the sluice box paying, hiring a worker
+// in the shop for the site you picked, the three steps at the bottom, a site stuck at the wash plant and moving the
+// plant out of the way, dragging to look around, the zoom button, the game kept after a reload, and time away.
 // Serves dist/ (run `npm run build` first; `npm test` does it), or the source with --src.
 //
 //   node tests/idle-miner/e2e.mjs [--src]
@@ -37,79 +37,120 @@ async function check(name, fn) {
 }
 function ok(v, msg) { if (!v) throw new Error(msg); }
 const ev = (fn, arg) => page.evaluate(fn, arg);
-const player = () => ev(() => { const p = IdleMiner.sim.s.player; return { x: p.x, z: p.z, bag: p.bag.n }; });
-
-/** Hold a thumb on the screen and steer the player to world (x, z). */
-async function walkTo(x, z, max = 25000) {
-  const cx = 200, cy = 560;
-  await page.mouse.move(cx, cy);
-  await page.mouse.down();
-  const t0 = Date.now();
-  try {
-    for (;;) {
-      const p = await player();
-      const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz);
-      if (d < 0.3) return;
-      if (Date.now() - t0 > max) throw new Error(`didn't reach ${x.toFixed(1)}, ${z.toFixed(1)} (at ${p.x.toFixed(1)}, ${p.z.toFixed(1)})`);
-      const k = Math.min(1, d / 0.8) * 44;      // slow down close to the spot
-      await page.mouse.move(cx + dx / d * Math.max(12, k), cy + dz / d * Math.max(12, k));
-      await page.waitForTimeout(30);
-    }
-  } finally { await page.mouse.up(); }
+/** Tap the ground at world (x, z) (y: the height to aim at). */
+async function tapWorld(x, z, y = 0) {
+  const at = await ev(([x, z, y]) => IdleMiner.screen(x, z, y), [x, z, y]);
+  ok(at, `(${x}, ${z}) isn't on the screen`);
+  await page.mouse.click(at[0], at[1]);
+  await page.waitForTimeout(250);
 }
-const S = await (async () => { await page.goto(base); return ev(async () => (await import("./src/config.js")).CONFIG.site); })();
+/** Look at (x, z) and wait for the camera to get there. */
+async function look(x, z) {
+  await ev(([x, z]) => IdleMiner.view.lookAt(x, z), [x, z]);
+  await page.waitForTimeout(1500);
+}
+/** Run the site faster than real time (the game is frozen so it doesn't save). */
+const fastForward = (seconds) => ev((s) => { const sim = IdleMiner.sim; for (let t = 0; t < s; t += 0.25) { sim.tick(0.25); sim.events.length = 0; } }, seconds);
+
+await page.goto(base);
+const S = await ev(async () => (await import("./src/config.js")).CONFIG.site);
 
 await check("the menu, and the Blender models load", async () => {
   await page.waitForFunction(() => IdleMiner.view.models && IdleMiner.view.models.miner && IdleMiner.view.models.excavator && IdleMiner.view.models.hauler_front);
   ok(await page.isVisible("#menu"), "no menu");
   await page.click(".lob-go");
   ok(await ev(() => IdleMiner.state) === "play", "Play doesn't start the game");
-  ok(await page.isVisible(".lbl.arrow"), "no arrow over the stakes");
+  ok(await page.isVisible(".lbl.arrow"), "no arrow where to dig");
+  ok(/Tap the ground/.test(await page.textContent("#hint")), "no hint to tap the ground");
 });
 
-await check("walk to the stakes and stand still to dig a full bag", async () => {
-  await walkTo(0.4, 0.6);
-  await page.waitForFunction(() => IdleMiner.sim.s.player.bag.n >= IdleMiner.sim.playerBag(), null, { timeout: 15000 });
-  ok(await page.isVisible(".lbl.bag.full"), "no FULL over your head");
+await check("tap the ground and dig there: the worker walks over and a hole appears", async () => {
+  await tapWorld(S.start[0], S.start[1]);
+  ok(await page.isVisible("#panel"), "no panel for open ground");
+  await page.click('[data-a="dig"]');
+  ok(await ev(() => IdleMiner.sim.s.sites.length) === 1, "no dig site");
+  ok(await ev(() => IdleMiner.sim.crew(0).workers) === 1, "the free worker isn't sent there");
+  ok(await ev(() => IdleMiner.sel && IdleMiner.sel.kind === "site"), "the new site isn't picked");
+  await page.waitForFunction(() => IdleMiner.sim.crew(0).digW === 1, null, { timeout: 25000 });
+  await page.waitForFunction(() => IdleMiner.sim.shapes[0].D > 0.1, null, { timeout: 25000 });
   await page.screenshot({ path: join(OUT, "idle-miner-dig.png") });
 });
 
-await check("carry it to the sluice box: the plant washes it and pays", async () => {
-  await walkTo(S.tipByHand[0], S.tipByHand[1]);
-  await page.waitForFunction(() => IdleMiner.sim.s.player.bag.n === 0, null, { timeout: 4000 });
-  await page.waitForFunction(() => IdleMiner.sim.s.cash > 0, null, { timeout: 15000 });
+await check("the wheelbarrow takes the dirt to the sluice box, and the plant pays", async () => {
+  await page.waitForFunction(() => IdleMiner.sim.s.earned > 0, null, { timeout: 40000 });
 });
 
-await check("hire a miner in the shop; the three steps show up", async () => {
+await check("hire a worker in the panel: it goes to the site you picked; the three steps show", async () => {
   await ev(() => { IdleMiner.sim.s.cash += 100; });
-  await page.click("#shopBtn");
-  await page.click('.buy[data-id="worker"]');
-  ok(await ev(() => IdleMiner.sim.s.workers.length) === 1, "no miner hired");
-  await page.click("#shopClose");
-  await page.waitForTimeout(1200);
+  await page.waitForTimeout(400);
+  await page.click('[data-a="worker$"]');
+  ok(await ev(() => IdleMiner.sim.s.workers.length) === 2, "no worker hired");
+  ok(await ev(() => IdleMiner.sim.crew(0).workers) === 2, "not sent to the picked site");
+  await page.click('[data-a="close"]');
+  ok(!(await page.isVisible("#panel")), "the panel doesn't close");
   ok(await page.isVisible("#steps"), "no dig / haul / wash bar");
   await page.click("#st-wash");
   ok(await page.isVisible("#sec-wash"), "tapping a step doesn't open the shop there");
+  await page.click('.buy[data-id="worker"]');
+  ok(await ev(() => IdleMiner.sim.s.workers.length) === 3, "the shop doesn't hire");
   await page.click("#shopClose");
-  await page.waitForTimeout(400);
-  await page.screenshot({ path: join(OUT, "idle-miner-play.png") });
+  await page.waitForTimeout(300);
 });
 
-await check("the zoom button shows the whole site", async () => {
+await check("a site stuck at the wash plant says so; move the plant and it digs on", async () => {
+  await ev(() => IdleMiner.freeze());
+  await fastForward(900);
+  await page.waitForTimeout(600);
+  ok(await ev(() => { const b = IdleMiner.sim.blocker(0); return b && b.by === "washer"; }), "the site never reached the plant");
+  ok(/move/.test(await page.textContent("#hint")), "the hint doesn't say to move the plant");
+  ok(await page.isVisible(".lbl.site.blocked"), "the site's label doesn't show it's stuck");
+  const w = await ev(() => { const w = IdleMiner.sim.s.washers[0]; return [w.x, w.z]; });
+  await look(w[0], w[1]);
+  await tapWorld(w[0], w[1]);
+  ok(await ev(() => IdleMiner.sel && IdleMiner.sel.kind === "washer"), "tapping the plant doesn't pick it");
+  await page.click('[data-a="move"]');
+  ok(await ev(() => !!IdleMiner.mover), "no moving");
+  // A spot in the hole doesn't do; open ground does.
+  const sh = await ev(() => { const h = IdleMiner.sim.shapes[0]; return [h.x, h.z, h.D]; });
+  await look((sh[0] + w[0]) / 2, (sh[1] + w[1]) / 2);
+  await tapWorld(sh[0], sh[1], -sh[2]);
+  ok(await page.isDisabled('[data-a="place"]'), "a plant can be put in the hole");
+  const spot = await ev(() => IdleMiner.sim.washerSpot(0));
+  await look(spot[0], spot[1]);
+  await tapWorld(spot[0], spot[1]);
+  await page.screenshot({ path: join(OUT, "idle-miner-move.png") });
+  await page.click('[data-a="place"]');
+  ok(await ev(() => !IdleMiner.mover), "still moving");
+  ok(await ev(() => IdleMiner.sim.blocker(0) === null), "the site is still stuck");
+  const t0 = await ev(() => IdleMiner.sim.s.sites[0].t);
+  await fastForward(30);
+  ok(await ev((t0) => IdleMiner.sim.s.sites[0].t > t0, t0), "the site doesn't dig on");
+});
+
+await check("drag to look around; the zoom button shows the whole site", async () => {
+  const before = await ev(() => IdleMiner.view.camTarget.x);
+  await page.mouse.move(300, 450);
+  await page.mouse.down();
+  for (let i = 1; i <= 10; i++) { await page.mouse.move(300 - i * 15, 450); await page.waitForTimeout(16); }
+  await page.mouse.up();
+  ok(await ev((b) => IdleMiner.view.camTarget.x > b + 2, before), "dragging doesn't move the view");
+  ok(await ev(() => !IdleMiner.sel || IdleMiner.sel.kind === "washer"), "a drag picked something");
   await page.click("#zoomBtn");
   await page.waitForTimeout(1500);
   ok(await ev(() => IdleMiner.view.zoomK) > 0.8, "didn't zoom out");
+  await ev(() => { const h = IdleMiner.sim.shapes[0]; IdleMiner.view.lookAt(h.x + 6, h.z - 4); IdleMiner.choose(null); });
+  await page.waitForTimeout(1500);
   await page.screenshot({ path: join(OUT, "idle-miner-site.png") });
   await page.click("#zoomBtn");
 });
 
 await check("the mine is kept after a reload, and time away pays", async () => {
-  const before = await ev(() => { IdleMiner.writeSave(); return IdleMiner.sim.s.earned; });
-  // Pretend the game was closed two hours ago.
-  await ev(() => { IdleMiner.freeze(); const s = JSON.parse(localStorage.getItem("idle-miner.v2")); s.at -= 2 * 3600 * 1000; localStorage.setItem("idle-miner.v2", JSON.stringify(s)); });
+  // Saving was frozen for the fast-forward: let it save once more, then pretend the game was closed two hours ago.
+  const before = await ev(() => { const s = JSON.parse(JSON.stringify(IdleMiner.sim.toJSON())); localStorage.setItem("idle-miner.v3", JSON.stringify({ site: s, at: Date.now() - 2 * 3600 * 1000, sound: true, haptics: true, tips: { cash: true, hire: true }, zoom: 0 })); return s.earned; });
   await page.reload();
   await page.waitForFunction(() => window.IdleMiner);
-  ok(await ev(() => IdleMiner.sim.s.workers.length) === 1, "the miner is gone");
+  ok(await ev(() => IdleMiner.sim.s.workers.length) === 3, "the workers are gone");
+  ok(await ev(() => IdleMiner.sim.s.sites.length) === 1, "the site is gone");
   ok(await page.isVisible("#away"), "no 'while you were away'");
   ok(await ev(() => IdleMiner.sim.s.earned) > before, "time away earned nothing");
   await page.click("#awayOk");
