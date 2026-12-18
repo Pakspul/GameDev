@@ -1,6 +1,6 @@
-// Synthesised sounds (WebAudio, no files): a gritty thunk for each load you dig, a jingle when you tip ore into
-// the bin, a softer coin for what the workers and the lift bring in, a thud when your bag is full, a boom for
-// dynamite, a click for buying. Silent until the first tap (browsers require one).
+// Synthesised sounds (WebAudio, no files): a gritty thunk for each load you dig, a jingle when you tip your bag
+// into the sluice box, a softer coin for what the plant washes into money, a thud when your bag is full, a
+// rumble when a truck dumps, a boom for a blast, a click for buying. Silent until the first tap (browsers require one).
 
 export class Sound {
   constructor() { this.ctx = null; this.on = true; this.last = {}; }
