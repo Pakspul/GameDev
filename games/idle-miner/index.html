@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#5aa83a">
+<meta name="description" content="Dig a pit, hire miners, build a lift and bring in the machines. No ads, no purchases, no tracking." data-i18n-attr="content:metaDesc">
+<title>Idle Miner</title>
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="../../shared/css/gamenav.css">
+<link rel="stylesheet" href="../../shared/css/gamelobby.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="state-menu">
+
+<canvas id="cv" role="img" data-i18n-attr="aria-label:scene"></canvas>
+<div id="labels" aria-hidden="true"></div>
+<!-- Takes the touches while playing: a stick appears wherever the thumb lands -->
+<div id="touch" aria-hidden="true"></div>
+<div id="stick" aria-hidden="true"><div id="knob"></div></div>
+
+<!-- Heads-up display -->
+<header id="hud">
+  <div class="pill money"><span class="coin" aria-hidden="true">$</span><b id="cash">0</b><small id="rate"></small></div>
+  <div class="pill pit"><span id="layerDot" class="dot" aria-hidden="true"></span><b id="depth"></b><small><span id="layer"></span> <span id="plotName"></span></small><small id="next" class="next"></small></div>
+</header>
+<p id="hint" role="status" hidden></p>
+<div id="toast" role="status" aria-live="polite"></div>
+<button type="button" id="shopBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h16l-1.5 11h-13zM8 9V7a4 4 0 0 1 8 0v2" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/></svg><span data-i18n="shop"></span></button>
+<div id="dev" hidden></div>
+
+<!-- The shop: a sheet from the bottom -->
+<section id="shop" hidden aria-labelledby="shopTitle">
+  <div class="sheet">
+    <div class="head"><h2 id="shopTitle"></h2><button type="button" id="shopClose" data-i18n-attr="aria-label:close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></svg></button></div>
+    <div id="shopList"></div>
+  </div>
+</section>
+
+<!-- Back after a while away -->
+<section id="away" class="overlay" hidden>
+  <div class="card">
+    <h2 data-i18n="away.title"></h2>
+    <p id="awayText"></p>
+    <button type="button" id="awayOk" class="big" data-i18n="away.ok"></button>
+  </div>
+</section>
+
+<!-- Start screen -->
+<section id="menu" class="overlay" aria-label="Idle Miner">
+  <div class="card">
+    <div class="topline"><span class="tag" data-i18n="prototype"></span></div>
+    <h1>Idle Miner</h1>
+    <p class="lead" data-i18n="lead"></p>
+    <div class="lobby" id="lobby"></div>
+    <details>
+      <summary data-i18n="how"></summary>
+      <ul class="how">
+        <li data-i18n-html="how.1"></li>
+        <li data-i18n-html="how.2"></li>
+        <li data-i18n-html="how.3"></li>
+        <li data-i18n-html="how.4"></li>
+        <li data-i18n-html="how.5"></li>
+      </ul>
+    </details>
+  </div>
+</section>
+
+<noscript>Idle Miner needs JavaScript.</noscript>
+<script src="../../shared/js/platform.js"></script>
+<script src="../../shared/js/i18n.js"></script>
+<script src="../../shared/js/gamenav.js"></script>
+<script src="../../shared/js/gamelobby.js"></script>
+<script src="strings.js"></script>
+<script src="../../shared/vendor/three/three.min.js"></script>
+<script src="../../shared/vendor/three/GLTFLoader.js"></script>
+<script type="module" src="game.js"></script>
+</body>
+</html>

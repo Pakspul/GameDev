@@ -29,6 +29,8 @@ The concrete, tickable list lives in **[TODO.md](../TODO.md)**, and what has bee
 
 The ideas below are sorted into a pick-list of ten puzzle games plus a chaotic single-player action game in **[BACKLOG.md](BACKLOG.md)**.
 
+**New: Idle Miner** (working title), an idle game from the player's own concept: dig a pit by hand, hire miners, build a lift and bring in excavators and dynamite; deeper layers pay more; new plots of land are worth more and keep working while the game is closed. 3D, with every model built in Blender. First concept; needs a playtest on a real phone. See [IDLE-MINER.md](IDLE-MINER.md).
+
 **New: Gates** (working title), a sliding-block puzzle in a wooden toy tray: drag blocks out through the gate of their colour; some are in the way, some only slide one way, some are frozen until others have left. 200 levels and a daily, each built backwards so it can be solved, par from a solver; the board's art and the hub card are rendered in Blender. Playable prototype; needs a playtest on a real phone. See [GATES.md](GATES.md).
 
 **New: Lasso** (working title), a connect-the-dots puzzle: drag through dots of one colour to clear them. Close the line into a loop and it lassoes: every dot of its colour clears, and so does everything inside it, including the fireflies that wander between the dots (they fly into a square of one colour near them). Levels with goals and a move limit set by an autoplayer, and a daily. Playable prototype; needs a playtest on a real phone. See [LASSO.md](LASSO.md).

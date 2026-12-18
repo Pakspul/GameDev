@@ -180,6 +180,10 @@ Wallbreaker (credits) follows its own plan rather than this document: fixed pric
 
 Coin Dozer has two currencies, both earned only by playing: **coins** (the bank you play with; an empty bank with nothing falling gets 10 coins at once, always) and **credits** (from prizes and one-time milestones, spent on four Workshop upgrades and three machine themes, at fixed prices). It has no help to buy and no tiers, so like Wallbreaker it keeps its numbers in `games/coin-dozer/src/config.js`, tested by `tests/coin-dozer/rules.test.mjs`. Upgrade costs (40–240) and theme prices (150–500) are starting values from the spec. Rule 9 holds: neither coins nor credits can be bought. See [COIN-DOZER.md](COIN-DOZER.md).
 
+## Idle Miner: its own economy
+
+Idle Miner (dollars) is an idle game: no levels, stars or help to buy, so it keeps its own numbers in `games/idle-miner/src/config.js`, paced by an autoplayer in `tests/idle-miner/rules.test.mjs`. Rule 9 holds: dollars are only dug, never bought. See [IDLE-MINER.md](IDLE-MINER.md).
+
 ## Adding a currency to a game, or a new item
 
 1. Create `games/<name>/economy.js` with `Economy.register("<name>", { rewards, anchor, items })`, and load it in `index.html` after `../../shared/js/economy.js` and before `game.js`.

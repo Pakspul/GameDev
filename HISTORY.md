@@ -19,6 +19,21 @@ Template: copy this to the top for a new day
 -
 -->
 
+## 2026-12-18
+
+**Done**
+- **New prototype: Idle Miner** (working title), from the player's own concept with "Dig Deep" (YouTube Playables) and two mining-sim screenshots as references. A patch of earth: walk onto the ladder, dig by standing still, climb out and tip the ore into the bin. Hire miners who do the same, build a lift so they stay down, then excavators and dynamite; deeper layers are worth more but harder; buy the next plot (ground ×3, ×9, ×27), and every plot keeps working, also while the game is closed (up to 12 h). The miners, tools, ladder, lift, excavator, bin, dynamite, site office and scenery are built in Blender (`blender/idle-miner/models.py`) and animated in the game; the pit is built in code, coloured by the layers dug. On the hub as Prototype, with `?dev` for money, speed and time skips. See docs/IDLE-MINER.md.
+
+**Decided**
+- Depth on screen grows with the square root of the real depth and stops at 4.6 m: the pit stays readable and depth becomes a number, as the concept asked.
+- The heap at the lift's foot has a limit, and deeper rock is harder: without them the autoplayer's pit ran away from the lift and income fell.
+- An inclined lift on rails along the pit's north wall, not a vertical shaft (the walls slope).
+- One currency and a shop for now; a second resource, managers and walk-on pads are on the list.
+
+**Next**
+- Playtest Idle Miner on a phone: the camera distance, the stick, the first hour's pace, whether the lift's bottleneck is clear.
+- A second resource so spending is a choice (IDLE-IDEAS.md), and a name of our own.
+
 ## 2026-12-17
 
 **Done**
