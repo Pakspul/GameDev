@@ -45,6 +45,62 @@ export const CONFIG = {
     { id: "orbit", goal: 30, slots: 10, bonus: 1.2 },
   ],
 
+  /** Merge chain: merges less than `gap` seconds apart build a chain. From the `from`-th merge of a chain on,
+   *  each one pays `laps` × (place in the chain − from + 1) laps of the plane it made, at most `laps` × `cap`.
+   *  Rewards quick hands, without running away. */
+  chain: { gap: 3, from: 3, laps: 0.5, cap: 4 },
+
+  /** Balloons drift across the sky now and then (from tier `unlock` on): tap one before it's gone (`life`
+   *  seconds). The next comes `every` seconds later (a random time between the two). What's in it, by weight:
+   *  coins (`coinSecs` seconds of income, at least `floor` coins), a full turbo, or a gift
+   *  crate `crateBack` tiers below the best. */
+  balloon: { unlock: 3, first: 25, every: [45, 80], life: 12, coinSecs: 15, floor: 30, crateBack: 6, kinds: { coins: 5, turbo: 2, crate: 3 } },
+
+  /** Flight orders: `count` small goals at a time (from tier `unlock` on). Each one done pays `coinSecs`
+   *  seconds of income (at least `floor` coins) or, by chance `crateChance`,
+   *  a crate `crateBack` tiers below the best. A new order takes its place at once. */
+  orders: { count: 3, unlock: 3, coinSecs: 40, floor: 60, crateBack: 5, crateChance: 0.34 },
+
+  /** Seasons: once a plane of tier `unlock` was made, the Flight School opens. Each plane on the apron of
+   *  tier `from` or higher is worth (tier − from + 1) stars; starting a new season banks them and resets the
+   *  apron, coins and airfields. Stars buy perks that last for good. From season 2 on, each season has weather. */
+  season: { unlock: 22, from: 16 },
+
+  /** Perks in the Flight School: level n+1 costs round(cost × grow^n) stars, up to `max` levels. What a level
+   *  does is in `perk` below. */
+  perks: [
+    { id: "tailwind", max: 12, cost: 12, grow: 1.6 },
+    { id: "headstart", max: 5, cost: 25, grow: 2 },
+    { id: "crew", max: 3, cost: 30, grow: 2.5 },
+    { id: "crates", max: 3, cost: 15, grow: 2 },
+    { id: "turbo", max: 4, cost: 10, grow: 2 },
+    { id: "wingman", max: 2, cost: 60, grow: 3 },
+    { id: "lucky", max: 5, cost: 15, grow: 2 },
+    { id: "night", max: 4, cost: 8, grow: 2 },
+    { id: "haggle", max: 5, cost: 15, grow: 2 },
+  ],
+  perk: {
+    tailwind: 0.25,         // every lap pays 25% more per level (added up: level 4 pays ×2)
+    headstart: 3,           // a season starts with two planes of tier 1 + 3 per level
+    crew: [0, 10, 6, 3],    // the ground crew opens a crate or merges the best pair every this many seconds
+    crateSecs: 6,           // crates come 6 s sooner per level
+    turboSecs: 10,          // turbo lasts 10 s longer per level
+    wingman: 1,             // one more plane in the air per level
+    lucky: 0.03,            // chance per level that a merge skips a tier
+    night: 0.1,             // time away pays 10% more per level (of what you'd earn watching)
+    haggle: 0.9,            // planes cost ×0.9 per level
+  },
+
+  /** Season weather (from season 2 on): one at random, never the same twice in a row. */
+  weather: {
+    bounty: { crateEvery: 0.5 },     // crates twice as often
+    festival: { balloonEvery: 0.5, balloonPay: 2 }, // balloons twice as often, coin balloons pay double
+    gusty: { turboSecs: 2 },         // turbo lasts twice as long
+    bargain: { price: 0.8 },         // planes cost 20% less
+    lucky: { lucky: 0.1 },           // 10% more lucky merges
+    tailwind: { pay: 1.25 },         // every lap pays 25% more
+  },
+
   /** How the screen moves (seconds). */
   anim: { pop: 0.9, merge: 0.35, drop: 0.3, takeoff: 0.6 },
 };

@@ -1,6 +1,6 @@
 // Skyloop's screen, on one 2D canvas: the scenery of the airfield (painted once per size), the loop the planes
 // fly, the apron with its 12 stands, the planes (src/sprites.js), and what moves: coins popping off each lap,
-// merges, crates, contrails. The game (game.js) tells it about events from the rules and asks it where things
+// merges, crates, contrails, balloons drifting across, chains and lucky merges. The game (game.js) tells it about events from the rules and asks it where things
 // are (hit testing, points for the tests). It never changes the rules' state.
 import { CONFIG } from "./config.js";
 import { sprite, engines } from "./sprites.js";
@@ -9,6 +9,8 @@ import { rng, hash32 } from "./rng.js";
 import { short } from "./core.js";
 
 const TAU = Math.PI * 2;
+/** A balloon's colours by what's inside: envelope and stripes. */
+const BALLOON = { coins: { a: "#e63946", b: "#ffd23f" }, turbo: { a: "#ff8a00", b: "#fff1c2" }, crate: { a: "#2a9d8f", b: "#f1faee" } };
 const ease = (x) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
 const back = (x) => { x = Math.min(1, Math.max(0, x)); const c = 1.9; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
 
@@ -36,6 +38,7 @@ export class Renderer {
     this.hover = -1;
     this.theme = "meadow";
     this.bg = null;
+    this.words = {};       // texts drawn on the canvas (game.js fills them in the player's language)
     this.resize();
   }
   setSky(sky) { this.sky = sky; const th = CONFIG.airfields[sky.field].id; if (th !== this.theme) { this.theme = th; this.bg = null; } }
@@ -111,6 +114,20 @@ export class Renderer {
         this.padFx.set(e.pad, { kind: "merge", t0: t });
         const r = this.padRect(e.pad);
         this.fx.push({ kind: "burst", x: r.cx, y: r.cy, t0: t, c: tint(e.tier), n: 14, seed: t * 1000 });
+        if (e.lucky) {
+          this.fx.push({ kind: "burst", x: r.cx, y: r.cy, t0: t + 0.08, c: "#ffd23f", n: 22, seed: t * 31 });
+          this.fx.push({ kind: "coin", x: r.cx, y: r.cy - r.s * 0.2, t0: t, text: this.words.lucky || "Lucky!", color: "#9dff8a", size: 0.2 });
+        }
+      } else if (e.type === "chain") {
+        const r = this.padRect(e.pad);
+        this.fx.push({ kind: "coin", x: r.cx, y: r.cy - r.s * 0.32, t0: t, text: "×" + e.n + "  +" + short(e.coins), color: "#ff9f43", size: 0.15 + Math.min(4, e.n - 2) * 0.012 });
+      } else if (e.type === "pop") {
+        const p = this.balloonAt(e.at, t);
+        this.fx.push({ kind: "burst", x: p.x, y: p.y, t0: t, c: BALLOON[e.kind].a, n: 20, seed: t * 555 });
+        if (e.coins) this.fx.push({ kind: "coin", x: p.x, y: p.y, t0: t, text: "+" + short(e.coins), size: 0.22 });
+        if (e.pad >= 0) this.padFx.set(e.pad, { kind: "crate", t0: t });
+      } else if (e.type === "order") {
+        if (e.pad >= 0) this.padFx.set(e.pad, { kind: "crate", t0: t });
       } else if (e.type === "buy") this.padFx.set(e.pad, { kind: "drop", t0: t });
       else if (e.type === "crate") this.padFx.set(e.pad, { kind: "crate", t0: t });
       else if (e.type === "open") {
@@ -308,6 +325,9 @@ export class Renderer {
     }
     ctx.globalAlpha = 1;
 
+    // A balloon drifting across, above the planes.
+    if (sky.balloon) this.drawBalloon(ctx, sky.balloon, t);
+
     // The plane being dragged, lifted under the finger.
     if (this.drag && sky.pads[this.drag.pad] > 0) {
       const S = this.P * 1.05, v = sky.pads[this.drag.pad];
@@ -323,12 +343,14 @@ export class Renderer {
     for (const f of this.fx) {
       const k = (t - f.t0) / CONFIG.anim.pop;
       if (f.kind === "coin") {
+        if (k < 0) continue;
         ctx.globalAlpha = 1 - k * k;
-        ctx.font = `800 ${Math.round(this.P * 0.17)}px ${getComputedStyle(document.body).fontFamily}`;
+        ctx.font = `800 ${Math.round(this.P * (f.size || 0.17))}px ${getComputedStyle(document.body).fontFamily}`;
         const y = f.y - ease(k) * this.P * 0.45;
         ctx.lineWidth = 4; ctx.strokeStyle = "rgba(60,35,0,.75)"; ctx.strokeText(f.text, f.x, y);
-        ctx.fillStyle = "#ffd23f"; ctx.fillText(f.text, f.x, y);
+        ctx.fillStyle = f.color || "#ffd23f"; ctx.fillText(f.text, f.x, y);
       } else if (f.kind === "burst") {
+        if (k < 0) continue;
         const R = rng(f.seed >>> 0);
         for (let n = 0; n < f.n; n++) {
           const a = (n / f.n) * TAU + R.float() * 0.4, d = ease(k) * this.P * (0.4 + R.float() * 0.35);
@@ -341,6 +363,75 @@ export class Renderer {
       }
       ctx.globalAlpha = 1;
     }
+  }
+  /** Where a balloon is on the screen: it drifts from one side to the other over its life, bobbing. */
+  balloonAt(b, t) {
+    const k = b.t / CONFIG.balloon.life, W = this.W;
+    const x = b.dir > 0 ? -0.1 * W + k * 1.2 * W : 1.1 * W - k * 1.2 * W;
+    const top = this.top + this.F * 0.9, h = Math.max(60, this.H - this.bottom - this.F * 0.9 - top);
+    return { x, y: top + h * b.y + Math.sin(t * 1.6 + b.y * 9) * this.P * 0.06, r: this.P * 0.3 };
+  }
+  /** Is the point on the balloon (generously: it moves)? */
+  hitBalloon(x, y, t) {
+    const b = this.sky && this.sky.balloon;
+    if (!b) return false;
+    const p = this.balloonAt(b, t);
+    return Math.hypot(x - p.x, y - (p.y + p.r * 0.35)) < p.r * 1.6 + 8;
+  }
+  /** A hot-air balloon: striped envelope with what's inside painted on it, ropes, a basket, its shadow below. */
+  drawBalloon(ctx, b, t) {
+    const p = this.balloonAt(b, t), r = p.r, col = BALLOON[b.kind] || BALLOON.coins;
+    const left = CONFIG.balloon.life - b.t;
+    let alpha = Math.min(1, b.t * 3);
+    if (left < 2.5) alpha *= 0.55 + 0.45 * Math.cos(t * 14); // about to drift off: it blinks
+    ctx.save();
+    ctx.globalAlpha = 0.18 * alpha;
+    ctx.fillStyle = "#000";
+    ctx.beginPath(); ctx.ellipse(p.x + r * 1.1, p.y + r * 2.6, r * 0.8, r * 0.28, 0, 0, TAU); ctx.fill();
+    ctx.globalAlpha = alpha;
+    ctx.translate(p.x, p.y);
+    ctx.rotate(Math.sin(t * 1.3 + b.y * 7) * 0.06);
+    // ropes and basket
+    ctx.strokeStyle = "rgba(60,40,20,.8)"; ctx.lineWidth = 1.3;
+    ctx.beginPath(); ctx.moveTo(-r * 0.55, r * 0.75); ctx.lineTo(-r * 0.22, r * 1.25); ctx.moveTo(r * 0.55, r * 0.75); ctx.lineTo(r * 0.22, r * 1.25); ctx.stroke();
+    ctx.fillStyle = "#9a6a3a"; ctx.beginPath(); ctx.roundRect(-r * 0.26, r * 1.22, r * 0.52, r * 0.36, 3); ctx.fill();
+    ctx.strokeStyle = "#5e3d1d"; ctx.lineWidth = 1.5; ctx.stroke();
+    // envelope: a teardrop with stripes
+    const env = () => { ctx.beginPath(); ctx.moveTo(0, r * 0.95); ctx.bezierCurveTo(-r * 0.5, r * 0.6, -r * 1.05, r * 0.15, -r * 1.0, -r * 0.35);
+      ctx.bezierCurveTo(-r * 0.95, -r * 1.15, r * 0.95, -r * 1.15, r * 1.0, -r * 0.35); ctx.bezierCurveTo(r * 1.05, r * 0.15, r * 0.5, r * 0.6, 0, r * 0.95); ctx.closePath(); };
+    env(); ctx.fillStyle = col.a; ctx.fill();
+    ctx.save(); env(); ctx.clip();
+    ctx.fillStyle = col.b;
+    for (const sx of [-0.62, 0, 0.62]) { ctx.beginPath(); ctx.ellipse(r * sx, -r * 0.2, r * 0.16, r * 1.3, 0, 0, TAU); ctx.fill(); }
+    const hl = ctx.createRadialGradient(-r * 0.4, -r * 0.6, 1, -r * 0.2, -r * 0.3, r * 1.3);
+    hl.addColorStop(0, "rgba(255,255,255,.55)"); hl.addColorStop(0.4, "rgba(255,255,255,0)"); hl.addColorStop(1, "rgba(0,0,0,.25)");
+    ctx.fillStyle = hl; ctx.fillRect(-r * 1.2, -r * 1.2, r * 2.4, r * 2.4);
+    ctx.restore();
+    env(); ctx.strokeStyle = "rgba(40,30,20,.55)"; ctx.lineWidth = 1.6; ctx.stroke();
+    // what's inside, on a white disc
+    ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(0, -r * 0.3, r * 0.42, 0, TAU); ctx.fill();
+    ctx.strokeStyle = col.a; ctx.lineWidth = 2; ctx.stroke();
+    if (b.kind === "turbo") {
+      ctx.fillStyle = "#ff8a00"; ctx.beginPath();
+      const s = r * 0.032;
+      ctx.moveTo(1.5 * s, -r * 0.3 - 9 * s); ctx.lineTo(-5 * s, -r * 0.3 + 1.5 * s); ctx.lineTo(-0.5 * s, -r * 0.3 + 1.5 * s);
+      ctx.lineTo(-2 * s, -r * 0.3 + 9 * s); ctx.lineTo(5 * s, -r * 0.3 - 2 * s); ctx.lineTo(0.5 * s, -r * 0.3 - 2 * s); ctx.closePath(); ctx.fill();
+    } else if (b.kind === "crate") {
+      const s = r * 0.42;
+      ctx.fillStyle = "#c98b4a"; ctx.fillRect(-s * 0.5, -r * 0.3 - s * 0.42, s, s * 0.84);
+      ctx.fillStyle = "#e63946"; ctx.fillRect(-s * 0.09, -r * 0.3 - s * 0.42, s * 0.18, s * 0.84); ctx.fillRect(-s * 0.5, -r * 0.3 - s * 0.09, s, s * 0.18);
+    } else {
+      const g = ctx.createRadialGradient(-r * 0.08, -r * 0.38, 1, 0, -r * 0.3, r * 0.3);
+      g.addColorStop(0, "#fff3b0"); g.addColorStop(0.5, "#ffd23f"); g.addColorStop(1, "#d99a00");
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, -r * 0.3, r * 0.27, 0, TAU); ctx.fill();
+      ctx.strokeStyle = "rgba(160,100,0,.6)"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(0, -r * 0.3, r * 0.16, 0, TAU); ctx.stroke();
+    }
+    ctx.restore();
+    // "Tap me": a soft ring
+    ctx.globalAlpha = alpha * (0.3 + 0.3 * Math.sin(t * 5));
+    ctx.strokeStyle = "#fff"; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(p.x, p.y + r * 0.2, r * 1.45, 0, TAU); ctx.stroke();
+    ctx.globalAlpha = 1;
   }
   drawEngines(ctx, tier, F, t, turbo) {
     const k = F / 100;

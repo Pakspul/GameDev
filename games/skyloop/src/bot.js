@@ -1,11 +1,12 @@
 // An autoplayer for Skyloop, for the balance simulation and the tests: it plays the way an attentive player
-// would. Each time it looks at the apron (every `every` seconds) it opens crates, merges every pair it can
+// would. Each time it looks at the apron (every `every` seconds) it taps a balloon if one is up, opens crates, merges every pair it can
 // (highest first), uses turbo when it's ready, buys the Buy button's plane while it can afford one, and
 // scraps the lowest plane when the apron is full with nothing to merge.
 import { CONFIG } from "./config.js";
 
 /** One look at the apron: do everything worth doing now. */
 export function act(sky) {
+  if (sky.balloon) sky.pop();
   for (let i = 0; i < sky.pads.length; i++) if (sky.pads[i] < 0) sky.open(i);
   let merged = true;
   while (merged) {
@@ -41,6 +42,33 @@ export function autoplay(sky, seconds, every = 2) {
     if (!reached[sky.best]) for (let k = 1; k <= sky.best; k++) if (reached[k] == null) reached[k] = t;
   }
   return { reached, time: t };
+}
+
+/** Spend stars in the Flight School: always the cheapest perk it can afford, until none is. */
+export function spend(sky) {
+  for (;;) {
+    let pick = null;
+    for (const p of CONFIG.perks) if (sky.canPerk(p.id) && (!pick || sky.perkCost(p.id) < sky.perkCost(pick))) pick = p.id;
+    if (!pick) return;
+    sky.buyPerk(pick);
+  }
+}
+
+/** Play whole seasons: each one until the last plane plus `linger` seconds, then a new season and stars spent.
+ *  Returns per season how long it took, the stars it gave and the perks it ended with. */
+export function seasons(sky, n, every = 2, linger = 1800) {
+  const out = [];
+  for (let k = 0; k < n; k++) {
+    const { reached, time } = autoplay(sky, 30 * 3600, every);
+    let t = 0;
+    while (t < linger) { act(sky); sky.tick(every); sky.events.length = 0; t += every; }
+    const stars = sky.starsPending, weather = sky.weather;
+    sky.newSeason();
+    spend(sky);
+    out.push({ season: sky.season - 1, weather, reached, time, stars, perks: { ...sky.perks } });
+    sky.events.length = 0;
+  }
+  return out;
 }
 
 export const TIERS = CONFIG.tiers;

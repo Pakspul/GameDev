@@ -1,6 +1,6 @@
 // Synthesised sounds (WebAudio, no files): a click to pick up, a thunk to set down, a chime for a merge that
 // climbs with the tier, a soft tick for coins off a lap, a cash-register blip for buying, a whoosh for turbo,
-// fanfares for a new plane and a new airfield. Silent until the first tap (browsers require one).
+// fanfares for a new plane, a new airfield and a new season, a pop for a balloon, rising ticks for a merge chain. Silent until the first tap (browsers require one).
 export class Sound {
   constructor() { this.ctx = null; this.on = true; this.last = {}; }
   unlock() {
@@ -58,6 +58,12 @@ export class Sound {
       case "best": this.chime([523, 659, 784, 1046], 0.07, "triangle", 0.08); break;
       case "airfield": this.chime([523, 659, 784, 1046, 1318, 1568], 0.09, "triangle", 0.09); break;
       case "nope": this.tone(180, 0.1, { type: "square", gain: 0.035 }); break;
+      case "balloon": this.tone(520, 0.25, { type: "sine", gain: 0.035, to: 700 }); break;
+      case "pop": this.noise(0.08, { gain: 0.16, freq: 2600, q: 0.8 }); this.chime([880, 1175, 1568], 0.05, "triangle", 0.06); break;
+      case "chain": { const f = 660 * Math.pow(2, Math.min(12, e.n - 3) / 12); this.tone(f, 0.12, { type: "triangle", gain: 0.06 }); this.tone(f * 2, 0.1, { type: "sine", gain: 0.03, delay: 0.05 }); break; }
+      case "order": this.chime([659, 880, 1109, 1319], 0.06, "triangle", 0.07); break;
+      case "perk": this.chime([392, 523, 784], 0.07, "sine", 0.08); this.noise(0.25, { gain: 0.05, freq: 3000 }); break;
+      case "school": case "season": this.chime([392, 523, 659, 784, 1046, 1318, 1568, 2093], 0.08, "triangle", 0.08); break;
     }
   }
 }

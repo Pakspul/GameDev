@@ -26,8 +26,11 @@
     <span class="field-name" id="fieldName"></span>
     <span class="field-air" id="fieldAir"></span>
     <span class="field-goal" id="fieldGoal"></span>
+    <span class="field-stars" id="fieldStars" hidden></span>
   </div>
+  <div class="orders" id="orders" data-i18n-attr="aria-label:orders" hidden></div>
 </header>
+<div id="dev" hidden></div>
 <div id="toast" role="status" aria-live="polite"></div>
 
 <!-- Bottom: turbo, buy, shop -->
@@ -56,14 +59,19 @@
   </div>
 </section>
 
-<!-- The hangar: every plane, and the shop -->
+<!-- The hangar: every plane and the shop; and the Flight School (seasons and perks) once it's open -->
 <section id="shop" class="overlay sheet" data-i18n-attr="aria-label:hangar" hidden>
   <div class="card wide">
+    <div class="tabs" id="shopTabs" role="tablist" hidden>
+      <button type="button" role="tab" data-tab="planes" data-i18n="tab.planes"></button>
+      <button type="button" role="tab" data-tab="school"><span data-i18n="school"></span> <span id="tabStars" class="tab-stars"></span></button>
+    </div>
     <div class="sheet-head">
-      <div><h2 data-i18n="hangar"></h2><p class="muted" id="shopNote"></p></div>
+      <div><h2 id="shopTitle" data-i18n="hangar"></h2><p class="muted" id="shopNote"></p></div>
       <button type="button" class="close" id="shopClose" data-i18n-attr="aria-label:close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
     <ol class="planes" id="shopList"></ol>
+    <div class="school" id="schoolBox" hidden></div>
   </div>
 </section>
 
