@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Skyloop end to end, in a headless phone-sized Chromium, with real taps and drags: the lobby, dragging one
 // plane onto another (merge), Buy, a full apron, scrapping by dragging onto Buy, opening a crate, Turbo, the
-// hangar, a new airfield's card, keeping the game over a reload, the welcome-back card after time away, and
-// back to the menu. Serves dist/ (run `npm run build -- --experimental` first; `npm test` does it), or the
+// hangar, a new airfield's card, keeping the game over a reload, the welcome-back card after time away,
+// tapping a balloon, the flight orders, the Flight School (a new season, buying a perk), and back to the menu. Serves dist/ (run `npm run build -- --experimental` first; `npm test` does it), or the
 // source with --src.
 //
 //   node tests/skyloop/e2e.mjs [--src]
@@ -38,7 +38,7 @@ async function check(name, fn) {
 function ok(v, msg) { if (!v) throw new Error(msg); }
 const sl = (fn, arg) => page.evaluate(fn, arg);
 /** Put a known apron in place (12 stands; no crate for a long while unless asked). */
-const setSky = (s) => sl((s) => { const S = Skyloop.sky.constructor; Skyloop.sky = new S({ crateIn: 1e9, ...s }); }, s);
+const setSky = (s) => sl((s) => { const S = Skyloop.sky.constructor; Skyloop.sky = new S({ crateIn: 1e9, balloonIn: 1e9, ...s }); }, s);
 const pads = () => sl(() => Skyloop.sky.pads.slice());
 async function dragPad(a, to) {
   const [x0, y0] = await sl((i) => Skyloop.padPoint(i), a);
@@ -165,6 +165,55 @@ await check("the game is kept over a reload; time away pays half, with a card", 
   const want = 500 + Math.floor(rate * 0.5 * 3600);
   ok(Math.abs(s.coins - want) <= rate * 2, `coins ${s.coins} ≈ ${want}`);
   await page.locator("#cardMain").click();
+});
+
+await check("a balloon drifts by and a tap pops it", async () => {
+  await page.locator(".lob-play .lob-go").click();
+  await setSky({ pads: pad12([8, 8]), best: 8, coins: 0, balloonIn: 0.2 });
+  await page.waitForFunction(() => Skyloop.sky.balloon && Skyloop.sky.balloon.t > 1.5);
+  await sl(() => { Skyloop.sky.balloon.kind = "coins"; });
+  const [x, y] = await sl(() => Skyloop.balloonPoint());
+  await page.mouse.click(x, y);
+  ok((await sl(() => Skyloop.sky.balloon)) === null, "popped");
+  ok((await sl(() => Skyloop.sky.coins)) > 0, "paid");
+});
+
+await check("flight orders show under the airfield, fill up, and pay when done", async () => {
+  await setSky({ pads: pad12([8, 8, 4, 4]), best: 9, field: 1, coins: 0 });
+  await sl(() => { Skyloop.sky.orders = [{ k: "merge", n: 0, need: 2, crate: false }, { k: "buy", n: 0, need: 10, crate: false }, { k: "crates", n: 0, need: 3, crate: false }]; Skyloop.updateHud(); });
+  ok((await page.locator("#orders .order").count()) === 3, "three orders");
+  await dragPad(2, 3);
+  await page.waitForTimeout(250);
+  ok((await page.locator("#orders .order").first().locator("b").textContent()) === "1/2", "counted");
+  await dragPad(0, 1);
+  ok((await sl(() => Skyloop.sky.ordersDone)) === 1, "done");
+  ok((await sl(() => Skyloop.sky.orders[0].k)) !== "merge", "replaced");
+  ok((await sl(() => Skyloop.sky.coins)) > 0, "paid");
+});
+
+await check("the Flight School: a full apron of Starliners becomes stars in a new season, stars buy perks", async () => {
+  await setSky({ pads: Array(12).fill(30), best: 30, field: 6, coins: 1e20 });
+  await page.waitForTimeout(250);
+  ok((await page.locator("#fieldGoal").textContent()).includes("180"), "the field bar offers the stars");
+  await page.locator("#field").click();
+  ok(await page.locator("#schoolBox").isVisible(), "school tab open");
+  await page.screenshot({ path: join(OUT, "skyloop-school.png") });
+  await page.locator("#seasonGo").click();
+  await page.waitForSelector("#card:not([hidden])");
+  await page.locator("#cardMain").click();
+  await page.waitForFunction(() => Skyloop.sky.season === 2);
+  const s = await sl(() => ({ stars: Skyloop.sky.stars, pads: Skyloop.sky.pads.slice(0, 3), coins: Skyloop.sky.coins, w: Skyloop.sky.weather }));
+  ok(s.stars === 180 && s.pads.join() === "1,1,0" && s.coins === 50 && s.w, JSON.stringify(s));
+  await page.waitForSelector("#card:not([hidden])");
+  await page.locator("#cardMain").click(); // the season card opens the school
+  await page.waitForSelector("#schoolBox:not([hidden])");
+  await page.locator("[data-perk=tailwind]").click();
+  ok((await sl(() => Skyloop.sky.lv("tailwind"))) === 1, "bought Tailwind");
+  ok((await sl(() => Skyloop.sky.stars)) < 180, "paid in stars");
+  await page.locator("[data-tab=planes]").click();
+  ok((await page.locator("#shopList li:not(.locked)").count()) === 30, "the hangar still knows every plane");
+  await page.locator("#shopClose").click();
+  await page.locator("#hud .gnav-btn").first().click();
 });
 
 await check("back goes to the menu, which shows the best plane", async () => {
