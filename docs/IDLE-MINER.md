@@ -31,7 +31,7 @@ Third round, after playing the second concept:
 
 You pan the site with one finger, pinch (or the zoom button, or Z) to zoom, and **tap** to choose:
 
-- **Tap grass**: a panel offers *Dig here* (free; up to 8 sites). It says why not when the spot is too close to a plant, the office, the fence or another hole.
+- **Tap grass**: a panel offers *Dig here* (free; up to 32 sites). It says why not when the spot is too close to a plant, the office, the fence or another hole.
 - **Tap a site**: its depth, layer and status (*starting*, *digging*, *blocked by the wash plant / office / fence*, *full*), with − and + for workers and excavators on it. When nobody is free, + is a buy button with the price. A site has room for 2 workers at first, more as it gets wider (up to 10), and for an excavator from 3 m, a second from 15 m, a third from 40 m.
 - **Tap a wash plant**: upgrade it, or **move** it. Moving shows a ghost on the ground that follows your finger, green where it fits and red where it doesn't, then *Put it here* or *Cancel*. The plant stops washing for a few seconds while it moves.
 
@@ -62,7 +62,7 @@ Between the steps are two buffers: the **spoil heap** next to each site (holds 3
 | Question | Decision |
 |---|---|
 | Why no player character? | The player asked for it, and walking and digging by hand made the first minutes about walking rather than deciding. Now every tap is a decision: where, who, which plant where. |
-| Why can holes be anywhere? | So the site is the player's: where you start a hole decides where the haul roads go and which plant gets in the way later. The site is 90 × 62 m inside the fence, room for 8 holes. |
+| Why can holes be anywhere? | So the site is the player's: where you start a hole decides where the haul roads go and which plant gets in the way later. The site is 180 × 124 m inside the fence, room for 32 holes (it was 90 × 62 m with 8; the player asked for four times the land, and the fence moved out round the same office and plant, so old saves still fit). |
 | How do holes merge? | Each touching pair gets a link with a progress `m` from 0 to 1. The channel between them is a capsule whose radius grows with `m`, and the height at a point is the lowest of the holes and channels there. A link is one number in the save, and the same function draws the ground and answers where crews and haulers can stand. |
 | Why do plants block holes? | It's the player's request, and it makes moving a plant a regular decision. A plant upgrade also needs room: a bigger plant doesn't fit when a hole is close, so the shop says *no room* until you move it. |
 | How do haulers find their way? | A straight line from heap to plant, bent round any hole in the way (a detour along a circle past the rim). Each trip is a list of legs with durations, so the result doesn't depend on the frame rate (`rules.test.mjs` checks 1/60 s against 1 s). One hauler at a time loads at a heap and one at a time tips at a plant. |
@@ -106,7 +106,7 @@ Run `npm run test:idle-miner` after changing a number in `src/config.js`.
 | plant: `sluice_box`, `hopper`, `conveyor`, `post`, `trommel` (drum turns), `screen` (deck shakes), `sluice_run`, `water_tank`, `pump`, `gold_room` | placed by the plant's level: lines added, the whole plant scaled up; one group per wash plant, which can stand anywhere |
 | `office`, `workshop`, `fuel_tank`, `light_tower`, `portaloo`, `stake`, `cone`, `barrier`, trees, bushes, rocks, fence | |
 
-Built in code: the ground (a 0.4 m height grid with the holes, their benches, the channels where holes merge, roads and yard painted in, repainted only where a hole changed), spoil heaps and stockpiles, the selection ring, the ghost of a plant being moved, dust and flying dirt, labels.
+Built in code: the ground (a 0.4 m height grid with the holes, their benches, the channels where holes merge, roads and yard painted in, repainted only where a hole changed; when roads or plants change the whole grid is repainted in 8 bands, one a frame, so a phone doesn't stall: about 25 ms a band at 4× CPU throttle), spoil heaps and stockpiles, the selection ring, the ghost of a plant being moved, dust and flying dirt, labels.
 
 ```
 python3.13 -m venv .blender-venv && .blender-venv/bin/pip install bpy==5.3.0   # once, about 400 MB
@@ -140,7 +140,7 @@ If the models can't load, the game still runs (and says so in the console), but 
 
 - **First concept** (18 December 2026): a plot with a ladder, a bin that paid on the spot, miners walking the same loop, an inclined lift with a heap at its foot, excavators and dynamite, and further plots worth ×3, ×9, ×27. The lift became the one bottleneck within minutes, and the pit stayed a small square hole.
 - **Second concept** (December 2026): one open pit that deepened and widened with benches and a ramp; you walked with a stick and dug by hand, carried bags to the sluice box, then bought miners, trucks on a haul road, excavators and a growing wash plant. It became a waiting game fast.
-- **Third concept** (December 2026): this page.
+- **Third concept** (December 2026): this page. On 18 December 2026 the land grew four times (180 × 124 m, up to 32 sites) at the player's request.
 
 ## Next
 

@@ -10,7 +10,7 @@
 //   dig  (workers, excavators)  →  haul  (wheelbarrows, later trucks)  →  wash  (the plants: $ per tonne)
 export const CONFIG = {
   site: {
-    bounds: { x0: -40, x1: 50, z0: -36, z1: 26 },   // the fence
+    bounds: { x0: -85, x1: 95, z0: -67, z1: 57 },   // the fence: 180 × 124 m, round the office and the first plant
     office: [19, 13], workshop: [27, 16.5], fuel: [24.5, 9.5],
     yard: [13, 9],               // where free workers and machines wait
     start: [0.5, 0.5],           // where the first hint suggests digging
@@ -19,7 +19,7 @@ export const CONFIG = {
     fenceGap: 1.2,               // a hole stops this far from the fence
     gap: 0.6,                    // a hole stops this far from a wash plant
     clear: 2,                    // a new dig site must start this far from a plant, the office and the fence
-    maxSites: 8,
+    maxSites: 32,
   },
 
   // A hole: real depth from the tonnes dug there (deeper metres take more digging), and how it looks. On screen
