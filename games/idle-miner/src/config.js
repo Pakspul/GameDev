@@ -69,10 +69,10 @@ export const CONFIG = {
     tiers: [
       { id: "dumper", t: 3, speed: 4, model: "dumper", scale: 1, price: 0 },
       { id: "hauler12", t: 12, speed: 4.5, model: "hauler", scale: 0.8, price: 8000 },
-      { id: "hauler30", t: 30, speed: 5, model: "hauler", scale: 0.92, price: 70000 },
-      { id: "hauler60", t: 60, speed: 5, model: "hauler", scale: 1.05, price: 600000 },
-      { id: "rigid150", t: 150, speed: 5.5, model: "rigid", scale: 1.1, price: 6e6 },
-      { id: "rigid320", t: 320, speed: 6, model: "rigid", scale: 1.3, price: 6e7 },
+      { id: "hauler30", t: 30, speed: 5, model: "hauler", scale: 0.88, price: 70000 },
+      { id: "hauler60", t: 60, speed: 5, model: "hauler", scale: 0.95, price: 600000 },
+      { id: "rigid150", t: 150, speed: 5.5, model: "rigid", scale: 0.98, price: 6e6 },
+      { id: "rigid320", t: 320, speed: 6, model: "rigid", scale: 1.1, price: 6e7 },
     ],
   },
 
@@ -87,9 +87,9 @@ export const CONFIG = {
       { bucket: 0.4, scale: 0.78, price: 0 },
       { bucket: 1.2, scale: 0.88, price: 12000 },
       { bucket: 3.5, scale: 1, price: 120000 },
-      { bucket: 10, scale: 1.12, price: 1.2e6 },
-      { bucket: 28, scale: 1.25, price: 1.2e7 },
-      { bucket: 70, scale: 1.4, price: 1.5e8 },
+      { bucket: 10, scale: 1.08, price: 1.2e6 },
+      { bucket: 28, scale: 1.15, price: 1.2e7 },
+      { bucket: 70, scale: 1.22, price: 1.5e8 },
     ],
   },
 

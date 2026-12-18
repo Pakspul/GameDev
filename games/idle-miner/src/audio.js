@@ -46,6 +46,7 @@ export class Sound {
       case "cash": [988, 1318, 1568].forEach((f, j) => this.tone(f, 0.16, { type: "triangle", gain: 0.05, delay: j * 0.05 })); break;
       case "coin": this.tone(1318, 0.09, { type: "triangle", gain: 0.025 }); break;
       case "buy": this.tone(523, 0.08, { type: "square", gain: 0.03 }); this.tone(784, 0.14, { type: "triangle", gain: 0.06, delay: 0.06 }); break;
+      case "dump": this.noise(0.7, { gain: 0.07, freq: 320, q: 0.7, sweep: 0.5 }); this.tone(60, 0.4, { type: "sine", gain: 0.06, to: 45 }); break;
       case "boom": this.noise(0.9, { gain: 0.22, freq: 180, q: 0.5, sweep: 0.4 }); this.tone(70, 0.6, { type: "sine", gain: 0.2, to: 35 }); break;
     }
   }
