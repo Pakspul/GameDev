@@ -1,6 +1,6 @@
-// Synthesised sounds (WebAudio, no files): a gritty thunk for each load you dig, a jingle when you tip ore into
-// the bin, a softer coin for what the workers and the lift bring in, a thud when your bag is full, a boom for
-// dynamite, a click for buying. Silent until the first tap (browsers require one).
+// Synthesised sounds (WebAudio, no files): a gritty thunk for each load you dig, a jingle when you tip your bag
+// into the sluice box, a softer coin for what the plant washes into money, a thud when your bag is full, a
+// rumble when a truck dumps, a boom for a blast, a click for buying. Silent until the first tap (browsers require one).
 
 export class Sound {
   constructor() { this.ctx = null; this.on = true; this.last = {}; }
@@ -46,6 +46,7 @@ export class Sound {
       case "cash": [988, 1318, 1568].forEach((f, j) => this.tone(f, 0.16, { type: "triangle", gain: 0.05, delay: j * 0.05 })); break;
       case "coin": this.tone(1318, 0.09, { type: "triangle", gain: 0.025 }); break;
       case "buy": this.tone(523, 0.08, { type: "square", gain: 0.03 }); this.tone(784, 0.14, { type: "triangle", gain: 0.06, delay: 0.06 }); break;
+      case "dump": this.noise(0.7, { gain: 0.07, freq: 320, q: 0.7, sweep: 0.5 }); this.tone(60, 0.4, { type: "sine", gain: 0.06, to: 45 }); break;
       case "boom": this.noise(0.9, { gain: 0.22, freq: 180, q: 0.5, sweep: 0.4 }); this.tone(70, 0.6, { type: "sine", gain: 0.2, to: 35 }); break;
     }
   }

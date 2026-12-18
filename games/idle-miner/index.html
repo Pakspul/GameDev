@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#5aa83a">
-<meta name="description" content="Dig a pit, hire miners, build a lift and bring in the machines. No ads, no purchases, no tracking." data-i18n-attr="content:metaDesc">
+<meta name="description" content="Run a mine: dig an open pit, haul the dirt to your wash plant and grow both. No ads, no purchases, no tracking." data-i18n-attr="content:metaDesc">
 <title>Idle Miner</title>
 <link rel="stylesheet" href="fonts/fonts.css">
 <link rel="stylesheet" href="../../shared/css/gamenav.css">
@@ -22,8 +22,16 @@
 <!-- Heads-up display -->
 <header id="hud">
   <div class="pill money"><span class="coin" aria-hidden="true">$</span><b id="cash">0</b><small id="rate"></small></div>
-  <div class="pill pit"><span id="layerDot" class="dot" aria-hidden="true"></span><b id="depth"></b><small><span id="layer"></span> <span id="plotName"></span></small><small id="next" class="next"></small></div>
+  <div class="pill pit"><span id="layerDot" class="dot" aria-hidden="true"></span><b id="depth"></b><small><span id="layer"></span> </small><small id="next" class="next"></small></div>
 </header>
+<!-- The three steps that make money, in tonnes an hour; the slowest is marked. Tap one to open the shop there. -->
+<nav id="steps" hidden>
+  <button type="button" id="st-dig"><b>0</b><small data-i18n="step.dig"></small></button>
+  <button type="button" id="st-haul"><b>0</b><small data-i18n="step.haul"></small></button>
+  <button type="button" id="st-wash"><b>0</b><small data-i18n="step.wash"></small></button>
+  <span class="unit">t/h</span>
+</nav>
+<button type="button" id="zoomBtn" data-i18n-attr="aria-label:zoom.out"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="out" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /><path class="in" d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" /></svg></button>
 <p id="hint" role="status" hidden></p>
 <div id="toast" role="status" aria-live="polite"></div>
 <button type="button" id="shopBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h16l-1.5 11h-13zM8 9V7a4 4 0 0 1 8 0v2" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/></svg><span data-i18n="shop"></span></button>

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Idle Miner's card in the hub: a still from the game itself, with the Blender models. A staged mine some way
-// in: miners at work, the lift running, two excavators and the dynamite crate, the pit at 70 m in copper.
+// in: the pit at about 80 m in copper with miners, excavators and the drill rig, haulers on the ramp and the haul
+// road, and a two-line wash plant.
 // Rerun it when the look changes (docs/IDLE-MINER.md, "The hub's card").
 //
 //   npm run idle-miner:cover      writes games/idle-miner/cover.webp (1080 × 540)
@@ -28,19 +29,22 @@ await page.waitForFunction(() => window.IdleMiner && IdleMiner.view.models);
 await page.evaluate(() => {
   const sim = IdleMiner.sim, s = sim.s;
   IdleMiner.freeze();
-  s.cash = 1e9;
-  s.plots[0].dug = 20 * 70; s.plots[0].depth = 70;
-  for (const id of ["worker", "worker", "worker", "worker", "worker", "lift", "tools", "liftLevel", "liftLevel", "liftLevel", "liftLevel", "excavator", "excavator", "dynamite"]) sim.buy(0, id);
-  s.player.x = 1.6; s.player.z = -7.4; s.player.bag = { n: 3, value: 30 };
+  const buy = (id, n = 1) => { for (let i = 0; i < n; i++) { s.cash = 1e15; sim.buy(id); } };
+  buy("worker", 6);
+  s.dug = 3400;
+  buy("truck", 6); buy("excavator", 3); buy("fleet", 3); buy("excTier", 3); buy("blasting", 2);
+  buy("plantRate", 5); buy("recovery", 4); buy("road", 2);
+  s.cash = 4.2e6;
   IdleMiner.setState("play");
-  document.querySelectorAll("#hud, #shopBtn, #hint, #labels, .gnav-bar, #toast").forEach((el) => (el.style.display = "none"));
+  document.querySelectorAll("#hud, #shopBtn, #hint, #labels, .gnav-bar, #toast, #steps, #zoomBtn").forEach((el) => (el.style.display = "none"));
   // Run the site a while so everybody is somewhere along their way.
-  for (let i = 0; i < 1300; i++) { sim.tick(0.1); sim.events.length = 0; }
+  for (let i = 0; i < 6000; i++) { sim.tick(0.1); sim.events.length = 0; }
+  s.player.x = 9; s.player.z = 9;
 });
 await page.waitForTimeout(2500);
-// Frame the pit from a little further back than in play, so the whole site fits the card.
-await page.evaluate(() => { const v = IdleMiner.view; v.pinned = true; v.dist = 19; v.camTarget.set(0.4, -0.8, -2.8); });
-await page.waitForTimeout(400);
+// Frame the pit, the ramp and the plant.
+await page.evaluate(() => { const v = IdleMiner.view; v.pinned = true; v.zoom = 1; v.camTarget.set(7, -1, -5); });
+await page.waitForTimeout(2500);
 const png = await page.screenshot({ type: "png" });
 const webp = await page.evaluate(async (b64) => {
   const img = new Image();
