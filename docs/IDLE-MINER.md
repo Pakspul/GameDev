@@ -216,5 +216,6 @@ If the models can't load, the game still runs (and says so in the console), but 
 - **Underground**, later: a shaft and levels in a cutaway view, once open pits are done.
 - **Managers** (the player's idea): a site boss who puts crews where there's room, a fleet manager, a plant manager who moves plants out of the way.
 - **Something to discover**: a find now and then when a hole reaches a new layer (a fossil, a cave, a rich vein) ([IDLE-IDEAS.md](IDLE-IDEAS.md)).
-- One day: the buyer of an order becomes your own brickworks or smelter.
+- **A 10× bigger map** (19 December 2026, the player's ask: more land to dig, bought plot by plot). The ground as drawn today doesn't scale: it is one mesh, so nothing off screen is skipped; every repaint uploads the whole mesh again; and a new road repaints all of it. First: the ground in tiles (only those on screen are drawn, only those that changed are repainted), less detail when zoomed out (every 2nd, 4th or 8th grid point, full detail from a certain zoom, skirts against gaps), a smooth zoom from 15 m to the whole map that zooms where you pinch, and a depth grid that only stores ground that was dug.
+- **Idle City**: the mine as the first part of a region where plots get purposes (factories, a town, rail and air). Draft in [IDLE-CITY.md](IDLE-CITY.md).
 - A name of our own.
