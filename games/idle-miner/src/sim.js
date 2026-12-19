@@ -422,14 +422,12 @@ export class Sim {
     return null;
   }
 
-  /** Start a dig site at (x, z): stakes in the ground, or a floor in an old pit (as deep as the ground lets it
-   *  start without digging anything). Returns its index, or -1. */
-  newSite(x, z) {
-    if (this.siteProblem(x, z)) return -1;
+  /** The site newSite(x, z) would start, not added: stakes in the ground, or in an old pit the deepest floor that
+   *  fits in the ground as it is. */
+  startAt(x, z) {
     const s = this.s, i = s.sites.length;
-    const site = { n: ++s.siteN, x, z, d: 0, rf: F.rf[0], t: 0, acc: 0, accW: 0, heap: empty(), goal: null, off: false,
+    const site = { n: s.siteN + 1, x, z, d: 0, rf: F.rf[0], t: 0, acc: 0, accW: 0, heap: empty(), goal: null, off: false,
       seed: ((i * 2.399 + x * 0.37 + z * 0.73) % 6.283 + 6.283) % 6.283 };
-    // In an old pit: the deepest floor that fits in the ground as it is.
     let lo = 0, hi = this.ground.lowest(x, z, F.rf[0]);
     const fits = (d) => this.ground.cost(holeShape(site, d, floorFor(d))) < 1e-3;
     if (hi > 0.05) {
@@ -437,6 +435,22 @@ export class Sim {
       else for (let k = 0; k < 24; k++) { const mid = (lo + hi) / 2; if (fits(mid)) lo = mid; else hi = mid; }
       site.d = lo; site.rf = floorFor(lo);
     }
+    return site;
+  }
+
+  /** What would stop a site started at (x, z) at its first step (null if nothing): deep in an old pit its cone is
+   *  wide from the start, and can reach a plant, the office or the fence at once. */
+  startBlocker(x, z) {
+    const site = this.startAt(x, z), d2 = site.d + F.step + F.stepK * site.d;
+    return this.blockedBy(holeShape(site, d2, Math.max(site.rf, floorFor(d2))));
+  }
+
+  /** Start a dig site at (x, z): stakes in the ground, or a floor in an old pit (as deep as the ground lets it
+   *  start without digging anything). Returns its index, or -1. */
+  newSite(x, z) {
+    if (this.siteProblem(x, z)) return -1;
+    const s = this.s, i = s.sites.length, site = this.startAt(x, z);
+    s.siteN++;
     s.sites.push(site);
     this.cache[i] = null; this.cacheW[i] = null;
     this.refresh();

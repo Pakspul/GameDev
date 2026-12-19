@@ -3,11 +3,13 @@
 // and excavator on a site with room (or starts a new site near a plant when they're all full), moves a plant
 // that's in a hole's way, and buys what fixes the slowest step, or else the cheapest useful thing. A site stuck
 // at the fence (or the office, or a plant with nowhere to go) is parked: mothballed, and opened again once the
-// way is clear. Land is bought on the side where most sites are stuck at the fence.
+// way is clear. Land is bought on the side where most sites are stuck at the fence (while there's land left there);
+// next to a fence that can't move any more, a new site needs room to go deep.
 import { CONFIG } from "./config.js";
 import { room, rectDist, limit } from "./site.js";
 
 const S = CONFIG.site;
+const FENCE_ROOM = 60;      // metres a new site wants from a fence that can't move: about 300 m deep in rock
 
 export class Bot {
   constructor(sim) {
@@ -17,16 +19,19 @@ export class Bot {
   }
 
   /** Which side of the fence site i is stuck at: "n", "e", "s" or "w". */
-  side(i) {
-    const h = this.sim.shapes[i], f = this.sim.fence;
-    const d = { w: h.x - f.x0, e: f.x1 - h.x, n: h.z - f.z0, s: f.z1 - h.z };
+  side(i) { const h = this.sim.shapes[i]; return this.sideAt(h.x, h.z); }
+  /** The side of the fence nearest (x, z). */
+  sideAt(x, z) {
+    const f = this.sim.fence, d = { w: x - f.x0, e: f.x1 - x, n: z - f.z0, s: f.z1 - z };
     return Object.keys(d).reduce((a, b) => (d[b] < d[a] ? b : a));
   }
+  /** Whether there's land left to buy on a side. */
+  canGrow(side) { return this.sim.s.land[side] < CONFIG.land.max[side]; }
 
   /** The side to buy land on: where most sites are stuck at the fence (null if none is). */
   landSide() {
     const sim = this.sim, n = { n: 0, e: 0, s: 0, w: 0 };
-    sim.s.sites.forEach((site, i) => { const b = sim.blocker(i); if (b && b.by === "fence" && (!site.off || this.parked.has(i))) n[this.side(i)]++; });
+    sim.s.sites.forEach((site, i) => { const b = sim.blocker(i); if (b && b.by === "fence" && (!site.off || this.parked.has(i)) && this.canGrow(this.side(i))) n[this.side(i)]++; });
     const best = Object.keys(n).reduce((a, b) => (n[b] > n[a] ? b : a));
     return n[best] ? best : null;
   }
@@ -95,10 +100,10 @@ export class Bot {
     return i;
   }
 
-  /** The best spot for a new site in boxes [x0, x1, z0, z1], every `step` metres, or null. */
+  /** The best spot for a new site in boxes [x0, x1, z0, z1], every `step` metres, or null. A spot whose site would
+   *  be stuck at once (deep in an old pit, its cone wide from the start) is no good. */
   siteIn(boxes, step) {
-    const sim = this.sim, b = sim.fence, seen = new Set();
-    let best = null, score = Infinity;
+    const sim = this.sim, b = sim.fence, seen = new Set(), spots = [];
     for (const [bx0, bx1, bz0, bz1] of boxes) for (let x = Math.ceil(bx0 / step) * step; x <= bx1; x += step) for (let z = Math.ceil(bz0 / step) * step; z <= bz1; z += step) {
       const k = x * 8192 + z;
       if (seen.has(k)) continue;
@@ -108,11 +113,14 @@ export class Bot {
       sim.s.washers.forEach((w, i) => { plant = Math.min(plant, rectDist(sim.rect(i), x, z)); });
       let holes = Infinity;
       for (const h of sim.shapes) holes = Math.min(holes, Math.hypot(x - h.x, z - h.z) - h.reach);
-      if (plant < 9 || holes < 5 || limit(x, z, [], 0, 0, b, [], sim.s.office, sim.officeFloor()).r < 9) continue;
-      const sc = plant + Math.max(0, holes - 9) * 0.5;
-      if (sc < score) { score = sc; best = [x, z]; }
+      // Room to dig: 9 m, or by a fence that can't move any more (all the land on that side bought), room to go deep.
+      const L = limit(x, z, [], 0, 0, b, [], sim.s.office, sim.officeFloor());
+      if (plant < 9 || holes < 5 || L.r < (L.by === "fence" && !this.canGrow(this.sideAt(x, z)) ? FENCE_ROOM : 9)) continue;
+      spots.push([plant + Math.max(0, holes - 9) * 0.5, x, z]);
     }
-    return best;
+    spots.sort((p, q) => p[0] - q[0]);
+    for (const [, x, z] of spots.slice(0, 40)) if (!sim.startBlocker(x, z)) return [x, z];
+    return null;
   }
 
   shop() {
