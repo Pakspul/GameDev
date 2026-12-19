@@ -217,7 +217,7 @@ function renderPanel(force) {
     const showBig = sim.s.big.length > 0 || bigOffers.some((o) => o.locked !== "needExcTier");
     const showWheel = sim.s.wheels.length > 0 || owh.locked !== "needExcTier";
     const wheelOn = c.wheel > 0, wb = wheelOn ? sim.wideBlocker(i) : null, out = sim.wheelDig(i, wa.dry, c) * 3600;
-    const dig = sim.digRate(i) * 3600, heap = site.heap.t / sim.heapCap();
+    const dig = sim.digRate(i) * 3600, heap = site.heap.t / sim.heapCap(i);
     const layer = layerAt(sh.d), flood = sim.flood(i, wa.dry);
     let status = "";
     if (st === "off") status = `<p class="pst">${_t("site.off")}</p>`;

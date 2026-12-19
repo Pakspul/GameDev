@@ -26,13 +26,13 @@ export const CONFIG = {
   },
 
   // Land next to the fence, for sale once the site fills up: a strip so many metres deep along a whole side, at
-  // most `max` a side. All of it is about 960 × 664 m, ten times the land there was before 20 December 2026
+  // most `max` a side. All of it is about 960 × 664 m, ten times the land there used to be
   // (two plots a side, one to the south). A plot costs `price` dollars a square metre, ×`grow` for every plot
   // bought before it (so a long strip late in the game costs more than a short one early), and adds room for
   // `sites` more working sites.
   land: {
     plot: { e: 30, w: 30, n: 30, s: 20 }, max: { e: 13, w: 13, n: 10, s: 12 },
-    price: 60, grow: 1.5, sites: 2,
+    price: 60, grow: 1.28, sites: 2,
   },
 
   // The ground is a grid of real depths (metres), `cell` metres apart. It covers the most land there can be.
@@ -125,13 +125,15 @@ export const CONFIG = {
   // Drilling and blasting: loosens hard rock, so everyone digs it faster. `cut` takes that share off the hardness.
   blasting: { needsDepth: 30, cut: [0, 0.35, 0.55, 0.7, 0.8], price: [0, 15000, 200000, 2.5e6, 3e7], every: 45 },
 
-  // The spoil heap next to each site: what's dug waits there for a hauler. It holds so many loads.
-  heap: { loads: 3, min: 1.5 },
+  // The spoil heap next to each site: what's dug waits there for a hauler. It holds so many loads, or `secs`
+  // seconds of the crew's digging if that's more, up to `most` loads (with big machines far from a plant, 3 loads
+  // went in a minute, and the machines stood still while the trucks drove).
+  heap: { loads: 3, most: 12, min: 1.5, secs: 90 },
 
   // Haulers: on their own they take the fullest heap to the plant with the most room. The fleet's model is one
   // upgrade for every hauler: from a wheelbarrow to a 320 t mining truck. `speed` in m/s empty; loaded a bit slower.
   hauler: {
-    start: 1, price: 50, grow: 1.6, soft: 12, grow2: 1.14, max: 48,
+    start: 1, price: 50, grow: 1.6, soft: 12, grow2: 1.14, max: 96,   // 96: the hauls get long on big land
     load: [1, 3], dump: [1, 3], wait: 8,    // seconds to load and to tip (by hand, by truck); leaves half-empty after `wait`
     loaded: 0.8,
     tiers: [
@@ -151,12 +153,12 @@ export const CONFIG = {
   // The wash plants: how many tonnes an hour each washes, and how much of the value it recovers. Every plant has
   // the same size; a second plant doubles the washing. Moving one takes `move` seconds (it doesn't wash meanwhile).
   plant: {
-    rate: [30, 150, 500, 1500, 4500, 13000, 40000, 120000],     // t/h
-    ratePrice: [0, 250, 3000, 20000, 120000, 700000, 4e6, 3e7],
+    rate: [30, 150, 500, 1500, 4500, 13000, 40000, 120000, 360000],     // t/h
+    ratePrice: [0, 250, 3000, 20000, 120000, 700000, 4e6, 3e7, 2e10],
     recovery: [0.5, 0.6, 0.7, 0.8, 0.88, 0.94, 0.98],
     recoveryPrice: [0, 600, 8000, 100000, 1.2e6, 1.5e7, 2e8],
     feed: 90,                               // the stockpile holds this many seconds of washing (or 4 loads)
-    extra: [0, 25000, 2e6, 1e8, 2.5e9],       // a second, third, fourth and fifth plant
+    extra: [0, 25000, 2e6, 1e8, 2.5e9, 1e10, 3e10, 8e10],   // a second, third, ... eighth plant (the land is big)
     move: 6,
   },
 

@@ -140,7 +140,17 @@ export class Sim {
   haulSpeed() { return this.tier().speed * C.road.speed[this.s.road]; }
   plantRate() { return C.plant.rate[this.s.plant.rate] / 3600; }
   recovery() { return C.plant.recovery[this.s.plant.rec]; }
-  heapCap() { return Math.max(C.heap.min, C.heap.loads * this.payload()); }
+  /** How much site i's heap holds: `loads` truckloads, or (a big crew on big land, where a round trip takes a while)
+   *  `secs` seconds of its crew's digging, up to `most` loads. Without i, `loads` alone. */
+  heapCap(i) {
+    const base = Math.max(C.heap.min, C.heap.loads * this.payload());
+    if (i == null) return base;
+    // The whole crew sent there (not only who's digging now: the heap mustn't shrink when they stop for a full heap).
+    const c = this.crew(i), s = this.s;
+    let r = c.workers * this.workerRate(i) + c.excavators * this.excRate(i) + c.wheel * this.wheelRate(i);
+    for (const u of s.big) if (u.site === i) r += this.bigRate(i, u.m);
+    return Math.max(base, Math.min(r * C.heap.secs, C.heap.most * this.payload()));
+  }
   feedCap() { return Math.max(C.plant.feed * this.plantRate(), 4 * this.payload()); }
   rect(wi, level = this.s.plant.rate, at) { return plantRect(this.s.washers[wi], level, this.s.plant.rec, at); }
 
@@ -215,7 +225,7 @@ export class Sim {
     if (!this.manned(i)) return "new";
     const wide = this.next(i).mode === "widen";
     if (this.blocker(i)) return wide ? "widen" : "blocked";
-    if (site.heap.t >= this.heapCap() - 1e-9) return "full";
+    if (site.heap.t >= this.heapCap(i) - 1e-9) return "full";
     return wide ? "widen" : "dig";
   }
 
@@ -509,7 +519,7 @@ export class Sim {
   /** Put up to t tonnes dug at site i on its heap (as much as fits); returns what went. */
   toHeap(i, t) {
     const s = this.s, site = s.sites[i], o = s.order;
-    t = Math.min(t, this.heapCap() - site.heap.t);
+    t = Math.min(t, this.heapCap(i) - site.heap.t);
     if (t <= 1e-12) return 0;
     const L = layerAt(site.d);
     site.heap.t += t; site.heap.v += t * L.value;

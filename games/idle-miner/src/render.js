@@ -668,6 +668,7 @@ export class View {
     // People a few pixels high aren't drawn (the workers, and the haulers while they push wheelbarrows).
     for (const m of this.workers) m.root.visible = !this.tiny;
     for (const v of this.haulers) if (v && v.man) v.man.root.visible = !this.tiny;
+    this.syncFar();
     this.syncDrill(sim, dt);
     this.syncBits(dt);
     this.syncPuffs(dt);
@@ -694,7 +695,7 @@ export class View {
         this.scene.add(v.stakes, v.heap);
       }
       v.stakes.visible = sh.D < 0.35 && !site.off;
-      const fill = site.heap.t / Math.max(1e-6, sim.heapCap()), at = sim.heap(i);
+      const fill = Math.min(1, site.heap.t / Math.max(1e-6, sim.heapCap(i))), at = sim.heap(i);
       v.heap.visible = fill > 0.01 || (sh.D > 0.3 && !site.off);
       // Water on the floor of a flooded pit: the more the pumps fall behind, the higher it stands.
       const fl = sim.flood(i, dry);
@@ -963,7 +964,7 @@ export class View {
       let working = this.machineAt(v, u, sp, sim, dt, 0.8);
       if (working) {
         const wb = sim.next(u.site).mode === "widen" ? sim.blocker(u.site) : sim.wideBlocker(u.site);
-        working = !wb && sim.s.sites[u.site].heap.t < sim.heapCap() - 1e-6;
+        working = !wb && sim.s.sites[u.site].heap.t < sim.heapCap(u.site) - 1e-6;
       }
       if (working) { v.phase += dt * 0.45; v.spin += dt * 1.1; }
       v.yaw = working ? Math.sin(v.phase) * 0.5 : turnTo(v.yaw, 0, dt * 0.6);
@@ -1399,6 +1400,59 @@ export class View {
     const o = new THREE.Mesh(geo, m.material), root = new THREE.Group();
     root.add(o);
     return root;
+  }
+
+  /** Far out, where people aren't drawn and a machine is a few pixels long, every machine is one box (its size and
+   *  colour) in one draw call, not its model's dozens of parts: a hundred trucks were over 2,000 draw calls. */
+  syncFar() {
+    const far = this.tiny, objs = [];
+    for (const v of this.haulers) if (v && v.front) { objs.push(v.front); if (v.rear) objs.push(v.rear); }
+    for (const list of [this.exc, this.big, this.wheels]) for (const v of list) objs.push(v.root);
+    for (const o of objs) o.visible = !far;
+    // One instanced box per colour (a few draw calls): this three.js ignored the instances' own colours.
+    if (!this.farUnits) { this.farUnits = new Map(); this.farBoxGeo = new THREE.BoxGeometry(1, 1, 1); }
+    const m4 = new THREE.Matrix4(), n = new Map();
+    for (const o of objs) {
+      if (!far) break;
+      const B = o.userData.farBox || (o.userData.farBox = this.farBox(o));
+      let M = this.farUnits.get(B.color);
+      if (!M) {
+        M = new THREE.InstancedMesh(this.farBoxGeo, new THREE.MeshLambertMaterial({ color: B.color }), 200);
+        M.frustumCulled = false;     // spread over all the land; it's one cheap draw call
+        this.farUnits.set(B.color, M); this.scene.add(M);
+      }
+      const k = n.get(M) || 0;
+      if (k >= M.instanceMatrix.count) continue;
+      o.updateMatrix();
+      M.setMatrixAt(k, m4.copy(o.matrix).multiply(B.m));
+      n.set(M, k + 1);
+    }
+    for (const M of this.farUnits.values()) { M.count = n.get(M) || 0; M.visible = M.count > 0; M.instanceMatrix.needsUpdate = M.visible; }
+  }
+
+  /** A machine's box in its own frame (as a matrix for a unit cube) and the colour of its biggest part. */
+  farBox(o) {
+    const p = o.position.clone(), r = o.rotation.clone(), sc = o.scale.clone();
+    o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1);
+    o.updateMatrixWorld(true);
+    const b = new THREE.Box3().setFromObject(o), size = b.getSize(V3(0, 0, 0)), c = b.getCenter(V3(0, 0, 0));
+    let big = null, most = 0;
+    o.traverse((m) => {
+      if (!m.isMesh || !m.material || !m.material.color) return;
+      const v = new THREE.Box3().setFromObject(m).getSize(V3(0, 0, 0)), vol = v.x * v.y * v.z;
+      if (vol > most) { most = vol; big = m; }
+    });
+    const color = new THREE.Color(big ? big.material.color : 0xe0b020), vc = big && big.geometry.attributes.color;
+    if (vc) {
+      const avg = [0, 0, 0];
+      for (let i = 0; i < vc.count; i++) { avg[0] += vc.getX(i); avg[1] += vc.getY(i); avg[2] += vc.getZ(i); }
+      const k = vc.count * (vc.normalized && vc.array instanceof Uint8Array ? 255 : vc.normalized && vc.array instanceof Uint16Array ? 65535 : 1);   // (r128 doesn't scale normalized values)
+      color.r *= avg[0] / k; color.g *= avg[1] / k; color.b *= avg[2] / k;
+    }
+    o.position.copy(p); o.rotation.copy(r); o.scale.copy(sc);
+    o.updateMatrixWorld(true);
+    const m = new THREE.Matrix4().makeTranslation(c.x, c.y, c.z).multiply(new THREE.Matrix4().makeScale(size.x * 0.9, size.y * 0.9, size.z * 0.9));
+    return { m, color: color.getHex() };
   }
 
   /** Close trees and fence, or the far ones: by how far the camera is. */
