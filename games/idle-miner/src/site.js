@@ -64,6 +64,15 @@ export function holeShape(site, d = site.d || 0, rf = site.rf || F.rf[0]) {
   return { x: site.x, z: site.z, d, D: shownDepth(d), rf, R, reach: R * (1 + WOBBLE), seed: site.seed || 0, off: !!site.off };
 }
 
+/** The deepest the cone of shape `sh` gets at a distance from its centre, in any direction (where the wobble
+ *  reaches furthest). 0 beyond its reach. */
+export function coneMax(sh, dist) {
+  const r = dist / (1 + WOBBLE);
+  if (r <= sh.rf) return sh.d;
+  const w = sh.R - r;
+  return w <= 0 ? 0 : wallDepth(w);
+}
+
 /** The depth the cone of shape `sh` wants at (x, z), or 0 outside it. */
 export function coneAt(sh, x, z) {
   const dx = x - sh.x, dz = z - sh.z, r2 = dx * dx + dz * dz;
@@ -154,11 +163,18 @@ export class Ground {
     return m === Infinity ? 0 : m;
   }
 
-  /** Is anything dug in a box (a plant's footprint)? */
-  dugIn(r, pad = 0) {
-    const [i0, i1, j0, j1] = this.range(r.x0 - pad, r.x1 + pad, r.z0 - pad, r.z1 + pad);
-    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (this.g[j * this.nx + i] > 0.05) return true;
-    return false;
+  /** The depth of the ground in a box (a plant's footprint), if it's level there: everywhere within `tol` metres
+   *  of the same depth (0 on the grass, or a pit's floor). -1 if it isn't (a slope, a wall, a rim). */
+  levelIn(r, pad = 0, tol = 0.05) {
+    const [i0, i1, j0, j1] = this.range(r.x0 - pad, r.x1 + pad, r.z0 - pad, r.z1 + pad), g = this.g;
+    let lo = Infinity, hi = -Infinity;
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const v = g[j * this.nx + i];
+      if (v < lo) lo = v;
+      if (v > hi) hi = v;
+      if (hi - lo > tol) return -1;
+    }
+    return lo === Infinity ? 0 : lo;
   }
 
   /** The changed box since the last call (for the renderer), or null. */
@@ -189,10 +205,12 @@ export const local = (w, p) => [w.x + p[0], w.z + p[1]];
 
 // ---- What stops a hole ---------------------------------------------------------------------------------------
 /** How far a hole centred at (x, z) can reach before it hits something, and what: the nearest plant (washer, with
- *  its index), the office or the fence. */
-export function limit(x, z, washers, level, rec, fence = S.bounds) {
+ *  its index), the office or the fence. Plants on a pit's floor (`floors[i]` > 0) aren't counted here: a hole
+ *  stops at one only where it would dig under it (see Sim.blocker). */
+export function limit(x, z, washers, level, rec, fence = S.bounds, floors = []) {
   let best = { r: Infinity, by: "", i: -1 };
   washers.forEach((w, i) => {
+    if (floors[i] > 0) return;
     const r = rectDist(plantRect(w, level, rec), x, z) - S.gap;
     if (r < best.r) best = { r, by: "washer", i };
   });
