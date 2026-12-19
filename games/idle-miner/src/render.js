@@ -511,9 +511,9 @@ export class View {
         P.g.position.set(w.x, 0, w.z);
         this.paintAll = true;
       }
-      // Being moved: it drops into place.
+      // Being moved: it drops into place (on the grass, or on the floor of an old pit).
       const mv = w.move > 0 ? w.move / C.plant.move : 0;
-      P.g.position.y = mv > 0 ? ease(mv) * 3 : 0;
+      P.g.position.y = this.y(sim, w.x, w.z) + (mv > 0 ? ease(mv) * 3 : 0);
       P.g.visible = true;
       const on = w.feed.t > 1e-6 && !w.move;
       P.on = lerp(P.on || 0, on ? 1 : 0, Math.min(1, dt * 2));
@@ -893,7 +893,7 @@ export class View {
         v.dust = s.road >= 2 ? 0.6 : 0.22;
         this.dust(V3(x - hx * 2.4 * tier.scale, y + 0.3, z - hz * 2.4 * tier.scale), 1, 0xc8a77a, 0.5 + 0.2 * tier.scale);
       }
-      if (h.s === "dump" && f > 0.3 && f < 0.6 && Math.random() < dt * 8) { const pp = local(w, PLANT.pile); this.dust(V3(pp[0], 1, pp[1]), 1, 0xb08d65, 1.2); }
+      if (h.s === "dump" && f > 0.3 && f < 0.6 && Math.random() < dt * 8) { const pp = local(w, PLANT.pile); this.dust(V3(pp[0], this.y(sim, pp[0], pp[1]) + 1, pp[1]), 1, 0xb08d65, 1.2); }
     });
     while (this.haulers.length > s.haulers.length) this.dropHauler(this.haulers.pop());
   }
@@ -918,7 +918,7 @@ export class View {
     const s = sim.s;
     if (e.type === "dump") {
       const w = s.washers[e.w] || s.washers[0], p = local(w, e.hand ? (s.plant.rate ? PLANT.byHand : PLANT.byHand0) : PLANT.pile);
-      this.burst(V3(p[0], e.hand ? 1.2 : 1.8, p[1]), sim.layer().id, e.hand ? 3 : 10, e.hand ? 1.5 : 2.5);
+      this.burst(V3(p[0], this.y(sim, p[0], p[1]) + (e.hand ? 1.2 : 1.8), p[1]), sim.layer().id, e.hand ? 3 : 10, e.hand ? 1.5 : 2.5);
     } else if (e.type === "blast") {
       const sh = sim.shapes[e.site];
       if (!sh) return;
@@ -935,9 +935,9 @@ export class View {
       this.floating.push({ at: out.clone().add(P.g.position).add(V3(0, 1.4, 0)), t: 0, text: "+$" + fmt(e.amount), big: e.amount > s.cash * 0.1 });
       if (this.floating.length > 12) this.floating.shift();
     } else if (e.type === "move") {
-      const w = s.washers[e.w];
-      if (e.from) for (let i = 0; i < 6; i++) this.dust(V3(e.from[0] + (Math.random() - 0.5) * 5, 0.4, e.from[1] + (Math.random() - 0.5) * 4), 1, 0xc8a77a, 1.6);
-      if (w) for (let i = 0; i < 6; i++) this.dust(V3(w.x + (Math.random() - 0.5) * 5, 0.4, w.z + (Math.random() - 0.5) * 4), 1, 0xc8a77a, 1.6);
+      const w = s.washers[e.w], puff = (x, z) => this.dust(V3(x, this.y(sim, x, z) + 0.4, z), 1, 0xc8a77a, 1.6);
+      if (e.from) for (let i = 0; i < 6; i++) puff(e.from[0] + (Math.random() - 0.5) * 5, e.from[1] + (Math.random() - 0.5) * 4);
+      if (w) for (let i = 0; i < 6; i++) puff(w.x + (Math.random() - 0.5) * 5, w.z + (Math.random() - 0.5) * 4);
     } else if (e.type === "site") {
       const sh = sim.shapes[e.i];
       if (sh) for (let i = 0; i < 4; i++) this.dust(V3(sh.x + (Math.random() - 0.5) * 2, 0.3, sh.z + (Math.random() - 0.5) * 2), 1, 0xc8a77a, 1);
@@ -1033,9 +1033,9 @@ export class View {
       this.selRing.scale.setScalar(r);
       this.selRing.material.opacity = 0.6 + 0.3 * Math.sin(this.t * 5);
     } else if (sel.kind === "washer" && sim.s.washers[sel.i]) {
-      const r = sim.rect(sel.i), m = 0.6;
+      const r = sim.rect(sel.i), m = 0.6, w = sim.s.washers[sel.i], y = this.y(sim, w.x, w.z) + 0.1;
       const p = this.selBox.geometry.attributes.position;
-      p.setXYZ(0, r.x0 - m, 0.1, r.z0 - m); p.setXYZ(1, r.x1 + m, 0.1, r.z0 - m); p.setXYZ(2, r.x1 + m, 0.1, r.z1 + m); p.setXYZ(3, r.x0 - m, 0.1, r.z1 + m);
+      p.setXYZ(0, r.x0 - m, y, r.z0 - m); p.setXYZ(1, r.x1 + m, y, r.z0 - m); p.setXYZ(2, r.x1 + m, y, r.z1 + m); p.setXYZ(3, r.x0 - m, y, r.z1 + m);
       p.needsUpdate = true;
       this.selBox.geometry.computeBoundingSphere();
       this.selBox.visible = true;
@@ -1054,8 +1054,10 @@ export class View {
       this.ghostRing.scale.setScalar(1.3);
     } else {
       const r = plantRect({ x: g.x, z: g.z }, sim.s.plant.rate, sim.s.plant.rec);
+      // On the highest ground under it, so it shows over a slope too (on a level floor, that's the floor).
+      const y = Math.max(...[[r.x0, r.z0], [r.x1, r.z0], [r.x0, r.z1], [r.x1, r.z1], [g.x, g.z]].map(([x, z]) => this.y(sim, x, z)));
       this.ghost.visible = true;
-      this.ghost.position.set((r.x0 + r.x1) / 2, 0.09, (r.z0 + r.z1) / 2);
+      this.ghost.position.set((r.x0 + r.x1) / 2, y + 0.09, (r.z0 + r.z1) / 2);
       this.ghost.scale.set(r.x1 - r.x0, r.z1 - r.z0, 1);
     }
   }

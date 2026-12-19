@@ -2,7 +2,8 @@
 // Idle Miner end to end, in a headless phone-sized Chromium, with real taps and drags: the menu, the Blender
 // models loading, tapping the ground and digging there, the wheelbarrow and the sluice box paying, hiring a worker
 // in the shop for the site you picked, the three steps at the bottom, a site stuck at the wash plant and moving the
-// plant out of the way, dragging to look around, the zoom button, the game kept after a reload, and time away.
+// plant out of the way, dragging to look around, the zoom button, the game kept after a reload, time away, and a
+// plant moved down onto the floor of an old pit.
 // Serves dist/ (run `npm run build` first; `npm test` does it), or the source with --src.
 //
 //   node tests/idle-miner/e2e.mjs [--src]
@@ -174,6 +175,35 @@ await check("the mine is kept after a reload, and time away pays", async () => {
   ok(await ev(() => IdleMiner.sim.s.earned) > before, "time away earned nothing");
   await page.click("#awayOk");
   ok(!(await page.isVisible("#away")), "the box doesn't close");
+});
+
+await check("a plant goes down onto the flat floor of an old pit, and stands there", async () => {
+  if (await ev(() => IdleMiner.state) !== "play") await page.click(".lob-go");
+  await ev(() => IdleMiner.freeze());
+  // An old pit, 50 m deep with a wide floor, mothballed.
+  const pit = await ev(() => {
+    const sim = IdleMiner.sim, i = sim.newSite(40, -20);
+    sim.s.sites[i].rf = 16; sim.digTo(i, 50); sim.mothball(i);
+    return [40, -20, sim.ground.height(40, -20)];
+  });
+  await ev(() => IdleMiner.choose({ kind: "washer", i: 0 }));
+  await page.click('[data-a="move"]');
+  await look(pit[0], pit[1]);
+  // On its wall: no.
+  await tapWorld(pit[0], pit[1] - 19, await ev(() => IdleMiner.sim.ground.height(40, -39)));
+  ok(await page.isDisabled('[data-a="place"]'), "a plant can be put on a pit's wall");
+  ok(/level ground/.test(await page.textContent("#panel")), "it doesn't say the ground has to be level: " + await page.textContent("#panel"));
+  await page.screenshot({ path: join(OUT, "idle-miner-pit-wall.png") });
+  // On the floor: yes.
+  await tapWorld(pit[0] + 4, pit[1], pit[2]);
+  ok(!(await page.isDisabled('[data-a="place"]')), "a plant can't be put on an old pit's floor: " + await page.textContent("#panel"));
+  await page.screenshot({ path: join(OUT, "idle-miner-pit-move.png") });
+  await page.click('[data-a="place"]');
+  ok(await ev(() => !IdleMiner.mover && IdleMiner.sim.floor(0) > 49), "it isn't on the floor");
+  await page.waitForFunction(() => IdleMiner.sim.s.washers[0].move === 0, null, { timeout: 15000 });
+  await page.waitForTimeout(300);
+  ok(await ev(() => { const w = IdleMiner.sim.s.washers[0]; return Math.abs(IdleMiner.view.plants[0].g.position.y - IdleMiner.sim.ground.height(w.x, w.z)) < 0.01; }), "it isn't drawn on the floor");
+  await page.screenshot({ path: join(OUT, "idle-miner-pit-plant.png") });
 });
 
 if (problems.length) { failures++; console.log("✗ no errors on the page\n    " + problems.join("\n    ")); }

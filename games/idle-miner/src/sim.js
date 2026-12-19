@@ -17,7 +17,7 @@
 // time away. The renderer reads positions from the same legs, and the events the simulation leaves in `events`.
 import { CONFIG } from "./config.js";
 import {
-  Ground, holeShape, floorFor, limit, room, heapSpot, plantRect, rectDist, PLANT, local, fenceFor,
+  Ground, holeShape, coneMax, floorFor, limit, room, heapSpot, plantRect, rectDist, PLANT, local, fenceFor,
   obstacles, route, path, along, dist,
 } from "./site.js";
 
@@ -151,11 +151,20 @@ export class Sim {
   /** Forget the next steps the ground changed under. */
   dirty(box) { this.cache.forEach((c, j) => { if (c && overlap(c.box, box)) this.cache[j] = null; }); }
 
-  /** What stops site i's next step: null, or { by: "washer" | "office" | "fence", i }. */
+  /** What stops site i's next step: null, or { by: "washer" | "office" | "fence", i }. A plant on the grass stops
+   *  a hole whose rim would come near it; a plant on a pit's floor only one that would dig under it. */
   blocker(i) {
-    const n = this.next(i), sh = n.sh, L = limit(sh.x, sh.z, this.s.washers, this.s.plant.rate, this.s.plant.rec, this.fence);
-    return sh.reach >= L.r ? { by: L.by, i: L.i } : null;
+    const n = this.next(i), sh = n.sh, floors = this.s.washers.map((_, k) => this.floor(k));
+    const L = limit(sh.x, sh.z, this.s.washers, this.s.plant.rate, this.s.plant.rec, this.fence, floors);
+    if (sh.reach >= L.r) return { by: L.by, i: L.i };
+    for (let k = 0; k < floors.length; k++) if (floors[k] > 0 && this.digsUnder(sh, this.rect(k), floors[k])) return { by: "washer", i: k };
+    return null;
   }
+
+  /** The depth of the floor plant wi stands on: 0 on the grass. */
+  floor(wi) { const w = this.s.washers[wi], d = w ? this.ground.depth(w.x, w.z) : 0; return d > 0.05 ? d : 0; }
+  /** Would the cone `sh` dig below `floor` under a plant's footprint `r` (or within the gap round it)? */
+  digsUnder(sh, r, floor) { return coneMax(sh, Math.max(0, rectDist(r, sh.x, sh.z) - S.gap)) > floor + 0.02; }
 
   /** A site's state: "off" (mothballed), "new" (no crew), "dig", "widen" (at its target depth), "blocked" (see
    *  blocker), or "full" (its heap waits for haulers). */
@@ -538,7 +547,9 @@ export class Sim {
     }
   }
 
-  /** Can plant wi stand at (x, z)? null if so, else why not. (level: check a bigger plant, at its own spot.) */
+  /** Can plant wi stand at (x, z)? null if so, else why not: "fence", "office", "washer", "pit" (the ground
+   *  under it isn't level), "rim" (too close to an old pit) or "dig" (in the way of a site that's digging). It
+   *  stands on level ground: the grass, or the flat floor of an old pit. (level: check a bigger plant.) */
   washerProblem(wi, x, z, level = this.s.plant.rate) {
     const r = plantRect({ x, z }, level, this.s.plant.rec), b = this.fence;
     if (r.x0 < b.x0 + 1 || r.x1 > b.x1 - 1 || r.z0 < b.z0 + 1 || r.z1 > b.z1 - 1) return "fence";
@@ -548,8 +559,15 @@ export class Sim {
       const o = this.rect(k);
       if (r.x0 < o.x1 + 1 && r.x1 > o.x0 - 1 && r.z0 < o.z1 + 1 && r.z1 > o.z0 - 1) return "washer";
     }
-    if (this.ground.dugIn(r, S.gap + 0.4)) return "hole";
-    for (const h of this.shapes) if (rectDist(r, h.x, h.z) < (h.D > 0.05 ? h.reach : h.R) + S.gap + 0.4) return "hole";
+    const pad = S.gap + 0.4, floor = this.ground.levelIn(r, pad);
+    if (floor < 0) return "pit";
+    for (let i = 0; i < this.shapes.length; i++) {
+      const h = this.shapes[i], off = this.s.sites[i].off, d = rectDist(r, h.x, h.z);
+      // On the grass: clear of every hole's rim (and of a new site's stakes).
+      if (floor <= 0.05) { if (d < (h.D > 0.05 ? h.reach : h.R) + pad) return off ? "rim" : "dig"; continue; }
+      // On a pit's floor: an old site's floor is fine; a working site's floor isn't, nor where its next step digs.
+      if (!off && (d < h.rf + pad || this.digsUnder(this.next(i).sh, r, floor))) return "dig";
+    }
     return null;
   }
 

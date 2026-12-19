@@ -167,8 +167,8 @@ test("a hole stops at a wash plant; move the plant and it digs on", () => {
   const t0 = sim.s.sites[i].d;
   run(sim, 120);
   assert.equal(sim.s.sites[i].d, t0, "and doesn't dig on");
-  // The plant can't go in a hole, or on the fence.
-  assert.equal(sim.washerProblem(0, sim.shapes[i].x, sim.shapes[i].z), "hole");
+  // The plant can't go in a hole (its floor is too small, the ground isn't level), or on the fence.
+  assert.equal(sim.washerProblem(0, sim.shapes[i].x, sim.shapes[i].z), "pit");
   assert.equal(sim.washerProblem(0, S.bounds.x1, 0), "fence");
   assert.equal(sim.moveWasher(0, sim.shapes[i].x, sim.shapes[i].z), false);
   // Move it somewhere open: it stops washing for a moment, then the site digs on.
@@ -180,6 +180,46 @@ test("a hole stops at a wash plant; move the plant and it digs on", () => {
   run(sim, 120);
   assert.ok(sim.s.sites[i].d > t0, "digging again");
   assert.equal(w.move, 0, "and the plant washes again");
+});
+
+test("a plant can stand on the flat floor of an old pit; a hole stops at it only where it would dig under it", () => {
+  const sim = rich();
+  clearPlant(sim);
+  // An old pit, 50 m deep with a wide floor.
+  const i = sim.newSite(40, -20);
+  sim.s.sites[i].rf = 16;
+  sim.digTo(i, 50);
+  assert.ok(sim.assign("worker", i));
+  assert.equal(sim.washerProblem(0, 48, -20), "dig", "not while the site is still digging");
+  sim.mothball(i);
+  assert.equal(sim.washerProblem(0, 48, -20), null, "on the old floor");
+  assert.equal(sim.washerProblem(0, 40 - 20, -20), "pit", "not on its wall");
+  // Walking out from the wall onto the grass: first the slope, then too close to the rim, then fine.
+  const seen = [];
+  for (let x = 60; x < 80; x += 0.5) { const p = sim.washerProblem(0, x, -20); if (seen[seen.length - 1] !== p) seen.push(p); }
+  assert.deepEqual(seen, ["pit", "rim", null]);
+  assert.ok(sim.moveWasher(0, 48, -20));
+  assert.ok(Math.abs(sim.floor(0) - 50) < 0.01, "it stands on the floor");
+  // Opened again, the old site would dig under it.
+  assert.ok(sim.assign("worker", i));
+  assert.deepEqual(sim.blocker(i), { by: "washer", i: 0 });
+  sim.mothball(i);
+  // A site on the pit's slope, going deeper: on the grass the plant would stop it, but here its cone stays above
+  // the floor the plant stands on.
+  const j = sim.newSite(40 - 19, -20);
+  assert.ok(j >= 0);
+  sim.digTo(j, 80);
+  const n = sim.next(j).sh;
+  assert.ok(n.reach >= rectDist(sim.rect(0), n.x, n.z) - S.gap, "its rim reaches past the plant");
+  assert.equal(sim.blocker(j), null, "but it doesn't dig under it");
+  assert.ok(sim.digsUnder(holeShape(sim.s.sites[j], 300, 7), sim.rect(0), sim.floor(0)), "much deeper, it would");
+  // The haulers drive down to it, and it pays.
+  for (let k = 0; k < 4; k++) sim.buy("worker");
+  while (sim.assign("worker", j));
+  const ev = runEvents(sim, 600);
+  assert.ok(ev.some((e) => e.type === "dump" && e.w === 0), "dirt is tipped at the plant");
+  assert.ok(sim.s.earned > 0, "and washed");
+  assert.equal(sim.washerProblem(0, 48, -20), null, "it still fits where it is");
 });
 
 test("a target depth: the site widens there, and when it can't any more its crew goes home and it's mothballed", () => {

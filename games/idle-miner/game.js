@@ -384,6 +384,7 @@ const hint = { key: "", target: null, vars: {} };
 function hints() {
   const s = sim.s, tips = save.tips;
   const W = (x, z, y = 2.4) => new THREE.Vector3(x, y, z);
+  const over = (w) => W(w.x, w.z, view.y(sim, w.x, w.z) + 3.6);      // over a plant (on the grass or a pit's floor)
   let key = "", target = null, vars = {};
   // A plant in a site's way comes first, always: it stops the digging there.
   const blocked = s.sites.findIndex((site, i) => { if (site.off || !sim.manned(i)) return false; const b = sim.blocker(i); return b && b.by === "washer" && sim.next(i).mode !== "widen"; });
@@ -392,13 +393,13 @@ function hints() {
   if (mover) key = "";
   else if (blocked >= 0) {
     const w = s.washers[sim.blocker(blocked).i];
-    key = "tip.blocked"; vars = { n: s.sites[blocked].n }; target = W(w.x, w.z, 3.6);
+    key = "tip.blocked"; vars = { n: s.sites[blocked].n }; target = over(w);
   } else if (!s.sites.length) {
     key = "tip.start"; target = W(S.start[0], S.start[1], 1.2);
   } else if (!tips.cash) key = s.earned > 0 ? "" : "tip.wait";
   else if (!tips.hire && s.workers.length <= CONFIG.worker.start) key = s.cash >= CONFIG.worker.price ? "tip.hire" : "tip.more";
   else if (fenced >= 0) { key = "tip.fence"; vars = { n: s.sites[fenced].n }; }
-  else if (up && up.locked === "noRoom" && s.cash >= up.price * 0.5) { key = "tip.noRoom"; target = W(s.washers[0].x, s.washers[0].z, 3.6); }
+  else if (up && up.locked === "noRoom" && s.cash >= up.price * 0.5) { key = "tip.noRoom"; target = over(s.washers[0]); }
   else if (sim.water().dry < 0.7 && !tips.water) key = "tip.water";
   else if (sim.free("worker") > 0 && sim.bestSite("worker") < 0 && sim.active() < sim.maxSites()) key = "tip.newSite";
   else if (s.order && !tips.order) key = "tip.order";

@@ -44,7 +44,7 @@ You pan the site with one finger, pinch (or the zoom button, or Z) to zoom, and 
 
 - **Tap grass**: a panel offers *Dig here* (free; up to 32 sites). It says why not when the spot is too close to a plant, the office, the fence or another hole.
 - **Tap a site**: its depth, layer and status (*starting*, *digging*, *blocked by the wash plant / office / fence*, *full*), with − and + for workers and excavators on it. When nobody is free, + is a buy button with the price. A site has room for 2 workers at first, more as it gets wider (up to 10), and for an excavator from 3 m, a second from 15 m, a third from 40 m.
-- **Tap a wash plant**: upgrade it, or **move** it. Moving shows a ghost on the ground that follows your finger, green where it fits and red where it doesn't, then *Put it here* or *Cancel*. The plant stops washing for a few seconds while it moves.
+- **Tap a wash plant**: upgrade it, or **move** it. Moving shows a ghost on the ground that follows your finger, green where it fits and red where it doesn't, then *Put it here* or *Cancel*. The plant stops washing for a few seconds while it moves. It needs **level ground**: the grass (clear of every pit's rim), or the **flat floor of an old pit** (a mothballed site's floor, clear of its walls, and out of the way of any site that's still digging). When it doesn't fit, the panel says why: *needs level ground*, *too close to the edge of a pit*, *in the way of a site that's still digging*, the fence, the office or another plant.
 
 Money comes from a chain of three steps. The bar at the bottom left shows each in tonnes an hour and marks the slowest in red; tapping a step opens the shop at that section (dig, haul, wash).
 
@@ -67,7 +67,7 @@ Between the steps are two buffers: the **spoil heap** next to each site (holds 3
 
 **The crew** spreads over the floor (a sunflower pattern): excavators toward the edge, facing the wall, workers between them. Room: 1 + 1.3 workers a metre of floor radius (up to 10), and an excavator from 3 m, a second from 15 m, a third from 40 m.
 
-**Blocked**: a site stops when its next step would reach a wash plant (0.6 m gap), the office's yard or the fence. Then its label turns red, a toast and the hint line say what to do (*move the wash plant*, *buy land*), and the site's panel has a button to move the plant.
+**Blocked**: a site stops when its next step would reach a wash plant (0.6 m gap), the office's yard or the fence. A plant on a pit's floor stops a site only where the site's cone would dig below that floor under the plant (or in the gap round it): a site next to it on the pit's slope can go a long way deeper before it gets there. Then its label turns red, a toast and the hint line say what to do (*move the wash plant*, *buy land*), and the site's panel has a button to move the plant.
 
 **Dig to** (the site's panel): − and + choose a target depth (5, 10, 15, 20, 25, 30, 40, 50, 60, 80 m … 1000 m, or no limit), shown with its layer. At the target the site **widens**: its floor grows by 0.5 m a step, its tonnes still from that layer. When it can't widen any more (a plant, the office or the fence), its crew walks back to the yard and the site is **mothballed**, with a toast.
 
@@ -97,6 +97,7 @@ Between the steps are two buffers: the **spoil heap** next to each site (holds 3
 | Why does a target widen? | The player's choice: a site kept at one depth keeps producing that layer (for orders) and the crew is still busy. When it can't widen any more, it's mothballed, so a finished site never nags. |
 | Why no penalty while mothballed? | `IDLE-IDEAS.md`: nothing gets worse while you're away. A mothballed pit lets in no water and keeps its depth. |
 | Why do plants block holes? | It's the player's request, and it makes moving a plant a regular decision. A plant upgrade also needs room: a bigger plant doesn't fit when a hole is close, so the shop says *no room* until you move it. |
+| Why can a plant stand in an old pit? | The player asked for it: digging a wide floor at 50 m makes a lot of room, and it was a waste that a plant couldn't use it. A floor is level, so the plant stands on it as on the grass; the haulers drive down to it (their route ignores the pit the plant stands in). The ground under a plant never changes, because whatever would dig under it is blocked, so the plant's height is simply the ground's height at its hopper. |
 | How do haulers find their way? | A straight line from heap to plant, bent round any hole in the way (a detour along a circle past the rim). Each trip is a list of legs with durations, so the result doesn't depend on the frame rate (`rules.test.mjs` checks 1/60 s against 1 s). One hauler at a time loads at a heap and one at a time tips at a plant. |
 | Real truck names? | No brands in the models or the game: the haulers are generic articulated dump trucks "in the class of" the A60H, and the rigid trucks generic mining trucks. |
 | Where does the money come from? | Only from the plants. Dirt is worth `layer value × recovery` a tonne. |
@@ -168,8 +169,8 @@ If the models can't load, the game still runs (and says so in the console), but 
 | `src/audio.js` | Synthesised sounds |
 | `models/site.glb` | The Blender models (`blender/idle-miner/models.py`) |
 | `cover.webp` | The hub card (`scripts/idle-miner-cover.mjs`: the autoplayer's site after 110 minutes) |
-| `tests/idle-miner/rules.test.mjs` | Layers and prices, depth on screen, a site's cone and its crew, paying for what's dug (old pits, slopes, pits that meet), blocking by a plant and moving it, targets and widening, mothballing, groundwater, orders, land, haulers and their routes, the shop, time steps, saving (the ground is rebuilt) and time away, pace |
-| `tests/idle-miner/e2e.mjs` | A phone browser: the menu, the models, tapping grass to start a site, getting paid, hiring from the site's panel, moving a plant, panning and zoom, a target and mothballing, a reload, time away |
+| `tests/idle-miner/rules.test.mjs` | Layers and prices, depth on screen, a site's cone and its crew, paying for what's dug (old pits, slopes, pits that meet), blocking by a plant and moving it (also onto an old pit's floor), targets and widening, mothballing, groundwater, orders, land, haulers and their routes, the shop, time steps, saving (the ground is rebuilt) and time away, pace |
+| `tests/idle-miner/e2e.mjs` | A phone browser: the menu, the models, tapping grass to start a site, getting paid, hiring from the site's panel, moving a plant, panning and zoom, a target and mothballing, a reload, time away, a plant moved onto an old pit's floor |
 
 ## History
 
