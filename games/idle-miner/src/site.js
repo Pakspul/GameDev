@@ -238,19 +238,24 @@ export function limit(x, z, washers, level, rec, fence = S.bounds, floors = [], 
 
 // ---- Spots for the crew ----------------------------------------------------------------------------------------
 /** Where the crew of a site works: spread over its floor (a sunflower pattern, so nobody stands in a ring), the
- *  excavators toward the edge, facing the wall, the workers between them. Returns { workers, excavators }: [[x, z,
- *  face]]. */
-export function crewSpots(sh, nw, ne) {
-  const out = { workers: [], excavators: [] };
+ *  machines toward the edge, facing the wall (the bucket wheel first, then the mining shovels, then the
+ *  excavators), the workers between them. Returns { workers, excavators, big, wheel }: [[x, z, face]]. */
+export function crewSpots(sh, nw, ne, nb = 0, nwh = 0) {
+  const out = { workers: [], excavators: [], big: [], wheel: [] };
   const at = (r, a) => [sh.x + Math.cos(a) * r, sh.z + Math.sin(a) * r, Math.atan2(Math.cos(a), Math.sin(a))];
-  const edge = Math.max(0.4, sh.rf - 1.1);
-  for (let j = 0; j < ne; j++) out.excavators.push(at(edge, sh.seed + (j * Math.PI * 2) / Math.max(ne, 1) + 0.6));
-  // Workers on the rest of the floor, clear of the excavators.
-  const n = Math.max(nw, 2), R = Math.max(0.3, sh.rf - 0.45), golden = 2.39996;
-  for (let k = 0; out.workers.length < nw && k < n * 4; k++) {
-    const r = R * Math.sqrt((k + 0.5) / (n + 0.6)), a = sh.seed + k * golden;
+  const edge = Math.max(0.4, sh.rf - 1.1), n = ne + nb + nwh, ang = (j) => sh.seed + (j * Math.PI * 2) / Math.max(n, 1) + 0.6;
+  // The big machines stand further in: their bodies are long, their booms reach the wall.
+  const bigEdge = Math.max(0.4, sh.rf - 2.6), wheelEdge = Math.max(0.3, sh.rf - 3.2);
+  for (let j = 0; j < ne; j++) out.excavators.push(at(edge, ang(j)));
+  for (let j = 0; j < nb; j++) out.big.push(at(bigEdge, ang(ne + j)));
+  for (let j = 0; j < nwh; j++) out.wheel.push(at(wheelEdge, ang(ne + nb + j)));
+  const machines = [...out.excavators.map((p) => [p, 1.6]), ...out.big.map((p) => [p, 3]), ...out.wheel.map((p) => [p, 4])];
+  // Workers on the rest of the floor, clear of the machines.
+  const m = Math.max(nw, 2), R = Math.max(0.3, sh.rf - 0.45), golden = 2.39996;
+  for (let k = 0; out.workers.length < nw && k < m * 4; k++) {
+    const r = R * Math.sqrt((k + 0.5) / (m + 0.6)), a = sh.seed + k * golden;
     const p = at(Math.min(r, R), a);
-    if (out.excavators.some((e) => Math.hypot(e[0] - p[0], e[1] - p[1]) < 1.6)) continue;
+    if (machines.some(([e, d]) => Math.hypot(e[0] - p[0], e[1] - p[1]) < d)) continue;
     // Face out, toward the nearest wall.
     out.workers.push(p);
   }
@@ -258,12 +263,17 @@ export function crewSpots(sh, nw, ne) {
   return out;
 }
 
-/** Room for workers and excavators on a site's floor. */
+/** Room on a site's floor: workers, excavators, mining shovels (`big`, any model that may go this deep) and the
+ *  bucket wheel. A wider floor (widened) makes room for more machines. */
 export function room(sh) {
-  const E = CONFIG.excavator.needsDepth;
+  const E = CONFIG.excavator, B = CONFIG.big, extra = (from, per) => Math.max(0, Math.floor((sh.rf - from) / per));
+  const exc = E.needsDepth.filter((m) => sh.d >= m).length;
+  const big = sh.d >= B.models[0].needsDepth ? 1 + extra(B.wideFrom, B.wide) : 0;
   return {
     workers: Math.min(CONFIG.worker.perSite, Math.floor(1 + sh.rf * 1.3)),
-    excavators: E.filter((m) => sh.d >= m).length,
+    excavators: exc ? Math.min(E.perSite, exc + extra(E.wideFrom, E.wide)) : 0,
+    big: Math.min(B.perSite, big),
+    wheel: sh.d >= CONFIG.wheel.needsDepth ? 1 : 0,
   };
 }
 

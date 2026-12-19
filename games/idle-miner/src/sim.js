@@ -45,8 +45,20 @@ export function layerAt(depth) {
 export function nextLayer(depth) { return C.layers.find((x) => x.from > depth) || null; }
 
 const empty = () => ({ t: 0, v: 0, q: 0 });
-/** Where free crew number i waits: in the office's yard (the office at `o`). */
-const yardSpot = (i, o = S.office) => [o[0] + OFFICE.yard[0] + (i % 6) * 1.1 - 2.8, o[1] + OFFICE.yard[1] + Math.floor(i / 6) * 1.2];
+/** The crew's kinds and the list each is kept in. */
+const LIST = { worker: "workers", exc: "exc", big: "big", wheel: "wheels" };
+const SPEED = { worker: C.worker.walk, exc: C.excavator.drive, big: C.big.drive, wheel: C.wheel.drive };
+/** Where free crew number i waits (the office at `o`): workers in the yard, excavators in rows beside it, the
+ *  big machines in a line east of the compound. */
+function yardSpot(i, o = S.office, kind = "worker") {
+  const y = [o[0] + OFFICE.yard[0], o[1] + OFFICE.yard[1]];
+  if (kind === "worker") return [y[0] + (i % 8) * 0.95 - 3.3, y[1] + Math.floor(i / 8) * 1.1];
+  if (kind === "exc") return [y[0] + (i % 5) * 2.7 - 5.4, y[1] - 3.6 - Math.floor(i / 5) * 3];
+  const k = kind === "big" ? i : i + 0.5;
+  return [o[0] + OFFICE.box.x1 + 5 + (kind === "wheel" ? 9 : 0), o[1] + OFFICE.box.z0 + 4 + k * 7];
+}
+/** A price that grows by `grow` for each one owned from `n0` up to `soft`, and by `grow2` after that. */
+const ramp = (n, n0, grow, soft, grow2) => Math.pow(grow, Math.max(0, Math.min(n, soft) - n0)) * Math.pow(grow2, Math.max(0, n - soft));
 const overlap = (a, b) => a.x0 <= b.x1 && b.x0 <= a.x1 && a.z0 <= b.z1 && b.z0 <= a.z1;
 /** Do two footprints come within a metre of each other? */
 const near = (a, b) => a.x0 < b.x1 + 1 && a.x1 > b.x0 - 1 && a.z0 < b.z1 + 1 && a.z1 > b.z0 - 1;
@@ -59,6 +71,7 @@ export function newState() {
     sites: [], siteN: 0, touched: [],
     workers: [], tools: 0,
     exc: [], excTier: 0, blast: 0, blastT: 0, pumps: 0,
+    big: [], wheels: [],          // mining shovels (each with its model m) and bucket-wheel excavators
     haulers: [], fleet: 0, road: 0,
     washers: [{ x: S.washer[0], z: S.washer[1], feed: empty(), move: 0 }],
     plant: { rate: 0, rec: 0, acc: 0, accT: 0 },
@@ -70,7 +83,7 @@ export function newState() {
   for (let i = 0; i < C.hauler.start; i++) s.haulers.push(hauler(i, local(s.washers[0], PLANT.byHand0)));
   return s;
 }
-function unit(i, at) { return { i, site: -1, s: "idle", t: 0, dur: 1, pts: [at], len: 0 }; }
+function unit(i, at, m) { const u = { i, site: -1, s: "idle", t: 0, dur: 1, pts: [at], len: 0 }; if (m != null) u.m = m; return u; }
 function hauler(i, at) { return { i, s: "", t: 0, dur: 0.5 + i * 0.7, pts: [at], len: 0, load: empty(), site: -1, w: 0, waited: 0 }; }
 
 // ---- The simulation -----------------------------------------------------------------------------------------
@@ -80,6 +93,7 @@ export class Sim {
     this.events = [];
     this.focus = -1;          // the site the player is looking at: new hires go there first
     this.cache = [];          // per site: its next step { sh, cost, mode, box }, or null
+    this.cacheW = [];         // per site: its next step outward, for a bucket wheel
     this.ground = new Ground();
     this.refresh();
     for (const sh of this.shapes) this.ground.stamp(sh);
@@ -90,7 +104,7 @@ export class Sim {
     const fresh = newState(), s = Object.assign(fresh, json);
     s.plant = Object.assign(newState().plant, json.plant || {});
     s.land = Object.assign(newState().land, json.land || {});
-    for (const site of s.sites) { site.heap = Object.assign(empty(), site.heap); site.acc = site.acc || 0; }
+    for (const site of s.sites) { site.heap = Object.assign(empty(), site.heap); site.acc = site.acc || 0; site.accW = site.accW || 0; }
     for (const w of s.washers) w.feed = Object.assign(empty(), w.feed);
     for (const h of s.haulers) h.load = Object.assign(empty(), h.load);
     return new Sim(s);
@@ -117,6 +131,9 @@ export class Sim {
   workerRate(i) { return C.worker.rate * C.tools.power[this.s.tools] / this.hard(i); }
   excTier() { return C.excavator.tiers[this.s.excTier]; }
   excRate(i) { return this.excTier().bucket / (C.excavator.cycle * this.hard(i)); }
+  /** A mining shovel of model m at site i, and a bucket wheel: tonnes a second. */
+  bigRate(i, m) { const B = C.big.models[m]; return B.bucket / (B.cycle * this.hard(i)); }
+  wheelRate(i) { return C.wheel.rate / this.hard(i); }
   tier() { return C.hauler.tiers[this.s.fleet]; }
   payload() { return this.tier().t; }
   byHand() { return this.s.fleet === 0; }
@@ -127,15 +144,18 @@ export class Sim {
   feedCap() { return Math.max(C.plant.feed * this.plantRate(), 4 * this.payload()); }
   rect(wi, level = this.s.plant.rate, at) { return plantRect(this.s.washers[wi], level, this.s.plant.rec, at); }
 
-  /** Who works at a site, and who has arrived. */
+  /** Who works at a site, and who has arrived (digB: the mining shovels that have, by model). */
   crew(i) {
-    let workers = 0, excavators = 0, digW = 0, digE = 0;
+    let workers = 0, excavators = 0, big = 0, wheel = 0, digW = 0, digE = 0, digWh = 0;
+    const digB = [];
     for (const u of this.s.workers) if (u.site === i) { workers++; if (u.s === "dig") digW++; }
     for (const u of this.s.exc) if (u.site === i) { excavators++; if (u.s === "dig") digE++; }
-    return { workers, excavators, digW, digE };
+    for (const u of this.s.big) if (u.site === i) { big++; if (u.s === "dig") digB.push(u.m); }
+    for (const u of this.s.wheels) if (u.site === i) { wheel++; if (u.s === "dig") digWh++; }
+    return { workers, excavators, big, wheel, digW, digE, digB, digWh };
   }
-  manned(i) { const c = this.crew(i); return c.workers + c.excavators > 0; }
-  free(kind) { return this.s[kind === "worker" ? "workers" : "exc"].filter((u) => u.site < 0).length; }
+  manned(i) { const c = this.crew(i); return c.workers + c.excavators + c.big + c.wheel > 0; }
+  free(kind) { return this.s[LIST[kind]].filter((u) => u.site < 0).length; }
 
   // ---- The next step of a site ----------------------------------------------------------------------------
   /** Site i's next step: down (mode "deep") or, at its target depth, out ("widen"); its shape and its cost in
@@ -152,13 +172,25 @@ export class Sim {
     }
     return (this.cache[i] = { sh, mode, cost: this.ground.cost(sh), box: boxOf(sh) });
   }
+  /** Site i's next step outward (for a bucket wheel): the same depth, a wider floor. */
+  wide(i) {
+    const c = this.cacheW[i];
+    if (c) return c;
+    const site = this.s.sites[i], sh = holeShape(site, site.d, site.rf + F.widen);
+    return (this.cacheW[i] = { sh, mode: "widen", cost: this.ground.cost(sh), box: boxOf(sh) });
+  }
   /** Forget the next steps the ground changed under. */
-  dirty(box) { this.cache.forEach((c, j) => { if (c && overlap(c.box, box)) this.cache[j] = null; }); }
+  dirty(box) {
+    for (const list of [this.cache, this.cacheW]) list.forEach((c, j) => { if (c && overlap(c.box, box)) list[j] = null; });
+  }
 
   /** What stops site i's next step: null, or { by: "washer" | "office" | "fence", i }. A plant on the grass stops
    *  a hole whose rim would come near it; a plant on a pit's floor only one that would dig under it. */
-  blocker(i) {
-    const n = this.next(i), sh = n.sh, floors = this.s.washers.map((_, k) => this.floor(k)), o = this.s.office, of = this.officeFloor();
+  blocker(i) { return this.blockedBy(this.next(i).sh); }
+  /** What stops site i's bucket wheel from widening it: null, or as blocker. */
+  wideBlocker(i) { return this.blockedBy(this.wide(i).sh); }
+  blockedBy(sh) {
+    const floors = this.s.washers.map((_, k) => this.floor(k)), o = this.s.office, of = this.officeFloor();
     const L = limit(sh.x, sh.z, this.s.washers, this.s.plant.rate, this.s.plant.rec, this.fence, floors, o, of);
     if (sh.reach >= L.r) return { by: L.by, i: L.i };
     for (let k = 0; k < floors.length; k++) if (floors[k] > 0 && this.digsUnder(sh, this.rect(k), floors[k])) return { by: "washer", i: k };
@@ -201,11 +233,14 @@ export class Sim {
   /** How flooded a site looks: 0 dry, 1 deep in water. */
   flood(i, dry = this.water().dry) { const site = this.s.sites[i]; return !site.off && site.d > W.table && this.manned(i) ? 1 - dry : 0; }
 
-  /** Tonnes a second a site digs with the crew that has arrived. */
-  digRate(i, dry) {
-    const c = this.crew(i);
-    return (c.digW * this.workerRate(i) + c.digE * this.excRate(i)) * this.wet(i, dry);
+  /** Tonnes a second a site digs with the crew that has arrived (the bucket wheel apart: see wheelDig). */
+  digRate(i, dry, c = this.crew(i)) {
+    let r = c.digW * this.workerRate(i) + c.digE * this.excRate(i);
+    for (const m of c.digB) r += this.bigRate(i, m);
+    return r * this.wet(i, dry);
   }
+  /** Tonnes a second site i's bucket wheel digs, if it has arrived. */
+  wheelDig(i, dry, c = this.crew(i)) { return c.digWh * this.wheelRate(i) * this.wet(i, dry); }
 
   /** What a tonne dug at a site is worth once washed. */
   tonneValue(i = this.deepest()) { return this.layer(i).value * this.recovery(); }
@@ -222,11 +257,13 @@ export class Sim {
     s.time += dt;
     for (const u of s.workers) this.run(u, dt, (a) => this.nextUnit(a, "worker"));
     for (const u of s.exc) this.run(u, dt, (a) => this.nextUnit(a, "exc"));
+    for (const u of s.big) this.run(u, dt, (a) => this.nextUnit(a, "big"));
+    for (const u of s.wheels) this.run(u, dt, (a) => this.nextUnit(a, "wheel"));
     this.tickDig(dt);
     for (const h of s.haulers) this.run(h, dt, (a) => this.nextHauler(a));
     this.tickPlants(dt);
     this.tickOrders(dt);
-    if (s.blast && s.exc.some((u) => u.s === "dig")) {
+    if (s.blast && (s.exc.some((u) => u.s === "dig") || s.big.some((u) => u.s === "dig"))) {
       s.blastT += dt;
       if (s.blastT >= C.blasting.every) { s.blastT -= C.blasting.every; this.emit({ type: "blast", site: this.deepest() }); }
     }
@@ -269,29 +306,46 @@ export class Sim {
   }
 
   sendTo(u, kind, site) {
-    const here = this.at(u), speed = kind === "worker" ? C.worker.walk : C.excavator.drive;
+    const here = this.at(u), speed = SPEED[kind], from = u.site;
     u.site = site;
     if (site >= 0) {
       const sh = this.shapes[site], a = Math.atan2(here[1] - sh.z, here[0] - sh.x), r = Math.max(0.3, sh.rf - 0.8);
       const to = [sh.x + Math.cos(a) * r, sh.z + Math.sin(a) * r];
       this.leg(u, "go", dist(here, to) / speed, [here, to]);
+    } else if ((kind === "big" || kind === "wheel") && from >= 0 && this.shapes[from]) {
+      // A machine this big doesn't drive home: it climbs out and parks on the rim, toward the office.
+      const sh = this.shapes[from], o = this.s.office, a = Math.atan2(o[1] - sh.z, o[0] - sh.x) + (u.i % 5 - 2) * 0.35;
+      const to = [sh.x + Math.cos(a) * (sh.reach + 4), sh.z + Math.sin(a) * (sh.reach + 4)];
+      this.leg(u, "home", dist(here, to) / speed, [here, to]);
     } else {
-      const to = yardSpot(u.i + (kind === "worker" ? 0 : 12), this.s.office);
+      const to = yardSpot(u.i, this.s.office, kind);
       this.leg(u, "home", dist(here, to) / speed, [here, to]);
     }
   }
 
-  /** Send a free worker ("worker") or excavator ("exc") to a site (a mothballed one opens again). False if
-   *  there's none free, or no room. */
-  assign(kind, site) {
-    const list = kind === "worker" ? this.s.workers : this.s.exc, sh = this.shapes[site], rec = this.s.sites[site];
+  /** Is there room on site i for one more of `kind` (a mining shovel of model m, or any that may go this deep)? */
+  fits(kind, i, m) {
+    const sh = this.shapes[i], r = room(sh), c = this.crew(i);
+    if (kind === "worker") return r.workers - c.workers;
+    if (kind === "exc") return r.excavators - c.excavators;
+    if (kind === "wheel") return r.wheel - c.wheel;
+    if (m != null && sh.d < C.big.models[m].needsDepth) return 0;
+    return r.big - c.big;
+  }
+
+  /** Send a free worker ("worker"), excavator ("exc"), mining shovel ("big") or bucket wheel ("wheel") to a site
+   *  (a mothballed one opens again). A mining shovel: the biggest free one that may go this deep (or model m).
+   *  False if there's none free, or no room. */
+  assign(kind, site, m) {
+    const list = this.s[LIST[kind]], sh = this.shapes[site], rec = this.s.sites[site];
     if (!sh) return false;
     if (rec.off && this.active() >= this.maxSites()) return false;
-    const r = room(sh), c = this.crew(site);
-    if (kind === "worker" ? c.workers >= r.workers : c.excavators >= r.excavators) return false;
-    // The nearest free one.
+    if (this.fits(kind, site) <= 0) return false;
+    const can = (u) => kind !== "big" || (m != null ? u.m === m : sh.d >= C.big.models[u.m].needsDepth);
+    // The nearest free one (of the biggest model that fits, for the mining shovels).
     let best = null;
-    for (const u of list) if (u.site < 0 && (!best || dist(this.at(u), [sh.x, sh.z]) < dist(this.at(best), [sh.x, sh.z]))) best = u;
+    const better = (u) => !best || (kind === "big" && u.m !== best.m ? u.m > best.m : dist(this.at(u), [sh.x, sh.z]) < dist(this.at(best), [sh.x, sh.z]));
+    for (const u of list) if (u.site < 0 && can(u) && better(u)) best = u;
     if (!best) return false;
     if (rec.off) { rec.off = false; this.refresh(); this.emit({ type: "reopen", site }); }
     this.sendTo(best, kind, site);
@@ -299,9 +353,15 @@ export class Sim {
     return true;
   }
 
-  /** Send one of a site's workers or excavators back to the yard. */
+  /** Send one of a site's crew of `kind` back to the yard (a mining shovel: the smallest). */
   unassign(kind, site) {
-    const list = kind === "worker" ? this.s.workers : this.s.exc;
+    const list = this.s[LIST[kind]];
+    if (kind === "big") {
+      let pick = null;
+      for (const u of list) if (u.site === site && (!pick || u.m <= pick.m)) pick = u;
+      if (pick) { this.sendTo(pick, kind, -1); return true; }
+      return false;
+    }
     for (let k = list.length - 1; k >= 0; k--) if (list[k].site === site) { this.sendTo(list[k], kind, -1); return true; }
     return false;
   }
@@ -310,8 +370,7 @@ export class Sim {
   mothball(i) {
     const site = this.s.sites[i];
     if (!site || site.off) return false;
-    while (this.unassign("worker", i));
-    while (this.unassign("exc", i));
+    for (const k of Object.keys(LIST)) while (this.unassign(k, i));
     site.off = true;
     this.refresh();
     return true;
@@ -325,15 +384,17 @@ export class Sim {
     this.cache[i] = null;
   }
 
-  /** Where there's room for one more (the focused site first, then the open site with the most room). */
-  bestSite(kind) {
-    const fits = (i) => { const r = room(this.shapes[i]), c = this.crew(i); return kind === "worker" ? r.workers - c.workers : r.excavators - c.excavators; };
-    const ok = (i) => { const st = this.status(i); return st !== "blocked" && st !== "widen" || !this.blocker(i); };
+  /** Where there's room for one more (the focused site first, then the open site with the most room). A bucket
+   *  wheel goes where the site can widen; a mining shovel (model m) where it may go that deep. */
+  bestSite(kind, m) {
+    const fits = (i) => this.fits(kind, i, m);
+    const stuck = (i) => (kind === "wheel" ? !!this.wideBlocker(i) : !!this.blocker(i));
+    const ok = (i) => !stuck(i);
     if (this.focus >= 0 && this.focus < this.s.sites.length && fits(this.focus) > 0 && ok(this.focus)) return this.focus;
     let best = -1, most = 0;
     this.s.sites.forEach((site, i) => {
       if (site.off) return;
-      const f = fits(i) - (this.blocker(i) ? 100 : 0);
+      const f = fits(i) - (stuck(i) ? 100 : 0) + (kind === "wheel" ? this.shapes[i].d / 1000 : 0);
       if (f > most) { most = f; best = i; }
     });
     return best;
@@ -356,7 +417,7 @@ export class Sim {
   newSite(x, z) {
     if (this.siteProblem(x, z)) return -1;
     const s = this.s, i = s.sites.length;
-    const site = { n: ++s.siteN, x, z, d: 0, rf: F.rf[0], t: 0, acc: 0, heap: empty(), goal: null, off: false,
+    const site = { n: ++s.siteN, x, z, d: 0, rf: F.rf[0], t: 0, acc: 0, accW: 0, heap: empty(), goal: null, off: false,
       seed: ((i * 2.399 + x * 0.37 + z * 0.73) % 6.283 + 6.283) % 6.283 };
     // In an old pit: the deepest floor that fits in the ground as it is.
     let lo = 0, hi = this.ground.lowest(x, z, F.rf[0]);
@@ -367,7 +428,7 @@ export class Sim {
       site.d = lo; site.rf = floorFor(lo);
     }
     s.sites.push(site);
-    this.cache[i] = null;
+    this.cache[i] = null; this.cacheW[i] = null;
     this.refresh();
     this.emit({ type: "site", i });
     return i;
@@ -384,11 +445,11 @@ export class Sim {
     return best;
   }
 
-  /** Take site i's next step: the ground is dug to its new cone. */
-  step(i) {
-    const site = this.s.sites[i], n = this.next(i), before = layerAt(site.d);
+  /** Take site i's next step (or, `out`, its bucket wheel's step outward): the ground is dug to its new cone. */
+  step(i, out = false) {
+    const site = this.s.sites[i], n = out ? this.wide(i) : this.next(i), before = layerAt(site.d);
     site.d = n.sh.d; site.rf = n.sh.rf;
-    this.cache[i] = null;
+    this.cache[i] = null; this.cacheW[i] = null;
     if (this.ground.stamp(n.sh)) this.dirty(n.box);
     this.shapes[i] = holeShape(site);
     const after = layerAt(site.d);
@@ -408,34 +469,57 @@ export class Sim {
   tickDig(dt) {
     const s = this.s, n = s.sites.length;
     if (!n) return;
-    const dry = this.water().dry, o = s.order;
+    const dry = this.water().dry;
     for (let i = 0; i < n; i++) {
       const site = s.sites[i];
       if (site.off) continue;
-      const rate = this.digRate(i, dry);
-      if (rate <= 0) continue;
-      if (this.blocker(i)) {
-        // At its target and as wide as it can get: done.
-        if (this.next(i).mode === "widen") { this.mothball(i); this.emit({ type: "done", site: i }); }
-        continue;
+      const c = this.crew(i);
+      let rate = this.digRate(i, dry, c), out = this.wheelDig(i, dry, c);
+      // At its target the whole crew widens, the bucket wheel with them.
+      if (out > 0 && this.next(i).mode === "widen") { rate += out; out = 0; }
+      if (rate > 0) {
+        if (this.blocker(i)) {
+          // At its target and as wide as it can get: done.
+          if (this.next(i).mode === "widen") { this.mothball(i); this.emit({ type: "done", site: i }); continue; }
+        } else {
+          const t = this.toHeap(i, rate * dt);
+          site.acc += t;
+          for (let k = 0; k < 60; k++) {
+            const nx = this.next(i);
+            if (site.acc < nx.cost || this.blocker(i)) break;
+            site.acc -= nx.cost;
+            this.step(i);
+          }
+        }
       }
-      const t = Math.min(rate * dt, this.heapCap() - site.heap.t);
-      if (t <= 1e-12) continue;
-      const L = layerAt(site.d);
-      site.heap.t += t; site.heap.v += t * L.value;
-      // An order for this layer pays more, up to what it asks for.
-      if (o && o.layer === L.id && o.dug < o.need) {
-        const q = Math.min(t, o.need - o.dug);
-        o.dug += q; site.heap.q += q; site.heap.v += q * L.value * (o.mult - 1);
-      }
-      s.dug += t; site.t += t; site.acc += t;
-      for (let k = 0; k < 60; k++) {
-        const nx = this.next(i);
-        if (site.acc < nx.cost || this.blocker(i)) break;
-        site.acc -= nx.cost;
-        this.step(i);
+      // The bucket wheel widens the site while the rest dig down.
+      if (out > 0 && !this.wideBlocker(i)) {
+        const t = this.toHeap(i, out * dt);
+        site.accW += t;
+        for (let k = 0; k < 60; k++) {
+          const nx = this.wide(i);
+          if (site.accW < nx.cost || this.wideBlocker(i)) break;
+          site.accW -= nx.cost;
+          this.step(i, true);
+        }
       }
     }
+  }
+
+  /** Put up to t tonnes dug at site i on its heap (as much as fits); returns what went. */
+  toHeap(i, t) {
+    const s = this.s, site = s.sites[i], o = s.order;
+    t = Math.min(t, this.heapCap() - site.heap.t);
+    if (t <= 1e-12) return 0;
+    const L = layerAt(site.d);
+    site.heap.t += t; site.heap.v += t * L.value;
+    // An order for this layer pays more, up to what it asks for.
+    if (o && o.layer === L.id && o.dug < o.need) {
+      const q = Math.min(t, o.need - o.dug);
+      o.dug += q; site.heap.q += q; site.heap.v += q * L.value * (o.mult - 1);
+    }
+    s.dug += t; site.t += t;
+    return t;
   }
 
   // ---- Haulers ------------------------------------------------------------------------------------------
@@ -597,8 +681,7 @@ export class Sim {
     if (this.officeProblem(x, z)) return false;
     const from = [...this.s.office];
     this.s.office = [x, z];
-    this.s.workers.forEach((u) => { if (u.site < 0) this.sendTo(u, "worker", -1); });
-    this.s.exc.forEach((u) => { if (u.site < 0) this.sendTo(u, "exc", -1); });
+    for (const k of Object.keys(LIST)) this.s[LIST[k]].forEach((u) => { if (u.site < 0 && (k === "worker" || k === "exc" || dist(this.at(u), [from[0], from[1]]) < 30)) this.sendTo(u, k, -1); });
     this.emit({ type: "office", from });
     return true;
   }
@@ -693,19 +776,29 @@ export class Sim {
       card({ id, group, level: lv, max: list.length - 1, price: lv + 1 < list.length ? nice(prices[lv + 1]) : null, from: list[lv], to: list[lv + 1], ...extra });
     // Digging.
     const nW = s.workers.length, Wk = C.worker;
-    card({ id: "worker", group: "dig", level: nW, max: Wk.max, price: nW < Wk.max ? nice(Wk.price * Math.pow(Wk.grow, nW - Wk.start)) : null });
+    card({ id: "worker", group: "dig", level: nW, max: Wk.max, price: nW < Wk.max ? nice(Wk.price * ramp(nW, Wk.start, Wk.grow, Wk.soft, Wk.grow2)) : null });
     ladder("tools", "dig", s.tools, C.tools.power, C.tools.price);
     const E = C.excavator, nE = s.exc.length;
-    card({ id: "excavator", group: "dig", level: nE, max: E.max, price: nE < E.max ? nice(E.price * Math.pow(E.grow, nE)) : null,
+    card({ id: "excavator", group: "dig", level: nE, max: E.max, price: nE < E.max ? nice(E.price * ramp(nE, 0, E.grow, E.soft, E.grow2)) : null,
       locked: s.fleet < 1 ? "needTrucks" : depth < E.needsDepth[0] ? "needDepth" : null, depth: E.needsDepth[0], bucket: this.excTier().bucket });
     if (nE > 0) ladder("excTier", "dig", s.excTier, E.tiers.map((x) => x.bucket), E.tiers.map((x) => x.price));
+    // The mining shovels and the bucket wheel, once the excavators are big.
+    const B = C.big, Wh = C.wheel;
+    B.models.forEach((M, m) => {
+      const n = s.big.filter((u) => u.m === m).length;
+      card({ id: M.id, group: "dig", level: n, max: M.max, price: n < M.max ? nice(M.price * Math.pow(M.grow, n)) : null, mi: m, bucket: M.bucket,
+        locked: s.excTier < B.needsTier ? "needExcTier" : depth < M.needsDepth ? "needDepth" : null, depth: M.needsDepth, tier: E.tiers[B.needsTier].bucket });
+    });
+    const nWh = s.wheels.length;
+    card({ id: "wheel", group: "dig", level: nWh, max: Wh.max, price: nWh < Wh.max ? nice(Wh.price * Math.pow(Wh.grow, nWh)) : null, rate: Wh.rate,
+      locked: s.excTier < Wh.needsTier ? "needExcTier" : depth < Wh.needsDepth ? "needDepth" : null, depth: Wh.needsDepth, tier: E.tiers[Wh.needsTier].bucket });
     const Bl = C.blasting;
     ladder("blasting", "dig", s.blast, Bl.cut, Bl.price, { locked: !nE ? "needExcavator" : depth < Bl.needsDepth ? "needDepth" : null, depth: Bl.needsDepth });
     const wa = this.water();
     ladder("pumps", "dig", s.pumps, W.pumps, W.price, { locked: depth < W.table - 5 ? "needDepth" : null, depth: W.table, inflow: wa.inflow });
     // Hauling.
     const T = C.hauler, nH = s.haulers.length;
-    card({ id: "hauler", group: "haul", level: nH, max: T.max, price: nH < T.max ? nice(T.price * Math.pow(T.grow, nH - T.start) * (s.fleet ? 4 : 1)) : null, t: this.payload(), model: this.tier().id });
+    card({ id: "hauler", group: "haul", level: nH, max: T.max, price: nH < T.max ? nice(T.price * ramp(nH, T.start, T.grow, T.soft, T.grow2) * (s.fleet ? 4 : 1)) : null, t: this.payload(), model: this.tier().id });
     ladder("fleet", "haul", s.fleet, T.tiers.map((x) => x.t), T.tiers.map((x) => x.price), { model: s.fleet + 1 < T.tiers.length ? T.tiers[s.fleet + 1].id : null });
     if (s.fleet > 0) ladder("road", "haul", s.road, C.road.speed, C.road.price);
     // Washing.
@@ -732,16 +825,28 @@ export class Sim {
     s.cash -= o.price;
     switch (id) {
       case "worker": {
-        s.workers.push(unit(s.workers.length, yardSpot(s.workers.length)));
+        s.workers.push(unit(s.workers.length, yardSpot(s.workers.length, s.office)));
         const i = this.bestSite("worker");
         if (i >= 0) this.assign("worker", i);
         break;
       }
       case "tools": s.tools++; break;
       case "excavator": {
-        s.exc.push(unit(s.exc.length, yardSpot(s.exc.length + 12)));
+        s.exc.push(unit(s.exc.length, yardSpot(s.exc.length, s.office, "exc")));
         const i = this.bestSite("exc");
         if (i >= 0) this.assign("exc", i);
+        break;
+      }
+      case "backhoe": case "shovel": case "eshovel": {
+        s.big.push(unit(s.big.length, yardSpot(s.big.length, s.office, "big"), o.mi));
+        const i = this.bestSite("big", o.mi);
+        if (i >= 0) this.assign("big", i, o.mi);
+        break;
+      }
+      case "wheel": {
+        s.wheels.push(unit(s.wheels.length, yardSpot(s.wheels.length, s.office, "wheel")));
+        const i = this.bestSite("wheel");
+        if (i >= 0) this.assign("wheel", i);
         break;
       }
       case "excTier": s.excTier++; break;
@@ -784,9 +889,13 @@ export class Sim {
     let dig = 0, value = 0, far = 0, n = 0;
     s.sites.forEach((site, i) => {
       const c = this.crew(i);
-      if (site.off || (!c.workers && !c.excavators)) return;
+      if (site.off || !this.manned(i)) return;
+      // Everyone on the site, arrived or not.
       const blocked = !!this.blocker(i);
-      const r = blocked ? 0 : (c.workers * this.workerRate(i) + c.excavators * this.excRate(i)) * this.wet(i, dry);
+      let r = blocked ? 0 : c.workers * this.workerRate(i) + c.excavators * this.excRate(i);
+      if (!blocked) for (const u of s.big) if (u.site === i) r += this.bigRate(i, u.m);
+      if (c.wheel && (this.next(i).mode === "widen" ? !blocked : !this.wideBlocker(i))) r += c.wheel * this.wheelRate(i);
+      r *= this.wet(i, dry);
       dig += r; value += r * this.tonneValue(i);
       const heap = this.heap(i), w = this.nearestWasher(heap);
       far += path(route(heap, this.stopAt(w), circles, this.fence)).len; n++;

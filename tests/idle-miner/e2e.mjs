@@ -3,7 +3,7 @@
 // models loading, tapping the ground and digging there, the wheelbarrow and the sluice box paying, hiring a worker
 // in the shop for the site you picked, the three steps at the bottom, a site stuck at the wash plant and moving the
 // plant out of the way, dragging to look around, the zoom button, the game kept after a reload, time away, a plant
-// moved down onto the floor of an old pit, and moving the office.
+// moved down onto the floor of an old pit, moving the office, and a mining shovel and a bucket wheel at work.
 // Serves dist/ (run `npm run build` first; `npm test` does it), or the source with --src.
 //
 //   node tests/idle-miner/e2e.mjs [--src]
@@ -223,6 +223,35 @@ await check("tap the office and move it: the whole compound goes", async () => {
   await page.waitForTimeout(1500);
   ok(await ev(() => { const c = IdleMiner.view.extras.children[0].position, o = IdleMiner.sim.s.office; return Math.abs(c.x - o[0]) < 0.01 && Math.abs(c.z - o[1]) < 0.01; }), "the office isn't drawn at its new spot");
   await page.screenshot({ path: join(OUT, "idle-miner-office.png") });
+});
+
+await check("the big machines: a mining shovel and a bucket wheel, bought from a site's panel, drive there and dig", async () => {
+  if (await ev(() => IdleMiner.state) !== "play") await page.click(".lob-go");
+  await ev(() => IdleMiner.freeze());
+  ok(await ev(() => ["backhoe", "shovel", "eshovel", "bucketwheel"].every((n) => IdleMiner.view.models[n])), "the big machines' models aren't loaded");
+  const i = await ev(() => {
+    const sim = IdleMiner.sim;
+    sim.s.cash = 1e12;
+    const i = sim.newSite(-50, -35);
+    sim.digTo(i, 4);
+    for (const id of ["fleet", "fleet", "fleet", "excavator", "excTier", "excTier", "excTier"]) sim.buy(id);
+    sim.digTo(i, 45);
+    for (let k = 0; k < 4; k++) sim.buy("pumps");
+    IdleMiner.choose({ kind: "site", i });
+    return i;
+  });
+  await look(-50, -35);
+  ok(/Mining shovels/.test(await page.textContent("#panel")) && /Bucket wheel/.test(await page.textContent("#panel")), "no rows for the big machines: " + await page.textContent("#panel"));
+  await page.click('[data-a="big$"]');
+  await page.click('[data-a="wheel$"]');
+  ok(await ev(() => IdleMiner.sim.s.big.length === 1 && IdleMiner.sim.s.wheels.length === 1), "the panel's buttons don't buy them");
+  await fastForward(240);
+  ok(await ev((i) => { const c = IdleMiner.sim.crew(i); return c.digB.length === 1 && c.digWh === 1; }, i), "they didn't get to work");
+  await page.waitForTimeout(1200);
+  ok(/bucket wheel widens/.test(await page.textContent("#panel")), "the panel doesn't say the wheel widens: " + await page.textContent("#panel"));
+  ok(await ev(() => IdleMiner.view.big.length === 1 && IdleMiner.view.wheels.length === 1 && IdleMiner.view.wheels[0].root.position.y < -5), "they aren't drawn in the pit");
+  await page.screenshot({ path: join(OUT, "idle-miner-big.png") });
+  await ev(() => IdleMiner.choose(null));
 });
 
 if (problems.length) { failures++; console.log("✗ no errors on the page\n    " + problems.join("\n    ")); }

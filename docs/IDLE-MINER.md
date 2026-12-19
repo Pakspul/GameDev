@@ -1,6 +1,6 @@
 # Idle Miner
 
-**Working title.** You run a small mining company. You don't dig yourself: you choose **where** to dig, **who** digs there and **where the wash plants stand**. A dig site starts as a ring of stakes on grass and becomes a hole that gets deeper and wider; workers with shovels start it, excavators take over the heavy work. Haulers (first wheelbarrows, later trucks) drive on their own from the holes' spoil heaps to the wash plant, and the plant washes the dirt into money. A pit gets **wider as it gets deeper**, as steep as the rock allows, and pits that meet are one. A hole can't grow into a wash plant: **move the plant to keep digging**. The deeper the ground, the more a tonne is worth. You can tell a site **how deep to dig** (there it widens instead), **mothball** a site you don't need, **pump** out the groundwater, fill a buyer's **order**, and **buy land** when the site is full.
+**Working title.** You run a small mining company. You don't dig yourself: you choose **where** to dig, **who** digs there and **where the wash plants stand**. A dig site starts as a ring of stakes on grass and becomes a hole that gets deeper and wider; workers with shovels start it, excavators take over the heavy work, and later giant mining shovels dig and a bucket-wheel excavator widens. Haulers (first wheelbarrows, later trucks) drive on their own from the holes' spoil heaps to the wash plant, and the plant washes the dirt into money. A pit gets **wider as it gets deeper**, as steep as the rock allows, and pits that meet are one. A hole can't grow into a wash plant: **move the plant to keep digging**. The deeper the ground, the more a tonne is worth. You can tell a site **how deep to dig** (there it widens instead), **mothball** a site you don't need, **pump** out the groundwater, fill a buyer's **order**, and **buy land** when the site is full.
 
 It started on 18 December 2026 from the player's own concept, with "Dig Deep" (a YouTube Playables idle game) and two screenshots of a mining-sim look as references. The genre's loop is free to use; the name is a working title (an "Idle Miner Tycoon" exists in the stores, so it has to change before a release), and the site, models, numbers and twists are our own.
 
@@ -38,12 +38,18 @@ Fourth round, after about 12 hours with the third concept (at 127 m):
 - **Buying land** next to the site, so the game can keep expanding.
 - Starting over is fine.
 
+Fifth round (19 December 2026), with several sites going:
+
+- **More working crews**: the mine has grown, with several sites, so there have to be more excavators and the rest at work.
+- A bucket-wheel excavator, like the "Excavator 288" (the Bagger 288), **specialised in widening sites**.
+- More units that can dig, like the Caterpillar 6090 FS, the Terex O&K RH400 and the Komatsu PC9000-12.
+
 ## How it plays
 
 You pan the site with one finger, pinch (or the zoom button, or Z) to zoom, and **tap** to choose:
 
 - **Tap grass**: a panel offers *Dig here* (free; up to 32 sites). It says why not when the spot is too close to a plant, the office, the fence or another hole.
-- **Tap a site**: its depth, layer and status (*starting*, *digging*, *blocked by the wash plant / office / fence*, *full*), with − and + for workers and excavators on it. When nobody is free, + is a buy button with the price. A site has room for 2 workers at first, more as it gets wider (up to 10), and for an excavator from 3 m, a second from 15 m, a third from 40 m.
+- **Tap a site**: its depth, layer and status (*starting*, *digging*, *blocked by the wash plant / office / fence*, *full*), with − and + for workers and excavators on it, and, once they're for sale, mining shovels and the bucket wheel. When nobody is free, + is a buy button with the price (for the mining shovels: the biggest model that may go this deep). A site has room for 2 workers at first, more as it gets wider (up to 10), for an excavator from 3 m, a second from 15 m, a third from 40 m, a fourth from 100 m and more on a widened floor; for a mining shovel from 30 m (more on a widened floor) and for one bucket wheel from 15 m.
 - **Tap a wash plant**: upgrade it, or **move** it. Moving shows a ghost on the ground that follows your finger, green where it fits and red where it doesn't, then *Put it here* or *Cancel*. The plant stops washing for a few seconds while it moves. It needs **level ground**: the grass (clear of every pit's rim), or the **flat floor of an old pit** (a mothballed site's floor, clear of its walls, and out of the way of any site that's still digging). When it doesn't fit, the panel says why: *needs level ground*, *too close to the edge of a pit*, *in the way of a site that's still digging*, the fence, the office or another plant.
 - **Tap the office**: **move** it, the same way as a plant. The office moves as one compound with its toilet, the yard where free crews wait, the fuel tank, a light tower and the workshop; free crews walk over to the new yard. The compound needs level ground like a plant: the grass, or the flat floor of an old pit. A site stopped by the office says so, with a button to move it.
 
@@ -51,9 +57,9 @@ Money comes from a chain of three steps. The bar at the bottom left shows each i
 
 | Step | Who does it | Grows with |
 |---|---|---|
-| **Dig** | Workers you put on a site (they walk there from the yard), excavators on deeper sites, drill and blast for hard rock | more workers, better tools, excavators, bigger excavators, blasting, more sites |
+| **Dig** | Workers you put on a site (they walk there from the yard), excavators on deeper sites, mining shovels on deep ones, a bucket wheel widening a site, drill and blast for hard rock | more workers, better tools, excavators, bigger excavators, mining shovels, bucket wheels, blasting, more sites |
 | **Haul** | Haulers, on their own: each takes the fullest spoil heap to the plant with the most room, routing round the holes. First wheelbarrows pushed by workers, then a site dumper, 12/30/60 t articulated haulers, 150/320 t rigid mining trucks | more haulers, the fleet's model (one upgrade for all), a better road (from the first truck) |
-| **Wash** | The wash plants: from a sluice box to a hopper, conveyor, trommel, screen and sluice runs, more lines, a water tank, a loader | a bigger plant (tonnes an hour, and a bigger footprint), better recovery, a second and third plant |
+| **Wash** | The wash plants: from a sluice box to a hopper, conveyor, trommel, screen and sluice runs, more lines, a water tank, a loader | a bigger plant (tonnes an hour, and a bigger footprint), better recovery, up to five plants |
 
 Between the steps are two buffers: the **spoil heap** next to each site (holds 3 loads; when it's full the site's crew waits) and the **stockpile** at each plant (90 seconds of washing).
 
@@ -66,7 +72,21 @@ Between the steps are two buffers: the **spoil heap** next to each site (holds 3
 
 **On screen** a metre of depth is nearly straight: every 5 real metres is a metre on screen, plus a little near the top so a new hole shows (`shownDepth`). 50 m looks 12 m deep and 120 m looks 26 m deep, and a 127 m pit is about 60 m across. The walls are cut into **benches** every 1.5 m (on screen), coloured by the layer at that depth, so you can read from above how far a pit has got.
 
-**The crew** spreads over the floor (a sunflower pattern): excavators toward the edge, facing the wall, workers between them. Room: 1 + 1.3 workers a metre of floor radius (up to 10), and an excavator from 3 m, a second from 15 m, a third from 40 m.
+**The crew** spreads over the floor (a sunflower pattern): the machines toward the edge, facing the wall (the bucket wheel and the mining shovels a little further in, their booms reaching the wall), workers between them. Room: 1 + 1.3 workers a metre of floor radius (up to 10); an excavator from 3 m, a second from 15 m, a third from 40 m, a fourth from 100 m, and one more for every 3.5 m of floor radius past 7 m (up to 8); a mining shovel from 30 m and one more for every 6 m of floor radius past 7 m (up to 4); one bucket wheel from 15 m. Only widening makes a floor wider than 7 m, so widening is how a site gets room for a big crew.
+
+**Crews for a big mine**: up to 80 workers, 40 excavators and 48 haulers (it was 24, 9 and 12: the autoplayer had them all by 2 hours, and then digging held everything up for good with cash piling up). Up to the old numbers the prices are as before; past them they grow slower (workers ×1.2 each, excavators ×1.22, haulers ×1.14), so the 30th excavator costs about $100M, a late-game buy.
+
+**Mining shovels** (the shop's dig section, from the 10 t excavators on): three models, each bought on its own, each with a bucket far bigger than any excavator's and its own room on a site. They crawl (1.1 m/s), and when they leave a site they climb out and park on the rim instead of driving back to the yard.
+
+| Model | In the class of | Bucket | From | First costs |
+|---|---|---|---|---|
+| Mining backhoe | Komatsu PC9000-12 (backhoe) | 60 t every 6 s | 30 m | $2.5M |
+| Face shovel | Terex O&K RH400 | 150 t every 6.5 s | 60 m | $25M |
+| Electric face shovel | Cat 6090 FS (the AC electric one, on a cable) | 180 t every 5.5 s | 100 m | $150M |
+
+Each further one of a model costs ×1.45, up to 12 of each. + on a site sends the biggest free one that may go that deep; − sends back the smallest.
+
+**The bucket-wheel excavator** (in the class of the Bagger 288; from the 3.5 t excavators on and a site 15 m deep, $12M, ×2.2 each, up to 6): one a site. It doesn't dig down: it **widens the site it stands on**, 90 t a second before hardness, while the rest of the crew digs down. Its steps are the same as a target's widening (the floor grows by 0.5 m, the cone with it) and they cost what they really take out. At a target depth the whole crew widens and the wheel adds to it. It stops where widening would reach a wash plant, the office or the fence (the panel says which) and waits; a site where nothing else can be done is still mothballed as before. A wider floor makes room for more excavators and mining shovels, which is what the wheel is for. Its tonnes go on the site's heap like everyone's, so the haulers have to keep up.
 
 **Blocked**: a site stops when its next step would reach a wash plant (0.6 m gap), the office's yard or the fence. A plant on a pit's floor stops a site only where the site's cone would dig below that floor under the plant (or in the gap round it): a site next to it on the pit's slope can go a long way deeper before it gets there. Then its label turns red, a toast and the hint line say what to do (*move the wash plant*, *move the office*, *buy land*), and the site's panel has a button to move the plant or the office. A hole stops at the office's own yard (4.2 m round the office), not at the rest of the compound; on a pit's floor the office stops a hole only where it would dig under it, like a plant.
 
@@ -101,7 +121,9 @@ Between the steps are two buffers: the **spoil heap** next to each site (holds 3
 | Why can a plant stand in an old pit? | The player asked for it: digging a wide floor at 50 m makes a lot of room, and it was a waste that a plant couldn't use it. A floor is level, so the plant stands on it as on the grass; the haulers drive down to it (their route ignores the pit the plant stands in). The ground under a plant never changes, because whatever would dig under it is blocked, so the plant's height is simply the ground's height at its hopper. |
 | Why can the office move? | The player asked for it: it stood in the way of digging for good. It moves as a compound (office, yard, fuel tank, light tower, workshop) so nothing is left behind, and it is placed as a whole on level ground, so nothing hangs over a pit. Holes still stop only at the office's yard, as before, so the early game (the first site starts near it) plays the same. Its spot is saved (`office` in the state); older saves get the starting spot. |
 | How do haulers find their way? | A straight line from heap to plant, bent round any hole in the way (a detour along a circle past the rim). Each trip is a list of legs with durations, so the result doesn't depend on the frame rate (`rules.test.mjs` checks 1/60 s against 1 s). One hauler at a time loads at a heap and one at a time tips at a plant. |
-| Real truck names? | No brands in the models or the game: the haulers are generic articulated dump trucks "in the class of" the A60H, and the rigid trucks generic mining trucks. |
+| Real truck names? | No brands in the models or the game: the haulers are generic articulated dump trucks "in the class of" the A60H, and the rigid trucks generic mining trucks. The same for the big machines the player named: a mining backhoe, a face shovel and an electric face shovel "in the class of" the Komatsu PC9000-12, the Terex O&K RH400 and the Cat 6090 FS, and a bucket-wheel excavator in the class of the Bagger 288. Their own colours (yellow, orange, white; the wheel light grey with orange), no logos. |
+| Why does the bucket wheel only widen? | The player asked for one "specialised in widening sites", and it's what the real ones do: they cut wide benches, they don't dig deep. Widening while the others dig down makes it useful on every site, not only one at its target; and since only widening makes a floor wider than 7 m, it's how a site gets room for a big crew. |
+| Why do the mining shovels have their own room? | So they add to a site instead of pushing excavators off it, and so a widened floor has a use. Three models bought on their own (not one upgrade for all, as for excavators and haulers) because each is a big, visible purchase. |
 | Where does the money come from? | Only from the plants. Dirt is worth `layer value × recovery` a tonne. |
 | One currency? | For now, yes: the player thinks more resources might grow into factories and logistics, a different game. Orders give the layers a use without a second currency; one day the buyer could become your own brickworks or smelter (no belts: what a site digs is available everywhere). |
 | Where's the economy rule from ECONOMY.md? | Idle Miner has its own economy, like Wallbreaker and Coin Dozer: no levels, stars or help to buy. Dollars can't be bought (rule 9). |
@@ -121,9 +143,11 @@ The autoplayer (`src/bot.js`) plays like a manager: it starts sites on open grou
 | second plant | 76 min | 45–110 min |
 | pumps | 76 min | 40–120 min |
 
-Longest wait between purchases: about 5 minutes in the first hour and 9 in the second (the test allows 7 and 10). In 2 hours it starts at least 3 sites, moves a plant at least once and its pits meet; the deepest is about 56 m (band 30–120).
+Longest wait between purchases: about 5 minutes in the first hour and 9 in the second (the test allows 7 and 10). In 2 hours it starts at least 3 sites, moves a plant at least once and its pits meet; the deepest is about 54 m (band 30–120).
 
-**Known**: the autoplayer goes fast after 2 hours: 127 m at about 2 h 40 min, 200 m at 3 h, 400 m at 4 h. Then its sites keep running into each other's walls, the office and the fence, it mothballs them, and by 5 h its income stops. A person plays slower (the third concept reached 127 m in about 12 hours), but the late game needs more to do: see *Next*. A 1000 m pit is about 200 m across, about as much as all the land there is to buy.
+After 2 hours (since the bigger crews, 19 December 2026) it keeps hiring: about 45 workers and 14 excavators at 3 h, its first mining backhoes by 3 h 30 min and bucket wheels by 4 h; 120 m at about 3 h, 350 m at 4 h. It buys a hauler past the first dozen only when hauling is close to holding the others up, and a machine only where one fits.
+
+**Known**: its sites keep running into each other's walls, the office and the fence, it mothballs them, and by about 4 h 45 min its income stops (the wheels widen its sites into things a bit sooner than before). A person plays slower (the third concept reached 127 m in about 12 hours), but the late game needs more to do: see *Next*. A 1000 m pit is about 200 m across, about as much as all the land there is to buy.
 
 Speed, at the autoplayer's state after 4 hours (26 sites, 400 m): 12 hours of time away takes about 1 second to work out on a laptop, a tick of 0.1 s about 2 ms. The autoplayer itself is slow there (0.6 s for a minute of play), which only matters for the tests.
 
@@ -131,13 +155,15 @@ Run `npm run test:idle-miner` after changing a number in `src/config.js`.
 
 ## Models from Blender
 
-`blender/idle-miner/models.py` builds every model and exports one file, `games/idle-miner/models/site.glb` (about 2.2 MB), with Unscrew's kit (`blender/unscrew/unscrew_kit.py`): rounded edges and light baked into vertex colours, which the game multiplies with each material's colour.
+`blender/idle-miner/models.py` builds every model and exports one file, `games/idle-miner/models/site.glb` (about 3.3 MB), with Unscrew's kit (`blender/unscrew/unscrew_kit.py`): rounded edges and light baked into vertex colours, which the game multiplies with each material's colour.
 
 | Model | Parts the game moves |
 |---|---|
 | `miner` | hips, then legs with knees (shins) and boots; body, head, arms with elbows (fore) and hands; the sack (shown when carrying); "paint" (the vest) and "hat" are tinted per miner. Workers wear orange vests; the first haulers (barrows) are miners in green vests carrying a sack. Walking swings and bends the legs; digging is keyframed per tool (shovel: push, lift, toss; pick and jackhammer their own) |
 | `tool_shovel`, `tool_pick`, `tool_jackhammer`, `tool_drill` | held in the right hand |
 | `excavator` | the house turns toward the site's spoil heap; boom, stick and bucket are keyframed: dig, curl, lift, swing, dump, swing back |
+| `backhoe` (`bh_`), `shovel` (`fs_`), `eshovel` (`es_`) | the mining shovels, about twice the excavator, with walkways, a ladder and a raised cab: `*_house` turns, `*_boom`, `*_stick`, `*_bucket` pitch. The backhoe digs like the excavator; the face shovels push the bucket up the face in front, swing, tip it and lower. The electric one has a cable reel and a cable trailing behind it |
+| `bucketwheel` (`bw_`) | crawlers under a turntable; `bw_house` slews to and fro along the wall, `bw_boom` (a lattice with a belt, rising to the wheel) pitches a little, `bw_wheel` (12 buckets) spins about X; a mast with stays, a counterweight boom and a discharge conveyor. About 20 m long |
 | `tipper` (site dumper), `hauler_front` + `hauler_rear` (articulated, origins at the joint), `rigid` | wheels spin, the body tilts to dump, the load (`*_dirt`) fills and is tinted by layer; the hauler's rear follows the front through the joint |
 | `loader` | shuttles between the stockpile and the hopper, arm and bucket raise |
 | `drill_rig` | in the deepest hole once there's blasting; the head goes up and down, the rod turns |
@@ -163,22 +189,23 @@ If the models can't load, the game still runs (and says so in the console), but 
 | File | What |
 |---|---|
 | `games/idle-miner/game.js` | The shell: frame loop, touch (pan, tap, pinch), the panel (ground or the slope of a pit, site with its target and mothballing, plant, moving a plant, the order), HUD (cash, deepest hole and layer, the three steps, the order), shop (dig, haul, wash, land), hints, site labels, toasts, zoom, time away, saving (`idle-miner.v4`), dev mode, `window.IdleMiner` for the tests |
-| `src/config.js` | Every number: the site's layout, land, the ground and a site's floor, how depth is shown, groundwater, orders, layers (with slopes), workers, tools, excavators, blasting, heaps, haulers, road, plants, time away |
+| `src/config.js` | Every number: the site's layout, land, the ground and a site's floor, how depth is shown, groundwater, orders, layers (with slopes), workers, tools, excavators, mining shovels, the bucket wheel, blasting, heaps, haulers, road, plants, time away |
 | `src/site.js` | The site's shape, without a browser: the grid of depths (`Ground`: cost of a step, stamping a cone, depth and height anywhere), a site's cone (`holeShape`, `coneAt`, walls by layer), how deep it looks (`shownDepth`, benches), the fence with the land bought, the plant's footprint at each level, what blocks a hole (`limit`), spots for crews, spoil heaps, routes round holes |
 | `src/sim.js` | The rules, without a browser: sites and their next step (down, or out at the target), digging, mothballing, groundwater, crews walking to sites, haulers' legs, the plants and moving them, orders, land, the shop's offers, rates |
 | `src/bot.js` | The autoplayer for the pace tests |
-| `src/render.js` | three.js r128: the ground (repainted where holes change), the Blender models and their animation, plants as they grow and move, picking and the move preview, camera |
+| `src/render.js` | three.js r128: the ground (repainted where holes change), the Blender models and their animation (the mining shovels and bucket wheels too), plants as they grow and move, picking and the move preview, camera |
 | `src/audio.js` | Synthesised sounds |
 | `models/site.glb` | The Blender models (`blender/idle-miner/models.py`) |
 | `cover.webp` | The hub card (`scripts/idle-miner-cover.mjs`: the autoplayer's site after 110 minutes) |
-| `tests/idle-miner/rules.test.mjs` | Layers and prices, depth on screen, a site's cone and its crew, paying for what's dug (old pits, slopes, pits that meet), blocking by a plant and moving it (also onto an old pit's floor), moving the office, targets and widening, mothballing, groundwater, orders, land, haulers and their routes, the shop, time steps, saving (the ground is rebuilt) and time away, pace |
-| `tests/idle-miner/e2e.mjs` | A phone browser: the menu, the models, tapping grass to start a site, getting paid, hiring from the site's panel, moving a plant, panning and zoom, a target and mothballing, a reload, time away, a plant moved onto an old pit's floor, moving the office |
+| `tests/idle-miner/rules.test.mjs` | Layers and prices, crews for a big mine (caps, prices past the old caps, room on a widened floor), mining shovels (unlocks, room, models, parking on the rim), the bucket wheel (widening while the crew digs down, alone, stopped by a plant, at a target), depth on screen, a site's cone and its crew, paying for what's dug (old pits, slopes, pits that meet), blocking by a plant and moving it (also onto an old pit's floor), moving the office, targets and widening, mothballing, groundwater, orders, land, haulers and their routes, the shop, time steps, saving (the ground is rebuilt) and time away, pace |
+| `tests/idle-miner/e2e.mjs` | A phone browser: the menu, the models, tapping grass to start a site, getting paid, hiring from the site's panel, moving a plant, panning and zoom, a target and mothballing, a reload, time away, a plant moved onto an old pit's floor, moving the office, a mining shovel and a bucket wheel bought from a site's panel and at work |
 
 ## History
 
 - **First concept** (18 December 2026): a plot with a ladder, a bin that paid on the spot, miners walking the same loop, an inclined lift with a heap at its foot, excavators and dynamite, and further plots worth ×3, ×9, ×27. The lift became the one bottleneck within minutes, and the pit stayed a small square hole.
 - **Second concept** (December 2026): one open pit that deepened and widened with benches and a ramp; you walked with a stick and dug by hand, carried bags to the sluice box, then bought miners, trucks on a haul road, excavators and a growing wash plant. It became a waiting game fast.
 - **Third concept** (December 2026): this page. On 18 December 2026 the land grew four times (180 × 124 m, up to 32 sites) at the player's request.
+- **Bigger crews and big machines** (19 December 2026), with several sites going: up to 80 workers, 40 excavators and 48 haulers (prices growing slower past the old caps), more excavator room on deep and widened floors, three mining shovels and a bucket-wheel excavator that widens sites, up to five wash plants.
 - **Going deeper** (19 December 2026), after about 12 hours of play to 127 m, where 50 m and 120 m looked the same and the crew stood in a ring: the ground became a grid of depths with every site a cone in it (walls by rock, pits that meet are one, old pits free to dig again, new sites on slopes), depth shown nearly straight with benches, the crew spread over the floor, dig targets that widen, mothballing, groundwater and pumps, orders, and land to buy.
 
 ## Next

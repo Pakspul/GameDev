@@ -199,6 +199,12 @@ function renderPanel(force) {
     const st = sim.status(i), c = sim.crew(i), r = room(sh), b = sim.blocker(i), wa = sim.water();
     const offers = Object.fromEntries(sim.offers().map((o) => [o.id, o]));
     const ow = offers.worker, oe = offers.excavator, fw = sim.free("worker"), fe = sim.free("exc");
+    // The mining shovels and the bucket wheel get a row once they're for sale (or you have some).
+    const bigOffers = CONFIG.big.models.map((M) => offers[M.id]), fb = sim.free("big"), fwh = sim.free("wheel"), owh = offers.wheel;
+    const ob = [...bigOffers].reverse().find((o) => !o.locked && o.price !== null && sh.d >= o.depth) || null;
+    const showBig = sim.s.big.length > 0 || bigOffers.some((o) => o.locked !== "needExcTier");
+    const showWheel = sim.s.wheels.length > 0 || owh.locked !== "needExcTier";
+    const wheelOn = c.wheel > 0, wb = wheelOn ? sim.wideBlocker(i) : null, out = sim.wheelDig(i, wa.dry, c) * 3600;
     const dig = sim.digRate(i) * 3600, heap = site.heap.t / sim.heapCap();
     const layer = layerAt(sh.d), flood = sim.flood(i, wa.dry);
     let status = "";
@@ -208,6 +214,8 @@ function renderPanel(force) {
     else if (st === "full") status = `<p class="pst warn">${_t("site.full")}</p>`;
     else if (st === "widen") status = `<p class="pst">${_t("site.widen", { t: perHour(dig), m: site.goal })}</p>`;
     else status = `<p class="pst">${_t("site.dig", { t: perHour(dig), v: fmt(sim.tonneValue(i)) })}</p>`;
+    // The bucket wheel widens the floor while the rest dig down (at a target it widens with them).
+    if (wheelOn && st !== "off" && st !== "widen") status += wb ? `<p class="pst warn">${_t("wheel.block." + wb.by)}</p>` : `<p class="pst">${_t(c.digWh ? "wheel.widen" : "wheel.coming", { t: perHour(out), r: sh.rf.toFixed(1) })}</p>`;
     if (flood > 0.02 && st !== "off") status += `<p class="pst warn">${_t("site.flood", { p: Math.round(sim.wet(i, wa.dry) * 100) })}</p>`;
     else if (sh.d > CONFIG.water.table && st !== "off" && st !== "new") status += `<p class="pst">${_t("site.pumped")}</p>`;
     const plus = (kind, n, max, free, offer) => {
@@ -217,13 +225,18 @@ function renderPanel(force) {
       if (offer.locked) return `<button type="button" class="pm" disabled>+</button>`;
       return `<button type="button" class="pm buyp" data-a="${kind}$" ${offer.can ? "" : "disabled"}>+ $${fmt(offer.price)}</button>`;
     };
+    const bigNote = r.big === 0 ? _t("room.exc0", { m: CONFIG.big.models[0].needsDepth }) : fb ? _t("free", { n: fb }) : ob && c.big < r.big ? _t("model.big." + ob.id) : "";
+    const whNote = r.wheel === 0 ? _t("room.exc0", { m: CONFIG.wheel.needsDepth }) : fwh ? _t("free", { n: fwh }) : "";
     const exNote = r.excavators === 0 ? _t("room.exc0", { m: CONFIG.excavator.needsDepth[0] }) : oe && oe.locked && !fe && !c.excavators ? _t("lock." + oe.locked, { m: oe.depth }) : fe ? _t("free", { n: fe }) : "";
-    key = ["s", i, st, b && b.by, c.workers, c.excavators, r.workers, r.excavators, fw, fe, ow && ow.price, ow && ow.can, oe && oe.price, oe && oe.can, oe && oe.locked, Math.round(dig), sh.d < 10 ? sh.d.toFixed(1) : Math.floor(sh.d), Math.round(heap * 10), site.goal, Math.round(flood * 20)].join();
+    key = ["s", i, st, b && b.by, c.workers, c.excavators, r.workers, r.excavators, fw, fe, ow && ow.price, ow && ow.can, oe && oe.price, oe && oe.can, oe && oe.locked, Math.round(dig),
+      c.big, c.wheel, c.digWh, r.big, r.wheel, fb, fwh, ob && ob.id, ob && ob.price, ob && ob.can, owh.price, owh.can, owh.locked, showBig, showWheel, wb && wb.by, Math.round(out), sh.rf.toFixed(1), sh.d < 10 ? sh.d.toFixed(1) : Math.floor(sh.d), Math.round(heap * 10), site.goal, Math.round(flood * 20)].join();
     html = `<div class="ph"><b>${siteName(i)}</b><span><i class="dot" style="background:${layer.color}"></i>${metres(sh.d)} · ${_t("layer." + layer.id)}</span>${close()}</div>
       ${status}
       ${st === "blocked" && (b.by === "washer" || b.by === "office") ? `<div class="pbtns"><button type="button" class="pb go" data-a="movefor">${_t(b.by === "office" ? "block.moveOffice" : "block.move")}</button></div>` : ""}
       <div class="crew"><span>${_t("crew.workers")}</span><button type="button" class="pm" data-a="worker-" ${c.workers ? "" : "disabled"}>−</button><b>${c.workers}/${r.workers}</b>${plus("worker", c.workers, r.workers, fw, ow)}<small>${fw ? _t("free", { n: fw }) : ""}</small></div>
       <div class="crew"><span>${_t("crew.exc")}</span><button type="button" class="pm" data-a="exc-" ${c.excavators ? "" : "disabled"}>−</button><b>${c.excavators}/${r.excavators}</b>${plus("exc", c.excavators, r.excavators, fe, oe)}<small>${exNote}</small></div>
+      ${showBig ? `<div class="crew"><span>${_t("crew.big")}</span><button type="button" class="pm" data-a="big-" ${c.big ? "" : "disabled"}>−</button><b>${c.big}/${r.big}</b>${plus("big", c.big, r.big, fb && sim.fits("big", i) > 0 && sim.s.big.some((u) => u.site < 0 && sh.d >= CONFIG.big.models[u.m].needsDepth) ? fb : 0, ob)}<small>${bigNote}</small></div>` : ""}
+      ${showWheel ? `<div class="crew"><span>${_t("crew.wheel")}</span><button type="button" class="pm" data-a="wheel-" ${c.wheel ? "" : "disabled"}>−</button><b>${c.wheel}/${r.wheel}</b>${plus("wheel", c.wheel, r.wheel, fwh, owh)}<small>${whNote}</small></div>` : ""}
       <div class="crew goal"><span>${_t("goal")}</span><button type="button" class="pm" data-a="goal-" ${site.goal == null || site.goal > GOALS[0] ? "" : "disabled"}>−</button><b>${goalText(site.goal)}</b><button type="button" class="pm" data-a="goal+" ${site.goal == null ? "disabled" : ""}>+</button></div>
       <p class="hintline">${_t(site.goal == null ? "goal.help" : "goal.then")}</p>
       ${st === "off" ? "" : `<div class="pbtns"><button type="button" class="pb" data-a="mothball">${_t("site.mothball")}</button></div>`}`;
@@ -304,10 +317,17 @@ $("panel").addEventListener("click", (e) => {
     sim.setGoal(i, next);
     writeSave(); renderPanel(true); return;
   }
-  const kind = a.startsWith("worker") ? "worker" : "exc", op = a.slice(-1);
+  const kind = a.slice(0, -1), op = a.slice(-1);
+  if (!["worker", "exc", "big", "wheel"].includes(kind)) return;
   if (op === "+") { if (sim.assign(kind, i)) sound.play("dig"); }
   else if (op === "-") sim.unassign(kind, i);
-  else if (op === "$") { sim.focus = i; if (sim.buy(kind === "worker" ? "worker" : "excavator")) { sound.play("buy"); haptic(15); } }
+  else if (op === "$") {
+    sim.focus = i;
+    // A mining shovel: the biggest model for sale that may go this deep.
+    const big = kind === "big" ? [...CONFIG.big.models].reverse().find((M) => { const o = sim.offers().find((x) => x.id === M.id); return o && !o.locked && o.can && sim.shapes[i].d >= M.needsDepth; }) : null;
+    const id = { worker: "worker", exc: "excavator", wheel: "wheel", big: big && big.id }[kind];
+    if (id && sim.buy(id)) { sound.play("buy"); haptic(15); if (I18n.has("toast." + id)) toast(_t("toast." + id)); }
+  }
   writeSave();
   renderPanel(true);
 });
@@ -440,6 +460,10 @@ const ICONS = {
   tools: P("M4 20l9-9M13 5c3-2 6-1 7 0-3 0-5 2-6 4M11 7l6 6"),
   excavator: P("M3 19h11v-3H3zM4 16v-4h5l2 4M9 12l5-6 5 5-2 3"),
   excTier: P("M3 19h11v-3H3zM4 16v-4h5l2 4M9 12l5-6 5 5-2 3M19 16v5M17 18l2-2 2 2"),
+  backhoe: P("M2 20h12v-3H2zM3 17v-5h6l2 5M9 12l4-7 6 5-1 4M18 14l3 2-2 3"),
+  shovel: P("M2 20h12v-3H2zM3 17v-5h6l2 5M10 12l6-4 2 4M18 12l3-1v5h-4"),
+  eshovel: P("M2 20h12v-3H2zM3 17v-5h6l2 5M10 12l6-4 2 4M18 12l3-1v5h-4M5 12V8l2-2"),
+  wheel: P("M2 20h9v-3H2zM4 17v-4h4l2 4M8 13l9-6") + '<circle cx="18.5" cy="6.5" r="3.5" stroke="currentColor" stroke-width="2.1" fill="none"/>',
   blasting: P("M7 10h4v11H7zM13 10h4v11h-4zM12 10V6c0-2 2-3 4-3") + '<circle cx="17.5" cy="3" r="1.6" fill="currentColor"/>',
   hauler: P("M2 16V8h10v8M12 11h5l4 3v2M2 16h19") + '<circle cx="6" cy="18" r="2" fill="currentColor"/><circle cx="17" cy="18" r="2" fill="currentColor"/>',
   fleet: P("M2 15V6h12l2 9M14 9h4l4 4v2M2 15h20") + '<circle cx="5.5" cy="18" r="2.2" fill="currentColor"/><circle cx="11" cy="18" r="2.2" fill="currentColor"/><circle cx="18.5" cy="18" r="2.2" fill="currentColor"/>',
@@ -477,7 +501,7 @@ function renderShop(force) {
   const card = (o) => {
     const maxed = o.price === null;
     const lvl = o.max ? `<span class="lv">${_t("lv", { n: o.level, max: o.max })}</span>` : "";
-    const sub = o.locked ? _t("lock." + o.locked, { m: o.depth }) : maxed ? _t("maxed") : _t("do." + o.id, describe(o));
+    const sub = o.locked ? _t("lock." + o.locked, { m: o.depth, t: o.tier }) : maxed ? _t("maxed") : _t("do." + o.id, describe(o));
     return `<div class="item${o.locked ? " locked" : ""}${maxed ? " maxed" : ""}">
       <svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[o.id] || ICONS[o.id.split("_")[0]] || ""}</svg>
       <div class="txt"><b>${_t("item." + o.id, describe(o))}${lvl}</b><span>${sub}</span></div>
@@ -502,6 +526,8 @@ function describe(o) {
     case "tools": return { a: x(o.from), b: x(o.to) };
     case "excavator": return { n: o.level, t: x(o.bucket) };
     case "excTier": return { a: x(o.from), b: x(o.to) };
+    case "backhoe": case "shovel": case "eshovel": return { n: o.level, t: x(o.bucket), m: o.depth };
+    case "wheel": return { n: o.level, t: fmt(o.rate * 3600), m: o.depth };
     case "blasting": return { a: pct(o.from), b: pct(o.to) };
     case "hauler": return { n: o.level, t: o.t < 1 ? Math.round(o.t * 1000) + " kg" : o.t + " t", name: _t("model." + o.model) };
     case "fleet": return { a: o.from < 1 ? Math.round(o.from * 1000) + " kg" : o.from + " t", b: o.to < 1 ? Math.round(o.to * 1000) + " kg" : o.to + " t", name: o.model ? _t("model." + o.model) : "" };
