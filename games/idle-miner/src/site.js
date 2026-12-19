@@ -1,94 +1,169 @@
-// Idle Miner: the shape of the site, without a browser (docs/IDLE-MINER.md, "The site"). Everything here is a
-// function of the game's state, so the simulation (what blocks what, routes) and the renderer (the ground's mesh)
-// agree.
+// Idle Miner: the shape of the site, without a browser (docs/IDLE-MINER.md, "The ground"). Everything here is a
+// function of the game's state, so the simulation (what it costs to dig, what blocks what, routes) and the renderer
+// (the ground's mesh) agree.
 //
-// A dig site is a round hole with benches: from the floor outward, a wall one bench high, a ledge, a wall … up to
-// the rim. It deepens and widens as it is dug; the newest bench grows out of the floor, so the shape never jumps.
-// Two holes that touch are joined by a link: a channel along the line between their centres that deepens and
-// widens as the ridge between them is dug away, until the two are one pit (m = 1).
+// The ground is a grid of real depths. Every dig site is a cone: a round floor of radius rf at depth d, and walls
+// up to the grass whose slope depends on the rock they cut through (CONFIG.layers[].slope). The ground is the
+// deepest of all the cones, so it never has to be saved: it is stamped again from the sites when a game loads.
+// Digging a site deeper (or wider) costs the tonnes between the ground as it is and the cone it grows into, so an
+// old pit costs nothing to dig into again, a slope is dug level first, and holes that touch simply become one pit.
 import { CONFIG } from "./config.js";
 
-const S = CONFIG.site, H = CONFIG.hole;
+const S = CONFIG.site, G = CONFIG.ground, F = CONFIG.floor, SH = CONFIG.shown, L = CONFIG.land;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const lerp = (a, b, t) => a + (b - a) * t;
-const smooth = (t) => t * t * (3 - 2 * t);
 export const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
-/** Real depth (m) after so many tonnes dug, and back. */
-export const depthOf = (t) => Math.pow(Math.max(0, t) / CONFIG.depth.per, CONFIG.depth.pow);
-export const tonnesAt = (m) => CONFIG.depth.per * Math.pow(m, 1 / CONFIG.depth.pow);
+// ---- Depth: real and on screen ---------------------------------------------------------------------------------
+/** How deep a real depth looks on screen (metres): nearly straight, a little more near the top. */
+export const shownDepth = (d) => (d <= 0 ? 0 : d / SH.per + SH.top * (1 - Math.exp(-d / SH.topK)));
 
-/** How deep a hole looks (metres on screen) at a real depth. */
-export const shownDepth = (depth) => H.maxShown * (1 - Math.exp(-Math.sqrt(Math.max(0, depth)) / 6));
+/** The benches: going down from the grass, a short steep wall, then a ledge, every `bench` metres (on screen). */
+export function terrace(y) {
+  if (y <= 0) return 0;
+  const b = SH.bench, j = Math.floor(y / b), v = y - j * b;
+  const t = clamp(v / (b * SH.wall), 0, 1);
+  return b * j + b * (1 - (1 - t) * (1 - t));     // sharp at the top edge, rounded at the foot
+}
+
+/** The height of the ground on screen (0 on the grass, negative in a pit) for a real depth. */
+export const heightOf = (d) => -terrace(shownDepth(d));
+
+// ---- The walls -------------------------------------------------------------------------------------------------
+// W(d): how far across a wall reaches to climb from depth d to the grass, layer by layer (each its own slope).
+const LAY = CONFIG.layers.map((l, i, a) => ({ from: l.from, to: i + 1 < a.length ? a[i + 1].from : Infinity, slope: l.slope }));
+export function wallWidth(d) {
+  let w = 0;
+  for (const l of LAY) { if (d <= l.from) break; w += (Math.min(d, l.to) - l.from) / l.slope; }
+  return w;
+}
+/** The depth a wall has reached `w` metres in from the grass (the inverse of wallWidth). */
+function wallDepth(w) {
+  for (const l of LAY) {
+    const span = (l.to - l.from) / l.slope;
+    if (w <= span) return l.from + w * l.slope;
+    w -= span;
+  }
+  return LAY[LAY.length - 1].from;
+}
+
+/** A site's floor radius for a depth, before any widening. */
+export const floorFor = (d) => Math.min(F.rf[1], F.rf[0] + d * F.grow);
 
 /** The rim isn't a perfect circle: it wobbles by up to this much. */
 const WOBBLE = 0.08;
-const wobble = (sh, x, z) => {
-  const a = Math.atan2(z - sh.z, x - sh.x);
-  return 1 + 0.05 * Math.sin(3 * a + sh.seed) + 0.03 * Math.sin(5 * a + sh.seed * 2.3);
-};
+function wobble(seed, dx, dz) {
+  const a = Math.atan2(dz, dx);
+  return 1 + 0.05 * Math.sin(3 * a + seed) + 0.03 * Math.sin(5 * a + seed * 2.3);
+}
 
-/** A hole as it is now: centre, real depth d, shown depth D, floor radius rf and rim radius R. `reach` is the
+/** A site as it is now: centre, real floor depth d, shown depth D, floor radius rf and rim radius R. `reach` is the
  *  furthest its rim gets (with the wobble). */
-export function holeShape(site) {
-  const d = depthOf(site.t), D = shownDepth(d), g = clamp(D / 3, 0, 1);
-  const rf = lerp(H.floor[0], H.floor[1], g), R = rf + D * H.step / H.bench;
-  return { x: site.x, z: site.z, d, D, rf, R, reach: R * (1 + WOBBLE), seed: site.seed || 0 };
+export function holeShape(site, d = site.d || 0, rf = site.rf || F.rf[0]) {
+  const R = rf + wallWidth(d);
+  return { x: site.x, z: site.z, d, D: shownDepth(d), rf, R, reach: R * (1 + WOBBLE), seed: site.seed || 0, off: !!site.off };
 }
 
-/** The radius a hole would have at a real depth (for "how deep can it get before it hits that?"). */
-export function radiusAt(d) {
-  const D = shownDepth(d), g = clamp(D / 3, 0, 1);
-  return (lerp(H.floor[0], H.floor[1], g) + D * H.step / H.bench) * (1 + WOBBLE);
+/** The depth the cone of shape `sh` wants at (x, z), or 0 outside it. */
+export function coneAt(sh, x, z) {
+  const dx = x - sh.x, dz = z - sh.z, r2 = dx * dx + dz * dz;
+  if (r2 > sh.reach * sh.reach) return 0;
+  const r = Math.sqrt(r2) / wobble(sh.seed, dx, dz);
+  if (r <= sh.rf) return sh.d;
+  const w = sh.R - r;
+  return w <= 0 ? 0 : wallDepth(w);
 }
 
-/** Benches: the height at a distance e inside the rim of a hole D deep (0 on the rim, -D on the floor). */
-function terrace(e, D) {
-  if (e <= 0 || D <= 0) return 0;
-  const j = Math.floor(e / H.step), v = e - j * H.step;
-  return -Math.min(D, H.bench * (j + smooth(Math.min(1, v / H.wall))));
+// ---- The land ----------------------------------------------------------------------------------------------
+/** The fence with the plots bought ({ e, w, n, s }: plots on each side; north is -z). */
+export function fenceFor(land = {}) {
+  const b = S.bounds, p = L.plot;
+  return { x0: b.x0 - (land.w || 0) * p.w, x1: b.x1 + (land.e || 0) * p.e, z0: b.z0 - (land.n || 0) * p.n, z1: b.z1 + (land.s || 0) * p.s };
 }
+/** The most land there can be. */
+export const MAX_FENCE = fenceFor(L.max);
 
-/** How far inside a hole's rim a point is (negative outside). */
-export function rimDist(sh, x, z) { return sh.R - Math.hypot(x - sh.x, z - sh.z) / wobble(sh, x, z); }
-
-/** A link's channel at a point: t along the line from a to b, and the distance from it. */
-function onLine(a, b, x, z) {
-  const dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz || 1;
-  const t = clamp(((x - a.x) * dx + (z - a.z) * dz) / l2, 0, 1);
-  return { t, d: Math.hypot(x - a.x - dx * t, z - a.z - dz * t) };
-}
-/** How wide a link's channel is at t (its radius), at merge m. */
-const channelR = (a, b, t, m) => lerp(a.R, b.R, t) * Math.pow(m, 0.75);
-
-/** The world for heights: { holes: [shape], links: [{ a, b, m }] } with a and b indexes into holes. */
-export function world(sites, links = []) {
-  const holes = sites.map(holeShape);
-  return { holes, links: links.filter((l) => l.m > 0.001).map((l) => ({ a: l.a, b: l.b, m: Math.min(1, l.m) })) };
-}
-
-/** The ground at (x, z): its height h, and the real depth `d` of the rock there (for its colour), or d = -1 on
- *  untouched ground. `own` is the hole it belongs to (or -1). */
-export function probe(w, x, z) {
-  let h = 0, d = -1, own = -1;
-  for (let i = 0; i < w.holes.length; i++) {
-    const sh = w.holes[i], dx = x - sh.x, dz = z - sh.z;
-    if (dx * dx + dz * dz > sh.reach * sh.reach) continue;
-    const e = rimDist(sh, x, z);
-    if (e <= 0) continue;
-    const y = terrace(e, sh.D);
-    if (y < h || own < 0) { if (y < h) h = y; d = sh.D > 0 ? sh.d * clamp(-y / sh.D, 0, 1) : 0; own = i; }
+// ---- The ground: a grid of real depths ---------------------------------------------------------------------
+export class Ground {
+  constructor() {
+    const b = MAX_FENCE, m = G.margin, c = this.cell = G.cell;
+    this.x0 = b.x0 - m; this.z0 = b.z0 - m;
+    this.nx = Math.round((b.x1 - b.x0 + 2 * m) / c) + 1;
+    this.nz = Math.round((b.z1 - b.z0 + 2 * m) / c) + 1;
+    this.g = new Float32Array(this.nx * this.nz);
+    this.ver = 0;                 // bumped whenever the ground changes
+    this.dirty = null;            // the box that changed since the renderer last looked
   }
-  for (const l of w.links) {
-    const a = w.holes[l.a], b = w.holes[l.b], { t, d: off } = onLine(a, b, x, z);
-    const r = channelR(a, b, t, l.m);
-    if (off >= r) continue;
-    const D = lerp(a.D, b.D, t), y = terrace(r - off, D);
-    if (y < h) { h = y; d = lerp(a.d, b.d, t) * clamp(-y / Math.max(1e-6, D), 0, 1); own = t < 0.5 ? l.a : l.b; }
+
+  /** Real depth at grid point (i, j). */
+  at(i, j) { return i < 0 || j < 0 || i >= this.nx || j >= this.nz ? 0 : this.g[j * this.nx + i]; }
+
+  /** Real depth at (x, z), between the grid points. */
+  depth(x, z) {
+    const fx = (x - this.x0) / this.cell, fz = (z - this.z0) / this.cell;
+    const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j;
+    return lerp(lerp(this.at(i, j), this.at(i + 1, j), u), lerp(this.at(i, j + 1), this.at(i + 1, j + 1), u), v);
   }
-  return { h, d, own };
+
+  /** The ground's height on screen at (x, z). */
+  height(x, z) { return heightOf(this.depth(x, z)); }
+
+  /** The grid points in a box: [i0, i1, j0, j1]. */
+  range(x0, x1, z0, z1) {
+    const c = this.cell;
+    return [clamp(Math.floor((x0 - this.x0) / c), 0, this.nx - 1), clamp(Math.ceil((x1 - this.x0) / c), 0, this.nx - 1),
+      clamp(Math.floor((z0 - this.z0) / c), 0, this.nz - 1), clamp(Math.ceil((z1 - this.z0) / c), 0, this.nz - 1)];
+  }
+
+  /** Tonnes it takes to dig the ground down to the cone `sh` (what's already deeper costs nothing). */
+  cost(sh) {
+    const [i0, i1, j0, j1] = this.range(sh.x - sh.reach, sh.x + sh.reach, sh.z - sh.reach, sh.z + sh.reach);
+    const c = this.cell, g = this.g;
+    let t = 0;
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const want = coneAt(sh, this.x0 + i * c, this.z0 + j * c), k = j * this.nx + i;
+      if (want > g[k]) t += want - g[k];
+    }
+    return t * c * c * G.density;
+  }
+
+  /** Dig the ground down to the cone `sh`. */
+  stamp(sh) {
+    const r = sh.reach, [i0, i1, j0, j1] = this.range(sh.x - r, sh.x + r, sh.z - r, sh.z + r);
+    const c = this.cell, g = this.g;
+    let changed = false;
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const want = coneAt(sh, this.x0 + i * c, this.z0 + j * c), k = j * this.nx + i;
+      if (want > g[k]) { g[k] = want; changed = true; }
+    }
+    if (changed) {
+      this.ver++;
+      const d = this.dirty, x0 = sh.x - r - 1, x1 = sh.x + r + 1, z0 = sh.z - r - 1, z1 = sh.z + r + 1;
+      this.dirty = d ? { x0: Math.min(d.x0, x0), x1: Math.max(d.x1, x1), z0: Math.min(d.z0, z0), z1: Math.max(d.z1, z1) } : { x0, x1, z0, z1 };
+    }
+    return changed;
+  }
+
+  /** The shallowest ground on a disc (where a new site's floor starts). */
+  lowest(x, z, r) {
+    const [i0, i1, j0, j1] = this.range(x - r, x + r, z - r, z + r), c = this.cell;
+    let m = Infinity;
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      if (Math.hypot(this.x0 + i * c - x, this.z0 + j * c - z) <= r) m = Math.min(m, this.g[j * this.nx + i]);
+    }
+    return m === Infinity ? 0 : m;
+  }
+
+  /** Is anything dug in a box (a plant's footprint)? */
+  dugIn(r, pad = 0) {
+    const [i0, i1, j0, j1] = this.range(r.x0 - pad, r.x1 + pad, r.z0 - pad, r.z1 + pad);
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (this.g[j * this.nx + i] > 0.05) return true;
+    return false;
+  }
+
+  /** The changed box since the last call (for the renderer), or null. */
+  takeDirty() { const d = this.dirty; this.dirty = null; return d; }
 }
-export const heightAt = (w, x, z) => probe(w, x, z).h;
 
 // ---- Wash plants -------------------------------------------------------------------------------------------
 // A plant's own layout, from its hopper at (0, 0): the lines run east (+x), more lines are added to the north
@@ -115,7 +190,7 @@ export const local = (w, p) => [w.x + p[0], w.z + p[1]];
 // ---- What stops a hole ---------------------------------------------------------------------------------------
 /** How far a hole centred at (x, z) can reach before it hits something, and what: the nearest plant (washer, with
  *  its index), the office or the fence. */
-export function limit(x, z, washers, level, rec) {
+export function limit(x, z, washers, level, rec, fence = S.bounds) {
   let best = { r: Infinity, by: "", i: -1 };
   washers.forEach((w, i) => {
     const r = rectDist(plantRect(w, level, rec), x, z) - S.gap;
@@ -123,40 +198,38 @@ export function limit(x, z, washers, level, rec) {
   });
   const o = Math.hypot(x - S.office[0], z - S.office[1]) - S.officeR;
   if (o < best.r) best = { r: o, by: "office", i: -1 };
-  const b = S.bounds, f = Math.min(x - b.x0, b.x1 - x, z - b.z0, b.z1 - z) - S.fenceGap;
+  const f = Math.min(x - fence.x0, fence.x1 - x, z - fence.z0, fence.z1 - z) - S.fenceGap;
   if (f < best.r) best = { r: f, by: "fence", i: -1 };
   return best;
 }
 
-/** How wide a link's channel reaches toward a point: does growing it to merge m run into that point (radius r)? */
-export function linkHits(a, b, m, x, z, r) {
-  const { t, d } = onLine(a, b, x, z);
-  return d - r < channelR(a, b, t, m) * (1 + WOBBLE);
-}
-
 // ---- Spots for the crew ----------------------------------------------------------------------------------------
-/** Where the crew of a hole works: excavators and workers spread round the floor, facing the wall.
- *  Returns { workers: [[x, z, face]], excavators: [[x, z, face]] }. */
+/** Where the crew of a site works: spread over its floor (a sunflower pattern, so nobody stands in a ring), the
+ *  excavators toward the edge, facing the wall, the workers between them. Returns { workers, excavators }: [[x, z,
+ *  face]]. */
 export function crewSpots(sh, nw, ne) {
-  const out = { workers: [], excavators: [] }, slots = nw + 3 * ne;
-  if (!slots) return out;
-  const step = (Math.PI * 2) / Math.max(slots, 3), a0 = sh.seed, taken = new Array(slots).fill(false);
-  const at = (k, r) => { const a = a0 + k * step; return [sh.x + Math.cos(a) * r, sh.z + Math.sin(a) * r, Math.atan2(Math.cos(a), Math.sin(a))]; };
-  // An excavator takes the room of three workers, and they spread evenly round the floor; workers fill the rest.
-  for (let j = 0; j < ne; j++) {
-    const c = Math.floor((j * slots) / ne);
-    taken[c] = taken[c + 1] = taken[c + 2] = true;
-    out.excavators.push(at(c + 1.5, Math.max(0.4, sh.rf - 1.0)));
+  const out = { workers: [], excavators: [] };
+  const at = (r, a) => [sh.x + Math.cos(a) * r, sh.z + Math.sin(a) * r, Math.atan2(Math.cos(a), Math.sin(a))];
+  const edge = Math.max(0.4, sh.rf - 1.1);
+  for (let j = 0; j < ne; j++) out.excavators.push(at(edge, sh.seed + (j * Math.PI * 2) / Math.max(ne, 1) + 0.6));
+  // Workers on the rest of the floor, clear of the excavators.
+  const n = Math.max(nw, 2), R = Math.max(0.3, sh.rf - 0.45), golden = 2.39996;
+  for (let k = 0; out.workers.length < nw && k < n * 4; k++) {
+    const r = R * Math.sqrt((k + 0.5) / (n + 0.6)), a = sh.seed + k * golden;
+    const p = at(Math.min(r, R), a);
+    if (out.excavators.some((e) => Math.hypot(e[0] - p[0], e[1] - p[1]) < 1.6)) continue;
+    // Face out, toward the nearest wall.
+    out.workers.push(p);
   }
-  for (let k = 0; k < slots && out.workers.length < nw; k++) if (!taken[k]) out.workers.push(at(k + 0.5, Math.max(0.3, sh.rf - 0.45)));
+  while (out.workers.length < nw) out.workers.push(at(R * 0.5, sh.seed + out.workers.length * golden));
   return out;
 }
 
-/** Room for workers and excavators in a hole. */
+/** Room for workers and excavators on a site's floor. */
 export function room(sh) {
   const E = CONFIG.excavator.needsDepth;
   return {
-    workers: Math.min(CONFIG.worker.perSite, 2 + Math.floor(sh.D * 1.5)),
+    workers: Math.min(CONFIG.worker.perSite, Math.floor(1 + sh.rf * 1.3)),
     excavators: E.filter((m) => sh.d >= m).length,
   };
 }
@@ -164,9 +237,10 @@ export function room(sh) {
 /** The spoil heap: on the rim, on the side toward `toward` (a plant), or the nearest free side. */
 export function heapSpot(sh, toward, others = []) {
   const a0 = Math.atan2(toward[1] - sh.z, toward[0] - sh.x), r = sh.reach + 1.6;
+  const inside = (o, p) => Math.hypot(p[0] - o.x, p[1] - o.z) < o.reach + 1.2;
   for (const da of [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2.1, -2.1, 2.7, -2.7, Math.PI]) {
     const p = [sh.x + Math.cos(a0 + da) * r, sh.z + Math.sin(a0 + da) * r];
-    if (!others.some((o) => rimDist(o, p[0], p[1]) > -1.2)) return p;
+    if (!others.some((o) => o.D > 0.05 && inside(o, p))) return p;
   }
   return [sh.x + Math.cos(a0) * r, sh.z + Math.sin(a0) * r];
 }
@@ -197,18 +271,13 @@ export function along(p, s) {
   return { x: b[0], z: b[1], dx: 0, dz: 1 };
 }
 
-/** Circles a hauler drives round: every hole, and a merging link as a few circles along its channel. */
-export function obstacles(w) {
-  const out = w.holes.filter((h) => h.D > 0.2).map((h) => [h.x, h.z, h.reach + 1.1]);
-  for (const l of w.links) {
-    const a = w.holes[l.a], b = w.holes[l.b];
-    for (const t of [0.25, 0.5, 0.75]) out.push([lerp(a.x, b.x, t), lerp(a.z, b.z, t), channelR(a, b, t, l.m) * (1 + WOBBLE) + 1.1]);
-  }
-  return out;
+/** Circles a hauler drives round: every hole (working or mothballed). */
+export function obstacles(shapes) {
+  return shapes.filter((h) => h.D > 0.2).map((h) => [h.x, h.z, h.reach + 1.1]);
 }
 
 /** A drive from a to b round the holes in the way: at each hole the line crosses, a detour past its side. */
-export function route(a, b, circles, depth = 0) {
+export function route(a, b, circles, fence = S.bounds, depth = 0) {
   if (depth > 3) return [a, b];
   let hit = null, best = Infinity;
   const dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz;
@@ -223,8 +292,8 @@ export function route(a, b, circles, depth = 0) {
   const { c, px, pz, d } = hit, l = Math.sqrt(l2);
   let nx = px - c[0], nz = pz - c[1];
   if (d < 1e-3) { nx = -dz / l; nz = dx / l; } else { nx /= d; nz /= d; }
-  const r = c[2] + 0.6, B = S.bounds;
+  const r = c[2] + 0.6, B = fence;
   const p = [clamp(c[0] + nx * r, B.x0 + 1, B.x1 - 1), clamp(c[1] + nz * r, B.z0 + 1, B.z1 - 1)];
-  const first = route(a, p, circles, depth + 1), second = route(p, b, circles, depth + 1);
+  const first = route(a, p, circles, fence, depth + 1), second = route(p, b, circles, fence, depth + 1);
   return [...first, ...second.slice(1)];
 }

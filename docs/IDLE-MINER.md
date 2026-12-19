@@ -1,10 +1,10 @@
 # Idle Miner
 
-**Working title.** You run a small mining company. You don't dig yourself: you choose **where** to dig, **who** digs there and **where the wash plants stand**. A dig site starts as a ring of stakes on grass and becomes a hole that gets deeper and wider; workers with shovels start it, excavators take over the heavy work. Haulers (first wheelbarrows, later trucks) drive on their own from the holes' spoil heaps to the wash plant, and the plant washes the dirt into money. Holes that touch slowly **merge** into one pit. A hole can't grow into a wash plant: **move the plant to keep digging**. The deeper the ground, the more a tonne is worth.
+**Working title.** You run a small mining company. You don't dig yourself: you choose **where** to dig, **who** digs there and **where the wash plants stand**. A dig site starts as a ring of stakes on grass and becomes a hole that gets deeper and wider; workers with shovels start it, excavators take over the heavy work. Haulers (first wheelbarrows, later trucks) drive on their own from the holes' spoil heaps to the wash plant, and the plant washes the dirt into money. A pit gets **wider as it gets deeper**, as steep as the rock allows, and pits that meet are one. A hole can't grow into a wash plant: **move the plant to keep digging**. The deeper the ground, the more a tonne is worth. You can tell a site **how deep to dig** (there it widens instead), **mothball** a site you don't need, **pump** out the groundwater, fill a buyer's **order**, and **buy land** when the site is full.
 
 It started on 18 December 2026 from the player's own concept, with "Dig Deep" (a YouTube Playables idle game) and two screenshots of a mining-sim look as references. The genre's loop is free to use; the name is a working title (an "Idle Miner Tycoon" exists in the stores, so it has to change before a release), and the site, models, numbers and twists are our own.
 
-**Status: third concept, on the hub as Prototype.** The first concept (plots, a ladder and an inclined lift) and the second (one pit with a ramp, you walking and digging with a stick) were rebuilt in December 2026 after the player's looks at them; see *History*. Not yet tested by a person on a real phone; the pace comes from the autoplayer (below).
+**Status: third concept, on the hub as Prototype.** The first concept (plots, a ladder and an inclined lift) and the second (one pit with a ramp, you walking and digging with a stick) were rebuilt in December 2026 after the player's looks at them; see *History*. The third was played for about 12 hours (to 127 m) and then got a ground that remembers its depth (19 December 2026, *Going deeper* below).
 
 ## The concept (the player's words, summarised)
 
@@ -27,6 +27,17 @@ Third round, after playing the second concept:
 - **The player isn't a person any more**, but manages who builds where. **Haulers haul automatically.**
 - **Wash plants can be moved**; otherwise they block a dig site's growth, and the game should say so ("move the wash plant to keep digging").
 
+Fourth round, after about 12 hours with the third concept (at 127 m):
+
+- **We need to go deeper**, but 50 m and 120 m look the same, so going deeper doesn't feel like more. And 10 workers and 3 excavators on a site stand cramped, all in a circle.
+- **Wide dig sites that go deep.** Underground is too early for now.
+- **Dig to a depth**: a crew can be told "dig to X", and there it **widens** the pit.
+- **Mothballing** a site removes its "no crew" label; the pit stays, and you can dig there again later. The ground knows its depth: a new site on the slope of an old pit starts where the ground is, digs the high side level and then goes down, so it becomes round again.
+- Challenges as you go deeper, such as **groundwater**.
+- More resources might grow into factories and logistics one day, but that's a different game: sell everything for dollars for now. **Orders** are fine as a first step.
+- **Buying land** next to the site, so the game can keep expanding.
+- Starting over is fine.
+
 ## How it plays
 
 You pan the site with one finger, pinch (or the zoom button, or Z) to zoom, and **tap** to choose:
@@ -45,17 +56,34 @@ Money comes from a chain of three steps. The bar at the bottom left shows each i
 
 Between the steps are two buffers: the **spoil heap** next to each site (holds 3 loads; when it's full the site's crew waits) and the **stockpile** at each plant (90 seconds of washing).
 
-**A hole** is worked out from the tonnes dug at that site: real depth is `(tonnes / 0.12) ^ 0.4` metres. On screen it sinks to at most 6.5 m (`shownDepth`), its floor grows from 1 to 3.5 m radius, and each 1 m bench adds 1.2 m to the radius; the benches have the colour of the layer they were dug through, the floor shows the depth in metres.
+**The ground** (`src/site.js`) is a grid of real depths, every 0.5 m. Every dig site is a **cone** in it: a round floor (radius `rf`, from 1.2 m, growing to 7 m as it goes down) at its depth `d`, and walls up to the grass, as steep as the rock they cut (each layer's `slope`: topsoil 2.5 m down for each metre across, stone 6, gold 10). The ground is the deepest of all the cones. So:
 
-**Blocked**: a hole stops widening when its rim reaches a wash plant (0.6 m gap), the office's yard or the fence. Then it stops digging altogether, its label turns red, a toast and the hint line say *move the wash plant to keep digging*, and the site's panel has a button for it. Workers and excavators on a hole blocked by the office or fence should go elsewhere: the hint says so.
+- **A site pays for what it really digs.** It goes down in small steps (6 cm, more when deep); each step costs the tonnes between the ground as it is and the bigger cone (0.09 t for a square metre and a metre of depth). Deeper takes more, because the pit is wider.
+- **An old pit is free to dig into again**, and **a new site on the slope of a pit** starts on the ground as it is (as deep as its first cone fits without digging), digs the high side down first and then goes down: round again.
+- **Pits that meet are one**: there's no ridge to dig away; a toast says they've broken through.
+- The ground is never saved: it is stamped again from the sites when the game loads (they're cones, so the result is the same).
 
-**Merging**: when two holes overlap, a channel opens between their centres. 30% of what either digs goes into the ridge until it's gone (how much that takes depends on how big the holes were when they met); then they show as one pit, with benches round both. A merge stops if the channel would run into a plant or the office.
+**On screen** a metre of depth is nearly straight: every 5 real metres is a metre on screen, plus a little near the top so a new hole shows (`shownDepth`). 50 m looks 12 m deep and 120 m looks 26 m deep, and a 127 m pit is about 60 m across. The walls are cut into **benches** every 1.5 m (on screen), coloured by the layer at that depth, so you can read from above how far a pit has got.
 
-**Layers** (`CONFIG.layers`, $ a tonne before washing): topsoil, clay (5 m), gravel (15), stone (30), copper (60), iron (100), silver (160), gold (250), gems (400), crystal (650). Deeper is worth more and harder to dig (`hard` multiplies dig time; blasting takes a share off). Each site digs its own layer; a deep site pays more for each tonne.
+**The crew** spreads over the floor (a sunflower pattern): excavators toward the edge, facing the wall, workers between them. Room: 1 + 1.3 workers a metre of floor radius (up to 10), and an excavator from 3 m, a second from 15 m, a third from 40 m.
+
+**Blocked**: a site stops when its next step would reach a wash plant (0.6 m gap), the office's yard or the fence. Then its label turns red, a toast and the hint line say what to do (*move the wash plant*, *buy land*), and the site's panel has a button to move the plant.
+
+**Dig to** (the site's panel): − and + choose a target depth (5, 10, 15, 20, 25, 30, 40, 50, 60, 80 m … 1000 m, or no limit), shown with its layer. At the target the site **widens**: its floor grows by 0.5 m a step, its tonnes still from that layer. When it can't widen any more (a plant, the office or the fence), its crew walks back to the yard and the site is **mothballed**, with a toast.
+
+**Mothball** (the site's panel): the crew goes back to the yard and the site's label goes. The pit stays as it is, it doesn't count toward the working sites, and its spoil heap is still collected. Tap the pit to open its panel; putting a crew on it opens it again.
+
+**Groundwater**: below 20 m a site lets in 6 m³ an hour for each metre below that, while it's worked. **Pumps** (a ladder in the shop's dig section, from 15 m: 80, 300, 1,000 … 140,000 m³ an hour) take it out. When they can't keep up, every wet site digs slower (down to 20%), its label says *flooding* and water stands on its floor. A mothballed site lets nothing in: nothing gets worse while it waits.
+
+**Orders**: from the first plant upgrade, once a site has reached clay, a buyer at the gate wants so many tonnes of one layer you've reached (not the deepest, when there's a choice): about 18 minutes of all your digging. They pay ×1.5 to ×60, worked out so that digging that layer pays 1.4 times what your deepest layer does per second of digging. No deadline. The order shows top left; tap it for what it is and to turn it down (another comes after 45 seconds). Tonnes count as they're washed; the bonus rides along with the dirt from the heap to the plant. That's what dig targets are for: keep a site at clay while the others go deep.
+
+**Land** (a shop section): a plot on each side of the fence, 30 m deep (20 m to the south), at most two a side (one to the south). Each costs 4 times the one before (from $250K) and adds room for 4 more working sites (32 at first). The fence and the trees move out; a site stuck at the fence digs on.
+
+**Layers** (`CONFIG.layers`, $ a tonne before washing): topsoil, clay (5 m), gravel (15), stone (30), copper (60), iron (100), silver (160), gold (250), gems (400), crystal (650). Deeper is worth more, harder to dig (`hard` multiplies dig time; blasting takes a share off) and steeper (`slope`). Each site sells the layer at its floor; a deep site pays more for each tonne.
 
 **Time away**: the site runs on while the game is closed, up to 12 hours (`CONFIG.away.cap`), in steps of a second through the same rules, so time away earns what watching would have.
 
-**First steps** are guided by a line at the top and a yellow arrow: *tap the ground to choose where to dig*, then *your worker digs; the wheelbarrow takes the dirt to the sluice box*, *hire a worker*, and later *your sites are full: start another*, *no room to grow the wash plant: move it*, and a pointer to the bar of three steps. A blocked site always comes first.
+**First steps** are guided by a line at the top and a yellow arrow: *tap the ground to choose where to dig*, then *your worker digs; the wheelbarrow takes the dirt to the sluice box*, *hire a worker*, and later *your sites are full: start another*, *no room to grow the wash plant: move it*, *buy land* (a site at the fence), *groundwater: buy pumps*, *a buyer wants something*, and a pointer to the bar of three steps. A blocked site always comes first.
 
 ## Decisions (and why)
 
@@ -63,31 +91,38 @@ Between the steps are two buffers: the **spoil heap** next to each site (holds 3
 |---|---|
 | Why no player character? | The player asked for it, and walking and digging by hand made the first minutes about walking rather than deciding. Now every tap is a decision: where, who, which plant where. |
 | Why can holes be anywhere? | So the site is the player's: where you start a hole decides where the haul roads go and which plant gets in the way later. The site is 180 × 124 m inside the fence, room for 32 holes (it was 90 × 62 m with 8; the player asked for four times the land, and the fence moved out round the same office and plant, so old saves still fit). |
-| How do holes merge? | Each touching pair gets a link with a progress `m` from 0 to 1. The channel between them is a capsule whose radius grows with `m`, and the height at a point is the lowest of the holes and channels there. A link is one number in the save, and the same function draws the ground and answers where crews and haulers can stand. |
+| How do holes merge? | They don't need to: the ground is the deepest of all the sites' cones, and a site pays for the ground between the cone it has and the next. Two pits that meet are one dip. (Until 19 December 2026 each touching pair had a link whose channel had to be dug away, and a pit's shape was a function of its tonnes.) |
+| Why a grid of depths? | The player asked that a mothballed pit keeps its depth and that a new site on its slope starts where the ground is. With a grid, what a step costs is what it really takes out, so old pits are free and slopes are dug level first, without special rules. The grid is a cache: it's stamped from the sites (their cones) when the game loads, so the save stays small. Only the cells under a site's next cone are summed, and a step's cost is kept until another site digs under it. |
+| Why so wide? | A pit's walls stand only as steep as the rock: real open pits are wider than deep. With depth shown nearly straight, 120 m now looks twice as deep as 50 m, and a deep pit takes up much of the site: buying land is the answer. |
+| Why does a target widen? | The player's choice: a site kept at one depth keeps producing that layer (for orders) and the crew is still busy. When it can't widen any more, it's mothballed, so a finished site never nags. |
+| Why no penalty while mothballed? | `IDLE-IDEAS.md`: nothing gets worse while you're away. A mothballed pit lets in no water and keeps its depth. |
 | Why do plants block holes? | It's the player's request, and it makes moving a plant a regular decision. A plant upgrade also needs room: a bigger plant doesn't fit when a hole is close, so the shop says *no room* until you move it. |
 | How do haulers find their way? | A straight line from heap to plant, bent round any hole in the way (a detour along a circle past the rim). Each trip is a list of legs with durations, so the result doesn't depend on the frame rate (`rules.test.mjs` checks 1/60 s against 1 s). One hauler at a time loads at a heap and one at a time tips at a plant. |
 | Real truck names? | No brands in the models or the game: the haulers are generic articulated dump trucks "in the class of" the A60H, and the rigid trucks generic mining trucks. |
 | Where does the money come from? | Only from the plants. Dirt is worth `layer value × recovery` a tonne. |
-| One currency? | For now, yes. [IDLE-IDEAS.md](IDLE-IDEAS.md) asks for more than one resource so spending is a choice; see *Next*. |
+| One currency? | For now, yes: the player thinks more resources might grow into factories and logistics, a different game. Orders give the layers a use without a second currency; one day the buyer could become your own brickworks or smelter (no belts: what a site digs is available everywhere). |
 | Where's the economy rule from ECONOMY.md? | Idle Miner has its own economy, like Wallbreaker and Coin Dozer: no levels, stars or help to buy. Dollars can't be bought (rule 9). |
-| Old saves? | The second concept saved under `idle-miner.v2`; this one uses `idle-miner.v3` and starts over. |
+| Old saves? | The second concept saved under `idle-miner.v2`, the third first under `idle-miner.v3`; since the ground that remembers its depth it's `idle-miner.v4`, and older saves start over (the player said that's fine). |
 
 ## Pace
 
-The autoplayer (`src/bot.js`) plays like a manager: it starts sites on open ground (away from plants and other holes), puts free workers and excavators where there's room, moves a plant when it blocks a hole or when the plant upgrade needs room, and buys what costs least, weighting the slowest step. `tests/idle-miner/rules.test.mjs` holds it to bands:
+The autoplayer (`src/bot.js`) plays like a manager: it starts sites on open ground (away from plants and other holes), puts free workers and excavators where there's room, moves a plant when it blocks a hole or when the plant upgrade needs room, mothballs a site stuck at the office or the fence, and buys what costs least, weighting the slowest step. It doesn't set targets or fill orders. `tests/idle-miner/rules.test.mjs` holds it to bands:
 
 | First… | Now | Band |
 |---|---|---|
-| worker hired | 1.0 min | 0–3 min |
-| hauler | 3.5 min | 1–8 min |
-| plant upgrade | 17 min | 8–25 min |
-| dumper (fleet) | 21 min | 12–35 min |
-| excavator | 26 min | 15–45 min |
-| second plant | 72 min | 45–110 min |
+| worker hired | 0.8 min | 0–3 min |
+| hauler | 3.2 min | 1–8 min |
+| plant upgrade | 18 min | 8–25 min |
+| dumper (fleet) | 24 min | 12–35 min |
+| excavator | 30 min | 15–45 min |
+| second plant | 76 min | 45–110 min |
+| pumps | 76 min | 40–120 min |
 
-Longest wait between purchases: about 5 minutes in the first hour and 7 in the second (the test allows 7 and 10). In 110 minutes it starts at least 3 sites, moves a plant at least once and merges holes; the deepest is about 45 m (band 30–120).
+Longest wait between purchases: about 5 minutes in the first hour and 9 in the second (the test allows 7 and 10). In 2 hours it starts at least 3 sites, moves a plant at least once and its pits meet; the deepest is about 56 m (band 30–120).
 
-**Known**: after about 100 minutes the money grows fast, and the content runs out around 2.5–3 hours (320 t trucks, the biggest plants). That's the part to work on next.
+**Known**: the autoplayer goes fast after 2 hours: 127 m at about 2 h 40 min, 200 m at 3 h, 400 m at 4 h. Then its sites keep running into each other's walls, the office and the fence, it mothballs them, and by 5 h its income stops. A person plays slower (the third concept reached 127 m in about 12 hours), but the late game needs more to do: see *Next*. A 1000 m pit is about 200 m across, about as much as all the land there is to buy.
+
+Speed, at the autoplayer's state after 4 hours (26 sites, 400 m): 12 hours of time away takes about 1 second to work out on a laptop, a tick of 0.1 s about 2 ms. The autoplayer itself is slow there (0.6 s for a minute of play), which only matters for the tests.
 
 Run `npm run test:idle-miner` after changing a number in `src/config.js`.
 
@@ -118,35 +153,38 @@ If the models can't load, the game still runs (and says so in the console), but 
 
 ## Developer switch on the phone
 
-`?dev` after `index.html` shows three buttons in play: **+$** (at least $1,000, or double your cash), **×1 / ×5 / ×20** speed, and **+1h** (an hour of time away at once). `?dev=0` hides them.
+`?dev` after `index.html` shows four buttons in play: **+$** (at least $1,000, or double your cash), **×1 / ×5 / ×20** speed, **+1h** (an hour of time away at once) and **+20 m** (the picked site, or the deepest, 20 m deeper at once, to see deep pits). `?dev=0` hides them.
 
 ## Files
 
 | File | What |
 |---|---|
-| `games/idle-miner/game.js` | The shell: frame loop, touch (pan, tap, pinch), the panel (ground, site, plant, moving a plant), HUD (cash, deepest hole and layer, the three steps), shop (dig, haul, wash), hints, site labels, toasts, zoom, time away, saving (`idle-miner.v3`), dev mode, `window.IdleMiner` for the tests |
-| `src/config.js` | Every number: the site's layout, holes, merging, layers, workers, tools, excavators, blasting, heaps, haulers, road, plants, time away |
-| `src/site.js` | The site's shape, without a browser: a hole at any size, merged holes (`world`, `probe`, `heightAt`), the plant's footprint at each level, what blocks a hole (`limit`), spots for crews, spoil heaps, routes round holes |
-| `src/sim.js` | The rules, without a browser: sites and links, digging and merging, crews walking to sites, haulers' legs, the plants and moving them, the shop's offers, rates |
+| `games/idle-miner/game.js` | The shell: frame loop, touch (pan, tap, pinch), the panel (ground or the slope of a pit, site with its target and mothballing, plant, moving a plant, the order), HUD (cash, deepest hole and layer, the three steps, the order), shop (dig, haul, wash, land), hints, site labels, toasts, zoom, time away, saving (`idle-miner.v4`), dev mode, `window.IdleMiner` for the tests |
+| `src/config.js` | Every number: the site's layout, land, the ground and a site's floor, how depth is shown, groundwater, orders, layers (with slopes), workers, tools, excavators, blasting, heaps, haulers, road, plants, time away |
+| `src/site.js` | The site's shape, without a browser: the grid of depths (`Ground`: cost of a step, stamping a cone, depth and height anywhere), a site's cone (`holeShape`, `coneAt`, walls by layer), how deep it looks (`shownDepth`, benches), the fence with the land bought, the plant's footprint at each level, what blocks a hole (`limit`), spots for crews, spoil heaps, routes round holes |
+| `src/sim.js` | The rules, without a browser: sites and their next step (down, or out at the target), digging, mothballing, groundwater, crews walking to sites, haulers' legs, the plants and moving them, orders, land, the shop's offers, rates |
 | `src/bot.js` | The autoplayer for the pace tests |
 | `src/render.js` | three.js r128: the ground (repainted where holes change), the Blender models and their animation, plants as they grow and move, picking and the move preview, camera |
 | `src/audio.js` | Synthesised sounds |
 | `models/site.glb` | The Blender models (`blender/idle-miner/models.py`) |
 | `cover.webp` | The hub card (`scripts/idle-miner-cover.mjs`: the autoplayer's site after 110 minutes) |
-| `tests/idle-miner/rules.test.mjs` | Layers and prices, a hole's shape, merging, blocking by a plant and moving it, crews, haulers and their routes, the shop, time steps, saving and time away, pace |
-| `tests/idle-miner/e2e.mjs` | A phone browser: the menu, the models, tapping grass to start a site, getting paid, hiring from the site's panel, moving a plant, panning and zoom, a reload, time away |
+| `tests/idle-miner/rules.test.mjs` | Layers and prices, depth on screen, a site's cone and its crew, paying for what's dug (old pits, slopes, pits that meet), blocking by a plant and moving it, targets and widening, mothballing, groundwater, orders, land, haulers and their routes, the shop, time steps, saving (the ground is rebuilt) and time away, pace |
+| `tests/idle-miner/e2e.mjs` | A phone browser: the menu, the models, tapping grass to start a site, getting paid, hiring from the site's panel, moving a plant, panning and zoom, a target and mothballing, a reload, time away |
 
 ## History
 
 - **First concept** (18 December 2026): a plot with a ladder, a bin that paid on the spot, miners walking the same loop, an inclined lift with a heap at its foot, excavators and dynamite, and further plots worth ×3, ×9, ×27. The lift became the one bottleneck within minutes, and the pit stayed a small square hole.
 - **Second concept** (December 2026): one open pit that deepened and widened with benches and a ramp; you walked with a stick and dug by hand, carried bags to the sluice box, then bought miners, trucks on a haul road, excavators and a growing wash plant. It became a waiting game fast.
 - **Third concept** (December 2026): this page. On 18 December 2026 the land grew four times (180 × 124 m, up to 32 sites) at the player's request.
+- **Going deeper** (19 December 2026), after about 12 hours of play to 127 m, where 50 m and 120 m looked the same and the crew stood in a ring: the ground became a grid of depths with every site a cone in it (walls by rock, pits that meet are one, old pits free to dig again, new sites on slopes), depth shown nearly straight with benches, the crew spread over the floor, dig targets that widen, mothballing, groundwater and pumps, orders, and land to buy.
 
 ## Next
 
-- **Playtest on a phone**: is tapping and panning clear, is the panel big enough, is moving a plant obvious when a hole is blocked, does the first hour feel like running a company?
-- **The late game**: more to do after two hours (bigger sites, more plants, deeper layers that need something new), so it doesn't run out at 2.5–3 hours.
-- **More than one resource**, so spending is a choice: for example gold from the gold room next to the dollars, or gems found in the deep layers.
+- **Playtest on a phone**: do deep pits feel deep now? Is the target row in the panel clear, and mothballing? Do orders make you keep a shallow site? Is the water readable?
+- **The late game**: more to do after 2–3 hours. Ideas from the discussion: soft clay walls that slide when too steep, the long climb out of a deep pit (haul times that grow with depth; a better ramp, an in-pit crusher and a conveyor up the wall), ore that a sluice can't wash (a crusher and mill at the plant), boulders, dust. More layers below crystal, and ladders that go further.
+- **A ramp into the pit**: workers and machines now walk straight down the benches.
+- **Underground**, later: a shaft and levels in a cutaway view, once open pits are done.
 - **Managers** (the player's idea): a site boss who puts crews where there's room, a fleet manager, a plant manager who moves plants out of the way.
 - **Something to discover**: a find now and then when a hole reaches a new layer (a fossil, a cave, a rich vein) ([IDLE-IDEAS.md](IDLE-IDEAS.md)).
+- One day: the buyer of an order becomes your own brickworks or smelter.
 - A name of our own.

@@ -1,12 +1,13 @@
 // Idle Miner: the app shell. The frame loop, the touches (drag to look around, pinch or the button to zoom, tap
-// to pick), the panel for what's picked (a dig site and its crew, a wash plant, open ground), the HUD (cash, the
-// deepest site, and the three steps: dig, haul, wash), the shop, hints, time away and saving. The rules live in
+// to pick), the panel for what's picked (a dig site: its crew, how deep to dig, mothballing; a wash plant; open
+// ground, also on the slope of an old pit), the HUD (cash, the deepest site, the three steps: dig, haul, wash, and
+// the buyer's order), the shop, hints, time away and saving. The rules live in
 // src/sim.js (every number in src/config.js, the site's shape in src/site.js); src/render.js draws them.
 //
-// Saves under "idle-miner.v3" in localStorage: the whole site (src/sim.js state), when it was saved (for time
-// away), and the switches. (v1 and v2 were earlier concepts, with a miner you walked: they aren't carried over.)
+// Saves under "idle-miner.v4" in localStorage: the whole site (src/sim.js state), when it was saved (for time
+// away), and the switches. (v1–v3 were earlier concepts; v3 had holes of a fixed shape: they aren't carried over.)
 import { CONFIG } from "./src/config.js";
-import { Sim, layerAt, nextLayer } from "./src/sim.js";
+import { Sim, layerAt, nextLayer, GOALS } from "./src/sim.js";
 import { room } from "./src/site.js";
 import { View, fmt } from "./src/render.js";
 import { Sound } from "./src/audio.js";
@@ -17,7 +18,7 @@ const S = CONFIG.site;
 const DEV = /[?&]dev(?!=0)/.test(location.search);
 
 // ---- Saving -------------------------------------------------------------------------------------------------
-const SAVE_KEY = "idle-miner.v3";
+const SAVE_KEY = "idle-miner.v4";
 function loadSave() {
   const fresh = { site: null, at: 0, sound: true, haptics: true, tips: {}, zoom: 0 };
   try {
@@ -58,6 +59,7 @@ function catchUp() {
   if (away < CONFIG.away.min) return;
   const r = sim.advance(away);
   if (r.cash < 1) return;
+  events();
   $("awayText").innerHTML = _t("away.text", { time: duration(r.seconds), cash: fmt(r.cash), m: r.depth.toFixed(1) })
     + (away > CONFIG.away.cap ? "<br><small>" + _t("away.cap", { time: duration(CONFIG.away.cap) }) + "</small>" : "");
   $("away").hidden = false;
@@ -162,7 +164,10 @@ function startMove(i) {
 }
 function cancelMove() { mover = null; renderPanel(true); }
 
-const siteName = (i) => _t("site", { n: i + 1 });
+const siteName = (i) => _t("site", { n: sim.s.sites[i] ? sim.s.sites[i].n : i + 1 });
+const metres = (m) => _t("depthM", { m: m < 10 ? m.toFixed(1) : Math.floor(m) });
+/** A target depth for the panel: "60 m · Copper" (or no limit). */
+const goalText = (g) => (g == null ? _t("goal.none") : _t("depthM", { m: g }) + " · " + _t("layer." + layerAt(g).id));
 let panelKey = "";
 function renderPanel(force) {
   const box = $("panel");
@@ -179,24 +184,31 @@ function renderPanel(force) {
       <p class="pst${why ? " warn" : ""}">${mover.x === null ? _t("move.tap") : why ? _t("where." + why) : _t("move.ok")}</p>
       <div class="pbtns"><button type="button" class="pb" data-a="cancel">${_t("cancel")}</button><button type="button" class="pb go" data-a="place" ${ok ? "" : "disabled"}>${_t("move.place")}</button></div>`;
   } else if (sel.kind === "ground") {
-    const why = sim.siteProblem(sel.x, sel.z);
-    key = ["g", sel.x, sel.z, why, sim.free("worker")].join();
+    const why = sim.siteProblem(sel.x, sel.z), deep = sim.ground.depth(sel.x, sel.z);
+    key = ["g", sel.x, sel.z, why, sim.free("worker"), Math.floor(deep)].join();
     view.preview(sim, { kind: "site", x: sel.x, z: sel.z, ok: !why });
-    html = `<div class="ph"><b>${_t("ground")}</b>${close()}</div>
-      <p class="pst${why ? " warn" : ""}">${why ? _t("where." + why) : _t("ground.text")}</p>
+    const pit = deep > 0.3;
+    html = `<div class="ph"><b>${_t(pit ? "ground.pit" : "ground")}</b>${pit ? `<span><i class="dot" style="background:${layerAt(deep).color}"></i>${metres(deep)} · ${_t("layer." + layerAt(deep).id)}</span>` : ""}${close()}</div>
+      <p class="pst${why ? " warn" : ""}">${why ? _t("where." + why) : _t(pit ? "ground.pitText" : "ground.text")}</p>
       ${why ? "" : `<div class="pbtns"><button type="button" class="pb go" data-a="dig">${_t("ground.dig")}</button></div>`}`;
   } else if (sel.kind === "site") {
     view.preview(sim, null);
-    const i = sel.i, sh = sim.shapes[i], st = sim.status(i), c = sim.crew(i), r = room(sh), b = sim.blocker(i);
+    const i = sel.i, site = sim.s.sites[i], sh = sim.shapes[i];
+    if (!site) { choose(null); return; }
+    const st = sim.status(i), c = sim.crew(i), r = room(sh), b = sim.blocker(i), wa = sim.water();
     const offers = Object.fromEntries(sim.offers().map((o) => [o.id, o]));
     const ow = offers.worker, oe = offers.excavator, fw = sim.free("worker"), fe = sim.free("exc");
-    const dig = sim.digRate(i) * 3600, heap = sim.s.sites[i].heap.t / sim.heapCap();
-    const layer = layerAt(sh.d);
+    const dig = sim.digRate(i) * 3600, heap = site.heap.t / sim.heapCap();
+    const layer = layerAt(sh.d), flood = sim.flood(i, wa.dry);
     let status = "";
-    if (st === "blocked") status = `<p class="pst warn">${_t("block." + b.by)}</p>`;
+    if (st === "off") status = `<p class="pst">${_t("site.off")}</p>`;
+    else if (st === "blocked") status = `<p class="pst warn">${_t("block." + b.by)}</p>`;
     else if (st === "new") status = `<p class="pst">${_t("site.new")}</p>`;
     else if (st === "full") status = `<p class="pst warn">${_t("site.full")}</p>`;
+    else if (st === "widen") status = `<p class="pst">${_t("site.widen", { t: perHour(dig), m: site.goal })}</p>`;
     else status = `<p class="pst">${_t("site.dig", { t: perHour(dig), v: fmt(sim.tonneValue(i)) })}</p>`;
+    if (flood > 0.02 && st !== "off") status += `<p class="pst warn">${_t("site.flood", { p: Math.round(sim.wet(i, wa.dry) * 100) })}</p>`;
+    else if (sh.d > CONFIG.water.table && st !== "off" && st !== "new") status += `<p class="pst">${_t("site.pumped")}</p>`;
     const plus = (kind, n, max, free, offer) => {
       if (n >= max) return `<button type="button" class="pm" disabled>+</button>`;
       if (free > 0) return `<button type="button" class="pm" data-a="${kind}+">+</button>`;
@@ -205,12 +217,25 @@ function renderPanel(force) {
       return `<button type="button" class="pm buyp" data-a="${kind}$" ${offer.can ? "" : "disabled"}>+ $${fmt(offer.price)}</button>`;
     };
     const exNote = r.excavators === 0 ? _t("room.exc0", { m: CONFIG.excavator.needsDepth[0] }) : oe && oe.locked && !fe && !c.excavators ? _t("lock." + oe.locked, { m: oe.depth }) : fe ? _t("free", { n: fe }) : "";
-    key = ["s", i, st, b && b.by, c.workers, c.excavators, r.workers, r.excavators, fw, fe, ow && ow.price, ow && ow.can, oe && oe.price, oe && oe.can, oe && oe.locked, Math.round(dig), Math.floor(sh.d), Math.round(heap * 10)].join();
-    html = `<div class="ph"><b>${siteName(i)}</b><span><i class="dot" style="background:${layer.color}"></i>${_t("depthM", { m: sh.d < 10 ? sh.d.toFixed(1) : Math.floor(sh.d) })} · ${_t("layer." + layer.id)}</span>${close()}</div>
+    key = ["s", i, st, b && b.by, c.workers, c.excavators, r.workers, r.excavators, fw, fe, ow && ow.price, ow && ow.can, oe && oe.price, oe && oe.can, oe && oe.locked, Math.round(dig), sh.d < 10 ? sh.d.toFixed(1) : Math.floor(sh.d), Math.round(heap * 10), site.goal, Math.round(flood * 20)].join();
+    html = `<div class="ph"><b>${siteName(i)}</b><span><i class="dot" style="background:${layer.color}"></i>${metres(sh.d)} · ${_t("layer." + layer.id)}</span>${close()}</div>
       ${status}
       ${st === "blocked" && b.by === "washer" ? `<div class="pbtns"><button type="button" class="pb go" data-a="movefor">${_t("block.move")}</button></div>` : ""}
       <div class="crew"><span>${_t("crew.workers")}</span><button type="button" class="pm" data-a="worker-" ${c.workers ? "" : "disabled"}>−</button><b>${c.workers}/${r.workers}</b>${plus("worker", c.workers, r.workers, fw, ow)}<small>${fw ? _t("free", { n: fw }) : ""}</small></div>
-      <div class="crew"><span>${_t("crew.exc")}</span><button type="button" class="pm" data-a="exc-" ${c.excavators ? "" : "disabled"}>−</button><b>${c.excavators}/${r.excavators}</b>${plus("exc", c.excavators, r.excavators, fe, oe)}<small>${exNote}</small></div>`;
+      <div class="crew"><span>${_t("crew.exc")}</span><button type="button" class="pm" data-a="exc-" ${c.excavators ? "" : "disabled"}>−</button><b>${c.excavators}/${r.excavators}</b>${plus("exc", c.excavators, r.excavators, fe, oe)}<small>${exNote}</small></div>
+      <div class="crew goal"><span>${_t("goal")}</span><button type="button" class="pm" data-a="goal-" ${site.goal == null || site.goal > GOALS[0] ? "" : "disabled"}>−</button><b>${goalText(site.goal)}</b><button type="button" class="pm" data-a="goal+" ${site.goal == null ? "disabled" : ""}>+</button></div>
+      <p class="hintline">${_t(site.goal == null ? "goal.help" : "goal.then")}</p>
+      ${st === "off" ? "" : `<div class="pbtns"><button type="button" class="pb" data-a="mothball">${_t("site.mothball")}</button></div>`}`;
+  } else if (sel.kind === "order") {
+    view.preview(sim, null);
+    const o = sim.s.order;
+    if (!o) { choose(null); return; }
+    const L = CONFIG.layers.find((l) => l.id === o.layer), at = sim.shapes.filter((h) => !h.off && layerAt(h.d).id === o.layer).length;
+    key = ["o", o.layer, Math.floor(o.done), at].join();
+    html = `<div class="ph"><b>${_t("order.title")}</b><span><i class="dot" style="background:${L.color}"></i>${_t("layer." + o.layer)}</span>${close()}</div>
+      <p class="pst">${_t("order.text", { t: fmt(o.need), name: _t("layer." + o.layer), x: o.mult, from: L.from, done: fmt(o.done) })}</p>
+      <p class="pst${at ? "" : " warn"}">${at ? _t("order.at", { n: at }) : _t("order.none", { m: L.from })}</p>
+      <div class="pbtns"><button type="button" class="pb" data-a="skip">${_t("order.skip")}</button><button type="button" class="pb go" data-a="close">${_t("order.ok")}</button></div>`;
   } else if (sel.kind === "washer") {
     view.preview(sim, null);
     const w = sim.s.washers[sel.i];
@@ -249,16 +274,37 @@ $("panel").addEventListener("click", (e) => {
     return;
   }
   if (a === "move" && sel && sel.kind === "washer") return startMove(sel.i);
+  if (a === "skip") { sim.skipOrder(); writeSave(); return choose(null); }
   if (a === "upgrade") { choose(null); return openShop("wash"); }
   if (!sel || sel.kind !== "site") return;
   const i = sel.i;
   if (a === "movefor") { const bl = sim.blocker(i); if (bl && bl.by === "washer") { view.lookAt(sim.s.washers[bl.i].x, sim.s.washers[bl.i].z); startMove(bl.i); } return; }
+  if (a === "mothball") { sim.mothball(i); toast(_t("toast.mothball", { site: siteName(i) })); writeSave(); return choose(null); }
+  if (a === "goal-" || a === "goal+") {
+    const g = sim.s.sites[i].goal, d = sim.shapes[i].d;
+    // − from "no limit" goes to the first target below the floor's next layer; + past the last is no limit.
+    let next;
+    if (a === "goal-") next = g == null ? ([...GOALS].reverse().find((x) => x <= Math.max(GOALS[0], (nextLayer(d) || { from: 1e9 }).from)) ?? GOALS[0]) : ([...GOALS].reverse().find((x) => x < g) ?? GOALS[0]);
+    else next = g == null ? null : GOALS.find((x) => x > g) ?? null;
+    sim.setGoal(i, next);
+    writeSave(); renderPanel(true); return;
+  }
   const kind = a.startsWith("worker") ? "worker" : "exc", op = a.slice(-1);
   if (op === "+") { if (sim.assign(kind, i)) sound.play("dig"); }
   else if (op === "-") sim.unassign(kind, i);
   else if (op === "$") { sim.focus = i; if (sim.buy(kind === "worker" ? "worker" : "excavator")) { sound.play("buy"); haptic(15); } }
   writeSave();
   renderPanel(true);
+});
+
+// ---- The buyer's order: tap it for what it is, and to turn it down ------------------------------------------
+let orderSeen = false;
+$("order").addEventListener("click", () => {
+  sound.unlock();
+  const o = sim.s.order;
+  if (!o) return;
+  orderSeen = true;
+  choose({ kind: "order" });
 });
 
 // ---- The HUD ------------------------------------------------------------------------------------------------
@@ -291,6 +337,13 @@ function hud(dt) {
     }
   }
   $("shopBtn").classList.toggle("ready", sim.offers().some((o) => o.can));
+  // The buyer's order.
+  const o = sim.s.order, ob = $("order");
+  ob.hidden = !o;
+  if (o) {
+    const html = `<b>${_t("order.short", { name: _t("layer." + o.layer), x: o.mult })}</b><small>${fmt(o.done)} / ${fmt(o.need)} t</small><i style="width:${(100 * o.done / o.need).toFixed(1)}%"></i>`;
+    if (ob.innerHTML !== html) ob.innerHTML = html;
+  }
 }
 
 // Labels over the 3D scene: each site's depth and state, "+$" texts, the hint's arrow.
@@ -308,11 +361,15 @@ function labels() {
     el.style.display = "";
     n++;
   };
+  const dry = sim.water().dry;
   sim.shapes.forEach((sh, i) => {
-    const st = sim.status(i), b = st === "blocked" ? sim.blocker(i) : null;
-    const m = sh.d < 10 ? sh.d.toFixed(1) : Math.floor(sh.d);
-    const text = st === "blocked" ? (b.by === "washer" ? _t("lbl.move") : _t("lbl.stuck")) : st === "new" ? _t("lbl.new") : st === "full" ? _t("lbl.full") : "";
-    put(new THREE.Vector3(sh.x, 1.4, sh.z), `<b>${_t("depthM", { m })}</b>${text ? `<small>${text}</small>` : ""}`, "site " + st);
+    const st = sim.status(i);
+    if (st === "off") return;            // mothballed: no label
+    const b = st === "blocked" ? sim.blocker(i) : null;
+    const m = sh.d < 10 ? sh.d.toFixed(1) : Math.floor(sh.d), wet = st !== "new" && sim.flood(i, dry) > 0.02;
+    const text = st === "blocked" ? (b.by === "washer" ? _t("lbl.move") : b.by === "fence" ? _t("lbl.fence") : _t("lbl.stuck")) : st === "new" ? _t("lbl.new") : st === "full" ? _t("lbl.full") : wet ? _t("lbl.flood") : st === "widen" ? _t("lbl.widen") : "";
+    const y = view.y(sim, sh.x, sh.z) + 1.4;
+    put(new THREE.Vector3(sh.x, Math.max(1.4, y), sh.z), `<b>${_t("depthM", { m })}</b>${text ? `<small>${text}</small>` : ""}`, "site " + st + (wet && text === _t("lbl.flood") ? " wet" : ""));
   });
   for (const f of view.floating) {
     const pos = f.at.clone().add(new THREE.Vector3(0, f.t * 1.3, 0));
@@ -329,22 +386,28 @@ function hints() {
   const W = (x, z, y = 2.4) => new THREE.Vector3(x, y, z);
   let key = "", target = null, vars = {};
   // A plant in a site's way comes first, always: it stops the digging there.
-  const blocked = s.sites.findIndex((_, i) => { const b = sim.blocker(i); const c = sim.crew(i); return b && b.by === "washer" && (c.workers || c.excavators); });
+  const blocked = s.sites.findIndex((site, i) => { if (site.off || !sim.manned(i)) return false; const b = sim.blocker(i); return b && b.by === "washer" && sim.next(i).mode !== "widen"; });
+  const fenced = s.sites.findIndex((site, i) => { if (site.off || !sim.manned(i)) return false; const b = sim.blocker(i); return b && b.by === "fence" && sim.next(i).mode !== "widen"; });
   const up = sim.offers().find((o) => o.id === "plantRate");
   if (mover) key = "";
   else if (blocked >= 0) {
     const w = s.washers[sim.blocker(blocked).i];
-    key = "tip.blocked"; vars = { n: blocked + 1 }; target = W(w.x, w.z, 3.6);
+    key = "tip.blocked"; vars = { n: s.sites[blocked].n }; target = W(w.x, w.z, 3.6);
   } else if (!s.sites.length) {
     key = "tip.start"; target = W(S.start[0], S.start[1], 1.2);
   } else if (!tips.cash) key = s.earned > 0 ? "" : "tip.wait";
   else if (!tips.hire && s.workers.length <= CONFIG.worker.start) key = s.cash >= CONFIG.worker.price ? "tip.hire" : "tip.more";
+  else if (fenced >= 0) { key = "tip.fence"; vars = { n: s.sites[fenced].n }; }
   else if (up && up.locked === "noRoom" && s.cash >= up.price * 0.5) { key = "tip.noRoom"; target = W(s.washers[0].x, s.washers[0].z, 3.6); }
-  else if (sim.free("worker") > 0 && sim.bestSite("worker") < 0 && s.sites.length < S.maxSites) key = "tip.newSite";
+  else if (sim.water().dry < 0.7 && !tips.water) key = "tip.water";
+  else if (sim.free("worker") > 0 && sim.bestSite("worker") < 0 && sim.active() < sim.maxSites()) key = "tip.newSite";
+  else if (s.order && !tips.order) key = "tip.order";
   else if (!tips.slow && s.haulers.length >= 2) key = "tip.slow";
   if (s.earned > 0) tips.cash = true;
   if (s.workers.length > CONFIG.worker.start) tips.hire = true;
   if (s.haulers.length >= 3) tips.slow = true;
+  if (s.pumps > 0) tips.water = true;
+  if (s.orders > 0 || orderSeen) tips.order = true;
   hint.target = target;
   const k = key + JSON.stringify(vars);
   if (k !== hint.key) {
@@ -368,6 +431,8 @@ const ICONS = {
   plantRate: P("M3 20h18M5 20v-6h4v6M9 14l3-4h4l3 4v6M14 10V5h3v5"),
   recovery: P("M4 7h16l-2 6H6zM6 13l2 7h8l2-7M12 3v4") + '<circle cx="12" cy="16.5" r="1.4" fill="currentColor"/>',
   washer: P("M3 20h18M5 20v-6h4v6M9 14l3-4h4l3 4v6M19 4v6M16 7h6"),
+  pumps: P("M12 3c3 4 5 7 5 10a5 5 0 0 1-10 0c0-3 2-6 5-10z") + P("M10 14a2 2 0 0 0 2 2"),
+  land: P("M3 7l6-3 6 3 6-3v13l-6 3-6-3-6 3zM9 4v13M15 7v13"),
 };
 let shopOpen = false, shopFocus = "";
 function openShop(focus = "") {
@@ -398,7 +463,7 @@ function renderShop(force) {
     const lvl = o.max ? `<span class="lv">${_t("lv", { n: o.level, max: o.max })}</span>` : "";
     const sub = o.locked ? _t("lock." + o.locked, { m: o.depth }) : maxed ? _t("maxed") : _t("do." + o.id, describe(o));
     return `<div class="item${o.locked ? " locked" : ""}${maxed ? " maxed" : ""}">
-      <svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[o.id] || ""}</svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[o.id] || ICONS[o.id.split("_")[0]] || ""}</svg>
       <div class="txt"><b>${_t("item." + o.id, describe(o))}${lvl}</b><span>${sub}</span></div>
       ${maxed || o.locked ? "" : `<button type="button" class="buy" data-id="${o.id}" ${o.can ? "" : "disabled"}>$${fmt(o.price)}</button>`}
     </div>`;
@@ -407,10 +472,10 @@ function renderShop(force) {
   const section = (g) => {
     const list = offers.filter((o) => o.group === g);
     if (!list.length) return "";
-    const rate = `<small>${perHour(r[g])} t/h${r.slow === g && started ? " · " + _t("slowest") : ""}</small>`;
+    const rate = g === "land" ? `<small>${_t("shop.landNote", { n: sim.active(), max: sim.maxSites() })}</small>` : `<small>${perHour(r[g])} t/h${r.slow === g && started ? " · " + _t("slowest") : ""}</small>`;
     return `<h3 id="sec-${g}" class="${r.slow === g && started ? "slow" : ""}">${_t("shop." + g)} ${rate}</h3>` + list.map(card).join("");
   };
-  $("shopList").innerHTML = ["dig", "haul", "wash"].map(section).join("");
+  $("shopList").innerHTML = ["dig", "haul", "wash", "land"].map(section).join("");
   if (shopFocus) { const h = $("sec-" + shopFocus); if (h) $("shopList").scrollTop = h.offsetTop - 8; shopFocus = ""; }
 }
 function describe(o) {
@@ -428,7 +493,8 @@ function describe(o) {
     case "plantRate": return { a: fmt(o.from), b: fmt(o.to) };
     case "recovery": return { a: pct(o.from), b: pct(o.to) };
     case "washer": return { n: o.level };
-    default: return {};
+    case "pumps": return { a: fmt(o.from), b: fmt(o.to), in: fmt(o.inflow) };
+    default: return o.id.startsWith("land_") ? { side: _t("side." + o.side), m: o.m, n: o.sites } : {};
   }
 }
 $("shopList").addEventListener("click", (e) => {
@@ -461,16 +527,20 @@ function events() {
     else if (e.type === "dump" && !e.hand) sound.play("dump");
     else if (e.type === "blast") { sound.play("boom"); haptic(60); }
     else if (e.type === "layer") toast(_t("toast.layer", { site: siteName(e.site), name: _t("layer." + e.layer), x: fmt(layerAt(sim.shapes[e.site].d).value) }));
-    else if (e.type === "merge") toast(_t("toast.merge", { a: e.a + 1, b: e.b + 1 }));
-    else if (e.type === "merged") toast(_t("toast.merged", { a: e.a + 1, b: e.b + 1 }));
+    else if (e.type === "merge") toast(_t("toast.merge", { a: sim.s.sites[e.a].n, b: sim.s.sites[e.b].n }));
+    else if (e.type === "done") { toast(_t("toast.done", { site: siteName(e.site), m: Math.floor(sim.shapes[e.site].d) })); sound.play("full"); }
+    else if (e.type === "order") toast(_t("toast.order", { name: _t("layer." + sim.s.order.layer), x: sim.s.order.mult }));
+    else if (e.type === "orderDone") { toast(_t("toast.orderDone", { name: _t("layer." + e.layer) })); sound.play("cash"); haptic(30); }
+    else if (e.type === "land") { toast(_t("toast.land", { side: _t("side." + e.side) })); view.paintAll = true; }
   }
 }
 /** A site that just ran into something: say so once. */
 function watchBlocks() {
   const now = new Set();
   sim.s.sites.forEach((_, i) => {
-    const b = sim.blocker(i), c = sim.crew(i);
-    if (!b || (!c.workers && !c.excavators)) return;
+    if (sim.s.sites[i].off || !sim.manned(i) || sim.next(i).mode === "widen") return;
+    const b = sim.blocker(i);
+    if (!b) return;
     now.add(i);
     if (!wasBlocked.has(i)) { toast(_t("toast.block." + b.by, { site: siteName(i) })); sound.play("full"); haptic(30); }
   });
@@ -540,12 +610,14 @@ document.body.append(GameNav.bar(nav));
 if (DEV) {
   const box = $("dev");
   box.hidden = false;
-  box.innerHTML = `<button data-d="cash">+$</button><button data-d="speed">×1</button><button data-d="hour">+1h</button>`;
+  box.innerHTML = `<button data-d="cash">+$</button><button data-d="speed">×1</button><button data-d="hour">+1h</button><button data-d="deep">+20 m</button>`;
   box.addEventListener("click", (e) => {
     const d = e.target.dataset.d;
     if (d === "cash") { sim.s.cash += Math.max(1000, sim.s.cash * 2); }
     if (d === "speed") { speed = speed === 1 ? 5 : speed === 5 ? 20 : 1; e.target.textContent = "×" + speed; }
     if (d === "hour") { const r = sim.advance(3600); toast("+1h: +$" + fmt(r.cash)); }
+    // Dig the picked site (or the deepest) 20 m deeper at once, to see the deep ground.
+    if (d === "deep") { const i = sel && sel.kind === "site" ? sel.i : sim.deepest(); if (i >= 0) { sim.digTo(i, sim.shapes[i].d + 20); toast(siteName(i) + ": " + metres(sim.shapes[i].d)); } }
     writeSave();
   });
 }

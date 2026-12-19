@@ -32,7 +32,7 @@ await page.evaluate(async () => {
   IdleMiner.freeze();
   for (let t = 0; t < 110 * 60; t += 0.25) { bot.step(0.25); sim.events.length = 0; }
   IdleMiner.setState("play");
-  document.querySelectorAll("#hud, #shopBtn, #hint, #labels, .gnav-bar, #toast, #steps, #zoomBtn, #panel").forEach((el) => (el.style.display = "none"));
+  document.querySelectorAll("#hud, #shopBtn, #hint, #labels, .gnav-bar, #toast, #steps, #zoomBtn, #order, #panel").forEach((el) => (el.style.display = "none"));
 });
 await page.waitForTimeout(2500);
 // Frame the sites, between the merged pits and a plant.
