@@ -6,7 +6,7 @@
 import { CONFIG } from "./config.js";
 import { layerAt } from "./sim.js";
 import { Terrain } from "./terrain.js";
-import { heightOf, shownDepth, crewSpots, plantLayout, plantRect, PLANT, local, path, along, dist, route, obstacles, OFFICE, officeRect } from "./site.js";
+import { heightOf, shownDepth, MAX_FENCE, crewSpots, plantLayout, plantRect, PLANT, local, path, along, dist, route, obstacles, OFFICE, officeRect } from "./site.js";
 
 const C = CONFIG, S = C.site;
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -21,7 +21,8 @@ const CELL = C.ground.cell;  // the ground's grid: the simulation's, point for p
 const PAINT_MS = 4;          // a repaint of roads and yards takes at most this long a frame (the rest waits)
 const PIECE = 48;
 const PITCH = [0.98, 1.3];   // the camera's angle down (radians): close up, and furthest out (more from above)
-const SHADOW_MAX = 260;      // past this distance there are no shadows, dust or flying dirt            // … done in pieces of at most so many metres a side, nearest the camera first
+const SHADOW_MAX = 260;      // past this distance there are no shadows, dust or flying dirt
+const TREES_FAR = 300;       // … and past this the trees are simple shapes (3 m high is then about 12 pixels on a phone)            // … done in pieces of at most so many metres a side, nearest the camera first
 
 /** Keyframes: [[t, value], …] with t from 0 to 1, eased between. */
 function keys(k, t) {
@@ -149,7 +150,7 @@ export class View {
    *  squares that many metres a side, each with its own bounds, so the squares off screen (or outside the sun's
    *  shadow) aren't drawn: three.js culls an instanced mesh by its geometry's bounds alone. */
   instances(name, matrices, chunk = 0) {
-    const src = this.models && this.models[name];
+    const src = typeof name === "string" ? this.models && this.models[name] : name;
     const g = new THREE.Group();
     if (!src || !matrices.length) return g;
     src.updateMatrixWorld(true);
@@ -209,12 +210,28 @@ export class View {
     const nx = this.nx = Math.min(G.nx - this.oi, Math.round((b.x1 + m - this.gx0) / CELL) + 1);
     const nz = this.nz = Math.min(G.nz - this.oj, Math.round((b.z1 + m - this.gz0) / CELL) + 1);
     if (!this.terrain) this.terrain = new Terrain(this.scene, this.groundMat);
-    this.terrain.setup(this.gx0, this.gz0, nx, nz, CELL);
-    this.ground = this.terrain;
-    this.roadD = new Float32Array(nx * nz).fill(Infinity);
+    const T = this.terrain, old = T.H ? { H: T.H, COL: T.COL, x0: T.x0, z0: T.z0, nx: T.nx, nz: T.nz } : null;
+    T.setup(this.gx0, this.gz0, nx, nz, CELL);
+    this.ground = T;
+    this.roadD = new Uint8Array(nx * nz).fill(255);
+    // Until it's painted the ground is plain grass; after buying land, the land there was keeps its paint (the
+    // whole grid is repainted over the next frames anyway, nearest first).
+    const grass = new THREE.Color(0x6eb03f);
+    for (let k = 0; k < nx * nz; k++) { T.COL[k * 3] = grass.r * 255; T.COL[k * 3 + 1] = grass.g * 255; T.COL[k * 3 + 2] = grass.b * 255; }
+    if (old) {
+      const di = Math.round((old.x0 - this.gx0) / CELL), dj = Math.round((old.z0 - this.gz0) / CELL);
+      for (let j = 0; j < old.nz; j++) {
+        const tj = j + dj;
+        if (tj < 0 || tj >= nz) continue;
+        const i0 = Math.max(0, -di), i1 = Math.min(old.nx, nx - di);
+        if (i1 <= i0) continue;
+        T.H.set(old.H.subarray(j * old.nx + i0, j * old.nx + i1), tj * nx + i0 + di);
+        T.COL.set(old.COL.subarray((j * old.nx + i0) * 3, (j * old.nx + i1) * 3), (tj * nx + i0 + di) * 3);
+      }
+    }
     // Grass to the horizon, with a hole where the height map is.
     const g0 = [this.gx0 + 0.5, this.gz0 + 0.5], g1 = [this.gx0 + (nx - 1) * CELL - 0.5, this.gz0 + (nz - 1) * CELL - 0.5];
-    const R = 4000, ring = new THREE.Shape([[-R, -R], [R, -R], [R, R], [-R, R]].map(([x, y]) => new THREE.Vector2(x, y)));
+    const R = 20000, ring = new THREE.Shape([[-R, -R], [R, -R], [R, R], [-R, R]].map(([x, y]) => new THREE.Vector2(x, y)));
     ring.holes.push(new THREE.Path([[g0[0], -g0[1]], [g0[0], -g1[1]], [g1[0], -g1[1]], [g1[0], -g0[1]]].map(([x, y]) => new THREE.Vector2(x, y))));
     const far = this.far = new THREE.Mesh(new THREE.ShapeGeometry(ring), new THREE.MeshLambertMaterial({ color: 0x51832e /* the ground's grass under its grain */ }));
     far.rotation.x = -Math.PI / 2;
@@ -240,12 +257,12 @@ export class View {
     return segs;
   }
 
-  /** How far each grid point is from the nearest road (only near the roads; the rest stays Infinity), in a box
-   *  of grid points [i0, i1, j0, j1] (or everywhere). */
+  /** How far each grid point is from the nearest road, in steps of 2 cm (only near the roads; 255 elsewhere), in
+   *  a box of grid points [i0, i1, j0, j1] (or everywhere). */
   rasterRoads(segs, reach, box) {
     const D = this.roadD, nx = this.nx, nz = this.nz;
     const [bi0, bi1, bj0, bj1] = box || [0, nx - 1, 0, nz - 1];
-    for (let j = bj0; j <= bj1; j++) D.fill(Infinity, j * nx + bi0, j * nx + bi1 + 1);
+    for (let j = bj0; j <= bj1; j++) D.fill(255, j * nx + bi0, j * nx + bi1 + 1);
     for (const [a, b] of segs) {
       const ri0 = Math.floor((Math.min(a[0], b[0]) - reach - this.gx0) / CELL), ri1 = Math.ceil((Math.max(a[0], b[0]) + reach - this.gx0) / CELL);
       const rj0 = Math.floor((Math.min(a[1], b[1]) - reach - this.gz0) / CELL), rj1 = Math.ceil((Math.max(a[1], b[1]) + reach - this.gz0) / CELL);
@@ -255,7 +272,7 @@ export class View {
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
         const x = this.gx0 + i * CELL, z = this.gz0 + j * CELL;
         const t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / l2, 0, 1);
-        const d = Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t), k = j * nx + i;
+        const d = Math.min(255, Math.round(Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) * 50)), k = j * nx + i;
         if (d < D[k]) D[k] = d;
       }
     }
@@ -288,7 +305,7 @@ export class View {
         c.copy(LAYER_COLOR[layerAt(d).id]).multiplyScalar(0.98 - 0.35 * frac);
       } else {
         const inside = x > bounds.x0 && x < bounds.x1 && z > bounds.z0 && z < bounds.z1;
-        const rd = inside ? RD[k] : Infinity;
+        const rd = inside && RD[k] < 255 ? RD[k] / 50 : Infinity;
         const inYard = rects.some((r) => x > r.x0 - 1.2 && x < r.x1 + 1.2 && z > r.z0 - 1.2 && z < r.z1 + 1.2);
         if (rd < roadW / 2) c.copy(trucks ? roadC : foot);
         else if (rim(gi, gj) || inYard || rd < roadW / 2 + (trucks ? 1.2 : 0.15) || Math.hypot(x - of[0], z - of[1] - 1) < S.officeR + 0.8 || Math.hypot(x - yd[0], z - yd[1] - 1) < 4) c.copy(yard);
@@ -325,6 +342,13 @@ export class View {
       clamp(Math.floor((b.z0 - this.gz0) / CELL), 0, this.nz - 1), clamp(Math.ceil((b.z1 - this.gz0) / CELL), 0, this.nz - 1)];
   }
 
+  /** Repaint a box over the next frames: in pieces, those nearest the camera first. */
+  queueBox(b) {
+    for (let x = b.x0; x < b.x1; x += PIECE) for (let z = b.z0; z < b.z1; z += PIECE) this.queue.push({ x0: x, x1: Math.min(b.x1, x + PIECE), z0: z, z1: Math.min(b.z1, z + PIECE) });
+    const c = this.camTarget, d = (b) => Math.hypot((b.x0 + b.x1) / 2 - c.x, (b.z0 + b.z1) / 2 - c.z);
+    this.queue.sort((a, b) => d(a) - d(b));
+  }
+
   /** Repaint what changed since the last time: where the ground was dug (a few times a second), and where roads,
    *  plants or the office moved (their old and new boxes, in pieces, nearest first, a few milliseconds a frame). */
   syncGround(sim, dt) {
@@ -337,7 +361,10 @@ export class View {
       this.segs = [...this.features.values()].filter((f) => f.seg).map((f) => f.seg);
       this.rasterRoads(this.segs, 3.5);
       sim.ground.takeDirty();
-      this.paintGround(sim, null);
+      // What's on screen at once, the rest in pieces over the next frames (the land can be big).
+      const c = this.camTarget, r = clamp((this.dist || 40) * 1.6, 60, 150);
+      this.paintGround(sim, { x0: c.x - r, x1: c.x + r, z0: c.z - r * 1.3, z1: c.z + r * 0.8 });
+      this.queueBox({ x0: this.gx0, x1: this.gx0 + (this.nx - 1) * CELL, z0: this.gz0, z1: this.gz0 + (this.nz - 1) * CELL });
       this.paintT = 0.25;
       return;
     }
@@ -353,12 +380,7 @@ export class View {
         this.features = now;
         if (boxes.length) {
           this.segs = [...now.values()].filter((f) => f.seg).map((f) => f.seg);
-          for (const b of boxes) {
-            this.rasterRoads(this.segs, 3.5, this.cells(b));
-            for (let x = b.x0; x < b.x1; x += PIECE) for (let z = b.z0; z < b.z1; z += PIECE) this.queue.push({ x0: x, x1: Math.min(b.x1, x + PIECE), z0: z, z1: Math.min(b.z1, z + PIECE) });
-          }
-          const c = this.camTarget, d = (b) => Math.hypot((b.x0 + b.x1) / 2 - c.x, (b.z0 + b.z1) / 2 - c.z);
-          this.queue.sort((a, b) => d(a) - d(b));
+          for (const b of boxes) { this.rasterRoads(this.segs, 3.5, this.cells(b)); this.queueBox(b); }
         }
       }
       // Where the ground was dug.
@@ -393,20 +415,34 @@ export class View {
     const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     const kinds = { tree_round: [], tree_pine: [], bush: [], rock: [] };
     const m4 = (x, z, r, sc) => new THREE.Matrix4().compose(V3(x, 0, z), new THREE.Quaternion().setFromAxisAngle(V3(0, 1, 0), r), V3(sc, sc, sc));
-    // The same trees every time, round the most land there can be; those inside the fence are gone.
-    const M = { x0: S.bounds.x0 - 60, x1: S.bounds.x1 + 60, z0: S.bounds.z0 - 60, z1: S.bounds.z1 + 20 };
-    for (let i = 0; i < 1700; i++) {
+    // The same trees every time, on all the land there can be and round it, in clumps; those inside the fence are
+    // gone (buying land clears them).
+    const M = MAX_FENCE, area = (M.x1 - M.x0 + 90) * (M.z1 - M.z0 + 80);
+    const clump = (x, z) => Math.sin(x * 0.021 + 1.3) * Math.sin(z * 0.027 + 0.7) + 0.55 * Math.sin((x + z) * 0.043 + 2.1) + 0.35 * Math.sin(x * 0.11 - z * 0.07);
+    for (let i = 0, n = Math.round(area * 0.0153); i < n; i++) {
       const x = lerp(M.x0 - 45, M.x1 + 45, rnd()), z = lerp(M.z0 - 45, M.z1 + 35, rnd());
-      const r = rnd(), k = rnd(), sc = 0.9 + rnd() * 0.7;
+      const r = rnd(), k = rnd(), sc = 0.9 + rnd() * 0.7, keep = rnd();
       if (x > b.x0 - 1.5 && x < b.x1 + 1.5 && z > b.z0 - 1.5 && z < b.z1 + 1.5) continue;
+      if (clump(x, z) < -0.25 && keep < 0.85) continue;      // clearings between the woods
       const kind = k < 0.42 ? "tree_round" : k < 0.8 ? "tree_pine" : k < 0.92 ? "bush" : "rock";
       kinds[kind].push(m4(x, z, r * 6.28, sc));
     }
-    for (const k in kinds) G.add(this.instances(k, kinds[k], 40));
+    // Close up the Blender trees (a round crown is over 1,000 triangles); far out a simple shape each, in bigger
+    // squares (fewer draw calls), without shadows (there are none that far out).
+    this.treesNear = new THREE.Group(); this.treesFar = new THREE.Group();
+    for (const k in kinds) {
+      this.treesNear.add(this.instances(k, kinds[k], 40));
+      const far = this.farModel(k);
+      if (far) { const g = this.instances(far, kinds[k], 160); g.traverse((m) => { m.castShadow = false; }); this.treesFar.add(g); }
+    }
+    G.add(this.treesNear, this.treesFar);
     const fence = [];
     for (let z = b.z0 + 1; z < b.z1; z += 2) for (const x of [b.x0, b.x1]) fence.push(new THREE.Matrix4().compose(V3(x, 0, z), new THREE.Quaternion().setFromAxisAngle(V3(0, 1, 0), Math.PI / 2), V3(1, 1, 1)));
     for (let x = b.x0 + 1; x < b.x1; x += 2) for (const z of [b.z0, b.z1]) fence.push(new THREE.Matrix4().makeTranslation(x, 0, z));
-    G.add(this.instances("fence_seg", fence, 40));
+    // The fence: its posts and rails close up, a line far out.
+    this.fenceNear = this.instances("fence_seg", fence, 40);
+    this.fenceFar = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([V3(b.x0, 0.3, b.z0), V3(b.x1, 0.3, b.z0), V3(b.x1, 0.3, b.z1), V3(b.x0, 0.3, b.z1)]), new THREE.LineBasicMaterial({ color: 0x7a5a3a }));
+    G.add(this.fenceNear, this.fenceFar);
   }
 
   buildScenery() {
@@ -1281,8 +1317,13 @@ export class View {
     const b = this.fence || S.bounds, d = this.dist || 30, vt = Math.tan(this.camera.fov * Math.PI / 360);
     const hw = d * vt * this.camera.aspect, hd = d * vt / Math.sin(this.pitch || 1), t = this.camTarget;
     const x0 = b.x0 - 8 + hw, x1 = b.x1 + 8 - hw, z0 = b.z0 - 4 + hd, z1 = b.z1 + 8 - hd;
-    t.x = x0 < x1 ? clamp(t.x, Math.min(x0, b.x0 + 2), Math.max(x1, b.x1 - 2)) : (b.x0 + b.x1) / 2;
-    t.z = z0 < z1 ? clamp(t.z, Math.min(z0, b.z0 + 4), Math.max(z1, b.z1)) : (b.z0 + b.z1) / 2 + 4;
+    // Where the land fills the screen (or, narrower than the screen, its middle) ...
+    const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2 + 4;
+    const lx = x0 < x1 ? x0 : cx, hx = x0 < x1 ? x1 : cx, lz = z0 < z1 ? z0 : cz, hz = z0 < z1 ? z1 : cz;
+    // ... close up the middle of the screen can go to the fence; from halfway out that narrows to the above.
+    const k = clamp(this.zoomK * 2 - 1, 0, 1);
+    t.x = clamp(t.x, lerp(Math.min(lx, b.x0 + 2), lx, k), lerp(Math.max(hx, b.x1 - 2), hx, k));
+    t.z = clamp(t.z, lerp(Math.min(lz, b.z0 + 4), lz, k), lerp(Math.max(hz, b.z1), hz, k));
   }
 
   /** Put the camera where the target, the distance and the pitch say. */
@@ -1320,7 +1361,8 @@ export class View {
     this.scene.fog.near = d * 1.2 + 30;
     this.scene.fog.far = d * 2.6 + 90;
     // Past the fog everything is the colour of the sky: don't draw it.
-    if (Math.abs(this.camera.far - this.scene.fog.far - 5) > 1) { this.camera.far = this.scene.fog.far + 5; this.camera.updateProjectionMatrix(); }
+    const near = clamp(d * 0.04, 0.5, 100);
+    if (Math.abs(this.camera.far - this.scene.fog.far - 5) > 1 || Math.abs(this.camera.near - near) > 0.05) { this.camera.far = this.scene.fog.far + 5; this.camera.near = near; this.camera.updateProjectionMatrix(); }
     if (this.shake > 0) {
       this.shake = Math.max(0, this.shake - dt);
       const k = this.shake * 0.5;
@@ -1335,6 +1377,35 @@ export class View {
     if (Math.abs(sc.right - span) > 0.5) { sc.left = -span; sc.right = span; sc.top = span; sc.bottom = -span; sc.far = 160; sc.updateProjectionMatrix(); }
     this.sun.position.set(this.camTarget.x - 10 + off, 34, this.camTarget.z + 14);
     this.sun.target.position.set(this.camTarget.x + off, this.camTarget.y, this.camTarget.z);
+  }
+
+  /** The simple shape of a tree, bush or rock for far away: its biggest part as an icosahedron (a cone for a
+   *  pine) of the same size, in that part's material and its average colour. */
+  farModel(name) {
+    const src = this.models && this.models[name];
+    if (!src) return null;
+    src.updateMatrixWorld(true);
+    let big = null, size = 0;
+    src.traverse((m) => { if (m.isMesh) { const b = new THREE.Box3().setFromObject(m), v = b.getSize(V3(0, 0, 0)); if (v.x * v.y * v.z > size) { size = v.x * v.y * v.z; big = { m, b }; } } });
+    if (!big) return null;
+    const { m, b } = big, sz = b.getSize(V3(0, 0, 0)), c = b.getCenter(V3(0, 0, 0));
+    const geo = name === "tree_pine" ? new THREE.ConeGeometry(0.5, 1, 7, 1) : new THREE.IcosahedronGeometry(0.5, 0);
+    geo.scale(sz.x, sz.y, sz.z); geo.translate(c.x, c.y, c.z);
+    const vc = m.geometry.attributes.color, avg = [0, 0, 0];
+    if (vc) { for (let i = 0; i < vc.count; i++) { avg[0] += vc.getX(i); avg[1] += vc.getY(i); avg[2] += vc.getZ(i); } avg.forEach((v, i) => { avg[i] = v / vc.count; }); } else avg.fill(1);
+    const n = geo.attributes.position.count, col = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) col.set(avg, i * 3);
+    geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
+    const o = new THREE.Mesh(geo, m.material), root = new THREE.Group();
+    root.add(o);
+    return root;
+  }
+
+  /** Close trees and fence, or the far ones: by how far the camera is. */
+  lodTrees() {
+    if (!this.treesNear) return;
+    const far = (this.dist || 30) > TREES_FAR;
+    this.treesNear.visible = this.fenceNear.visible = !far; this.treesFar.visible = this.fenceFar.visible = far;
   }
 
   /** The point on the ground under a screen position (CSS pixels), or null. */
@@ -1354,6 +1425,7 @@ export class View {
 
   draw(dt) {
     if (this.terrain) { this.camera.updateMatrixWorld(); this.terrain.update(this.camera, this.h || 800); }
+    this.lodTrees();
     this.gl.render(this.scene, this.camera);
     for (const f of this.floating) f.t += dt;
     this.floating = this.floating.filter((f) => f.t < 1.4);

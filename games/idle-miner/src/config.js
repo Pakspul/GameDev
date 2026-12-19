@@ -22,13 +22,17 @@ export const CONFIG = {
     clear: 2,                    // a new dig site must start this far from a plant, the office and the fence
     apart: 2.5,                  // … and this far outside another site's floor
     maxSites: 32,                // working at once (mothballed sites don't count); more with every plot of land
-    maxRecords: 96,              // sites kept at all, mothballed ones included
+    maxRecords: 320,             // sites kept at all, mothballed ones included
   },
 
-  // Land next to the fence, for sale once the site fills up: so many metres a plot on each side, at most `max`.
+  // Land next to the fence, for sale once the site fills up: a strip so many metres deep along a whole side, at
+  // most `max` a side. All of it is about 960 × 664 m, ten times the land there was before 20 December 2026
+  // (two plots a side, one to the south). A plot costs `price` dollars a square metre, ×`grow` for every plot
+  // bought before it (so a long strip late in the game costs more than a short one early), and adds room for
+  // `sites` more working sites.
   land: {
-    plot: { e: 30, w: 30, n: 30, s: 20 }, max: { e: 2, w: 2, n: 2, s: 1 },
-    price: 250000, grow: 4, sites: 4,       // each plot: ×grow the price, and room for `sites` more working sites
+    plot: { e: 30, w: 30, n: 30, s: 20 }, max: { e: 13, w: 13, n: 10, s: 12 },
+    price: 60, grow: 1.5, sites: 2,
   },
 
   // The ground is a grid of real depths (metres), `cell` metres apart. It covers the most land there can be.

@@ -699,10 +699,11 @@ export class Sim {
   /** A good free spot for plant wi: close to the working sites, with room around it. (Cached for a second: the
    *  shop asks every frame.) */
   washerSpot(wi, level = this.s.plant.rate) {
-    const key = [wi, level, Math.floor(this.s.time), this.s.sites.length, this.plots(), ...this.s.washers.map((w) => w.x + "," + w.z)].join();
-    if (this._spot && this._spot.key === key) return this._spot.at;
+    // Again every second, or every 10 seconds while there's none (the search is the slow part then).
+    const base = [wi, level, this.s.sites.length, this.plots(), ...this.s.washers.map((w) => w.x + "," + w.z)].join(), t = this.s.time, c = this._spot;
+    if (c && c.base === base && t >= c.t && t - c.t < (c.at ? 1 : 10)) return c.at;
     const at = this.findWasherSpot(wi, level);
-    this._spot = { key, at };
+    this._spot = { base, t, at };
     return at;
   }
   findWasherSpot(wi, level) {
@@ -710,18 +711,27 @@ export class Sim {
     const cx = list.length ? list.reduce((a, h) => a + h.x, 0) / list.length : S.washer[0];
     const cz = list.length ? list.reduce((a, h) => a + h.z, 0) / list.length : S.washer[1];
     let best = null, score = Infinity;
-    const b = this.fence;
-    for (let x = b.x0 + 2; x <= b.x1 - 2; x += 1.5) for (let z = b.z0 + 2; z <= b.z1 - 2; z += 1.5) {
-      // Nearest first: skip spots that can't beat the best so far.
-      const near = Math.hypot(x - cx, z - cz);
-      if (near >= score) continue;
-      if (this.washerProblem(wi, x, z, level)) continue;
-      // Leave the working holes room to grow: the closer the rim, the worse.
-      const r = plantRect({ x, z }, level, this.s.plant.rec);
-      let room = Infinity;
-      for (const h of work) room = Math.min(room, rectDist(r, h.x, h.z) - h.reach);
-      const sc = near + (room < 6 ? (6 - room) * 8 : 0);
-      if (sc < score) { score = sc; best = [x, z]; }
+    const b = this.fence, x0 = b.x0 + 2, x1 = b.x1 - 2, z0 = b.z0 + 2, z1 = b.z1 - 2;
+    // Square rings round the middle of the work, every 1.5 m close by and every 3 m from 40 m out, up to 260 m:
+    // the nearest spot is found first, and the search stops once a ring can't beat it.
+    const spots = [];
+    for (let r = 0; r <= 260 && r < score;) {
+      const step = r < 40 ? 1.5 : 3;
+      spots.length = 0;
+      if (r === 0) spots.push([cx, cz]);
+      else for (let t = -r; t < r; t += step) spots.push([cx + t, cz - r], [cx + r, cz + t], [cx - t, cz + r], [cx - r, cz - t]);
+      for (const [x, z] of spots) {
+        if (x < x0 || x > x1 || z < z0 || z > z1) continue;
+        const near = Math.hypot(x - cx, z - cz);
+        if (near >= score || this.washerProblem(wi, x, z, level)) continue;
+        // Leave the working holes room to grow: the closer the rim, the worse.
+        const rect = plantRect({ x, z }, level, this.s.plant.rec);
+        let room = Infinity;
+        for (const h of work) room = Math.min(room, rectDist(rect, h.x, h.z) - h.reach);
+        const sc = near + (room < 6 ? (6 - room) * 8 : 0);
+        if (sc < score) { score = sc; best = [x, z]; }
+      }
+      r += step;
     }
     return best;
   }
@@ -809,10 +819,11 @@ export class Sim {
     const nP = s.washers.length;
     card({ id: "washer", group: "wash", level: nP, max: P.extra.length, price: nP < P.extra.length ? nice(P.extra[nP]) : null,
       locked: s.plant.rate < 3 ? "needPlant" : nP < P.extra.length && !this.washerSpot(-1) ? "noSpot" : null });
-    // Land: a plot on each side of the fence.
-    const La = C.land, price = nice(La.price * Math.pow(La.grow, this.plots()));
+    // Land: a strip along each side of the fence, priced by its area.
+    const La = C.land, f = this.fence, perM2 = La.price * Math.pow(La.grow, this.plots());
     for (const side of ["n", "e", "w", "s"]) {
-      card({ id: "land_" + side, group: "land", level: s.land[side], max: La.max[side], price: s.land[side] < La.max[side] ? price : null, m: La.plot[side], side, sites: La.sites });
+      const area = La.plot[side] * (side === "e" || side === "w" ? f.z1 - f.z0 : f.x1 - f.x0);
+      card({ id: "land_" + side, group: "land", level: s.land[side], max: La.max[side], price: s.land[side] < La.max[side] ? nice(perM2 * area) : null, m: La.plot[side], side, sites: La.sites, area });
     }
     return out;
   }
