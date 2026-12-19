@@ -70,7 +70,7 @@ The player's rule from [IDLE-IDEAS.md](IDLE-IDEAS.md): *automation yes, logistic
 ## The steps
 
 1. **Tiles, less detail when zoomed out, and the new zoom.** Faster, nothing changes for the player. *Done 19 December 2026* ([IDLE-MINER.md](IDLE-MINER.md), *The ground on screen*).
-2. **10× the land, plot by plot, for more digging**, and a rebalance so the mine's late game keeps going. A playtest.
+2. **10× the land, plot by plot, for more digging**, and a rebalance so the mine's late game keeps going. A playtest. *Done 19 December 2026, waiting for the playtest*: up to 13 strips a side, about 960 × 664 m in all, priced by area; up to eight plants and 96 haulers; the autoplayer now earns more until about 13 hours instead of stopping at 4 h 45 min, then $30–55B an hour, with 37 of 48 plots bought by 16 hours ([IDLE-MINER.md](IDLE-MINER.md), *Land* and *Pace*).
 3. **The first factory and road transport**: a brickworks or smelter on a plot, fed by the mine, with orders. The test: is the game better with it?
 4. **Housing and a growing town**, workers from the town.
 5. **Rail yards and airfields.**
