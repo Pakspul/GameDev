@@ -85,18 +85,24 @@ M = {
     'water': K.mat('water', '#5fb6d9', rough=0.1),
     'white': K.mat('white', '#f6f4ee', rough=0.6),
     'orange': K.mat('orange', '#ff7a1a', rough=0.5),
+    'shovelPaint': K.mat('shovelPaint', '#e2692a', rough=0.5),
+    'ePaint': K.mat('ePaint', '#ebe8e0', rough=0.55),
+    'bwPaint': K.mat('bwPaint', '#d8d2bf', rough=0.6),
+    'cable': K.mat('cable', '#2c2f33', rough=0.7),
+    'belt': K.mat('belt', '#33363a', rough=0.85),
 }
 
 # ---- Helpers -----------------------------------------------------------------------------------------------
 X_AT = [0.0]
 
 
-def model(name):
+def model(name, width=9):
     """A new top-level model: an empty, placed apart from the others so their baked shadows don't mix."""
+    X_AT[0] += max(0, width - 9) / 2
     e = bpy.data.objects.new(name, None)
     K.link(e)
     e.location = (X_AT[0], 0, 0)
-    X_AT[0] += 9
+    X_AT[0] += 9 + max(0, width - 9) / 2
     return e
 
 
@@ -248,6 +254,228 @@ def build_excavator():
     shape('exc_teeth', 'steel', lambda s: [s.box((x - 0.04, -0.5, -0.2), (x + 0.04, -0.38, -0.13)) for x in (-0.2, 0, 0.2)] and s, bucket)
 
 
+
+
+# ---- The big machines: mining shovels and the bucket-wheel excavator ----------------------------------------------
+def crawlers(name, parent, xs, y0, y1, w, h, mat='dark'):
+    """Crawler tracks with their pads showing (so you can see how big they are) and rollers on the outside."""
+    def t(s):
+        for x in xs:
+            s.box((x - w / 2, y0, 0.02), (x + w / 2, y1, h), bev=min(0.3, h * 0.35))
+            n = int((y1 - y0) / 0.42)
+            for k in range(n + 1):
+                y = y0 + 0.15 + k * (y1 - y0 - 0.3) / max(n, 1)
+                s.box((x - w / 2 - 0.015, y - 0.07, 0.0), (x + w / 2 + 0.015, y + 0.07, 0.09), bev=0)
+                s.box((x - w / 2 - 0.015, y - 0.07, h - 0.08), (x + w / 2 + 0.015, y + 0.07, h + 0.01), bev=0)
+    shape(name + '_tracks', mat, t, parent)
+
+    def r(s):
+        for x in xs:
+            side = 1 if x > 0 else -1
+            for k in range(5):
+                y = y0 + 0.6 + k * (y1 - y0 - 1.2) / 4
+                s.cyl((x + side * (w / 2 + 0.02), y, h * 0.45), h * 0.22, 0.05, axis=(1, 0, 0), seg=14)
+    shape(name + '_rollers', 'steel', r, parent)
+
+
+def railing(s, pts, z0, z1, post=0.05):
+    """A handrail along a polyline at height z1 above a deck at z0, with posts."""
+    for a, b in zip(pts, pts[1:]):
+        s.tube([(a[0], a[1], z1), (b[0], b[1], z1)], [0.03, 0.03], seg=6)
+        n = max(1, int(math.dist(a, b) / 0.8))
+        for k in range(n + 1):
+            x, y = a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n
+            s.box((x - post / 2, y - post / 2, z0), (x + post / 2, y + post / 2, z1), bev=0)
+    return s
+
+
+def big_house(name, house, paint, electric):
+    """The upper works of a mining shovel: engine (or electric) house, counterweight, raised cab, walkways."""
+    def body(s):
+        s.box((-1.75, -0.55, 0), (1.75, 2.7, 1.75), bev=0.08)            # machinery house
+        s.box((-1.75, -1.55, 0), (-0.35, -0.45, 1.25), bev=0.06)          # deck under the cab
+        s.box((-1.7, -1.5, 1.25), (-0.55, -0.5, 2.55), bev=0.1)           # cab
+        s.box((0.2, -1.25, 0), (1.75, -0.45, 0.9), bev=0.06)              # step at the front right
+    shape(name + '_body', paint, body, house, bev=0.02)
+    shape(name + '_glass', 'glass', lambda s: s.box((-1.62, -1.53, 1.65), (-0.62, -1.49, 2.45)).box((-1.73, -1.42, 1.65), (-1.69, -0.6, 2.45)), house)
+    shape(name + '_weight', 'dark', lambda s: s.box((-1.8, 2.45, 0.1), (1.8, 3.1, 1.55), bev=0.12), house)
+    shape(name + '_roof', 'white', lambda s: s.box((-1.76, -1.56, 2.55), (-0.48, -0.44, 2.65), bev=0.04), house)
+
+    def rails(s):
+        railing(s, [(-1.7, -0.45), (-1.7, 2.6), (1.7, 2.6), (1.7, -0.45)], 1.75, 2.2)
+        railing(s, [(0.25, -1.2), (1.7, -1.2)], 0.9, 1.35)
+        # a ladder down the left side, to the tracks
+        s.box((-1.95, -0.2, 0.0), (-1.9, -0.15, 1.75)).box((-1.95, 0.35, 0.0), (-1.9, 0.4, 1.75))
+        for k in range(7):
+            z = 0.15 + k * 0.25
+            s.box((-1.96, -0.17, z), (-1.89, 0.37, z + 0.04), bev=0)
+    shape(name + '_rails', 'yellow' if paint != 'yellow' else 'white', rails, house)
+    if electric:
+        # no exhaust: the high-voltage cabinet and its warning stripe
+        shape(name + '_cabinet', 'dark', lambda s: s.box((0.3, 0.2, 1.75), (1.5, 1.6, 2.35), bev=0.06), house)
+        shape(name + '_stripe', 'orange', lambda s: s.box((-1.77, 0.0, 1.2), (1.77, 2.65, 1.4)), house)
+    else:
+        shape(name + '_stacks', 'dark', lambda s: s.cyl((0.9, 1.6, 2.05), 0.1, 0.6, seg=10).cyl((1.3, 1.6, 2.05), 0.1, 0.6, seg=10).box((0.4, 0.6, 1.75), (1.5, 2.2, 1.95), bev=0.05), house)
+    shape(name + '_lamps', 'lamp', lambda s: s.box((-1.5, -1.58, 2.4), (-1.25, -1.54, 2.5)).box((-0.8, -1.58, 2.4), (-0.55, -1.54, 2.5)).box((0.5, -0.58, 1.55), (0.8, -0.54, 1.65)), house)
+    shape(name + '_beacon', 'orange', lambda s: s.cyl((-1.1, -1.0, 2.72), 0.08, 0.14, seg=10), house)
+
+
+def build_backhoe():
+    """A mining backhoe, in the class of the biggest hydraulic backhoes: twice the excavator, walkways and all."""
+    r = model('backhoe', width=12)
+    crawlers('bh', r, (-1.5, 1.5), -2.4, 2.4, 0.8, 1.0)
+    shape('bh_carbody', 'dark', lambda s: s.box((-1.1, -1.5, 0.45), (1.1, 1.5, 1.1), bev=0.08), r)
+    shape('bh_ring', 'steel', lambda s: s.cyl((0, 0, 1.18), 1.25, 0.16, seg=28), r)
+    house = empty('bh_house', r, at=(0, 0, 1.26))
+    big_house('bh', house, 'yellow', False)
+    boom = empty('bh_boom', house, at=(0.3, -0.7, 1.0))
+    shape('bh_boom_arm', 'yellow', lambda s: s.tube([(0, 0.15, 0), (0, -2.0, 1.9), (0, -4.3, 0.4)], [0.34, 0.31, 0.22], seg=10), boom)
+    shape('bh_boom_ram', 'steel', lambda s: s.tube([(-0.42, 0.1, -0.85), (-0.42, -1.5, 1.05)], [0.11, 0.11], seg=8).tube([(0.42, 0.1, -0.85), (0.42, -1.5, 1.05)], [0.11, 0.11], seg=8)
+          .tube([(0, -2.1, 2.3), (0, -4.1, 1.15)], [0.09, 0.09], seg=8), boom)
+    stick = empty('bh_stick', boom, at=(0, -4.3, 0.35))
+    shape('bh_stick_arm', 'yellow', lambda s: s.tube([(0, 0.25, 0.25), (0, -0.55, -1.2), (0, -0.85, -2.7)], [0.24, 0.21, 0.17], seg=8), stick)
+    bucket = empty('bh_bucket', stick, at=(0, -0.85, -2.7))
+
+    def bk(s):
+        w = 0.78
+        s.box((-w, 0.1, -0.1), (w, 0.3, 0.62), bev=0.04)
+        s.box((-w, -0.85, -0.42), (w, 0.22, -0.24), bev=0.04)
+        s.tube([(-w, 0.2, -0.1), (-w, -0.25, -0.4), (-w, -0.82, -0.28)], [0.06, 0.06, 0.06], seg=6)
+        s.box((-w - 0.06, -0.85, -0.42), (-w + 0.06, 0.3, 0.62)).box((w - 0.06, -0.85, -0.42), (w + 0.06, 0.3, 0.62))
+    shape('bh_scoop', 'yellow', bk, bucket)
+    shape('bh_teeth', 'steel', lambda s: [s.box((x - 0.08, -1.08, -0.42), (x + 0.08, -0.82, -0.28)) for x in (-0.55, -0.18, 0.18, 0.55)] and s, bucket)
+
+
+def build_face_shovel(name, prefix, paint, electric):
+    """A face shovel: a short boom up and forward, a stick that pushes the bucket up the face in front, and a
+    bucket that opens forward. The electric one runs on a cable, coiled on a reel at the back."""
+    r = model(name, width=12)
+    crawlers(prefix, r, (-1.6, 1.6), -2.6, 2.6, 0.85, 1.1)
+    shape(prefix + '_carbody', 'dark', lambda s: s.box((-1.2, -1.7, 0.5), (1.2, 1.7, 1.2), bev=0.08), r)
+    shape(prefix + '_ring', 'steel', lambda s: s.cyl((0, 0, 1.28), 1.3, 0.16, seg=28), r)
+    if electric:
+        # the cable reel on the carbody and the cable trailing behind, over the floor
+        shape(prefix + '_reel', 'steel', lambda s: s.cyl((0, 2.0, 0.95), 0.62, 0.9, axis=(1, 0, 0), seg=20).cyl((0, 2.0, 0.95), 0.75, 0.08, axis=(1, 0, 0), seg=20), r)
+        shape(prefix + '_cable', 'cable', lambda s: s.tube([(0.3, 2.3, 0.5), (0.6, 2.9, 0.12), (1.2, 3.8, 0.07), (0.7, 5.0, 0.07), (-0.4, 6.0, 0.07), (-0.6, 7.4, 0.07), (0.2, 8.6, 0.07)],
+                                                                [0.07] * 7, seg=6), r)
+    house = empty(prefix + '_house', r, at=(0, 0, 1.36))
+    big_house(prefix, house, paint, electric)
+    boom = empty(prefix + '_boom', house, at=(0.25, -0.75, 1.1))
+    shape(prefix + '_boom_arm', paint, lambda s: s.tube([(0, 0.2, -0.1), (0, -1.4, 1.35), (0, -2.6, 2.3)], [0.36, 0.32, 0.27], seg=10), boom)
+    shape(prefix + '_boom_ram', 'steel', lambda s: s.tube([(-0.45, -0.35, -1.25), (-0.45, -1.45, 1.0)], [0.12, 0.12], seg=8).tube([(0.45, -0.35, -1.25), (0.45, -1.45, 1.0)], [0.12, 0.12], seg=8), boom)
+    stick = empty(prefix + '_stick', boom, at=(0, -2.6, 2.3))
+    shape(prefix + '_stick_arm', paint, lambda s: s.tube([(0, 0.2, 0.1), (0, -0.9, -0.85), (0, -1.5, -1.95)], [0.27, 0.25, 0.22], seg=8), stick)
+    shape(prefix + '_crowd', 'steel', lambda s: s.tube([(-0.38, 0.6, 0.15), (-0.38, -0.9, -1.4)], [0.09, 0.09], seg=8).tube([(0.38, 0.6, 0.15), (0.38, -0.9, -1.4)], [0.09, 0.09], seg=8), stick)
+    bucket = empty(prefix + '_bucket', stick, at=(0, -1.5, -1.95))
+
+    def bk(s):
+        # open forward and up: a back, a floor, two sides; the lip with its teeth in front
+        w = 0.9
+        s.box((-w, 0.2, -0.65), (w, 0.42, 0.75), bev=0.05)                 # back
+        s.box((-w, -1.15, -0.72), (w, 0.4, -0.52), bev=0.05)               # floor
+        s.box((-w - 0.08, -1.15, -0.72), (-w + 0.04, 0.42, 0.75), bev=0.03)
+        s.box((w - 0.04, -1.15, -0.72), (w + 0.08, 0.42, 0.75), bev=0.03)
+    shape(prefix + '_scoop', paint, bk, bucket)
+    shape(prefix + '_teeth', 'steel', lambda s: [s.box((x - 0.09, -1.45, -0.7), (x + 0.09, -1.1, -0.54)) for x in (-0.66, -0.33, 0, 0.33, 0.66)] and s, bucket)
+
+
+def build_bucketwheel():
+    """A bucket-wheel excavator, in the class of the giants of the brown-coal pits: crawlers under a turntable,
+    a long boom with the wheel on its end (spinning), a counterweight boom behind, a mast with stays, and a
+    discharge conveyor. Origin at the turntable on the ground; the wheel boom points to -Y."""
+    r = model('bucketwheel', width=16)
+    crawlers('bw', r, (-2.1, 2.1), -3.4, -0.6, 1.3, 1.25)
+    crawlers('bw_rear', r, (-2.1, 2.1), 0.6, 3.4, 1.3, 1.25)
+    shape('bw_under', 'bwPaint', lambda s: s.box((-2.4, -2.9, 1.0), (2.4, 2.9, 1.9), bev=0.15).box((-1.4, -1.4, 1.9), (1.4, 1.4, 2.3), bev=0.1), r)
+    shape('bw_ring', 'steel', lambda s: s.cyl((0, 0, 2.38), 1.7, 0.16, seg=32), r)
+    house = empty('bw_house', r, at=(0, 0, 2.46))
+
+    def deck(s):
+        s.box((-2.0, -2.0, 0), (2.0, 3.2, 0.55), bev=0.08)                 # the turntable's deck
+        s.box((-1.5, 0.2, 0.55), (1.5, 3.0, 2.3), bev=0.1)                 # machinery house
+    shape('bw_deck', 'bwPaint', deck, house, bev=0.02)
+    shape('bw_trim', 'orange', lambda s: s.box((-1.52, 0.18, 1.9), (1.52, 3.02, 2.05)).box((-2.02, -2.02, 0.4), (2.02, 3.22, 0.5)), house)
+    shape('bw_house_rails', 'orange', lambda s: railing(s, [(-1.95, -1.95), (-1.95, 3.15), (1.95, 3.15), (1.95, -1.95)], 0.55, 1.0), house)
+
+    def mast(s):
+        top = (0, 0.6, 7.4)
+        for x in (-1.3, 1.3):
+            s.tube([(x, -0.6, 0.55), top], [0.14, 0.1], seg=8)
+            s.tube([(x, 2.4, 0.55), top], [0.14, 0.1], seg=8)
+        s.tube([(-1.3, 0.9, 3.2), (1.3, 0.9, 3.2)], [0.08, 0.08], seg=6)
+        s.cyl(top, 0.32, 0.5, axis=(1, 0, 0), seg=14)
+    shape('bw_mast', 'bwPaint', mast, house)
+    # stays from the top of the mast to the wheel boom's end and to the counterweight
+    shape('bw_stays', 'steel', lambda s: s.tube([(0, 0.6, 7.4), (0.0, -10.0, 4.2)], [0.045, 0.045], seg=6).tube([(0, 0.6, 7.4), (0.0, 9.2, 4.0)], [0.045, 0.045], seg=6)
+          .tube([(0.15, 0.6, 7.4), (0.55, -6.0, 2.9)], [0.04, 0.04], seg=6).tube([(-0.15, 0.6, 7.4), (-0.55, -6.0, 2.9)], [0.04, 0.04], seg=6), house)
+
+    def cw(s):
+        for x in (-0.6, 0.6):
+            s.tube([(x, 1.5, 0.9), (x, 8.6, 3.0)], [0.12, 0.12], seg=6)
+            s.tube([(x, 1.5, 2.2), (x, 8.6, 3.6)], [0.1, 0.1], seg=6)
+        for k in range(6):
+            y = 2.2 + k * 1.1
+            z0, z1 = 0.9 + (y - 1.5) * 2.1 / 7.1, 2.2 + (y - 1.5) * 1.4 / 7.1
+            s.tube([(-0.6, y, z0), (0.6, y + 0.5, z1)], [0.06, 0.06], seg=5).tube([(0.6, y, z0), (-0.6, y + 0.5, z1)], [0.06, 0.06], seg=5)
+    shape('bw_cwboom', 'bwPaint', cw, house)
+    shape('bw_weight', 'dark', lambda s: s.box((-1.3, 8.0, 2.0), (1.3, 9.8, 4.1), bev=0.15), house)
+
+    def discharge(s):
+        s.tube([(-1.9, 0.6, 0.6), (-3.6, 3.5, 1.7), (-5.0, 6.0, 2.2)], [0.18, 0.16, 0.14], seg=6)
+        s.box((-5.4, 5.6, 1.6), (-4.6, 6.6, 2.5), bev=0.06)
+    shape('bw_discharge', 'bwPaint', discharge, house)
+    shape('bw_discharge_belt', 'belt', lambda s: s.tube([(-1.9, 0.6, 0.85), (-3.6, 3.5, 1.95), (-5.0, 6.0, 2.45)], [0.12, 0.12, 0.12], seg=6), house)
+    shape('bw_cab', 'bwPaint', lambda s: s.box((1.2, -1.95, 0.55), (2.1, -0.9, 1.65), bev=0.08), house)
+    shape('bw_cab_glass', 'glass', lambda s: s.box((1.25, -1.98, 0.95), (2.05, -1.94, 1.55)).box((2.08, -1.85, 0.95), (2.12, -1.0, 1.55)), house)
+    shape('bw_lamps', 'lamp', lambda s: s.box((-1.4, -2.03, 0.25), (-1.0, -1.99, 0.4)).box((1.0, -2.03, 0.25), (1.4, -1.99, 0.4)), house)
+    shape('bw_beacon', 'orange', lambda s: s.cyl((0, 0.6, 7.75), 0.12, 0.2, seg=10), house)
+
+    # The wheel boom: a lattice with a belt on top; it pitches at its root.
+    boom = empty('bw_boom', house, at=(0, -1.8, 1.0))
+    L, RISE = 8.4, 2.6
+
+    def lattice(s):
+        z = lambda d: d / L * RISE         # the boom rises toward the wheel: d metres out
+        for x in (-0.65, 0.65):
+            s.tube([(x, 0.2, -0.3), (x, -L, z(L) - 0.3)], [0.12, 0.11], seg=6)
+            s.tube([(x, 0.2, 0.55), (x, -L, z(L) + 0.45)], [0.1, 0.09], seg=6)
+        n = 8
+        for k in range(n):
+            d0, d1 = k * L / n, (k + 1) * L / n
+            for x in (-0.65, 0.65):
+                s.tube([(x, -d0, z(d0) - 0.3), (x, -d1, z(d1) + 0.45)], [0.05, 0.05], seg=5)
+            s.tube([(-0.65, -d0, z(d0) + 0.5), (0.65, -d1, z(d1) + 0.5)], [0.045, 0.045], seg=5)
+        s.box((-0.75, -L - 0.3, z(L) - 0.55), (0.75, -L + 0.6, z(L) + 0.6), bev=0.08)    # the head, carrying the wheel
+    shape('bw_lattice', 'bwPaint', lattice, boom)
+    shape('bw_belt', 'belt', lambda s: s.prism([(-0.45, 0.0, 0.62), (0.45, 0.0, 0.62), (0.45, 0.0, 0.7), (-0.45, 0.0, 0.7)], (0, -L, RISE), bev=0.0), boom)
+    shape('bw_boom_cab', 'orange', lambda s: s.box((-1.45, -6.4, 2.2), (-0.72, -5.5, 3.1), bev=0.06), boom)
+    shape('bw_boom_glass', 'glass', lambda s: s.box((-1.4, -6.43, 2.5), (-0.77, -6.39, 3.0)), boom)
+
+    wheel_ = empty('bw_wheel', boom, at=(1.05, -L - 0.2, RISE + 0.05))
+    R = 2.1
+
+    def hub(s):
+        s.cyl((0, 0, 0), 0.45, 0.5, axis=(1, 0, 0), seg=16)
+        for k in range(10):
+            a = 2 * math.pi * k / 10
+            s.tube([(0, 0, 0), (0, math.sin(a) * (R - 0.25), math.cos(a) * (R - 0.25))], [0.08, 0.07], seg=5)
+        ring = [(0, math.sin(2 * math.pi * k / 40) * (R - 0.15), math.cos(2 * math.pi * k / 40) * (R - 0.15)) for k in range(41)]
+        s.tube([(-0.35,) + p[1:] for p in ring], [0.08] * 41, seg=6)
+        s.tube([(0.35,) + p[1:] for p in ring], [0.08] * 41, seg=6)
+    shape('bw_wheel_frame', 'orange', hub, wheel_)
+
+    def buckets(s):
+        for k in range(12):
+            fr = Matrix.Rotation(2 * math.pi * k / 12, 4, 'X')
+            s.box((-0.45, -0.38, R - 0.35), (0.45, 0.32, R + 0.25), bev=0.05, frame=fr)
+    shape('bw_buckets', 'dark', buckets, wheel_)
+
+    def teeth(s):
+        for k in range(12):
+            fr = Matrix.Rotation(2 * math.pi * k / 12, 4, 'X')
+            for x in (-0.3, 0, 0.3):
+                s.box((x - 0.06, -0.55, R + 0.05), (x + 0.06, -0.36, R + 0.25), bev=0.0, frame=fr)
+    shape('bw_teeth', 'steel', teeth, wheel_)
 
 
 # ---- Trucks ------------------------------------------------------------------------------------------------
@@ -620,6 +848,10 @@ def build_buildings():
 build_miner()
 build_tools()
 build_excavator()
+build_backhoe()
+build_face_shovel('shovel', 'fs', 'shovelPaint', False)
+build_face_shovel('eshovel', 'es', 'ePaint', True)
+build_bucketwheel()
 build_tipper()
 build_hauler()
 build_rigid()

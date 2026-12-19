@@ -48,7 +48,7 @@ export class Bot {
       const b = sim.blocker(i);
       if (b && b.by !== "washer") sim.mothball(i);
     });
-    for (const kind of ["exc", "worker"]) {
+    for (const kind of ["wheel", "big", "exc", "worker"]) {
       for (let n = 0; n < 30 && sim.free(kind) > 0; n++) {
         let i = sim.bestSite(kind);
         if (i < 0 && kind === "worker") { i = this.newSite(); }
@@ -80,10 +80,15 @@ export class Bot {
   shop() {
     const sim = this.sim;
     for (let n = 0; n < 20; n++) {
-      const slow = sim.rates().slow;
+      const r = sim.rates(), slow = r.slow;
       // Workers only help while there's somewhere to put them.
       const roomFor = sim.s.sites.some((site, i) => !site.off && room(sim.shapes[i]).workers > sim.crew(i).workers) || sim.active() < sim.maxSites();
-      const offers = sim.offers().filter((o) => o.price !== null && !o.locked && (o.id !== "worker" || roomFor));
+      // Machines too: an excavator, mining shovel or bucket wheel only where one more fits.
+      const fits = (kind, m) => sim.free(kind) === 0 && sim.s.sites.some((site, i) => !site.off && sim.fits(kind, i, m) > 0);
+      // Past the first dozen, haulers only when hauling is close to holding the others up.
+      const haulOk = sim.s.haulers.length < CONFIG.hauler.soft || r.haul < r.dig * 1.5 || slow === "haul";
+      const useful = (o) => o.id === "hauler" ? haulOk : o.id === "worker" ? roomFor : o.id === "excavator" ? o.level === 0 || fits("exc") : o.mi != null ? fits("big", o.mi) : o.id === "wheel" ? fits("wheel") : true;
+      const offers = sim.offers().filter((o) => o.price !== null && !o.locked && useful(o));
       if (!offers.length) return;
       // What fixes the slowest step counts as three times cheaper,
       // and so does the first excavator or truck: a player wants to see the new machine.

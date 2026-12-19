@@ -79,8 +79,10 @@ test("a site is a cone in the ground: deeper and wider, the walls as steep as th
   // Room grows with the floor, and the crew spreads over it: nobody in one ring.
   const r = room(last);
   assert.equal(r.workers, CONFIG.worker.perSite);
-  assert.equal(r.excavators, 3);
-  const sp = crewSpots(last, r.workers, r.excavators), all = [...sp.workers, ...sp.excavators];
+  assert.equal(r.excavators, 4, "four excavators from 100 m");
+  assert.equal(r.big, 1, "and a mining shovel");
+  assert.equal(r.wheel, 1, "and a bucket wheel");
+  const sp = crewSpots(last, r.workers, r.excavators, r.big, r.wheel), all = [...sp.workers, ...sp.excavators, ...sp.big, ...sp.wheel];
   for (const p of all) assert.ok(Math.hypot(p[0] - last.x, p[1] - last.z) < last.rf, "on the floor");
   const radii = sp.workers.map((p) => Math.hypot(p[0] - last.x, p[1] - last.z));
   assert.ok(Math.max(...radii) - Math.min(...radii) > last.rf * 0.4, "spread out from the middle to the edge");
@@ -430,10 +432,131 @@ test("haulers share the heaps, buffers hold, and excavators do the heavy work", 
   }
 });
 
+test("a big mine needs big crews: more workers, excavators and haulers, the price growing slower past the old caps", () => {
+  const sim = rich();
+  const price = (id) => sim.offers().find((o) => o.id === id).price;
+  const steps = (id, n) => { const out = []; for (let k = 0; k < n; k++) { out.push(price(id)); assert.ok(sim.buy(id), `${id} #${k + 1}`); } return out; };
+  sim.buy("fleet"); sim.newSite(-10, 6); sim.digTo(0, 4);
+  const w = steps("worker", 60), e = steps("excavator", 30), h = steps("hauler", 40);
+  assert.ok(CONFIG.worker.max >= 80 && CONFIG.excavator.max >= 30 && CONFIG.hauler.max >= 40, "caps for a mine of 30 sites");
+  // The same prices as before up to the old caps (24 workers, 9 excavators, 12 haulers), then slower.
+  assert.equal(w[10], nice(CONFIG.worker.price * Math.pow(CONFIG.worker.grow, 10)));
+  assert.equal(e[5], nice(CONFIG.excavator.price * Math.pow(CONFIG.excavator.grow, 5)));
+  const per = (list, a, b) => Math.pow(list[b] / list[a], 1 / (b - a));   // prices are rounded: the growth over a span
+  assert.ok(per(w, 30, 59) < 1.25 && per(e, 12, 29) < 1.3 && per(h, 15, 39) < 1.2, "gentler growth past the old caps");
+  assert.ok(e[29] < 2e9, `the 30th excavator costs $${e[29].toExponential(1)}`);
+  // A widened floor makes room for more machines.
+  const sh = sim.shapes[0];
+  assert.equal(room({ ...sh, d: 120, rf: 7 }).excavators, 4);
+  assert.ok(room({ ...sh, d: 120, rf: 20 }).excavators > 6, "a wide floor holds more excavators");
+  assert.ok(room({ ...sh, d: 120, rf: 20 }).big >= 3, "and more mining shovels");
+});
+
+test("mining shovels: three models, each from its own depth, with their own room on a site, digging far more", () => {
+  const sim = rich();
+  clearPlant(sim);
+  fleet(sim);
+  const i = sim.newSite(-30, 20);
+  const o = () => Object.fromEntries(sim.offers().map((x) => [x.id, x]));
+  assert.equal(o().backhoe.locked, "needExcTier", "first the excavators must be big");
+  assert.equal(o().wheel.locked, "needExcTier");
+  sim.digTo(i, 4);
+  for (let k = 0; k < 3; k++) { assert.ok(sim.buy("excavator") && sim.buy("excTier")); }
+  assert.equal(o().backhoe.locked, "needDepth");
+  sim.digTo(i, 45);
+  assert.equal(o().backhoe.locked, null);
+  assert.equal(o().shovel.locked, "needDepth", "the face shovel only from 60 m");
+  for (let k = 0; k < 4; k++) sim.buy("pumps");
+  staff(sim);
+  run(sim, 120);
+  assert.equal(sim.water().dry, 1, "pumped dry");
+  const before = sim.digRate(i);
+  assert.ok(sim.buy("backhoe"));
+  assert.equal(sim.crew(i).big, 1, "it drives to the site");
+  assert.equal(sim.assign("big", i), false, "one fits a floor that size");
+  run(sim, 200);
+  assert.equal(sim.crew(i).digB.length, 1, "and arrived");
+  assert.ok(sim.digRate(i) > before + sim.excRate(i) * 3, "one digs more than several excavators");
+  // A bigger model on a deeper site, the biggest free one goes first; − sends back the smallest.
+  sim.digTo(i, 110);
+  for (const id of ["shovel", "eshovel"]) { assert.equal(o()[id].locked, null); }
+  assert.ok(CONFIG.big.models[2].bucket / CONFIG.big.models[2].cycle > CONFIG.big.models[1].bucket / CONFIG.big.models[1].cycle);
+  assert.ok(sim.unassign("big", i));
+  assert.ok(sim.buy("eshovel") && sim.buy("shovel"));
+  sim.s.big.forEach((u) => { if (u.site >= 0) sim.unassign("big", u.site); });
+  assert.ok(sim.assign("big", i));
+  assert.equal(sim.s.big.find((u) => u.site === i).m, 2, "the biggest that may go this deep");
+  // Mothballing sends them off the site too: they park on the rim.
+  sim.mothball(i);
+  run(sim, 300);
+  assert.equal(sim.crew(i).big, 0);
+  for (const u of sim.s.big) assert.ok(sim.ground.depth(...sim.at(u)) < 0.05, "parked on the grass");
+});
+
+test("the bucket wheel widens the site it's on while the crew digs down, and at a target widens with them", () => {
+  const sim = rich();
+  clearPlant(sim);
+  fleet(sim);
+  const i = sim.newSite(-20, 10);
+  sim.digTo(i, 10);
+  for (let k = 0; k < 2; k++) { assert.ok(sim.buy("excavator") && sim.buy("excTier")); }
+  assert.equal(room(sim.shapes[i]).wheel, 0, "not on a shallow site");
+  assert.equal(sim.offers().find((x) => x.id === "wheel").locked, "needDepth");
+  sim.digTo(i, 20);
+  staff(sim);
+  assert.ok(sim.buy("wheel"));
+  assert.equal(sim.crew(i).wheel, 1);
+  assert.equal(sim.assign("wheel", i), false, "one a site");
+  const d0 = sim.s.sites[i].d, rf0 = sim.s.sites[i].rf, room0 = room(sim.shapes[i]).workers;
+  work(sim, 1200);
+  const site = sim.s.sites[i];
+  assert.ok(site.d > d0, "the crew still digs down");
+  assert.ok(site.rf > rf0 + 2, `and the wheel widens the floor (${rf0.toFixed(1)} → ${site.rf.toFixed(1)} m)`);
+  assert.ok(room(sim.shapes[i]).workers > room0, "which makes room for more crew");
+  // A wheel on its own still widens; a wide floor's walls are the rock's, the ground deepest of the cones.
+  const sim2 = rich();
+  clearPlant(sim2);
+  fleet(sim2);
+  const j = sim2.newSite(-20, 10);
+  sim2.digTo(j, 20);
+  for (let q = 0; q < 2; q++) { assert.ok(sim2.buy("excavator") && sim2.buy("excTier")); }
+  while (sim2.unassign("exc", j));
+  sim2.buy("wheel");
+  const r0 = sim2.s.sites[j].rf;
+  run(sim2, 900);
+  assert.equal(sim2.s.sites[j].d, 20, "it doesn't dig down");
+  assert.ok(sim2.s.sites[j].rf > r0 + 1, "it widens");
+  assert.ok(Math.abs(sim2.ground.depth(sim2.shapes[j].x + sim2.s.sites[j].rf - 0.3, sim2.shapes[j].z) - 20) < 1e-6, "the floor reaches out");
+  assert.ok(sim2.rates().dig > 0, "and counts in the bar");
+  // It stops at a wash plant, like any hole: then it waits.
+  const sh = sim2.shapes[j];
+  sim2.s.washers[0].x = sh.x + sh.reach + 3; sim2.s.washers[0].z = sh.z;
+  sim2.dirty({ x0: -1e9, x1: 1e9, z0: -1e9, z1: 1e9 });
+  const r1 = sim2.s.sites[j].rf;
+  run(sim2, 900);
+  assert.ok(sim2.wideBlocker(j), "the plant is in the way");
+  assert.ok(sim2.s.sites[j].rf - r1 < 2, "so it stops widening");
+  // At a target, the whole crew widens: the wheel adds to it.
+  const sim3 = rich();
+  clearPlant(sim3);
+  fleet(sim3);
+  const k = sim3.newSite(-20, 10);
+  sim3.digTo(k, 20);
+  for (let q = 0; q < 2; q++) { assert.ok(sim3.buy("excavator") && sim3.buy("excTier")); }
+  sim3.setGoal(k, 20);
+  staff(sim3);
+  run(sim3, 120);
+  const slow = sim3.digRate(k);
+  sim3.buy("wheel");
+  run(sim3, 200);
+  assert.equal(sim3.next(k).mode, "widen");
+  assert.ok(sim3.digRate(k) + sim3.wheelDig(k) > slow * 3, "the wheel widens far faster than the excavators");
+});
+
 test("what's for sale, and what's locked", () => {
   const sim = new Sim();
   const ids = () => sim.offers().map((o) => o.id);
-  assert.deepEqual(ids(), ["worker", "tools", "excavator", "blasting", "pumps", "hauler", "fleet", "plantRate", "recovery", "washer", "land_n", "land_e", "land_w", "land_s"]);
+  assert.deepEqual(ids(), ["worker", "tools", "excavator", "backhoe", "shovel", "eshovel", "wheel", "blasting", "pumps", "hauler", "fleet", "plantRate", "recovery", "washer", "land_n", "land_e", "land_w", "land_s"]);
   const o = Object.fromEntries(sim.offers().map((x) => [x.id, x]));
   assert.equal(o.worker.price, CONFIG.worker.price);
   assert.equal(o.worker.can, false, "no money yet");

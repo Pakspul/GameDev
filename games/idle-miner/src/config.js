@@ -75,16 +75,20 @@ export const CONFIG = {
   ],
 
   // Workers dig by hand: so many tonnes a second each (before hardness and tools). A site has room for a few,
-  // more as its floor gets wider: 1 + 1.3 per metre of floor radius, up to `perSite`.
+  // more as its floor gets wider: 1 + 1.3 per metre of floor radius, up to `perSite`. The price grows by `grow`
+  // for each one hired up to `soft`, and by `grow2` after that (a mine with 30 sites needs a big payroll).
   worker: {
     walk: 2.6, rate: 0.0075, perSite: 10,
-    start: 1, price: 20, grow: 1.42, max: 24,
+    start: 1, price: 20, grow: 1.42, soft: 24, grow2: 1.2, max: 80,
   },
   tools: { name: ["shovel", "pick", "jackhammer", "drill"], power: [1, 1.6, 2.6, 4.2], price: [0, 150, 2500, 40000] },
 
-  // Excavators: the heavy work. One fits a site from 3 m deep, a second from 15 m, a third from 40 m.
+  // Excavators: the heavy work. One fits a site from 3 m deep, a second from 15 m, a third from 40 m, a fourth
+  // from 100 m, and one more for every `wide` metres of floor radius past `wideFrom` (a widened floor), up to
+  // `perSite`. The price grows by `grow` up to `soft` excavators, by `grow2` after that.
   excavator: {
-    drive: 2.2, price: 1500, grow: 2.1, max: 9, needsDepth: [3, 15, 40],
+    drive: 2.2, price: 1500, grow: 2.1, soft: 9, grow2: 1.22, max: 40, needsDepth: [3, 15, 40, 100],
+    wideFrom: 7, wide: 3.5, perSite: 8,
     cycle: 5,                               // seconds per bucket, before hardness
     tiers: [
       { bucket: 0.4, scale: 0.7, price: 0 },
@@ -96,6 +100,24 @@ export const CONFIG = {
     ],
   },
 
+  // Mining shovels: the biggest machines that dig, each bought on its own (no brands: each is "in the class of" a
+  // real one, docs/IDLE-MINER.md). They have their own room on a site: one from `needsDepth` (the model's), and
+  // one more for every `wide` metres of floor radius past `wideFrom`, up to `perSite`. They come once the
+  // excavators are big (`needsTier`). `bucket` tonnes every `cycle` seconds, before hardness.
+  big: {
+    drive: 1.1, needsTier: 3, wideFrom: 7, wide: 6, perSite: 4,
+    models: [
+      { id: "backhoe", bucket: 60, cycle: 6, needsDepth: 30, price: 2.5e6, grow: 1.45, max: 12, scale: 1 },
+      { id: "shovel", bucket: 150, cycle: 6.5, needsDepth: 60, price: 2.5e7, grow: 1.45, max: 12, scale: 1.08 },
+      { id: "eshovel", bucket: 180, cycle: 5.5, needsDepth: 100, price: 1.5e8, grow: 1.45, max: 12, scale: 1.12 },
+    ],
+  },
+
+  // The bucket-wheel excavator: one a site, from `needsDepth`. It doesn't dig down: it widens the site it stands
+  // on (the floor grows outward, `widen` metres a step) while the rest of the crew digs down, and at a target
+  // depth it widens with them. `rate` tonnes a second, before hardness, while the wheel turns.
+  wheel: { drive: 0.7, needsDepth: 15, needsTier: 2, rate: 90, price: 1.2e7, grow: 2.2, max: 6, scale: 1 },
+
   // Drilling and blasting: loosens hard rock, so everyone digs it faster. `cut` takes that share off the hardness.
   blasting: { needsDepth: 30, cut: [0, 0.35, 0.55, 0.7, 0.8], price: [0, 15000, 200000, 2.5e6, 3e7], every: 45 },
 
@@ -105,7 +127,7 @@ export const CONFIG = {
   // Haulers: on their own they take the fullest heap to the plant with the most room. The fleet's model is one
   // upgrade for every hauler: from a wheelbarrow to a 320 t mining truck. `speed` in m/s empty; loaded a bit slower.
   hauler: {
-    start: 1, price: 50, grow: 1.6, max: 12,
+    start: 1, price: 50, grow: 1.6, soft: 12, grow2: 1.14, max: 48,
     load: [1, 3], dump: [1, 3], wait: 8,    // seconds to load and to tip (by hand, by truck); leaves half-empty after `wait`
     loaded: 0.8,
     tiers: [
@@ -130,7 +152,7 @@ export const CONFIG = {
     recovery: [0.5, 0.6, 0.7, 0.8, 0.88, 0.94, 0.98],
     recoveryPrice: [0, 600, 8000, 100000, 1.2e6, 1.5e7, 2e8],
     feed: 90,                               // the stockpile holds this many seconds of washing (or 4 loads)
-    extra: [0, 25000, 2e6],                 // a second and a third plant
+    extra: [0, 25000, 2e6, 1e8, 2.5e9],       // a second, third, fourth and fifth plant
     move: 6,
   },
 

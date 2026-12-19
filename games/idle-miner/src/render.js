@@ -54,6 +54,8 @@ export class View {
     this.puffs = [];                   // dust
     this.workers = [];
     this.exc = [];
+    this.big = [];                     // mining shovels, by the simulation's order
+    this.wheels = [];                  // bucket-wheel excavators
     this.haulers = [];
     this.sites = [];                   // per dig site: stakes, heap
     this.plants = [];                  // per wash plant: its group and moving parts
@@ -721,10 +723,13 @@ export class View {
   spots(sim) {
     const out = new Map();
     sim.s.sites.forEach((_, i) => {
-      const w = sim.s.workers.filter((u) => u.site === i && u.s === "dig"), e = sim.s.exc.filter((u) => u.site === i && u.s === "dig");
-      const sp = crewSpots(sim.shapes[i], w.length, e.length);
+      const at = (list) => list.filter((u) => u.site === i && u.s === "dig");
+      const w = at(sim.s.workers), e = at(sim.s.exc), b = at(sim.s.big), wh = at(sim.s.wheels);
+      const sp = crewSpots(sim.shapes[i], w.length, e.length, b.length, wh.length);
       w.forEach((u, k) => out.set(u, sp.workers[k]));
       e.forEach((u, k) => out.set(u, sp.excavators[k]));
+      b.forEach((u, k) => out.set(u, sp.big[k]));
+      wh.forEach((u, k) => out.set(u, sp.wheel[k]));
     });
     return out;
   }
@@ -796,6 +801,97 @@ export class View {
         this.dust(at, 2, 0x9c7a55, 0.6);
       }
       v.last = f;
+    });
+    this.syncBig(sim, dt, spots);
+  }
+
+  /** Where a machine is and which way it faces: its spot on a site's floor, or along its way there. */
+  machineAt(v, u, sp, sim, dt, turn) {
+    let x, z, face, working = false;
+    if (sp) { [x, z, face] = sp; const st = sim.status(u.site); working = st === "dig" || st === "widen" || st === "blocked"; }
+    else {
+      const p = path(u.pts), a = along(p, p.len * clamp(u.t / u.dur, 0, 1));
+      x = a.x; z = a.z; face = p.len > 0.01 && u.t < u.dur ? Math.atan2(a.dx, a.dz) : v.face;
+    }
+    v.face = turnTo(v.face, face, dt * turn);
+    v.root.position.set(x, this.y(sim, x, z), z);
+    v.root.rotation.y = v.face;
+    return working;
+  }
+
+  /** The mining shovels (a backhoe, a face shovel, an electric face shovel) and the bucket wheels. */
+  syncBig(sim, dt, spots) {
+    const s = sim.s, B = C.big.models, NAMES = ["backhoe", "shovel", "eshovel"], PRE = ["bh", "fs", "es"];
+    while (this.big.length < s.big.length) {
+      const u = s.big[this.big.length], name = NAMES[u.m] || NAMES[0], pre = PRE[u.m] || PRE[0], m = this.clone(name);
+      this.scene.add(m);
+      this.big.push({ root: m, m: u.m, house: this.part(m, pre + "_house"), boom: this.part(m, pre + "_boom"), stick: this.part(m, pre + "_stick"),
+        bucket: this.part(m, pre + "_bucket"), yaw: 0, last: 0, pop: 0, phase: Math.random(), face: 0 });
+    }
+    s.big.forEach((u, i) => {
+      const v = this.big[i], sp = spots.get(u), M = B[u.m] || B[0];
+      v.pop = Math.min(1, v.pop + dt * 1.5);
+      v.root.scale.setScalar(M.scale * (0.6 + 0.4 * ease(v.pop)));
+      const working = this.machineAt(v, u, sp, sim, dt, 1.5) && sim.status(u.site) !== "blocked";
+      if (working) v.phase += dt / (M.cycle * sim.hard(u.site));
+      const f = working ? v.phase % 1 : 0.9;
+      const heap = u.site >= 0 ? sim.heap(u.site) : null;
+      const want = heap ? wrap(Math.atan2(heap[0] - v.root.position.x, heap[1] - v.root.position.z) - v.face) : 0;
+      let swing, dumpAt;
+      if (u.m === 0) {
+        // The backhoe digs like the excavator: down in front, curl, lift, swing, dump, swing back.
+        swing = keys([[0, 0], [0.3, 0], [0.48, 1], [0.66, 1], [0.9, 0], [1, 0]], f);
+        if (v.boom) v.boom.rotation.x = keys([[0, -0.15], [0.12, 0.25], [0.28, 0.16], [0.42, -0.3], [0.58, -0.22], [0.8, -0.28], [1, -0.15]], f);
+        if (v.stick) v.stick.rotation.x = keys([[0, -0.45], [0.12, -0.6], [0.28, 0.25], [0.42, 0.35], [0.56, -0.2], [0.66, -0.25], [1, -0.45]], f);
+        if (v.bucket) v.bucket.rotation.x = keys([[0, -0.6], [0.12, -0.7], [0.28, 1.1], [0.48, 1.2], [0.6, -1.0], [0.68, -1.0], [0.85, -0.5], [1, -0.6]], f);
+        dumpAt = 0.58;
+      } else {
+        // A face shovel pushes its bucket up the face in front, swings, opens it, swings back and lowers.
+        swing = keys([[0, 0], [0.36, 0], [0.5, 1], [0.64, 1], [0.86, 0], [1, 0]], f);
+        if (v.boom) v.boom.rotation.x = keys([[0, 0.12], [0.34, -0.22], [0.5, -0.18], [0.64, -0.18], [0.86, 0.05], [1, 0.12]], f);
+        if (v.stick) v.stick.rotation.x = keys([[0, 0.4], [0.34, -0.55], [0.5, -0.35], [0.64, -0.35], [0.86, 0.25], [1, 0.4]], f);
+        if (v.bucket) v.bucket.rotation.x = keys([[0, 0.25], [0.3, -0.35], [0.5, -0.45], [0.56, 0.9], [0.66, 0.9], [0.8, 0.2], [1, 0.25]], f);
+        dumpAt = 0.56;
+      }
+      v.yaw = working ? want * swing : turnTo(v.yaw, 0, dt * 2);
+      if (v.house) v.house.rotation.y = v.yaw;
+      const near = working && this.near(v.root.position), k = M.scale;
+      if (near && v.last < 0.16 && f >= 0.16) this.dust(v.root.position.clone().add(V3(Math.sin(v.face) * 4.5 * k, 0.5, Math.cos(v.face) * 4.5 * k)), 5, 0x9c7a55, 1.4);
+      if (near && v.last < dumpAt && f >= dumpAt) {
+        const a = v.face + v.yaw, at = v.root.position.clone().add(V3(Math.sin(a) * 5 * k, 3.2 * k, Math.cos(a) * 5 * k));
+        this.burst(at, layerAt(sim.shapes[u.site].d).id, 12, 2);
+        this.dust(at, 4, 0x9c7a55, 1.2);
+      }
+      v.last = f;
+    });
+    // Bucket wheels: the house slews to and fro along the wall, the wheel turns, dirt flies off it.
+    while (this.wheels.length < s.wheels.length) {
+      const m = this.clone("bucketwheel");
+      this.scene.add(m);
+      this.wheels.push({ root: m, house: this.part(m, "bw_house"), boom: this.part(m, "bw_boom"), wheel: this.part(m, "bw_wheel"),
+        yaw: 0, pop: 0, phase: Math.random() * 6, spin: 0, face: 0, dirtT: 0 });
+    }
+    s.wheels.forEach((u, i) => {
+      const v = this.wheels[i], sp = spots.get(u);
+      v.pop = Math.min(1, v.pop + dt);
+      v.root.scale.setScalar(C.wheel.scale * (0.6 + 0.4 * ease(v.pop)));
+      let working = this.machineAt(v, u, sp, sim, dt, 0.8);
+      if (working) {
+        const wb = sim.next(u.site).mode === "widen" ? sim.blocker(u.site) : sim.wideBlocker(u.site);
+        working = !wb && sim.s.sites[u.site].heap.t < sim.heapCap() - 1e-6;
+      }
+      if (working) { v.phase += dt * 0.45; v.spin += dt * 1.1; }
+      v.yaw = working ? Math.sin(v.phase) * 0.5 : turnTo(v.yaw, 0, dt * 0.6);
+      if (v.house) v.house.rotation.y = v.yaw;
+      if (v.boom) v.boom.rotation.x = working ? Math.sin(v.phase * 0.5) * 0.05 : 0;
+      if (v.wheel) v.wheel.rotation.x = -v.spin;
+      v.dirtT -= dt;
+      if (working && v.dirtT <= 0 && this.near(v.root.position)) {
+        v.dirtT = 0.35;
+        const a = v.face + v.yaw, at = v.root.position.clone().add(V3(Math.sin(a) * 10.5, 4.6, Math.cos(a) * 10.5));
+        this.burst(at, layerAt(sim.shapes[u.site].d).id, 4, 1.6);
+        this.dust(at, 1, 0x9c7a55, 1.4);
+      }
     });
   }
 
