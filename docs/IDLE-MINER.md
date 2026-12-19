@@ -46,7 +46,7 @@ Fifth round (19 December 2026), with several sites going:
 
 ## How it plays
 
-You pan the site with one finger, pinch (or the zoom button, or Z) to zoom, and **tap** to choose:
+You pan the site with one finger and **tap** to choose. **Zoom** with a pinch (the ground under your fingers stays under them), the mouse wheel (toward the pointer), − and +, or the button at the top right, which steps out from close up to the area round you, then to all your land inside the fence, and back in. The zoom is smooth all the way and kept in the save; the further out, the more the camera looks down from above.
 
 - **Tap grass**: a panel offers *Dig here* (free; up to 32 sites). It says why not when the spot is too close to a plant, the office, the fence or another hole.
 - **Tap a site**: its depth, layer and status (*starting*, *digging*, *blocked by the wash plant / office / fence*, *full*), with − and + for workers and excavators on it, and, once they're for sale, mining shovels and the bucket wheel. When nobody is free, + is a buy button with the price (for the mining shovels: the biggest model that may go this deep). A site has room for 2 workers at first, more as it gets wider (up to 10), for an excavator from 3 m, a second from 15 m, a third from 40 m, a fourth from 100 m and more on a widened floor; for a mining shovel from 30 m (more on a widened floor) and for one bucket wheel from 15 m.
@@ -170,7 +170,7 @@ Run `npm run test:idle-miner` after changing a number in `src/config.js`.
 | plant: `sluice_box`, `hopper`, `conveyor`, `post`, `trommel` (drum turns), `screen` (deck shakes), `sluice_run`, `water_tank`, `pump`, `gold_room` | placed by the plant's level: lines added, the whole plant scaled up; one group per wash plant, which can stand anywhere |
 | `office`, `workshop`, `fuel_tank`, `light_tower`, `portaloo`, `stake`, `cone`, `barrier`, trees, bushes, rocks, fence | |
 
-Built in code: the ground (a 0.4 m height grid with the holes, their benches, the channels where holes merge, roads and yard painted in, repainted only where a hole changed; when roads or plants change the whole grid is repainted in 8 bands, one a frame, so a phone doesn't stall: about 25 ms a band at 4× CPU throttle), spoil heaps and stockpiles, the selection ring, the ghost of a plant being moved, dust and flying dirt, labels.
+Built in code: the ground (see *The ground on screen*), spoil heaps and stockpiles, the selection ring, the ghost of a plant being moved, dust and flying dirt, labels.
 
 ```
 python3.13 -m venv .blender-venv && .blender-venv/bin/pip install bpy==5.3.0   # once, about 400 MB
@@ -179,6 +179,30 @@ npm run idle-miner:cover       # the hub card, a still from the game (games/idle
 ```
 
 If the models can't load, the game still runs (and says so in the console), but without people or machines.
+
+## The ground on screen
+
+Since 19 December 2026 (step 1 of the plan for a 10× bigger map, [IDLE-CITY.md](IDLE-CITY.md)), drawn by `src/terrain.js`:
+
+- **One grid, many tiles.** The renderer paints heights and colours into one grid, point for point on the simulation's 0.5 m grid (the holes, their benches, the channels where holes merge, roads and yards). The ground is drawn as tiles of 64 × 64 m. Only the tiles on screen are drawn, and a tile copies from the grid only where it changed, and sends only those rows to the GPU (before, the ground was one mesh: always drawn whole, and sent whole a few times a second while anyone dug).
+- **Less detail far away.** A tile uses every grid point, or every 2nd, 4th or 8th: the coarsest whose step is still at most 4 pixels on screen, with a little margin so it doesn't flip back and forth. Close up everything is full detail; it is coarser only when a 0.5 m cell is a pixel or two. Far away a point's colour is the average round it, so roads and the grass's grain blend instead of flickering. Skirts hang down from every tile's edge so no gap shows where two tiles of different detail meet.
+- **Repainting only what changed.** Where the ground was dug is repainted a few times a second. Roads, plant yards and the office's yard are compared with the last time: only the old and new places of what moved are repainted (before: the whole land in 8 bands), in pieces of at most 48 m, nearest the camera first, at most 4 ms a frame. Buying land builds the grid again at once.
+- **Picking** walks along the ray over the grid's heights instead of testing every triangle.
+- **Trees and the fence** are instanced in squares of 40 m, each with its own bounds, so squares off screen or outside the sun's shadow aren't drawn (three.js r128 turns culling off for instanced meshes, so all 1,700 trees used to be drawn twice a frame, about 550,000 triangles each time).
+- **Nothing past the fog**: the camera's far plane is where the fog is complete.
+- **Far out**: past 260 m from the ground there are no shadows (the sun's shadow box is moved to where nothing is, so the shadow pass draws nothing), no dust or flying dirt, and workers a few pixels high aren't drawn; labels shrink to the depth past 300 m.
+
+Measured at the autoplayer's site after 3 hours with all land bought, on a Pixel 7 profile in headless Chromium (triangles per frame, shadows included):
+
+| View | Before | After |
+|---|---|---|
+| Close (the default) | 1.9 million | 0.32 million |
+| The old furthest zoom (about 140 m away) | 2.3 million | 1.0 million |
+| All the land (new) | — | 0.8 million, no shadow pass |
+
+Draw calls stayed about the same (1,500 close, 3,500 at the old furthest zoom): those are the people and machines.
+
+**Next for speed**: the people and machines are many small meshes each (a worker has about 15), so a big mine is over a thousand draw calls; merging each model's parts, or a simpler model far away, is the next step. The first paint of the grid is still done at once when the game loads or land is bought: fine at today's size, to be spread over frames for the 10× map. The simulation's grid of depths still covers all the land there can be (1 MB today; about 10 MB at 10×, or a grid that only stores dug ground).
 
 ## Developer switch on the phone
 
@@ -193,12 +217,13 @@ If the models can't load, the game still runs (and says so in the console), but 
 | `src/site.js` | The site's shape, without a browser: the grid of depths (`Ground`: cost of a step, stamping a cone, depth and height anywhere), a site's cone (`holeShape`, `coneAt`, walls by layer), how deep it looks (`shownDepth`, benches), the fence with the land bought, the plant's footprint at each level, what blocks a hole (`limit`), spots for crews, spoil heaps, routes round holes |
 | `src/sim.js` | The rules, without a browser: sites and their next step (down, or out at the target), digging, mothballing, groundwater, crews walking to sites, haulers' legs, the plants and moving them, orders, land, the shop's offers, rates |
 | `src/bot.js` | The autoplayer for the pace tests |
-| `src/render.js` | three.js r128: the ground (repainted where holes change), the Blender models and their animation (the mining shovels and bucket wheels too), plants as they grow and move, picking and the move preview, camera |
+| `src/render.js` | three.js r128: painting the ground (where holes, roads, yards changed), the Blender models and their animation (the mining shovels and bucket wheels too), plants as they grow and move, picking and the move preview, the camera and its zoom |
+| `src/terrain.js` | The ground on screen: the grid of heights and colours in tiles, each at the detail its size on screen needs, skirts, culling, picking along a ray |
 | `src/audio.js` | Synthesised sounds |
 | `models/site.glb` | The Blender models (`blender/idle-miner/models.py`) |
 | `cover.webp` | The hub card (`scripts/idle-miner-cover.mjs`: the autoplayer's site after 110 minutes) |
 | `tests/idle-miner/rules.test.mjs` | Layers and prices, crews for a big mine (caps, prices past the old caps, room on a widened floor), mining shovels (unlocks, room, models, parking on the rim), the bucket wheel (widening while the crew digs down, alone, stopped by a plant, at a target), depth on screen, a site's cone and its crew, paying for what's dug (old pits, slopes, pits that meet), blocking by a plant and moving it (also onto an old pit's floor), moving the office, targets and widening, mothballing, groundwater, orders, land, haulers and their routes, the shop, time steps, saving (the ground is rebuilt) and time away, pace |
-| `tests/idle-miner/e2e.mjs` | A phone browser: the menu, the models, tapping grass to start a site, getting paid, hiring from the site's panel, moving a plant, panning and zoom, a target and mothballing, a reload, time away, a plant moved onto an old pit's floor, moving the office, a mining shovel and a bucket wheel bought from a site's panel and at work |
+| `tests/idle-miner/e2e.mjs` | A phone browser: the menu, the models, tapping grass to start a site, getting paid, hiring from the site's panel, moving a plant, panning, the zoom button out to all the land (every corner on screen, less detail far away, full detail close up) and back, the wheel and a pinch zooming toward the pointer and the fingers, a target and mothballing, a reload, time away, a plant moved onto an old pit's floor, moving the office, a mining shovel and a bucket wheel bought from a site's panel and at work |
 
 ## History
 
@@ -216,5 +241,6 @@ If the models can't load, the game still runs (and says so in the console), but 
 - **Underground**, later: a shaft and levels in a cutaway view, once open pits are done.
 - **Managers** (the player's idea): a site boss who puts crews where there's room, a fleet manager, a plant manager who moves plants out of the way.
 - **Something to discover**: a find now and then when a hole reaches a new layer (a fossil, a cave, a rich vein) ([IDLE-IDEAS.md](IDLE-IDEAS.md)).
-- One day: the buyer of an order becomes your own brickworks or smelter.
+- **A 10× bigger map** (19 December 2026, the player's ask: more land to dig, bought plot by plot). Step 1 is done: the ground in tiles with less detail far away, and a smooth zoom out to all the land (*The ground on screen*). Next, step 2: ten times the land as plots to buy, and a rebalance so the late game keeps going.
+- **Idle City**: the mine as the first part of a region where plots get purposes (factories, a town, rail and air). Draft in [IDLE-CITY.md](IDLE-CITY.md).
 - A name of our own.
