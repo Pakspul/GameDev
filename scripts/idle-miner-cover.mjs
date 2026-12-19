@@ -39,7 +39,9 @@ await page.waitForTimeout(2500);
 await page.evaluate(() => {
   const v = IdleMiner.view, sim = IdleMiner.sim, h = sim.shapes;
   const x = h.reduce((a, s) => a + s.x, 0) / h.length, z = h.reduce((a, s) => a + s.z, 0) / h.length;
-  v.zoom = 0.55; v.camTarget.set(x - 4, -1, z); v.goTo = null;
+  // The same distance as before the zoom went out to all the land (55% of the way from close to 140 m).
+  const near = Math.max(18, Math.min(42, v.distFor(38))), far = Math.max(44, Math.min(140, v.distFor(110)));
+  v.zoomAt(v.zoomFor(near + (far - near) * 0.55), null); v.zoomK = v.zoom; v.camTarget.set(x - 4, -1, z); v.goTo = null;
 });
 await page.waitForTimeout(3000);
 const png = await page.screenshot({ type: "png" });

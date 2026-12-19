@@ -114,7 +114,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 #order i { position: absolute; left: 0; bottom: 0; height: 4px; background: #3fa33a; }
 #order:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
 
-/* Zoom: close to you, or the whole site */
+/* Zoom: steps out from close to all the land, then back in */
 #zoomBtn {
   position: fixed; z-index: 3; right: 10px; top: calc(env(safe-area-inset-top) + 64px); width: 44px; height: 44px; border-radius: 14px;
   background: var(--paper); border: 2px solid var(--ink); box-shadow: 0 3px 0 var(--ink); display: grid; place-items: center; padding: 0;
@@ -142,6 +142,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .lbl.pop { color: #fff; font-weight: 700; font-size: 1rem; text-shadow: 0 2px 0 #2b5a12, 0 0 6px rgba(0, 0, 0, .3); transition: opacity .35s; }
 .lbl.pop.big { font-size: 1.35rem; color: #fff2a8; }
 .lbl.pop.fade { opacity: 0; }
+/* Zoomed far out: labels shrink to the depth, a blocked site's stays red; no "+$" */
+#labels.far .lbl.site { padding: 1px 5px; }
+#labels.far .lbl.site b { font-size: .7rem; }
+#labels.far .lbl.site small, #labels.far .lbl.pop { display: none; }
 .lbl.arrow { width: 0; height: 0; border: 14px solid transparent; border-top: 20px solid var(--yellow); filter: drop-shadow(0 2px 0 var(--ink)); animation: point .7s ease-in-out infinite alternate; }
 @keyframes point { to { margin-top: -10px; } }
 

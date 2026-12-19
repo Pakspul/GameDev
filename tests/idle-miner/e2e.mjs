@@ -128,7 +128,7 @@ await check("a site stuck at the wash plant says so; move the plant and it digs 
   ok(await ev((t0) => IdleMiner.sim.s.sites[0].t > t0, t0), "the site doesn't dig on");
 });
 
-await check("drag to look around; the zoom button shows the whole site", async () => {
+await check("drag to look around; the zoom button steps out to all the land and back", async () => {
   const before = await ev(() => IdleMiner.view.camTarget.x);
   await page.mouse.move(300, 450);
   await page.mouse.down();
@@ -137,12 +137,46 @@ await check("drag to look around; the zoom button shows the whole site", async (
   ok(await ev((b) => IdleMiner.view.camTarget.x > b + 2, before), "dragging doesn't move the view");
   ok(await ev(() => !IdleMiner.sel || IdleMiner.sel.kind === "washer"), "a drag picked something");
   await page.click("#zoomBtn");
-  await page.waitForTimeout(1500);
-  ok(await ev(() => IdleMiner.view.zoomK) > 0.8, "didn't zoom out");
+  await page.waitForTimeout(1200);
+  const mid = await ev(() => IdleMiner.view.zoomK);
+  ok(mid > 0.1 && mid < 0.9, "the first step isn't the area round you: " + mid);
   await ev(() => { const h = IdleMiner.sim.shapes[0]; IdleMiner.view.lookAt(h.x + 6, h.z - 4); IdleMiner.choose(null); });
   await page.waitForTimeout(1500);
   await page.screenshot({ path: join(OUT, "idle-miner-site.png") });
   await page.click("#zoomBtn");
+  await page.waitForTimeout(1500);
+  ok(await ev(() => IdleMiner.view.zoomK) > 0.98, "didn't zoom out to all the land");
+  ok(await page.evaluate(() => document.getElementById("zoomBtn").classList.contains("far")), "the button doesn't offer to zoom in");
+  // All the land in view: every corner of the fence is on the screen.
+  ok(await ev(() => { const b = IdleMiner.sim.fence; return [[b.x0, b.z0], [b.x1, b.z0], [b.x0, b.z1], [b.x1, b.z1]].every(([x, z]) => { const p = IdleMiner.screen(x, z); return p && p[0] >= 0 && p[0] <= innerWidth && p[1] >= 0 && p[1] <= innerHeight; }); }), "not all the land is in view");
+  ok(await ev(() => IdleMiner.view.terrain.stats.levels.slice(1).some((n) => n > 0)), "far out the ground isn't drawn with less detail");
+  await page.screenshot({ path: join(OUT, "idle-miner-all.png") });
+  await page.click("#zoomBtn");
+  await page.waitForTimeout(1500);
+  ok(await ev(() => IdleMiner.view.zoomK) < 0.02, "the button doesn't zoom back in");
+  ok(await ev(() => IdleMiner.view.terrain.stats.levels.slice(1).every((n) => n === 0)), "close up the ground isn't drawn in full detail");
+});
+
+await check("pinch and the wheel zoom toward the fingers", async () => {
+  // The wheel: the ground under the pointer stays under it.
+  const at = [120, 300];
+  const before = await ev(([x, y]) => IdleMiner.view.groundAt(x, y), at);
+  // (The phone browser here takes no mouse wheel, so the event is sent as a page would get it.)
+  await ev(([x, y]) => dispatchEvent(new WheelEvent("wheel", { deltaY: 250, clientX: x, clientY: y })), at);
+  await page.waitForTimeout(1500);
+  ok(await ev(() => IdleMiner.view.zoomK) > 0.2, "the wheel doesn't zoom out");
+  const after = await ev(([x, y]) => IdleMiner.view.groundAt(x, y), at);
+  ok(before && after && Math.hypot(after[0] - before[0], after[1] - before[1]) < 1.5, `the ground under the pointer moved: ${before} → ${after}`);
+  // A pinch through touch events: fingers apart zooms in.
+  const cdp = await ctx.newCDPSession(page);
+  const touch = (type, pts) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
+  const z0 = await ev(() => IdleMiner.view.zoom);
+  await touch("touchStart", [[180, 400], [220, 400]]);
+  for (let k = 1; k <= 8; k++) { await touch("touchMove", [[180 - k * 10, 400], [220 + k * 10, 400]]); await page.waitForTimeout(16); }
+  await touch("touchEnd", []);
+  ok(await ev((z0) => IdleMiner.view.zoom < z0 - 0.1, z0), "spreading two fingers doesn't zoom in");
+  await ev(() => { IdleMiner.view.zoomAt(0, null); });
+  await page.waitForTimeout(1200);
 });
 
 await check("a site's target depth and mothballing: the label goes, tapping the pit opens it again", async () => {

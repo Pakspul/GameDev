@@ -1,5 +1,5 @@
-// Idle Miner: the app shell. The frame loop, the touches (drag to look around, pinch or the button to zoom, tap
-// to pick), the panel for what's picked (a dig site: its crew, how deep to dig, mothballing; a wash plant; open
+// Idle Miner: the app shell. The frame loop, the touches (drag to look around, pinch, the wheel or the button to
+// zoom, tap to pick), the panel for what's picked (a dig site: its crew, how deep to dig, mothballing; a wash plant; open
 // ground, also on the slope of an old pit), the HUD (cash, the deepest site, the three steps: dig, haul, wash, and
 // the buyer's order), the shop, hints, time away and saving. The rules live in
 // src/sim.js (every number in src/config.js, the site's shape in src/site.js); src/render.js draws them.
@@ -34,12 +34,13 @@ function writeSave() {
   if (frozen) return;
   save.site = sim.toJSON();
   save.at = Date.now();
+  save.zoom = Math.round(view.zoom * 1000) / 1000;
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* storage blocked */ }
 }
 
 // ---- The scene ----------------------------------------------------------------------------------------------
 const view = new View($("cv"));
-view.zoom = view.zoomK = save.zoom ? 1 : 0;
+view.zoom = view.zoomK = Math.min(1, Math.max(0, Number(save.zoom) || 0));
 if (sim.s.sites.length) { const k = sim.deepest(), h = sim.shapes[k]; view.camTarget.set(h.x, 0, h.z); }
 const sound = new Sound();
 sound.on = save.sound;
@@ -71,7 +72,7 @@ function duration(s) {
 $("awayOk").addEventListener("click", () => { $("away").hidden = true; sound.unlock(); sound.play("cash"); });
 catchUp();
 
-// ---- Touches: drag to look around, pinch to zoom, tap to pick ----------------------------------------------
+// ---- Touches: drag to look around, pinch to zoom (toward the fingers), tap to pick ---------------------------
 const touches = new Map();
 let drag = null, pinch = null;
 $("touch").addEventListener("pointerdown", (e) => {
@@ -81,7 +82,8 @@ $("touch").addEventListener("pointerdown", (e) => {
   if (touches.size === 1) drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t0: performance.now(), moved: false };
   else if (touches.size === 2) {
     const [a, b] = [...touches.values()];
-    pinch = { d0: Math.hypot(a.x - b.x, a.y - b.y), z0: view.zoom };
+    pinch = { d0: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), z0: view.zoom };
+    view.zoomAt(view.zoom, (a.x + b.x) / 2, (a.y + b.y) / 2, true);
     if (drag) drag.moved = true;
   }
   e.preventDefault();
@@ -91,9 +93,11 @@ addEventListener("pointermove", (e) => {
   if (!p) return;
   p.x = e.clientX; p.y = e.clientY;
   if (pinch && touches.size >= 2) {
+    // Fingers twice as far apart: the ground looks twice as big. The point under them stays under them.
     const [a, b] = [...touches.values()];
-    const d = Math.hypot(a.x - b.x, a.y - b.y);
-    view.zoom = view.zoomK = Math.min(1, Math.max(0, pinch.z0 - (d - pinch.d0) / 260));
+    const d = Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), [near, far] = view.zoomRange();
+    view.zoomAt(pinch.z0 - Math.log(d / pinch.d0) / Math.log(far / near), (a.x + b.x) / 2, (a.y + b.y) / 2, true);
+    view.zoomK = view.zoom;
     return;
   }
   if (!drag || drag.id !== e.pointerId) return;
@@ -108,16 +112,20 @@ function release(e) {
     if (!drag.moved && performance.now() - drag.t0 < 600) tap(e.clientX, e.clientY);
     drag = null;
   }
-  if (touches.size < 2) { if (pinch) { save.zoom = view.zoom > 0.5 ? 1 : 0; } pinch = null; }
+  if (touches.size < 2) { if (pinch) { view.zoomAt(view.zoom, null); zoomButton(); } pinch = null; }
 }
 addEventListener("pointerup", release);
 addEventListener("pointercancel", (e) => { if (drag && drag.id === e.pointerId) drag.moved = true; release(e); });
-addEventListener("wheel", (e) => { if (state === "play") view.zoom = Math.min(1, Math.max(0, view.zoom + e.deltaY * 0.0015)); }, { passive: true });
+addEventListener("wheel", (e) => { if (state === "play") { view.zoomAt(view.zoom + e.deltaY * 0.0012, e.clientX, e.clientY); zoomButton(); } }, { passive: true });
 const keys = new Set();
 addEventListener("keydown", (e) => {
   keys.add(e.code);
   if (e.code.startsWith("Arrow")) e.preventDefault();
   if (e.code === "KeyZ" && state === "play") toggleZoom();
+  if ((e.code === "Minus" || e.code === "NumpadSubtract" || e.code === "Equal" || e.code === "NumpadAdd") && state === "play") {
+    view.zoomAt(view.zoom + (e.code === "Minus" || e.code === "NumpadSubtract" ? 0.12 : -0.12), innerWidth / 2, innerHeight / 2);
+    zoomButton();
+  }
   if (e.code === "Escape") { if (mover) cancelMove(); else choose(null); }
 });
 addEventListener("keyup", (e) => keys.delete(e.code));
@@ -128,16 +136,20 @@ function readKeys(dt) {
   if (kx || ky) { view.goTo = null; view.pan(-kx * dt * 700, -ky * dt * 700); }
 }
 
-// ---- Zoom: close, or the whole site -------------------------------------------------------------------------
+// ---- Zoom: the button steps out (close, the area round you, all the land), then back in -----------------------
 function toggleZoom() {
-  view.zoom = view.zoom > 0.5 ? 0 : 1;
-  save.zoom = view.zoom;
-  $("zoomBtn").classList.toggle("far", !!view.zoom);
-  $("zoomBtn").setAttribute("aria-label", _t(view.zoom ? "zoom.in" : "zoom.out"));
+  const next = view.zoomStops().find((z) => z > view.zoom + 0.02);
+  view.zoomAt(next === undefined ? 0 : next, null);
+  zoomButton();
   writeSave();
 }
+/** The button shows "zoom in" once all the land is in view. */
+function zoomButton() {
+  const all = view.zoom > 0.98, b = $("zoomBtn");
+  if (b.classList.contains("far") !== all) { b.classList.toggle("far", all); b.setAttribute("aria-label", _t(all ? "zoom.in" : "zoom.out")); }
+}
 $("zoomBtn").addEventListener("click", () => { sound.unlock(); toggleZoom(); });
-$("zoomBtn").classList.toggle("far", !!view.zoom);
+zoomButton();
 
 // ---- Picking: a site, a plant, or open ground; moving a plant ------------------------------------------------
 let sel = null;              // { kind: "site" | "washer", i } or { kind: "ground", x, z }
@@ -385,6 +397,8 @@ function hud(dt) {
 const labelPool = [];
 function labels() {
   let n = 0;
+  const far = view.dist > 300;
+  if ($("labels").classList.contains("far") !== far) $("labels").classList.toggle("far", far);
   const put = (pos, html, cls) => {
     const at = view.project(pos);
     if (!at || at[0] < -80 || at[0] > innerWidth + 80 || at[1] < -40 || at[1] > innerHeight + 40) return;

@@ -69,7 +69,7 @@ The player's rule from [IDLE-IDEAS.md](IDLE-IDEAS.md): *automation yes, logistic
 
 ## The steps
 
-1. **Tiles, less detail when zoomed out, and the new zoom.** Faster, nothing changes for the player.
+1. **Tiles, less detail when zoomed out, and the new zoom.** Faster, nothing changes for the player. *Done 19 December 2026* ([IDLE-MINER.md](IDLE-MINER.md), *The ground on screen*).
 2. **10× the land, plot by plot, for more digging**, and a rebalance so the mine's late game keeps going. A playtest.
 3. **The first factory and road transport**: a brickworks or smelter on a plot, fed by the mine, with orders. The test: is the game better with it?
 4. **Housing and a growing town**, workers from the town.
