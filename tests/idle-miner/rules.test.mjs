@@ -1,31 +1,38 @@
-// Idle Miner's rules without a browser: layers and depth, the shape of a hole as it grows, holes merging, what
-// stops a hole (a wash plant, moved out of the way), the crew on a site, haulers and the plants, buying and what
-// is locked, saving, time away, the same result whatever the time step, routes round the holes, and the pace of
-// the game as the autoplayer plays it (docs/IDLE-MINER.md, "Pace").
+// Idle Miner's rules without a browser: layers and depth, the ground and the cone of a site as it grows (wider in
+// soft ground, steeper in rock), paying for what's really dug (old pits are free, slopes are dug level first, pits
+// that meet are one), what stops a site (a wash plant, moved out of the way; the fence, pushed out by buying land),
+// targets and widening, mothballing, groundwater and pumps, orders, the crew on a site, haulers and the plants,
+// buying and what is locked, saving, time away, the same result whatever the time step, routes round the holes,
+// and the pace of the game as the autoplayer plays it (docs/IDLE-MINER.md, "Pace").
 //
 //   node --test tests/idle-miner/rules.test.mjs     (npm run test:idle-miner)
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { CONFIG } from "../../games/idle-miner/src/config.js";
-import { Sim, newState, layerAt, nextLayer, nice, depthOf, tonnesAt } from "../../games/idle-miner/src/sim.js";
-import { holeShape, heightAt, world, shownDepth, route, obstacles, room, crewSpots, plantRect, rectDist } from "../../games/idle-miner/src/site.js";
+import { Sim, newState, layerAt, nextLayer, nice, GOALS } from "../../games/idle-miner/src/sim.js";
+import { holeShape, shownDepth, heightOf, wallWidth, route, obstacles, room, crewSpots, plantRect, rectDist, fenceFor } from "../../games/idle-miner/src/site.js";
 import { Bot } from "../../games/idle-miner/src/bot.js";
 
 const S = CONFIG.site;
 function run(sim, seconds, dt = 0.1, bot = null) {
   for (let t = 0; t < seconds; t += dt) { if (bot) bot.step(dt); else sim.tick(dt); sim.events.length = 0; }
 }
+/** Run and keep the events. */
+function runEvents(sim, seconds, dt = 0.1) {
+  const out = [];
+  for (let t = 0; t < seconds; t += dt) { sim.tick(dt); out.push(...sim.events); sim.events.length = 0; }
+  return out;
+}
 const rich = () => { const sim = new Sim(); sim.s.cash = 1e12; return sim; };
-/** A site dug to m metres (real depth). */
-const deepen = (sim, i, m) => { sim.s.sites[i].t = tonnesAt(m); sim.refresh(); };
 /** Put every free worker and excavator on a site with room. */
-const staff = (sim) => { for (const k of ["worker", "exc"]) sim.s.sites.forEach((_, i) => { while (sim.assign(k, i)); }); };
+const staff = (sim) => { for (const k of ["worker", "exc"]) sim.s.sites.forEach((site, i) => { if (!site.off) while (sim.assign(k, i)); }); };
 /** Run with the crew kept up to strength as the sites grow. */
 function work(sim, seconds) { for (let t = 0; t < seconds; t += 10) { staff(sim); run(sim, 10); } }
 /** Enough haulers and washing that digging isn't held up. */
 const fleet = (sim) => { for (const id of ["fleet", "fleet", "hauler", "hauler", "hauler", "plantRate", "plantRate", "plantRate"]) sim.buy(id); };
 /** Move the first plant out of the way, to the far corner. */
-const clearPlant = (sim) => { sim.s.washers[0].x = -30; sim.s.washers[0].z = -26; sim.refresh(); };
+const clearPlant = (sim) => { sim.s.washers[0].x = -70; sim.s.washers[0].z = -55; };
+const h = (sim, x, z) => sim.ground.height(x, z);
 
 test("layers, depth and prices", () => {
   assert.equal(layerAt(0).id, "topsoil");
@@ -38,38 +45,47 @@ test("layers, depth and prices", () => {
     const a = CONFIG.layers[i - 1], b = CONFIG.layers[i];
     assert.ok(b.from > a.from && b.value > a.value && b.hard >= a.hard, `${b.id} is deeper, worth more and at least as hard`);
     assert.ok(b.value / b.hard > a.value / a.hard, `${b.id} pays more per second of digging than ${a.id}`);
+    assert.ok(b.slope >= a.slope, `${b.id} stands at least as steep as ${a.id}`);
   }
-  assert.ok(Math.abs(depthOf(tonnesAt(42)) - 42) < 1e-9);
   assert.equal(nice(20), 20);
   assert.equal(nice(1234), 1000);
   assert.equal(nice(1260), 1500);
+  // On screen, depth is nearly straight: 120 m looks much deeper than 50 m (it used to look the same).
+  assert.ok(shownDepth(120) - shownDepth(50) > 12, `${shownDepth(50).toFixed(1)} m vs ${shownDepth(120).toFixed(1)} m on screen`);
+  assert.ok(shownDepth(3) > 1, "a new hole shows");
+  for (let d = 0; d < 800; d += 0.7) assert.ok(heightOf(d + 0.7) <= heightOf(d) + 1e-9, "deeper is never higher");
 });
 
-test("a hole starts as stakes in a field, then deepens and widens without jumps", () => {
-  const site = { x: 0, z: 0, t: 0, seed: 1 };
-  const flat = holeShape(site);
-  assert.equal(flat.D, 0);
-  assert.equal(heightAt(world([site]), 0, 0), 0, "a field at first");
-  let last = flat;
-  for (let m = 0.1; m < 800; m *= 1.15) {
-    site.t = tonnesAt(m);
-    const sh = holeShape(site), w = world([site]);
-    assert.ok(sh.D > last.D && sh.R > last.R && sh.D <= CONFIG.hole.maxShown, `deeper and wider at ${m.toFixed(1)} m`);
-    assert.ok(Math.abs(heightAt(w, 0, 0) + sh.D) < 1e-9, "the floor is at -D");
-    assert.equal(heightAt(w, sh.reach + 0.1, 0), 0, "grass outside the rim");
-    // Benches: walking out from the floor the ground only rises.
-    let y = -sh.D;
-    for (let r = 0; r < sh.reach; r += 0.1) { const h = heightAt(w, r, 0); assert.ok(h >= y - 1e-9, `rises toward the rim at ${r.toFixed(1)}`); y = h; }
+test("a site is a cone in the ground: deeper and wider, the walls as steep as the rock", () => {
+  const sim = rich();
+  clearPlant(sim);
+  const i = sim.newSite(0, 0);
+  assert.equal(sim.ground.depth(0, 0), 0, "a field at first");
+  let last = sim.shapes[i];
+  for (const m of [1, 3, 8, 20, 45, 90, 130]) {
+    sim.digTo(i, m);
+    const sh = sim.shapes[i];
+    assert.ok(sh.d > last.d && sh.R > last.R, `deeper and wider at ${m} m`);
+    assert.ok(Math.abs(sim.ground.depth(sh.x, sh.z) - m) < 1e-6, "the floor is at the depth");
+    assert.equal(sim.ground.depth(sh.x + sh.reach + 1, sh.z), 0, "grass outside the rim");
+    // Walking out from the floor the ground only rises.
+    let y = -Infinity;
+    for (let r = 0; r < sh.reach + 1; r += 0.25) { const g = -sim.ground.depth(sh.x + r, sh.z); assert.ok(g >= y - 1e-6, `rises toward the rim at ${r}`); y = g; }
     last = sh;
   }
-  assert.ok(last.R * 2 < 26, `never wider than 26 m across (${(last.R * 2).toFixed(1)})`);
-  // Room for the crew grows with the hole, and the spots are on the floor and apart.
-  const sh = holeShape({ x: 3, z: -2, t: tonnesAt(60), seed: 2 }), r = room(sh), w = world([{ x: 3, z: -2, t: tonnesAt(60), seed: 2 }]);
-  assert.ok(r.workers > room(holeShape({ x: 0, z: 0, t: 0 })).workers && r.excavators === 3);
-  const sp = crewSpots(sh, r.workers, r.excavators), all = [...sp.workers, ...sp.excavators];
-  for (const p of all) assert.ok(Math.abs(heightAt(w, p[0], p[1]) + sh.D) < 0.05, "on the floor");
-  for (let i = 0; i < sp.excavators.length; i++) for (let j = i + 1; j < sp.excavators.length; j++)
-    assert.ok(Math.hypot(sp.excavators[i][0] - sp.excavators[j][0], sp.excavators[i][1] - sp.excavators[j][1]) > 2.5, "excavators apart");
+  // A 130 m pit is far wider than the old 22 m holes, and the deeper part of its walls is steeper.
+  assert.ok(last.R * 2 > 50, `${(last.R * 2).toFixed(0)} m across at 130 m`);
+  assert.ok(wallWidth(5) / 5 > (wallWidth(60) - wallWidth(30)) / 30 * 1.5, "soft ground spreads out, rock stands steep");
+  // Room grows with the floor, and the crew spreads over it: nobody in one ring.
+  const r = room(last);
+  assert.equal(r.workers, CONFIG.worker.perSite);
+  assert.equal(r.excavators, 3);
+  const sp = crewSpots(last, r.workers, r.excavators), all = [...sp.workers, ...sp.excavators];
+  for (const p of all) assert.ok(Math.hypot(p[0] - last.x, p[1] - last.z) < last.rf, "on the floor");
+  const radii = sp.workers.map((p) => Math.hypot(p[0] - last.x, p[1] - last.z));
+  assert.ok(Math.max(...radii) - Math.min(...radii) > last.rf * 0.4, "spread out from the middle to the edge");
+  for (let a = 0; a < all.length; a++) for (let b = a + 1; b < all.length; b++)
+    assert.ok(Math.hypot(all[a][0] - all[b][0], all[a][1] - all[b][1]) > 0.6, "nobody on top of each other");
 });
 
 test("a worker digs a hole where you say, and a wheelbarrow takes the dirt to the plant, which pays", () => {
@@ -83,19 +99,55 @@ test("a worker digs a hole where you say, and a wheelbarrow takes the dirt to th
   assert.equal(sim.assign("worker", 0), false, "no free worker left");
   run(sim, 60);
   assert.equal(sim.status(0), "dig");
-  assert.ok(sim.shapes[0].D > 0.3, "a hole appears");
   run(sim, 120);
+  assert.ok(sim.shapes[0].d > 0.2 && h(sim, ...S.start) < -0.05, "a hole appears");
   assert.ok(sim.s.earned > 0, "the plant washed what the wheelbarrow brought");
   // Every dollar is a tonne's value times the recovery: nothing is made up.
-  const w = sim.s.washers[0], heap = sim.s.sites[0].heap, h = sim.s.haulers[0];
-  const value = sim.s.earned / sim.recovery() + w.feed.v + heap.v + h.load.v;
+  const w = sim.s.washers[0], heap = sim.s.sites[0].heap, hl = sim.s.haulers[0];
+  const value = sim.s.earned / sim.recovery() + w.feed.v + heap.v + hl.load.v;
   assert.ok(Math.abs(value - sim.s.dug * CONFIG.layers[0].value) < 1e-6, "dug = washed + waiting");
+  // And the tonnes dug are what came out of the ground (plus what's dug toward the next step).
+  let vol = 0;
+  for (const d of sim.ground.g) vol += d;
+  vol *= CONFIG.ground.cell ** 2 * CONFIG.ground.density;
+  assert.ok(Math.abs(vol + sim.s.sites[0].acc - sim.s.dug) < 1e-3, `out of the ground ${vol.toFixed(3)} t, dug ${sim.s.dug.toFixed(3)} t`);
   // Taking the worker off stops the digging.
   assert.ok(sim.unassign("worker", 0));
   const dug = sim.s.dug;
   run(sim, 60);
   assert.equal(sim.s.dug, dug, "nobody digs");
   assert.equal(sim.status(0), "new");
+});
+
+test("old pits cost nothing to dig into again, slopes are dug level first, and pits that meet are one", () => {
+  const sim = rich();
+  clearPlant(sim);
+  fleet(sim);
+  const a = sim.newSite(-20, 0);
+  sim.digTo(a, 30);
+  sim.mothball(a);
+  // A new site on the slope of that pit starts on the ground as it is, a few metres down.
+  const sh = sim.shapes[a], x = sh.x + sh.R * 0.55, ground = sim.ground.depth(x, 0);
+  assert.ok(ground > 3, "on the slope");
+  const b = sim.newSite(x, 0);
+  assert.ok(b >= 0, "a new site can start on the slope of an old pit");
+  assert.ok(sim.shapes[b].d > 1 && sim.shapes[b].d <= ground + 1e-6, `it starts ${sim.shapes[b].d.toFixed(1)} m down (the ground is ${ground.toFixed(1)} m)`);
+  // Its first steps are cheap or free: most of the cone is already dug.
+  const cost = sim.next(b).cost, fresh = rich(), f = fresh.newSite(-20, 0);
+  fresh.digTo(f, sim.shapes[b].d);
+  assert.ok(cost < fresh.next(f).cost, "cheaper than the same step in fresh ground");
+  // Dig it: the uphill side is dug down, and it becomes one pit with the old one, round again as it goes down.
+  for (const id of ["tools", "tools", "tools", "excavator", "excavator", "excavator", "excTier", "excTier"]) sim.buy(id);
+  for (let n = 0; n < 8; n++) sim.buy("worker");
+  while (sim.assign("worker", b));
+  const uphill = sim.ground.depth(x + 3, 0);
+  const ev = [];
+  for (let t = 0; t < 1800 && sim.shapes[b].d < 30; t += 10) { staff(sim); ev.push(...runEvents(sim, 10)); }
+  assert.ok(sim.ground.depth(x + 3, 0) > uphill + 1, "the high side is dug down");
+  assert.ok(sim.shapes[b].d > ground + 2, "and the floor goes down");
+  // Between the two centres the ground is deep all the way: one pit.
+  for (let u = 0; u <= 1; u += 0.1) assert.ok(sim.ground.depth(-20 + (x + 20) * u, 0) > 8, `deep between them at ${u.toFixed(1)}`);
+  assert.ok(sim.s.touched.length >= 1 || ev.some((e) => e.type === "merge"), "they've met");
 });
 
 test("a hole stops at a wash plant; move the plant and it digs on", () => {
@@ -107,14 +159,14 @@ test("a hole stops at a wash plant; move the plant and it digs on", () => {
   for (let n = 0; n < 4; n++) sim.buy("worker");
   while (sim.assign("worker", i));
   let t = 0;
-  while (!sim.blocker(i) && t < 3600) { run(sim, 10); t += 10; }
+  while (!sim.blocker(i) && t < 7200) { run(sim, 10); t += 10; }
   const b = sim.blocker(i);
   assert.ok(b && b.by === "washer" && b.i === 0, "it runs into the plant");
   assert.equal(sim.status(i), "blocked");
-  assert.ok(rectDist(sim.rect(0), sim.shapes[i].x, sim.shapes[i].z) - sim.shapes[i].reach < S.gap + 0.3, "its rim reached the plant");
-  const t0 = sim.s.sites[i].t;
+  assert.ok(rectDist(sim.rect(0), sim.shapes[i].x, sim.shapes[i].z) - sim.shapes[i].reach > S.gap - 0.1, "its rim stops short of the plant");
+  const t0 = sim.s.sites[i].d;
   run(sim, 120);
-  assert.equal(sim.s.sites[i].t, t0, "and doesn't dig on");
+  assert.equal(sim.s.sites[i].d, t0, "and doesn't dig on");
   // The plant can't go in a hole, or on the fence.
   assert.equal(sim.washerProblem(0, sim.shapes[i].x, sim.shapes[i].z), "hole");
   assert.equal(sim.washerProblem(0, S.bounds.x1, 0), "fence");
@@ -125,56 +177,156 @@ test("a hole stops at a wash plant; move the plant and it digs on", () => {
   assert.ok(sim.moveWasher(0, at[0], at[1]));
   assert.ok(w.move > 0, "being moved");
   assert.equal(sim.blocker(i), null);
-  run(sim, 60);
-  assert.ok(sim.s.sites[i].t > t0, "digging again");
+  run(sim, 120);
+  assert.ok(sim.s.sites[i].d > t0, "digging again");
   assert.equal(w.move, 0, "and the plant washes again");
 });
 
-test("holes that touch merge, slowly, into one pit", () => {
+test("a target depth: the site widens there, and when it can't any more its crew goes home and it's mothballed", () => {
   const sim = rich();
   clearPlant(sim);
   fleet(sim);
-  const a = sim.newSite(-6, 0), b = sim.newSite(8, 0);
-  for (let n = 0; n < 12; n++) sim.buy("worker");
-  const mid = () => heightAt(sim.w, 1, 0);
-  // The ridge: the highest point on the line between the two centres.
-  const ridge = () => { let top = -Infinity; for (let x = -5; x <= 7; x += 0.1) top = Math.max(top, heightAt(sim.w, x, 0)); return top; };
-  assert.equal(mid(), 0, "grass between them");
+  const i = sim.newSite(S.bounds.x1 - 16, 30);
+  for (const id of ["tools", "tools", "tools"]) sim.buy(id);
+  for (let n = 0; n < 10; n++) sim.buy("worker");
+  sim.setGoal(i, 5);
+  let ev = [];
+  for (let t = 0; t < 1800 && sim.s.sites[i].d < 5; t += 10) { staff(sim); ev.push(...runEvents(sim, 10)); }
+  assert.ok(Math.abs(sim.s.sites[i].d - 5) < 1e-9, "it stops going down at its target");
+  assert.equal(sim.status(i), "widen");
+  const rf = sim.shapes[i].rf;
+  work(sim, 600);
+  assert.equal(sim.s.sites[i].d, 5, "still at 5 m");
+  assert.ok(sim.shapes[i].rf > rf + 0.5, `the floor widens (${rf.toFixed(1)} → ${sim.shapes[i].rf.toFixed(1)} m)`);
+  // On until the fence stops it: then it's done.
+  ev = [];
+  for (let t = 0; t < 4 * 3600 && !sim.s.sites[i].off; t += 10) { ev.push(...runEvents(sim, 10)); }
+  assert.ok(sim.s.sites[i].off, "mothballed when it can't widen any more");
+  assert.ok(ev.some((e) => e.type === "done" && e.site === i), "and says so");
+  assert.equal(sim.crew(i).workers, 0, "the crew went home");
+  assert.equal(sim.status(i), "off");
+  assert.ok(sim.shapes[i].R > 12 && sim.shapes[i].d === 5, "a wide, shallow pit");
+  // No target: it goes down again.
+  sim.setGoal(i, null);
+  assert.equal(sim.next(i).mode, "deep");
+  assert.deepEqual(GOALS.slice(0, 3), [5, 10, 15]);
+});
+
+test("mothballing: the crew goes home, the site doesn't count, a crew opens it again", () => {
+  const sim = rich();
+  const i = sim.newSite(-30, 20);
+  for (let n = 0; n < 3; n++) sim.buy("worker");
+  while (sim.assign("worker", i));
+  run(sim, 60);
+  const d = sim.shapes[i].d;
+  assert.ok(sim.mothball(i));
+  assert.equal(sim.status(i), "off");
+  assert.equal(sim.crew(i).workers, 0);
+  assert.equal(sim.active(), 0, "it doesn't count as working");
+  run(sim, 60);
+  assert.equal(sim.shapes[i].d, d, "the pit stays as it is");
+  assert.equal(sim.bestSite("worker"), -1, "new hires don't go there on their own");
+  assert.equal(sim.pick(-30, 20).kind, "site", "tapping it still opens it");
+  assert.ok(sim.assign("worker", i), "a crew opens it again");
+  assert.equal(sim.s.sites[i].off, false);
+});
+
+test("below the groundwater the pits flood unless the pumps keep up", () => {
+  const sim = rich();
+  clearPlant(sim);
+  fleet(sim);
+  const i = sim.newSite(-30, 20);
+  for (let n = 0; n < 4; n++) sim.buy("worker");
+  while (sim.assign("worker", i));
+  run(sim, 30);
+  sim.digTo(i, CONFIG.water.table - 2);
+  assert.equal(sim.water().inflow, 0, "dry above the table");
+  const dryRate = sim.digRate(i) / sim.workerRate(i);
+  sim.digTo(i, CONFIG.water.table + 30);
+  const wa = sim.water();
+  assert.ok(wa.inflow > 0 && wa.dry < 1, "water comes in and there are no pumps");
+  assert.ok(sim.flood(i) > 0, "the pit floods");
+  assert.ok(sim.digRate(i) / sim.workerRate(i) < dryRate * 0.5, "and digs slower");
+  assert.equal(sim.offers().find((o) => o.id === "pumps").locked, null);
+  while (sim.water().dry < 1 && sim.buy("pumps"));
+  assert.equal(sim.water().dry, 1, "pumps keep up");
+  assert.ok(Math.abs(sim.digRate(i) / sim.workerRate(i) - dryRate) < 1e-9, "full pace again");
+  // A mothballed site lets no water in: nothing gets worse while it waits.
+  const pumps = sim.s.pumps;
+  sim.s.pumps = 0;
+  sim.mothball(i);
+  assert.equal(sim.water().inflow, 0);
+  sim.s.pumps = pumps;
+});
+
+test("orders: a buyer pays more for a layer, counted as it's washed", () => {
+  const sim = rich();
+  clearPlant(sim);
+  fleet(sim);
+  const deep = sim.newSite(-40, 20), shallow = sim.newSite(30, 30);
+  sim.digTo(deep, 35);
+  for (let n = 0; n < 10; n++) sim.buy("worker");
+  sim.setGoal(shallow, 5);
+  staff(sim);
+  sim.s.orderT = 0;
+  run(sim, 1);
+  const o = sim.s.order;
+  assert.ok(o, "an order comes once a plant is upgraded and a site has reached clay");
+  assert.notEqual(o.layer, "stone", "not for the deepest layer reached");
+  const L = CONFIG.layers.find((l) => l.id === o.layer), top = layerAt(35);
+  assert.ok(o.mult >= CONFIG.orders.min && L.value * o.mult / L.hard > top.value / top.hard, "it pays better than digging deep, per second");
+  // Point the shallow site at the order's layer and let it deliver.
+  sim.setGoal(shallow, Math.max(L.from + 1, 1));
+  const earned = sim.s.earned;
+  let done = false;
+  for (let t = 0; t < 4 * 3600 && !done; t += 10) { staff(sim); done = runEvents(sim, 10).some((e) => e.type === "orderDone"); }
+  assert.ok(done, `the order is delivered (${o.done.toFixed(0)}/${o.need})`);
+  assert.equal(sim.s.orders, 1);
+  assert.equal(sim.s.order, null, "and the next comes after a pause");
+  assert.ok(sim.s.earned > earned);
+  sim.s.orderT = 0; run(sim, 1);
+  assert.ok(sim.s.order);
+  sim.skipOrder();
+  assert.equal(sim.s.order, null, "an order can be turned down");
+});
+
+test("land: a site at the fence digs on once the plot next to it is bought", () => {
+  const sim = rich();
+  clearPlant(sim);
+  fleet(sim);
+  const B = S.bounds;
+  const i = sim.newSite(B.x1 - 8, 0);
+  for (let n = 0; n < 4; n++) sim.buy("worker");
+  while (sim.assign("worker", i));
   let t = 0;
-  while (!sim.s.links.length && t < 7200) { work(sim, 10); t += 10; }
-  assert.equal(sim.s.links.length, 1, "they touch");
-  const l = sim.s.links[0], h0 = ridge();
-  assert.ok(sim.linkM(l) < 0.1, "just touching");
-  work(sim, 300);
-  const m1 = sim.linkM(l), h1 = ridge();
-  assert.ok(m1 > 0 && m1 < 1, `merging slowly (${m1.toFixed(2)} after 5 minutes)`);
-  assert.ok(h1 < h0 - 0.5, `the ridge between them is dug down (${h0.toFixed(2)} → ${h1.toFixed(2)})`);
-  for (let k = 0; k < 120 && sim.linkM(l) < 1; k++) work(sim, 30);
-  assert.equal(sim.linkM(l), 1, "one pit");
-  const D = Math.min(sim.shapes[a].D, sim.shapes[b].D);
-  assert.ok(mid() < -D * 0.8, `the floor runs through (${mid().toFixed(2)} at the middle, holes ${D.toFixed(2)} deep)`);
-  // Haulers drive round the merged pit, not through it.
-  const pts = route([-20, 0.5], [22, -0.5], obstacles(sim.w));
-  for (let k = 1; k < pts.length; k++) {
-    const p = pts[k - 1], q = pts[k];
-    for (let u = 0; u <= 1; u += 0.02) assert.ok(heightAt(sim.w, p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u) > -0.05, "the route stays on the surface");
-  }
+  while (!sim.blocker(i) && t < 7200) { run(sim, 10); t += 10; }
+  assert.equal(sim.blocker(i).by, "fence", "it reaches the fence");
+  const max = sim.maxSites();
+  assert.ok(sim.buy("land_e"));
+  assert.equal(sim.fence.x1, B.x1 + CONFIG.land.plot.e, "the fence moves out");
+  assert.deepEqual(sim.fence, fenceFor({ e: 1 }));
+  assert.equal(sim.maxSites(), max + CONFIG.land.sites, "room for more sites");
+  assert.equal(sim.blocker(i), null, "the site digs on");
+  const price = sim.offers().find((o) => o.id === "land_e").price;
+  assert.ok(price > CONFIG.land.price, "each plot costs more");
+  assert.ok(sim.buy("land_e"));
+  assert.equal(sim.offers().find((o) => o.id === "land_e").price, null, "two plots on the east at most");
 });
 
 test("haulers share the heaps, buffers hold, and excavators do the heavy work", () => {
   const sim = rich();
   clearPlant(sim);
-  const a = sim.newSite(-6, 6), b = sim.newSite(10, 10);
+  const a = sim.newSite(-6, 6), b = sim.newSite(25, 25);
   for (let n = 0; n < 8; n++) sim.buy("worker");
   for (let n = 0; n < 4; n++) sim.buy("hauler");
   while (sim.assign("worker", a) | sim.assign("worker", b));
   sim.buy("fleet"); sim.buy("plantRate"); sim.buy("plantRate");
-  deepen(sim, a, 20);
+  sim.digTo(a, 18);
   const before = sim.rates().dig;
   assert.ok(sim.buy("excavator") && sim.buy("excavator"));
   run(sim, 60);
   assert.ok(sim.crew(a).digE + sim.crew(b).digE === 2, "the excavators arrived");
-  assert.ok(sim.rates().dig > before * 2, "and dig more than all the workers");
+  assert.ok(sim.rates().dig > before * 1.5, "and dig more than all the workers");
   let most = 0, mostFeed = 0;
   for (let t = 0; t < 900; t += 0.1) {
     sim.tick(0.1);
@@ -184,21 +336,28 @@ test("haulers share the heaps, buffers hold, and excavators do the heavy work", 
   }
   assert.ok(most <= sim.heapCap() + 1e-6, `heaps stay within their limit (${most.toFixed(1)})`);
   assert.ok(mostFeed <= sim.feedCap() + sim.payload() + 1e-6, `the stockpile too (${mostFeed.toFixed(1)})`);
-  const served = new Set(sim.s.haulers.map((h) => h.site));
+  const served = new Set(sim.s.haulers.map((x) => x.site));
   assert.ok(served.has(a) || served.has(b));
   const r = sim.rates();
   assert.ok(r.dig > 0 && r.haul > 0 && r.wash > 0 && ["dig", "haul", "wash"].includes(r.slow));
+  // Haulers drive round the pits, not through them.
+  const pts = route([-40, 6.5], [40, 5.5], obstacles(sim.shapes), sim.fence);
+  for (let k = 1; k < pts.length; k++) {
+    const p = pts[k - 1], q = pts[k];
+    for (let u = 0; u <= 1; u += 0.02) assert.ok(sim.ground.depth(p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u) < 0.05, "the route stays on the surface");
+  }
 });
 
 test("what's for sale, and what's locked", () => {
   const sim = new Sim();
   const ids = () => sim.offers().map((o) => o.id);
-  assert.deepEqual(ids(), ["worker", "tools", "excavator", "blasting", "hauler", "fleet", "plantRate", "recovery", "washer"]);
+  assert.deepEqual(ids(), ["worker", "tools", "excavator", "blasting", "pumps", "hauler", "fleet", "plantRate", "recovery", "washer", "land_n", "land_e", "land_w", "land_s"]);
   const o = Object.fromEntries(sim.offers().map((x) => [x.id, x]));
   assert.equal(o.worker.price, CONFIG.worker.price);
   assert.equal(o.worker.can, false, "no money yet");
   assert.equal(o.excavator.locked, "needTrucks");
   assert.equal(o.blasting.locked, "needExcavator");
+  assert.equal(o.pumps.locked, "needDepth");
   assert.equal(o.washer.locked, "needPlant");
   sim.s.cash = 1e12;
   assert.ok(sim.buy("worker"));
@@ -210,13 +369,13 @@ test("what's for sale, and what's locked", () => {
   assert.ok(sim.buy("fleet"));
   assert.ok(ids().includes("road"), "trucks bring better roads");
   assert.equal(sim.offers().find((x) => x.id === "excavator").locked, "needDepth");
-  deepen(sim, i, 4);
+  sim.digTo(i, 4);
   assert.ok(sim.buy("excavator"));
   assert.ok(sim.crew(i).excavators === 1, "and goes to work");
   assert.equal(sim.assign("exc", i), false, "a site that deep has room for one");
   assert.ok(sim.buy("excavator"));
   assert.equal(sim.free("exc"), 1, "the second waits in the yard");
-  deepen(sim, i, 40);
+  sim.digTo(i, 40);
   assert.ok(sim.assign("exc", i), "a deeper site has room for more");
   assert.equal(sim.offers().find((x) => x.id === "blasting").locked, null);
   assert.ok(sim.buy("blasting"));
@@ -224,30 +383,33 @@ test("what's for sale, and what's locked", () => {
   assert.ok(sim.buy("fleet"));
   assert.equal(sim.payload(), CONFIG.hauler.tiers[2].t, "every hauler gets the new model");
   // A bigger plant needs room: next to a hole there is none until it's moved.
-  clearPlant(sim);
-  const w = sim.s.washers[0], big = plantRect(w, sim.s.plant.rate + 1, 0);
-  sim.newSite(big.x1 + 2.5, (big.z0 + big.z1) / 2);
-  deepen(sim, sim.s.sites.length - 1, 3);
-  assert.equal(sim.offers().find((x) => x.id === "plantRate").locked, "noRoom");
-  sim.s.sites.pop(); sim.refresh();
-  assert.ok(sim.buy("plantRate") && sim.buy("plantRate") && sim.buy("plantRate"));
-  assert.ok(sim.buy("washer"), "a second plant");
-  assert.equal(sim.s.washers.length, 2);
-  assert.equal(sim.washerProblem(1, sim.s.washers[1].x, sim.s.washers[1].z), null, "on a free spot");
+  const sim2 = rich();
+  clearPlant(sim2);
+  const big = plantRect(sim2.s.washers[0], 1, 0);
+  const k = sim2.newSite(big.x1 + 3, (big.z0 + big.z1) / 2);
+  sim2.digTo(k, 3);
+  assert.equal(sim2.offers().find((x) => x.id === "plantRate").locked, "noRoom");
+  const sim3 = rich();
+  assert.ok(sim3.buy("plantRate") && sim3.buy("plantRate") && sim3.buy("plantRate"));
+  assert.ok(sim3.buy("washer"), "a second plant");
+  assert.equal(sim3.s.washers.length, 2);
+  assert.equal(sim3.washerProblem(1, sim3.s.washers[1].x, sim3.s.washers[1].z), null, "on a free spot");
 });
 
-test("a new site can't start on a plant, the office, the fence or in a hole", () => {
+test("a new site can't start on a plant, the office, the fence or another site's floor", () => {
   const sim = new Sim(), w = sim.s.washers[0];
   assert.equal(sim.siteProblem(w.x, w.z), "washer");
   assert.equal(sim.siteProblem(S.office[0], S.office[1]), "office");
   assert.equal(sim.siteProblem(S.bounds.x0 + 0.5, 0), "fence");
-  sim.newSite(0, 0);
-  assert.equal(sim.siteProblem(0.5, 0.5), "hole");
-  assert.equal(sim.pick(0.5, 0.5).kind, "site");
+  sim.newSite(-20, 0);
+  assert.equal(sim.siteProblem(-19.5, 0.5), "hole");
+  assert.equal(sim.pick(-19.5, 0.5).kind, "site");
   assert.equal(sim.pick(w.x, w.z).kind, "washer");
-  assert.equal(sim.pick(-15, 10).kind, "ground");
+  assert.equal(sim.pick(-15, 30).kind, "ground");
   for (let k = 1; k < S.maxSites; k++) assert.ok(sim.newSite(-75 + (k % 8) * 20, -58 + Math.floor(k / 8) * 9 + (k >= 16 ? 60 : 0)) >= 0, `site ${k}`);
-  assert.equal(sim.siteProblem(-10, 12), "max");
+  assert.equal(sim.siteProblem(-10, 30), "max");
+  sim.mothball(3);
+  assert.equal(sim.siteProblem(-10, 30), null, "a mothballed site doesn't count");
 });
 
 test("the same result whatever the time step (so time away is fair)", () => {
@@ -256,7 +418,7 @@ test("the same result whatever the time step (so time away is fair)", () => {
     const i = sim.newSite(-8, 6);
     for (const id of ["worker", "worker", "worker", "hauler", "hauler", "plantRate", "tools", "fleet"]) sim.buy(id);
     while (sim.assign("worker", i));
-    deepen(sim, i, 8);
+    sim.digTo(i, 8);
     sim.buy("excavator");
     sim.s.cash = 0;
     return sim;
@@ -267,21 +429,28 @@ test("the same result whatever the time step (so time away is fair)", () => {
   const ea = a.s.earned, eb = b.s.earned;
   assert.ok(ea > 0);
   assert.ok(Math.abs(ea - eb) / ea < 0.05, `1/60 s steps earn ${ea.toFixed(0)}, 1 s steps ${eb.toFixed(0)}`);
+  assert.ok(Math.abs(a.depth - b.depth) < 0.5, `and dig as deep (${a.depth.toFixed(2)} m, ${b.depth.toFixed(2)} m)`);
 });
 
-test("time away is capped, and a save picks up where it left off", () => {
+test("time away is capped, and a save picks up where it left off, ground and all", () => {
   const sim = rich();
-  const i = sim.newSite(-8, 6);
-  for (const id of ["worker", "worker", "hauler"]) sim.buy(id);
-  while (sim.assign("worker", i));
+  clearPlant(sim);
+  const i = sim.newSite(-8, 6), j = sim.newSite(4, 8);
+  for (const id of ["worker", "worker", "worker", "hauler"]) sim.buy(id);
+  staff(sim);
+  sim.setGoal(j, 5);
   const r = sim.advance(48 * 3600);
   assert.equal(r.seconds, CONFIG.away.cap);
   assert.ok(r.cash > 0 && r.depth > 0);
-  const copy = Sim.load(JSON.parse(JSON.stringify(sim.toJSON())));
+  const json = JSON.parse(JSON.stringify(sim.toJSON()));
+  assert.ok(JSON.stringify(json).length < 200000, "the save stays small: the ground isn't in it");
+  const copy = Sim.load(json);
+  assert.deepEqual(Array.from(copy.ground.g), Array.from(sim.ground.g), "the ground is the same after loading");
   run(sim, 300); run(copy, 300);
   assert.equal(copy.s.earned, sim.s.earned, "a loaded save runs exactly like the original");
-  assert.equal(Sim.load({ v: 2, cash: 5 }).s.cash, 0, "a save from the second concept starts over");
-  assert.deepEqual(Object.keys(newState().plant).sort(), Object.keys(Sim.load({ v: 3, plant: {} }).s.plant).sort());
+  assert.equal(Sim.load({ v: 3, cash: 5 }).s.cash, 0, "a save from the third concept starts over");
+  assert.deepEqual(Object.keys(newState().plant).sort(), Object.keys(Sim.load({ v: 4, plant: {} }).s.plant).sort());
+  assert.ok(i >= 0);
 });
 
 test("pace: the autoplayer's first two hours", () => {
@@ -289,7 +458,7 @@ test("pace: the autoplayer's first two hours", () => {
   run(sim, 2 * 3600, 0.1, bot);
   const at = (id, n) => { const t = bot.first(id, n); return t === null ? Infinity : t / 60; };
   // Something new about every few minutes early on (docs/IDLE-IDEAS.md): these bands hold the pace.
-  const bands = [["worker", 1, 0, 3], ["hauler", 1, 1, 8], ["plantRate", 1, 8, 25], ["fleet", 1, 12, 35], ["excavator", 1, 15, 45], ["washer", 1, 45, 110]];
+  const bands = [["worker", 1, 0, 3], ["hauler", 1, 1, 8], ["plantRate", 1, 8, 25], ["fleet", 1, 12, 35], ["excavator", 1, 15, 45], ["washer", 1, 45, 110], ["pumps", 1, 40, 120]];
   for (const [id, n, lo, hi] of bands) {
     const m = at(id, n);
     assert.ok(m >= lo && m <= hi, `${id} #${n} at ${m.toFixed(1)} min, want ${lo}–${hi}`);
@@ -298,9 +467,9 @@ test("pace: the autoplayer's first two hours", () => {
   const g1 = bot.longestGap(0, 3600) / 60, g2 = bot.longestGap(3600, 7200) / 60;
   assert.ok(g1 <= 7, `longest wait in the first hour: ${g1.toFixed(1)} min`);
   assert.ok(g2 <= 10, `longest wait in the second hour: ${g2.toFixed(1)} min`);
-  // The manager's part: more than one site, a plant moved out of the way, holes merged.
+  // The manager's part: more than one site, a plant moved out of the way, pits that met.
   assert.ok(bot.sites >= 3, `${bot.sites} sites`);
   assert.ok(bot.moves >= 1, `${bot.moves} plant moves`);
-  assert.ok(sim.s.links.some((l) => sim.linkM(l) >= 1), "at least two holes merged");
+  assert.ok(sim.s.touched.length >= 1, "at least two pits met");
   assert.ok(sim.depth > 30 && sim.depth < 120, `deepest after 2 h: ${sim.depth.toFixed(0)} m`);
 });

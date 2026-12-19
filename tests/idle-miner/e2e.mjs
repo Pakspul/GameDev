@@ -72,7 +72,7 @@ await check("tap the ground and dig there: the worker walks over and a hole appe
   ok(await ev(() => IdleMiner.sim.crew(0).workers) === 1, "the free worker isn't sent there");
   ok(await ev(() => IdleMiner.sel && IdleMiner.sel.kind === "site"), "the new site isn't picked");
   await page.waitForFunction(() => IdleMiner.sim.crew(0).digW === 1, null, { timeout: 25000 });
-  await page.waitForFunction(() => IdleMiner.sim.shapes[0].D > 0.1, null, { timeout: 25000 });
+  await page.waitForFunction(() => IdleMiner.sim.ground.height(IdleMiner.sim.shapes[0].x, IdleMiner.sim.shapes[0].z) < -0.2, null, { timeout: 25000 });
   await page.screenshot({ path: join(OUT, "idle-miner-dig.png") });
 });
 
@@ -99,7 +99,7 @@ await check("hire a worker in the panel: it goes to the site you picked; the thr
 
 await check("a site stuck at the wash plant says so; move the plant and it digs on", async () => {
   await ev(() => IdleMiner.freeze());
-  await fastForward(900);
+  await ev(() => { const sim = IdleMiner.sim; for (let t = 0; t < 7200 && !sim.blocker(0); t += 0.25) { sim.tick(0.25); sim.events.length = 0; } });
   await page.waitForTimeout(600);
   ok(await ev(() => { const b = IdleMiner.sim.blocker(0); return b && b.by === "washer"; }), "the site never reached the plant");
   ok(/move/.test(await page.textContent("#hint")), "the hint doesn't say to move the plant");
@@ -111,9 +111,9 @@ await check("a site stuck at the wash plant says so; move the plant and it digs 
   await page.click('[data-a="move"]');
   ok(await ev(() => !!IdleMiner.mover), "no moving");
   // A spot in the hole doesn't do; open ground does.
-  const sh = await ev(() => { const h = IdleMiner.sim.shapes[0]; return [h.x, h.z, h.D]; });
+  const sh = await ev(() => { const h = IdleMiner.sim.shapes[0]; return [h.x, h.z, IdleMiner.sim.ground.height(h.x, h.z)]; });
   await look((sh[0] + w[0]) / 2, (sh[1] + w[1]) / 2);
-  await tapWorld(sh[0], sh[1], -sh[2]);
+  await tapWorld(sh[0], sh[1], sh[2]);
   ok(await page.isDisabled('[data-a="place"]'), "a plant can be put in the hole");
   const spot = await ev(() => IdleMiner.sim.washerSpot(0));
   await look(spot[0], spot[1]);
@@ -144,9 +144,28 @@ await check("drag to look around; the zoom button shows the whole site", async (
   await page.click("#zoomBtn");
 });
 
+await check("a site's target depth and mothballing: the label goes, tapping the pit opens it again", async () => {
+  const h = await ev(() => { const h = IdleMiner.sim.shapes[0]; return [h.x, h.z, IdleMiner.sim.ground.height(h.x, h.z)]; });
+  await look(h[0], h[1]);
+  await tapWorld(h[0], h[1], h[2]);
+  ok(await ev(() => IdleMiner.sel && IdleMiner.sel.kind === "site" && IdleMiner.sel.i === 0), "tapping the pit doesn't pick the site");
+  await page.click('[data-a="goal-"]');
+  ok(await ev(() => IdleMiner.sim.s.sites[0].goal) !== null, "no target set");
+  await page.click('[data-a="mothball"]');
+  ok(await ev(() => IdleMiner.sim.s.sites[0].off), "not mothballed");
+  ok(await ev(() => IdleMiner.sim.crew(0).workers) === 0, "the crew didn't go home");
+  await page.waitForTimeout(400);
+  ok(!(await page.isVisible(".lbl.site")), "a mothballed site still has a label");
+  await tapWorld(h[0], h[1], h[2]);
+  ok(await ev(() => IdleMiner.sel && IdleMiner.sel.kind === "site"), "tapping a mothballed pit doesn't open it");
+  await page.click('[data-a="worker+"]');
+  ok(await ev(() => !IdleMiner.sim.s.sites[0].off && IdleMiner.sim.crew(0).workers === 1), "a worker doesn't open it again");
+  await page.click('[data-a="close"]');
+});
+
 await check("the mine is kept after a reload, and time away pays", async () => {
   // Saving was frozen for the fast-forward: let it save once more, then pretend the game was closed two hours ago.
-  const before = await ev(() => { const s = JSON.parse(JSON.stringify(IdleMiner.sim.toJSON())); localStorage.setItem("idle-miner.v3", JSON.stringify({ site: s, at: Date.now() - 2 * 3600 * 1000, sound: true, haptics: true, tips: { cash: true, hire: true }, zoom: 0 })); return s.earned; });
+  const before = await ev(() => { const s = JSON.parse(JSON.stringify(IdleMiner.sim.toJSON())); localStorage.setItem("idle-miner.v4", JSON.stringify({ site: s, at: Date.now() - 2 * 3600 * 1000, sound: true, haptics: true, tips: { cash: true, hire: true }, zoom: 0 })); return s.earned; });
   await page.reload();
   await page.waitForFunction(() => window.IdleMiner);
   ok(await ev(() => IdleMiner.sim.s.workers.length) === 3, "the workers are gone");

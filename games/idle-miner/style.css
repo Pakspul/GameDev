@@ -102,6 +102,18 @@ button { font: inherit; color: inherit; cursor: pointer; }
 #steps button:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
 #steps .unit { font-size: .7rem; font-weight: 700; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .6); padding-bottom: 4px; }
 
+/* The buyer's order, top left under the back button */
+#order {
+  position: fixed; z-index: 3; left: 10px; top: calc(env(safe-area-inset-top) + 64px); max-width: 44vw; overflow: hidden;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 0; padding: 4px 10px 7px; border-radius: 12px; position: fixed;
+  background: #fff7d6; border: 2px solid var(--ink); box-shadow: 0 3px 0 var(--ink); text-align: left; line-height: 1.1;
+}
+#order[hidden], .state-menu #order, .picking #order { display: none; }
+#order b { font-size: .8rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+#order small { font-size: .72rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+#order i { position: absolute; left: 0; bottom: 0; height: 4px; background: #3fa33a; }
+#order:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+
 /* Zoom: close to you, or the whole site */
 #zoomBtn {
   position: fixed; z-index: 3; right: 10px; top: calc(env(safe-area-inset-top) + 64px); width: 44px; height: 44px; border-radius: 14px;
@@ -125,6 +137,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .lbl.site.blocked { background: #ff5a3c; color: #fff; }
 .lbl.site.full { background: #ffe08a; }
 .lbl.site.new { background: #e9f5ff; }
+.lbl.site.wet { background: #cfe9ff; }
+.lbl.site.widen { background: #e4f7d9; }
 .lbl.pop { color: #fff; font-weight: 700; font-size: 1rem; text-shadow: 0 2px 0 #2b5a12, 0 0 6px rgba(0, 0, 0, .3); transition: opacity .35s; }
 .lbl.pop.big { font-size: 1.35rem; color: #fff2a8; }
 .lbl.pop.fade { opacity: 0; }
@@ -220,6 +234,8 @@ summary { font-weight: 700; cursor: pointer; }
   min-width: 40px; height: 38px; padding: 0 10px; border-radius: 11px; border: 2px solid var(--ink); background: var(--paper); font-weight: 700; font-size: 1.15rem;
   box-shadow: 0 3px 0 var(--ink); white-space: nowrap;
 }
+.crew.goal b { min-width: 0; flex: 1; font-size: .95rem; }
+.hintline { margin: 4px 2px 8px; color: var(--muted); font-size: .76rem; line-height: 1.2; }
 .pm.buyp { background: var(--yellow); color: var(--yellow-ink); font-size: .92rem; }
 .pm:disabled { background: #e6e1d2; color: #8a8576; box-shadow: none; }
 

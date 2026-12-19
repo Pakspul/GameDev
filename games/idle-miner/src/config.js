@@ -3,14 +3,15 @@
 // One site, seen from the south: x to the east, z to the south (toward the camera). You don't walk around: you
 // run the company. You choose where to dig (a dig site starts as a ring of stakes and becomes a hole that gets
 // deeper and wider), who digs where (workers, later excavators), and where the wash plants stand. Haulers drive on
-// their own between the sites' spoil heaps and the plants. Holes that touch slowly merge into one pit. A hole
-// can't grow into a wash plant (or the office, or the fence): move the plant to keep digging.
+// their own between the sites' spoil heaps and the plants. Holes that touch become one pit. A hole can't grow into
+// a wash plant (or the office, or the fence): move the plant to keep digging. A site can be told how deep to go:
+// there it widens instead, and when it can't, its crew goes home and the site is mothballed (its label goes).
 //
 // The game is a chain of three steps, and the slowest one sets the pace (the HUD shows all three):
 //   dig  (workers, excavators)  →  haul  (wheelbarrows, later trucks)  →  wash  (the plants: $ per tonne)
 export const CONFIG = {
   site: {
-    bounds: { x0: -85, x1: 95, z0: -67, z1: 57 },   // the fence: 180 × 124 m, round the office and the first plant
+    bounds: { x0: -85, x1: 95, z0: -67, z1: 57 },   // the fence at first: 180 × 124 m, round the office and the first plant
     office: [19, 13], workshop: [27, 16.5], fuel: [24.5, 9.5],
     yard: [13, 9],               // where free workers and machines wait
     start: [0.5, 0.5],           // where the first hint suggests digging
@@ -19,36 +20,62 @@ export const CONFIG = {
     fenceGap: 1.2,               // a hole stops this far from the fence
     gap: 0.6,                    // a hole stops this far from a wash plant
     clear: 2,                    // a new dig site must start this far from a plant, the office and the fence
-    maxSites: 32,
+    apart: 2.5,                  // … and this far outside another site's floor
+    maxSites: 32,                // working at once (mothballed sites don't count); more with every plot of land
+    maxRecords: 96,              // sites kept at all, mothballed ones included
   },
 
-  // A hole: real depth from the tonnes dug there (deeper metres take more digging), and how it looks. On screen
-  // it's never deeper than `maxShown`; its floor grows from `floor[0]` to `floor[1]` (radius) by 3 m shown, and
-  // each bench (1 m high) adds `step` to the radius: a hole is never much more than 22 m across.
-  depth: { per: 0.12, pow: 0.4 },                    // depth = (tonnes / per) ^ pow
-  hole: { maxShown: 6.5, floor: [1, 3.5], step: 1.2, bench: 1, wall: 0.55 },
+  // Land next to the fence, for sale once the site fills up: so many metres a plot on each side, at most `max`.
+  land: {
+    plot: { e: 30, w: 30, n: 30, s: 20 }, max: { e: 2, w: 2, n: 2, s: 1 },
+    price: 250000, grow: 4, sites: 4,       // each plot: ×grow the price, and room for `sites` more working sites
+  },
 
-  // Holes that touch merge: a share of what each digs goes into the ridge between them until it's gone. How much
-  // the ridge holds depends on how big the holes were when they met.
-  merge: { share: 0.3, need: 0.6, min: 3 },
+  // The ground is a grid of real depths (metres), `cell` metres apart. It covers the most land there can be.
+  // A dig site is a cone: a round floor `rf` wide at depth d, and walls up to the grass whose slope depends on the
+  // rock (each layer's `slope`: metres down per metre across). The ground is the deepest of all the cones, so a new
+  // site in an old pit starts where the pit is, holes that touch become one pit, and a site pays only for what it
+  // really takes out: `density` tonnes for each square metre of ground and metre of depth.
+  ground: { cell: 0.5, margin: 5, density: 0.09 },
+  // A site's floor: from `rf[0]` wide, growing by `grow` a metre of depth up to `rf[1]` (more by widening). It
+  // goes down in steps of `step` (+`stepK` × depth) metres, or out by `widen` metres at its target depth.
+  floor: { rf: [1.2, 7], grow: 0.14, step: 0.06, stepK: 0.005, widen: 0.5 },
+  // How deep it looks: metres on screen for a real depth (nearly straight: every 5 m is a metre, a bit more near
+  // the top so a new hole shows), and the benches cut into the walls, `bench` metres (on screen) high.
+  shown: { per: 5, top: 2.5, topK: 3, bench: 1.5, wall: 0.4 },
 
-  // What a tonne is worth depends on how deep it was dug (before washing). `from` in metres. Deeper rock is
-  // harder: `hard` multiplies the time it takes to dig.
+  // Groundwater: below `table` metres the pits fill with water unless the pumps keep up. A working site lets in
+  // `inflow` m³ an hour for each metre below the table; the pumps (a ladder in the shop) take out `pumps` m³ an
+  // hour. When they can't keep up, every wet site digs slower: ×(min + (1 − min) × pumped share).
+  water: {
+    table: 20, inflow: 6, min: 0.2,
+    pumps: [0, 80, 300, 1000, 3500, 12000, 40000, 140000],
+    price: [0, 2500, 25000, 250000, 2.5e6, 2.5e7, 2.5e8, 2.5e9],
+  },
+
+  // Orders: a buyer at the gate wants so many tonnes of one layer and pays more for it (no deadline). From the
+  // first plant upgrade, once a site has reached clay. `need` is so many hours of all your digging; `beat` how much
+  // better than your deepest layer the order's layer pays per second of digging (at least ×`min`).
+  orders: { need: 0.3, beat: 1.4, min: 1.5, max: 60, pause: 45 },
+
+  // What a tonne is worth depends on how deep it was dug (before washing): a site sells the layer at its floor.
+  // `from` in metres. Deeper rock is harder (`hard` multiplies the time it takes to dig) and stands steeper
+  // (`slope`: metres down for each metre across, so a pit in soft ground spreads out, one in rock goes down).
   layers: [
-    { id: "topsoil", from: 0, value: 200, hard: 1, color: "#7b5131" },
-    { id: "clay", from: 5, value: 400, hard: 1.3, color: "#b8673b" },
-    { id: "gravel", from: 15, value: 600, hard: 1.6, color: "#9a8e7d" },
-    { id: "stone", from: 30, value: 1000, hard: 2, color: "#767a82" },
-    { id: "copper", from: 60, value: 1800, hard: 2.5, color: "#c77a45" },
-    { id: "iron", from: 100, value: 3000, hard: 3.2, color: "#8e5546" },
-    { id: "silver", from: 160, value: 5200, hard: 4, color: "#b9c0cc" },
-    { id: "gold", from: 250, value: 9000, hard: 5, color: "#d9ad3c" },
-    { id: "gems", from: 400, value: 16000, hard: 6.5, color: "#45b9c9" },
-    { id: "crystal", from: 650, value: 28000, hard: 8, color: "#a77be0" },
+    { id: "topsoil", from: 0, value: 200, hard: 1, slope: 2.5, color: "#7b5131" },
+    { id: "clay", from: 5, value: 400, hard: 1.3, slope: 3, color: "#b8673b" },
+    { id: "gravel", from: 15, value: 600, hard: 1.6, slope: 3.5, color: "#9a8e7d" },
+    { id: "stone", from: 30, value: 1000, hard: 2, slope: 6, color: "#767a82" },
+    { id: "copper", from: 60, value: 1800, hard: 2.5, slope: 7, color: "#c77a45" },
+    { id: "iron", from: 100, value: 3000, hard: 3.2, slope: 8, color: "#8e5546" },
+    { id: "silver", from: 160, value: 5200, hard: 4, slope: 9, color: "#b9c0cc" },
+    { id: "gold", from: 250, value: 9000, hard: 5, slope: 10, color: "#d9ad3c" },
+    { id: "gems", from: 400, value: 16000, hard: 6.5, slope: 11, color: "#45b9c9" },
+    { id: "crystal", from: 650, value: 28000, hard: 8, slope: 12, color: "#a77be0" },
   ],
 
   // Workers dig by hand: so many tonnes a second each (before hardness and tools). A site has room for a few,
-  // more as it gets wider: 2 + 1.5 per metre shown, up to `perSite`.
+  // more as its floor gets wider: 1 + 1.3 per metre of floor radius, up to `perSite`.
   worker: {
     walk: 2.6, rate: 0.0075, perSite: 10,
     start: 1, price: 20, grow: 1.42, max: 24,

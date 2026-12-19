@@ -1,27 +1,32 @@
 // Idle Miner: the rules, without a browser (docs/IDLE-MINER.md). You run a mining company: you choose where to
-// dig, who digs where and where the wash plants stand. Haulers work on their own.
+// dig, who digs where, how deep, and where the wash plants stand. Haulers work on their own.
 //
 // Three steps in a row, each with a buffer between them: the crew of each dig site fills its spoil heap, haulers
 // take the heaps to the plants' stockpiles, and the plants wash their stockpiles and pay for what they recover.
 // The slowest step sets the pace, and the HUD shows all three.
 //
-// Every dig site is a hole that gets deeper and wider (src/site.js). It stops growing when its rim reaches a wash
-// plant (move the plant), the office or the fence. Holes that touch merge: part of what each digs goes into the
-// ridge between them until they are one pit.
+// The ground is a grid of depths (src/site.js) and every dig site is a cone in it: a floor at depth d with walls
+// up to the grass, as steep as the rock allows. A site goes down in small steps; each step costs the tonnes
+// between the ground and the bigger cone, so an old pit costs nothing to dig into again and two pits that meet are
+// one. A site can have a target depth: there it widens instead, and when it can't widen any more its crew goes
+// home and the site is mothballed. A site stops when its next step would reach a wash plant (move the plant), the
+// office or the fence (buy the land next to it). Below the groundwater the pits flood unless the pumps keep up.
 //
 // Everything that moves does so in legs with a duration (walk to a site, drive to a heap, load, tip), and digging
 // and washing are rates, so the simulation gives the same result whatever the time step: 1/60 s on screen, 1 s for
 // time away. The renderer reads positions from the same legs, and the events the simulation leaves in `events`.
 import { CONFIG } from "./config.js";
 import {
-  depthOf, tonnesAt, world, limit, linkHits, room, heapSpot, plantRect, rectDist, PLANT, local,
-  obstacles, route, path, along, dist, rimDist,
+  Ground, holeShape, floorFor, limit, room, heapSpot, plantRect, rectDist, PLANT, local, fenceFor,
+  obstacles, route, path, along, dist,
 } from "./site.js";
 
-const C = CONFIG, S = C.site;
-export const SAVE_VERSION = 3;
+const C = CONFIG, S = C.site, F = C.floor, W = C.water;
+export const SAVE_VERSION = 4;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
-export { depthOf, tonnesAt };
+
+/** Targets a site can be told to dig to (metres), offered one after another in the site's panel. */
+export const GOALS = [5, 10, 15, 20, 25, 30, 40, 50, 60, 80, 100, 125, 160, 200, 250, 300, 400, 500, 650, 800, 1000];
 
 /** A price rounded to a "nice" number: two significant digits, the second a 0 or 5 for big numbers. */
 export function nice(x) {
@@ -39,19 +44,23 @@ export function layerAt(depth) {
 }
 export function nextLayer(depth) { return C.layers.find((x) => x.from > depth) || null; }
 
-const empty = () => ({ t: 0, v: 0 });
+const empty = () => ({ t: 0, v: 0, q: 0 });
 const yardSpot = (i) => [S.yard[0] + (i % 6) * 1.1 - 2.8, S.yard[1] + Math.floor(i / 6) * 1.2];
+const overlap = (a, b) => a.x0 <= b.x1 && b.x0 <= a.x1 && a.z0 <= b.z1 && b.z0 <= a.z1;
+const boxOf = (sh) => ({ x0: sh.x - sh.reach - 1, x1: sh.x + sh.reach + 1, z0: sh.z - sh.reach - 1, z1: sh.z + sh.reach + 1 });
 
 // ---- A new game ---------------------------------------------------------------------------------------------
 export function newState() {
   const s = {
     v: SAVE_VERSION, cash: 0, earned: 0, time: 0, dug: 0,
-    sites: [], links: [],
+    sites: [], siteN: 0, touched: [],
     workers: [], tools: 0,
-    exc: [], excTier: 0, blast: 0, blastT: 0,
+    exc: [], excTier: 0, blast: 0, blastT: 0, pumps: 0,
     haulers: [], fleet: 0, road: 0,
     washers: [{ x: S.washer[0], z: S.washer[1], feed: empty(), move: 0 }],
     plant: { rate: 0, rec: 0, acc: 0, accT: 0 },
+    land: { e: 0, w: 0, n: 0, s: 0 },
+    order: null, orderT: 20, orders: 0, rng: 12345,
   };
   for (let i = 0; i < C.worker.start; i++) s.workers.push(unit(i, yardSpot(i)));
   for (let i = 0; i < C.hauler.start; i++) s.haulers.push(hauler(i, local(s.washers[0], PLANT.byHand0)));
@@ -66,26 +75,35 @@ export class Sim {
     this.s = state;
     this.events = [];
     this.focus = -1;          // the site the player is looking at: new hires go there first
+    this.cache = [];          // per site: its next step { sh, cost, mode, box }, or null
+    this.ground = new Ground();
     this.refresh();
+    for (const sh of this.shapes) this.ground.stamp(sh);
   }
 
   static load(json) {
     if (!json || json.v !== SAVE_VERSION) return new Sim(newState());
-    const s = Object.assign(newState(), json);
+    const fresh = newState(), s = Object.assign(fresh, json);
     s.plant = Object.assign(newState().plant, json.plant || {});
+    s.land = Object.assign(newState().land, json.land || {});
+    for (const site of s.sites) { site.heap = Object.assign(empty(), site.heap); site.acc = site.acc || 0; }
+    for (const w of s.washers) w.feed = Object.assign(empty(), w.feed);
+    for (const h of s.haulers) h.load = Object.assign(empty(), h.load);
     return new Sim(s);
   }
 
   toJSON() { return this.s; }
   emit(e) { if (this.events.length < 400) this.events.push(e); }
 
-  /** The holes' shapes, after anything was dug. */
-  refresh() {
-    this.w = world(this.s.sites, this.s.links.map((l) => ({ a: l.a, b: l.b, m: this.linkM(l) })));
-    this.shapes = this.w.holes;
-  }
+  /** The sites' shapes, after anything was dug. */
+  refresh() { this.shapes = this.s.sites.map((site) => holeShape(site)); }
 
   // ---- Numbers the screen shows -------------------------------------------------------------------------
+  /** The fence, with the land bought. */
+  get fence() { return fenceFor(this.s.land); }
+  plots() { const l = this.s.land; return l.e + l.w + l.n + l.s; }
+  maxSites() { return S.maxSites + this.plots() * C.land.sites; }
+  active() { return this.s.sites.filter((x) => !x.off).length; }
   /** The deepest site's depth (the HUD shows it). */
   get depth() { return this.shapes.reduce((m, h) => Math.max(m, h.d), 0); }
   deepest() { let k = -1; this.shapes.forEach((h, i) => { if (k < 0 || h.d > this.shapes[k].d) k = i; }); return k; }
@@ -107,30 +125,68 @@ export class Sim {
 
   /** Who works at a site, and who has arrived. */
   crew(i) {
-    const w = this.s.workers.filter((u) => u.site === i), e = this.s.exc.filter((u) => u.site === i);
-    return { workers: w.length, excavators: e.length, digW: w.filter((u) => u.s === "dig").length, digE: e.filter((u) => u.s === "dig").length };
+    let workers = 0, excavators = 0, digW = 0, digE = 0;
+    for (const u of this.s.workers) if (u.site === i) { workers++; if (u.s === "dig") digW++; }
+    for (const u of this.s.exc) if (u.site === i) { excavators++; if (u.s === "dig") digE++; }
+    return { workers, excavators, digW, digE };
   }
+  manned(i) { const c = this.crew(i); return c.workers + c.excavators > 0; }
   free(kind) { return this.s[kind === "worker" ? "workers" : "exc"].filter((u) => u.site < 0).length; }
 
-  /** What stops site i from growing now: null, or { by: "washer" | "office" | "fence", i }. */
+  // ---- The next step of a site ----------------------------------------------------------------------------
+  /** Site i's next step: down (mode "deep") or, at its target depth, out ("widen"); its shape and its cost in
+   *  tonnes. Kept until the ground under it changes. */
+  next(i) {
+    const c = this.cache[i];
+    if (c) return c;
+    const site = this.s.sites[i], d = site.d, goal = site.goal;
+    let sh, mode;
+    if (goal != null && d >= goal - 1e-6) { mode = "widen"; sh = holeShape(site, d, site.rf + F.widen); }
+    else {
+      const step = F.step + F.stepK * d, d2 = goal != null ? Math.min(goal, d + step) : d + step;
+      mode = "deep"; sh = holeShape(site, d2, Math.max(site.rf, floorFor(d2)));
+    }
+    return (this.cache[i] = { sh, mode, cost: this.ground.cost(sh), box: boxOf(sh) });
+  }
+  /** Forget the next steps the ground changed under. */
+  dirty(box) { this.cache.forEach((c, j) => { if (c && overlap(c.box, box)) this.cache[j] = null; }); }
+
+  /** What stops site i's next step: null, or { by: "washer" | "office" | "fence", i }. */
   blocker(i) {
-    const sh = this.shapes[i], L = limit(sh.x, sh.z, this.s.washers, this.s.plant.rate, this.s.plant.rec);
+    const n = this.next(i), sh = n.sh, L = limit(sh.x, sh.z, this.s.washers, this.s.plant.rate, this.s.plant.rec, this.fence);
     return sh.reach >= L.r ? { by: L.by, i: L.i } : null;
   }
 
-  /** A site's state: "new" (no crew), "dig", "blocked" (see blocker), or "full" (its heap waits for haulers). */
+  /** A site's state: "off" (mothballed), "new" (no crew), "dig", "widen" (at its target depth), "blocked" (see
+   *  blocker), or "full" (its heap waits for haulers). */
   status(i) {
-    const c = this.crew(i);
-    if (!c.workers && !c.excavators) return "new";
-    if (this.blocker(i)) return "blocked";
-    if (this.s.sites[i].heap.t >= this.heapCap() - 1e-9) return "full";
-    return "dig";
+    const site = this.s.sites[i];
+    if (site.off) return "off";
+    if (!this.manned(i)) return "new";
+    const wide = this.next(i).mode === "widen";
+    if (this.blocker(i)) return wide ? "widen" : "blocked";
+    if (site.heap.t >= this.heapCap() - 1e-9) return "full";
+    return wide ? "widen" : "dig";
   }
 
+  // ---- Groundwater ----------------------------------------------------------------------------------------
+  /** Water coming in (m³ an hour, from the sites being worked below the table), what the pumps take out, and the
+   *  share they keep dry (1 when they keep up). */
+  water() {
+    let inflow = 0;
+    this.s.sites.forEach((site, i) => { if (!site.off && site.d > W.table && this.manned(i)) inflow += (site.d - W.table) * W.inflow; });
+    const pumps = W.pumps[this.s.pumps];
+    return { inflow, pumps, dry: inflow <= pumps ? 1 : pumps / inflow };
+  }
+  /** How much of its pace a site keeps for the water (1 above the table or when the pumps keep up). */
+  wet(i, dry = this.water().dry) { return this.s.sites[i].d > W.table ? W.min + (1 - W.min) * dry : 1; }
+  /** How flooded a site looks: 0 dry, 1 deep in water. */
+  flood(i, dry = this.water().dry) { const site = this.s.sites[i]; return !site.off && site.d > W.table && this.manned(i) ? 1 - dry : 0; }
+
   /** Tonnes a second a site digs with the crew that has arrived. */
-  digRate(i) {
+  digRate(i, dry) {
     const c = this.crew(i);
-    return c.digW * this.workerRate(i) + c.digE * this.excRate(i);
+    return (c.digW * this.workerRate(i) + c.digE * this.excRate(i)) * this.wet(i, dry);
   }
 
   /** What a tonne dug at a site is worth once washed. */
@@ -151,6 +207,7 @@ export class Sim {
     this.tickDig(dt);
     for (const h of s.haulers) this.run(h, dt, (a) => this.nextHauler(a));
     this.tickPlants(dt);
+    this.tickOrders(dt);
     if (s.blast && s.exc.some((u) => u.s === "dig")) {
       s.blastT += dt;
       if (s.blastT >= C.blasting.every) { s.blastT -= C.blasting.every; this.emit({ type: "blast", site: this.deepest() }); }
@@ -206,16 +263,19 @@ export class Sim {
     }
   }
 
-  /** Send a free worker ("worker") or excavator ("exc") to a site. False if there's none free, or no room. */
+  /** Send a free worker ("worker") or excavator ("exc") to a site (a mothballed one opens again). False if
+   *  there's none free, or no room. */
   assign(kind, site) {
-    const list = kind === "worker" ? this.s.workers : this.s.exc, sh = this.shapes[site];
+    const list = kind === "worker" ? this.s.workers : this.s.exc, sh = this.shapes[site], rec = this.s.sites[site];
     if (!sh) return false;
+    if (rec.off && this.active() >= this.maxSites()) return false;
     const r = room(sh), c = this.crew(site);
     if (kind === "worker" ? c.workers >= r.workers : c.excavators >= r.excavators) return false;
     // The nearest free one.
     let best = null;
     for (const u of list) if (u.site < 0 && (!best || dist(this.at(u), [sh.x, sh.z]) < dist(this.at(best), [sh.x, sh.z]))) best = u;
     if (!best) return false;
+    if (rec.off) { rec.off = false; this.refresh(); this.emit({ type: "reopen", site }); }
     this.sendTo(best, kind, site);
     this.emit({ type: "assign", kind, site });
     return true;
@@ -228,32 +288,68 @@ export class Sim {
     return false;
   }
 
-  /** Where there's room for one more (the focused site first, then the one with the most room). */
+  /** Mothball site i: its crew goes back to the yard and its label goes. Putting a crew on it opens it again. */
+  mothball(i) {
+    const site = this.s.sites[i];
+    if (!site || site.off) return false;
+    while (this.unassign("worker", i));
+    while (this.unassign("exc", i));
+    site.off = true;
+    this.refresh();
+    return true;
+  }
+
+  /** Tell site i how deep to dig (metres), or null for no limit. */
+  setGoal(i, goal) {
+    const site = this.s.sites[i];
+    if (!site) return;
+    site.goal = goal == null ? null : goal;
+    this.cache[i] = null;
+  }
+
+  /** Where there's room for one more (the focused site first, then the open site with the most room). */
   bestSite(kind) {
     const fits = (i) => { const r = room(this.shapes[i]), c = this.crew(i); return kind === "worker" ? r.workers - c.workers : r.excavators - c.excavators; };
-    if (this.focus >= 0 && this.focus < this.s.sites.length && fits(this.focus) > 0 && this.status(this.focus) !== "blocked") return this.focus;
+    const ok = (i) => { const st = this.status(i); return st !== "blocked" && st !== "widen" || !this.blocker(i); };
+    if (this.focus >= 0 && this.focus < this.s.sites.length && fits(this.focus) > 0 && ok(this.focus)) return this.focus;
     let best = -1, most = 0;
-    this.s.sites.forEach((_, i) => { const f = fits(i) - (this.status(i) === "blocked" ? 100 : 0); if (f > most) { most = f; best = i; } });
+    this.s.sites.forEach((site, i) => {
+      if (site.off) return;
+      const f = fits(i) - (this.blocker(i) ? 100 : 0);
+      if (f > most) { most = f; best = i; }
+    });
     return best;
   }
 
   // ---- Dig sites ----------------------------------------------------------------------------------------
-  /** Can a new dig site start at (x, z)? null if so, else why not. */
+  /** Can a new dig site start at (x, z)? null if so, else why not. On the slope of an old pit is fine. */
   siteProblem(x, z) {
-    const b = S.bounds, m = S.fenceGap + 1.2;
-    if (this.s.sites.length >= S.maxSites) return "max";
+    const b = this.fence, m = S.fenceGap + 1.2;
+    if (this.active() >= this.maxSites() || this.s.sites.length >= S.maxRecords) return "max";
     if (x < b.x0 + m || x > b.x1 - m || z < b.z0 + m || z > b.z1 - m) return "fence";
     if (Math.hypot(x - S.office[0], z - S.office[1]) < S.officeR + S.clear) return "office";
     if (this.s.washers.some((w, i) => rectDist(this.rect(i), x, z) < S.clear + 1)) return "washer";
-    if (this.shapes.some((h) => rimDist(h, x, z) > -0.8)) return "hole";
+    if (this.shapes.some((h) => Math.hypot(x - h.x, z - h.z) < Math.max(4, h.rf + S.apart))) return "hole";
     return null;
   }
 
-  /** Start a dig site at (x, z): stakes in the ground. Free workers go there. Returns its index, or -1. */
+  /** Start a dig site at (x, z): stakes in the ground, or a floor in an old pit (as deep as the ground lets it
+   *  start without digging anything). Returns its index, or -1. */
   newSite(x, z) {
     if (this.siteProblem(x, z)) return -1;
     const s = this.s, i = s.sites.length;
-    s.sites.push({ x, z, t: 0, heap: empty(), seed: ((i * 2.399 + x * 0.37 + z * 0.73) % 6.283 + 6.283) % 6.283 });
+    const site = { n: ++s.siteN, x, z, d: 0, rf: F.rf[0], t: 0, acc: 0, heap: empty(), goal: null, off: false,
+      seed: ((i * 2.399 + x * 0.37 + z * 0.73) % 6.283 + 6.283) % 6.283 };
+    // In an old pit: the deepest floor that fits in the ground as it is.
+    let lo = 0, hi = this.ground.lowest(x, z, F.rf[0]);
+    const fits = (d) => this.ground.cost(holeShape(site, d, floorFor(d))) < 1e-3;
+    if (hi > 0.05) {
+      if (fits(hi)) lo = hi;
+      else for (let k = 0; k < 24; k++) { const mid = (lo + hi) / 2; if (fits(mid)) lo = mid; else hi = mid; }
+      site.d = lo; site.rf = floorFor(lo);
+    }
+    s.sites.push(site);
+    this.cache[i] = null;
     this.refresh();
     this.emit({ type: "site", i });
     return i;
@@ -270,57 +366,58 @@ export class Sim {
     return best;
   }
 
-  /** How far a link between two sites has merged: 0 (just touching) to 1 (one pit). */
-  linkM(l) { return clamp(l.t / l.need, 0, 1); }
+  /** Take site i's next step: the ground is dug to its new cone. */
+  step(i) {
+    const site = this.s.sites[i], n = this.next(i), before = layerAt(site.d);
+    site.d = n.sh.d; site.rf = n.sh.rf;
+    this.cache[i] = null;
+    if (this.ground.stamp(n.sh)) this.dirty(n.box);
+    this.shapes[i] = holeShape(site);
+    const after = layerAt(site.d);
+    if (after !== before) this.emit({ type: "layer", layer: after.id, site: i });
+    // Two pits that meet are one now.
+    const sh = this.shapes[i];
+    this.shapes.forEach((o, j) => {
+      if (j === i || o.D < 0.05 || Math.hypot(o.x - sh.x, o.z - sh.z) > o.R + sh.R - 0.5) return;
+      const key = Math.min(i, j) + "-" + Math.max(i, j);
+      if (this.s.touched.includes(key)) return;
+      this.s.touched.push(key);
+      this.emit({ type: "merge", a: Math.min(i, j), b: Math.max(i, j) });
+    });
+    return n.mode;
+  }
 
   tickDig(dt) {
     const s = this.s, n = s.sites.length;
     if (!n) return;
-    // Holes that have come to touch start merging.
-    for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) {
-      const A = this.shapes[a], B = this.shapes[b];
-      if (A.D < 0.3 || B.D < 0.3 || dist([A.x, A.z], [B.x, B.z]) > A.R + B.R - 0.4) continue;
-      if (s.links.some((l) => l.a === a && l.b === b)) continue;
-      s.links.push({ a, b, t: 0, need: Math.max(C.merge.min, C.merge.need * Math.min(s.sites[a].t, s.sites[b].t)) });
-      this.emit({ type: "merge", a, b });
-    }
-    let changed = false;
+    const dry = this.water().dry, o = s.order;
     for (let i = 0; i < n; i++) {
-      const site = s.sites[i], rate = this.digRate(i);
+      const site = s.sites[i];
+      if (site.off) continue;
+      const rate = this.digRate(i, dry);
       if (rate <= 0) continue;
-      if (this.blocker(i)) continue;
-      let t = Math.min(rate * dt, this.heapCap() - site.heap.t);
-      if (t <= 1e-12) continue;
-      const before = layerAt(this.shapes[i].d);
-      site.heap.t += t; site.heap.v += t * before.value;
-      s.dug += t;
-      // A share goes into the ridges toward the holes it is merging with (unless a ridge's channel would run into
-      // a plant or the office).
-      const merging = s.links.filter((l) => (l.a === i || l.b === i) && l.t < l.need && !this.linkStuck(l));
-      if (merging.length) {
-        const share = t * C.merge.share;
-        for (const l of merging) {
-          l.t = Math.min(l.need, l.t + share / merging.length);
-          if (l.t >= l.need) this.emit({ type: "merged", a: l.a, b: l.b });
-        }
-        t -= share;
+      if (this.blocker(i)) {
+        // At its target and as wide as it can get: done.
+        if (this.next(i).mode === "widen") { this.mothball(i); this.emit({ type: "done", site: i }); }
+        continue;
       }
-      site.t += t;
-      changed = true;
-      const after = layerAt(depthOf(site.t));
-      if (after !== before) this.emit({ type: "layer", layer: after.id, site: i });
+      const t = Math.min(rate * dt, this.heapCap() - site.heap.t);
+      if (t <= 1e-12) continue;
+      const L = layerAt(site.d);
+      site.heap.t += t; site.heap.v += t * L.value;
+      // An order for this layer pays more, up to what it asks for.
+      if (o && o.layer === L.id && o.dug < o.need) {
+        const q = Math.min(t, o.need - o.dug);
+        o.dug += q; site.heap.q += q; site.heap.v += q * L.value * (o.mult - 1);
+      }
+      s.dug += t; site.t += t; site.acc += t;
+      for (let k = 0; k < 60; k++) {
+        const nx = this.next(i);
+        if (site.acc < nx.cost || this.blocker(i)) break;
+        site.acc -= nx.cost;
+        this.step(i);
+      }
     }
-    if (changed) this.refresh();
-  }
-
-  /** A merge stops while its channel would grow into a plant or the office. */
-  linkStuck(l) {
-    const a = this.shapes[l.a], b = this.shapes[l.b], m = Math.min(1, this.linkM(l) + 0.02);
-    if (linkHits(a, b, m, S.office[0], S.office[1], S.officeR)) return true;
-    return this.s.washers.some((w, i) => {
-      const r = this.rect(i), cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
-      return linkHits(a, b, m, cx, cz, Math.hypot(r.x1 - r.x0, r.z1 - r.z0) / 2 + S.gap);
-    });
   }
 
   // ---- Haulers ------------------------------------------------------------------------------------------
@@ -335,7 +432,7 @@ export class Sim {
   pickHeap(h) {
     let best = -1, most = 0.01;
     this.s.sites.forEach((site, i) => {
-      const left = site.heap.t - this.claimed(i, h) + (this.digRate(i) > 0 ? this.payload() * 0.5 : 0);
+      const left = site.heap.t - this.claimed(i, h) + (!site.off && this.manned(i) ? this.payload() * 0.5 : 0);
       if (left > most) { most = left; best = i; }
     });
     return best;
@@ -352,7 +449,7 @@ export class Sim {
   }
 
   drive(h, s, to, loaded) {
-    const here = this.at(h), pts = route(here, to, obstacles(this.w));
+    const here = this.at(h), pts = route(here, to, obstacles(this.shapes), this.fence);
     const p = path(pts), v = this.haulSpeed() * (loaded ? C.hauler.loaded : 1);
     this.leg(h, s, p.len / v, p.pts);
   }
@@ -368,15 +465,15 @@ export class Sim {
         if (!site) { this.chooseHeap(h); break; }
         if (h.s === "go") h.waited = 0; else h.waited += h.dur;
         const pay = this.payload();
-        const ready = site.heap.t >= pay - 1e-9 || (h.waited >= T.wait && site.heap.t > 0.01);
+        const ready = site.heap.t >= pay - 1e-9 || (h.waited >= T.wait && site.heap.t > 0.01) || (site.off && site.heap.t > 0.01);
         if (!ready) {
           if (h.waited >= T.wait * 2) { this.chooseHeap(h); break; }
           this.wait(h, "loadWait", 0.5); break;
         }
-        const t = Math.min(pay, site.heap.t), v = site.heap.v * t / site.heap.t;
-        site.heap.t -= t; site.heap.v -= v;
+        const t = Math.min(pay, site.heap.t), f = t / site.heap.t, v = site.heap.v * f, q = site.heap.q * f;
+        site.heap.t -= t; site.heap.v -= v; site.heap.q -= q;
         if (site.heap.t < 1e-9) site.heap = empty();
-        h.load = { t, v };
+        h.load = { t, v, q };
         this.wait(h, "load", T.load[hand]);
         break;
       }
@@ -398,7 +495,7 @@ export class Sim {
       }
       case "dump": {
         const w = s.washers[h.w] || s.washers[0];
-        w.feed.t += h.load.t; w.feed.v += h.load.v; h.load = empty();
+        w.feed.t += h.load.t; w.feed.v += h.load.v; w.feed.q += h.load.q; h.load = empty();
         this.chooseHeap(h);
         break;
       }
@@ -420,12 +517,19 @@ export class Sim {
       if (w.move > 0) { w.move = Math.max(0, w.move - dt); if (!w.move) this.emit({ type: "moved" }); continue; }
       const f = w.feed;
       if (f.t <= 1e-9) continue;
-      const x = Math.min(f.t, rate * dt), v = f.v * x / f.t;
-      f.t -= x; f.v -= v;
-      if (f.t < 1e-9) { f.t = 0; f.v = 0; }
+      const x = Math.min(f.t, rate * dt), k = x / f.t, v = f.v * k, q = f.q * k;
+      f.t -= x; f.v -= v; f.q -= q;
+      if (f.t < 1e-9) { f.t = 0; f.v = 0; f.q = 0; }
       const cash = v * this.recovery();
       this.pay(cash);
       P.acc += cash;
+      if (q > 0 && s.order) {
+        s.order.done = Math.min(s.order.need, s.order.done + q);
+        if (s.order.done >= s.order.need - 1e-6) {
+          this.emit({ type: "orderDone", layer: s.order.layer, need: s.order.need });
+          s.order = null; s.orderT = C.orders.pause; s.orders++;
+        }
+      }
     }
     P.accT += dt;
     if (P.accT >= 1.5) {
@@ -436,7 +540,7 @@ export class Sim {
 
   /** Can plant wi stand at (x, z)? null if so, else why not. (level: check a bigger plant, at its own spot.) */
   washerProblem(wi, x, z, level = this.s.plant.rate) {
-    const r = plantRect({ x, z }, level, this.s.plant.rec), b = S.bounds;
+    const r = plantRect({ x, z }, level, this.s.plant.rec), b = this.fence;
     if (r.x0 < b.x0 + 1 || r.x1 > b.x1 - 1 || r.z0 < b.z0 + 1 || r.z1 > b.z1 - 1) return "fence";
     if (rectDist(r, S.office[0], S.office[1]) < S.officeR + 1) return "office";
     for (let k = 0; k < this.s.washers.length; k++) {
@@ -444,11 +548,8 @@ export class Sim {
       const o = this.rect(k);
       if (r.x0 < o.x1 + 1 && r.x1 > o.x0 - 1 && r.z0 < o.z1 + 1 && r.z1 > o.z0 - 1) return "washer";
     }
+    if (this.ground.dugIn(r, S.gap + 0.4)) return "hole";
     for (const h of this.shapes) if (rectDist(r, h.x, h.z) < (h.D > 0.05 ? h.reach : h.R) + S.gap + 0.4) return "hole";
-    for (const l of this.w.links) {
-      const cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
-      if (linkHits(this.shapes[l.a], this.shapes[l.b], l.m, cx, cz, Math.hypot(r.x1 - r.x0, r.z1 - r.z0) / 2)) return "hole";
-    }
     return null;
   }
 
@@ -462,40 +563,73 @@ export class Sim {
     return true;
   }
 
-  /** A good free spot for plant wi: close to the sites, with room around it. (Cached for a second: the shop asks
-   *  every frame.) */
+  /** A good free spot for plant wi: close to the working sites, with room around it. (Cached for a second: the
+   *  shop asks every frame.) */
   washerSpot(wi, level = this.s.plant.rate) {
-    const key = [wi, level, Math.floor(this.s.time), this.s.sites.length, ...this.s.washers.map((w) => w.x + "," + w.z)].join();
+    const key = [wi, level, Math.floor(this.s.time), this.s.sites.length, this.plots(), ...this.s.washers.map((w) => w.x + "," + w.z)].join();
     if (this._spot && this._spot.key === key) return this._spot.at;
     const at = this.findWasherSpot(wi, level);
     this._spot = { key, at };
     return at;
   }
   findWasherSpot(wi, level) {
-    const cx = this.shapes.length ? this.shapes.reduce((a, h) => a + h.x, 0) / this.shapes.length : S.washer[0];
-    const cz = this.shapes.length ? this.shapes.reduce((a, h) => a + h.z, 0) / this.shapes.length : S.washer[1];
+    const work = this.shapes.filter((h, i) => !h.off && this.manned(i)), list = work.length ? work : this.shapes;
+    const cx = list.length ? list.reduce((a, h) => a + h.x, 0) / list.length : S.washer[0];
+    const cz = list.length ? list.reduce((a, h) => a + h.z, 0) / list.length : S.washer[1];
     let best = null, score = Infinity;
-    const b = S.bounds;
+    const b = this.fence;
     for (let x = b.x0 + 2; x <= b.x1 - 2; x += 1.5) for (let z = b.z0 + 2; z <= b.z1 - 2; z += 1.5) {
+      // Nearest first: skip spots that can't beat the best so far.
+      const near = Math.hypot(x - cx, z - cz);
+      if (near >= score) continue;
       if (this.washerProblem(wi, x, z, level)) continue;
-      // Leave the holes room to grow: the closer the rim, the worse.
+      // Leave the working holes room to grow: the closer the rim, the worse.
       const r = plantRect({ x, z }, level, this.s.plant.rec);
       let room = Infinity;
-      for (const h of this.shapes) room = Math.min(room, rectDist(r, h.x, h.z) - h.reach);
-      const sc = Math.hypot(x - cx, z - cz) + (room < 6 ? (6 - room) * 8 : 0);
+      for (const h of work) room = Math.min(room, rectDist(r, h.x, h.z) - h.reach);
+      const sc = near + (room < 6 ? (6 - room) * 8 : 0);
       if (sc < score) { score = sc; best = [x, z]; }
     }
     return best;
   }
 
-  /** What's at a point on the ground: a plant, a site, or open ground. */
+  /** What's at a point on the ground: a plant, a site (its floor), or open ground (maybe in an old pit). */
   pick(x, z) {
     for (let i = 0; i < this.s.washers.length; i++) if (rectDist(this.rect(i), x, z) < 0.4) return { kind: "washer", i };
     let best = -1, bd = Infinity;
-    this.shapes.forEach((h, i) => { const d = Math.hypot(x - h.x, z - h.z); if (d < Math.max(h.reach, 1.6) + 0.4 && d < bd) { bd = d; best = i; } });
+    this.shapes.forEach((h, i) => {
+      const d = Math.hypot(x - h.x, z - h.z) - (h.off ? 0.5 : 0);
+      if (d < Math.max(h.rf + 1.5, 2) && d < bd) { bd = d; best = i; }
+    });
     if (best >= 0) return { kind: "site", i: best };
-    return { kind: "ground", x, z, why: this.siteProblem(x, z) };
+    return { kind: "ground", x, z, why: this.siteProblem(x, z), depth: this.ground.depth(x, z) };
   }
+
+  // ---- Orders -------------------------------------------------------------------------------------------
+  rand() { this.s.rng = (this.s.rng * 16807) % 2147483647; return this.s.rng / 2147483647; }
+
+  tickOrders(dt) {
+    const s = this.s;
+    if (s.order || s.plant.rate < 1 || this.depth < C.layers[1].from) return;
+    s.orderT -= dt;
+    if (s.orderT > 0) return;
+    this.makeOrder();
+  }
+
+  /** A buyer wants one of the layers you've reached (not the deepest, if there's a choice), and pays enough more
+   *  that keeping a site at that depth is worth it. */
+  makeOrder() {
+    const s = this.s, O = C.orders, reached = C.layers.filter((l) => l.from <= this.depth);
+    const top = reached[reached.length - 1], choice = reached.length > 1 ? reached.slice(0, -1) : reached;
+    const L = choice[Math.floor(this.rand() * choice.length) % choice.length];
+    const mult = clamp(Math.round(2 * O.beat * (top.value / top.hard) / (L.value / L.hard)) / 2, O.min, O.max);
+    const need = nice(Math.max(10, this.rates().dig * O.need * (0.7 + this.rand() * 0.6)));
+    s.order = { layer: L.id, need, done: 0, dug: 0, mult };
+    this.emit({ type: "order", layer: L.id });
+  }
+
+  /** Turn the order down: another comes after a pause. */
+  skipOrder() { if (!this.s.order) return; this.s.order = null; this.s.orderT = C.orders.pause; }
 
   // ---- Buying ---------------------------------------------------------------------------------------------
   /** Everything for sale, as cards for the shop: id, group, level, price (null when maxed), locked (a reason to
@@ -506,8 +640,8 @@ export class Sim {
     const ladder = (id, group, lv, list, prices, extra = {}) =>
       card({ id, group, level: lv, max: list.length - 1, price: lv + 1 < list.length ? nice(prices[lv + 1]) : null, from: list[lv], to: list[lv + 1], ...extra });
     // Digging.
-    const nW = s.workers.length, W = C.worker;
-    card({ id: "worker", group: "dig", level: nW, max: W.max, price: nW < W.max ? nice(W.price * Math.pow(W.grow, nW - W.start)) : null });
+    const nW = s.workers.length, Wk = C.worker;
+    card({ id: "worker", group: "dig", level: nW, max: Wk.max, price: nW < Wk.max ? nice(Wk.price * Math.pow(Wk.grow, nW - Wk.start)) : null });
     ladder("tools", "dig", s.tools, C.tools.power, C.tools.price);
     const E = C.excavator, nE = s.exc.length;
     card({ id: "excavator", group: "dig", level: nE, max: E.max, price: nE < E.max ? nice(E.price * Math.pow(E.grow, nE)) : null,
@@ -515,6 +649,8 @@ export class Sim {
     if (nE > 0) ladder("excTier", "dig", s.excTier, E.tiers.map((x) => x.bucket), E.tiers.map((x) => x.price));
     const Bl = C.blasting;
     ladder("blasting", "dig", s.blast, Bl.cut, Bl.price, { locked: !nE ? "needExcavator" : depth < Bl.needsDepth ? "needDepth" : null, depth: Bl.needsDepth });
+    const wa = this.water();
+    ladder("pumps", "dig", s.pumps, W.pumps, W.price, { locked: depth < W.table - 5 ? "needDepth" : null, depth: W.table, inflow: wa.inflow });
     // Hauling.
     const T = C.hauler, nH = s.haulers.length;
     card({ id: "hauler", group: "haul", level: nH, max: T.max, price: nH < T.max ? nice(T.price * Math.pow(T.grow, nH - T.start) * (s.fleet ? 4 : 1)) : null, t: this.payload(), model: this.tier().id });
@@ -528,6 +664,11 @@ export class Sim {
     const nP = s.washers.length;
     card({ id: "washer", group: "wash", level: nP, max: P.extra.length, price: nP < P.extra.length ? nice(P.extra[nP]) : null,
       locked: s.plant.rate < 3 ? "needPlant" : nP < P.extra.length && !this.washerSpot(-1) ? "noSpot" : null });
+    // Land: a plot on each side of the fence.
+    const La = C.land, price = nice(La.price * Math.pow(La.grow, this.plots()));
+    for (const side of ["n", "e", "w", "s"]) {
+      card({ id: "land_" + side, group: "land", level: s.land[side], max: La.max[side], price: s.land[side] < La.max[side] ? price : null, m: La.plot[side], side, sites: La.sites });
+    }
     return out;
   }
 
@@ -553,10 +694,11 @@ export class Sim {
       }
       case "excTier": s.excTier++; break;
       case "blasting": s.blast++; break;
+      case "pumps": s.pumps++; break;
       case "hauler": s.haulers.push(hauler(s.haulers.length, local(s.washers[0], PLANT.byHand))); break;
       case "fleet": s.fleet++; break;
       case "road": s.road++; break;
-      case "plantRate": s.plant.rate++; this.refresh(); break;
+      case "plantRate": s.plant.rate++; break;
       case "recovery": s.plant.rec++; break;
       case "washer": {
         const at = this.washerSpot(-1);
@@ -564,24 +706,38 @@ export class Sim {
         this.emit({ type: "move", w: s.washers.length - 1, from: null });
         break;
       }
+      default:
+        if (id.startsWith("land_")) { s.land[o.side]++; this.emit({ type: "land", side: o.side }); }
     }
     this.emit({ type: "buy", id });
     return true;
   }
 
+  // ---- For testing (and dev mode) -------------------------------------------------------------------------
+  /** Dig site i to m metres at once (as if its crew had), without the tonnes. */
+  digTo(i, m) {
+    const site = this.s.sites[i];
+    if (!site || m <= site.d) return;
+    site.d = m; site.rf = Math.max(site.rf, floorFor(m));
+    this.refresh();
+    const sh = this.shapes[i];
+    if (this.ground.stamp(sh)) this.dirty(boxOf(sh));
+    this.cache[i] = null;
+  }
+
   // ---- Rates (shown, so nothing is hidden) ----------------------------------------------------------------
   /** Tonnes an hour each step can do right now (dig, haul, wash), which one holds the others up, and $/s. */
   rates() {
-    const s = this.s;
+    const s = this.s, dry = this.water().dry, circles = obstacles(this.shapes);
     let dig = 0, value = 0, far = 0, n = 0;
     s.sites.forEach((site, i) => {
       const c = this.crew(i);
-      if (!c.workers && !c.excavators) return;
+      if (site.off || (!c.workers && !c.excavators)) return;
       const blocked = !!this.blocker(i);
-      const r = blocked ? 0 : c.workers * this.workerRate(i) + c.excavators * this.excRate(i);
+      const r = blocked ? 0 : (c.workers * this.workerRate(i) + c.excavators * this.excRate(i)) * this.wet(i, dry);
       dig += r; value += r * this.tonneValue(i);
       const heap = this.heap(i), w = this.nearestWasher(heap);
-      far += path(route(heap, this.stopAt(w), obstacles(this.w))).len; n++;
+      far += path(route(heap, this.stopAt(w), circles, this.fence)).len; n++;
     });
     const d = n ? far / n : 12, hand = this.byHand() ? 0 : 1, v = this.haulSpeed();
     const trip = d / v + d / (v * C.hauler.loaded) + C.hauler.load[hand] + C.hauler.dump[hand] + (hand ? 3 : 0);

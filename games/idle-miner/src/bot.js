@@ -42,10 +42,11 @@ export class Bot {
         if (at && sim.moveWasher(i, at[0], at[1])) this.moves++;
       });
     }
-    // Sites stuck at the office or the fence give up their crew.
-    s.sites.forEach((_, i) => {
+    // Sites stuck at the office or the fence are mothballed: their crew goes elsewhere.
+    s.sites.forEach((site, i) => {
+      if (site.off || !sim.manned(i)) return;
       const b = sim.blocker(i);
-      if (b && b.by !== "washer") { while (sim.unassign("worker", i)); while (sim.unassign("exc", i)); }
+      if (b && b.by !== "washer") sim.mothball(i);
     });
     for (const kind of ["exc", "worker"]) {
       for (let n = 0; n < 30 && sim.free(kind) > 0; n++) {
@@ -58,7 +59,7 @@ export class Bot {
 
   /** A new site: close to a plant (short hauls), but with room to grow before it reaches one. */
   newSite() {
-    const sim = this.sim, b = S.bounds;
+    const sim = this.sim, b = sim.fence;
     let best = null, score = Infinity;
     for (let x = b.x0 + 4; x <= b.x1 - 4; x += 2) for (let z = b.z0 + 4; z <= b.z1 - 4; z += 2) {
       if (sim.siteProblem(x, z)) continue;
@@ -66,7 +67,7 @@ export class Bot {
       sim.s.washers.forEach((w, i) => { plant = Math.min(plant, rectDist(sim.rect(i), x, z)); });
       let holes = Infinity;
       for (const h of sim.shapes) holes = Math.min(holes, Math.hypot(x - h.x, z - h.z) - h.reach);
-      if (plant < 9 || holes < 5 || limit(x, z, [], 0, 0).r < 9) continue;
+      if (plant < 9 || holes < 5 || limit(x, z, [], 0, 0, b).r < 9) continue;
       const sc = plant + Math.max(0, holes - 9) * 0.5;
       if (sc < score) { score = sc; best = [x, z]; }
     }
@@ -81,7 +82,7 @@ export class Bot {
     for (let n = 0; n < 20; n++) {
       const slow = sim.rates().slow;
       // Workers only help while there's somewhere to put them.
-      const roomFor = sim.s.sites.some((_, i) => room(sim.shapes[i]).workers > sim.crew(i).workers) || sim.s.sites.length < S.maxSites;
+      const roomFor = sim.s.sites.some((site, i) => !site.off && room(sim.shapes[i]).workers > sim.crew(i).workers) || sim.active() < sim.maxSites();
       const offers = sim.offers().filter((o) => o.price !== null && !o.locked && (o.id !== "worker" || roomFor));
       if (!offers.length) return;
       // What fixes the slowest step counts as three times cheaper,

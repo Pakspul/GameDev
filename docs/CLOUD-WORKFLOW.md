@@ -38,7 +38,7 @@ CI ([ci.yml](../.github/workflows/ci.yml)) runs `npm test` on every push and att
 |---|---|---|
 | TBD | `?dev` after `index.html`, or tap the logo on the start screen five times; `?dev=0` switches it off | A DEV button: jump to "after 20 minutes", "after 1 hour" or "after 2 hours" of play, teleport (also to each base), lights on, 5× speed, the rings on the map, fill the battery, give 30 of everything, finish research. See [games/tbd/DESIGN.md](games/tbd/DESIGN.md#dev-mode). |
 | Unscrew | `?models` | The model inspector (left out of release builds). |
-| Idle Miner | `?dev` after `index.html`; `?dev=0` switches it off | Three buttons in play: +$ (at least $1,000, or double your cash), ×1 / ×5 / ×20 speed, +1h of time away. See [IDLE-MINER.md](IDLE-MINER.md#developer-switch-on-the-phone). |
+| Idle Miner | `?dev` after `index.html`; `?dev=0` switches it off | Four buttons in play: +$ (at least $1,000, or double your cash), ×1 / ×5 / ×20 speed, +1h of time away, +20 m (a site 20 m deeper at once). See [IDLE-MINER.md](IDLE-MINER.md#developer-switch-on-the-phone). |
 | Skyloop | `?dev` after `index.html`; `?dev=0` switches it off | Buttons in play: +$ (×10 coins), ×1 / ×5 / ×20 time, +★50 (opens the Flight School), +tier (a plane above your best), +1h of time away. See [SKYLOOP.md](SKYLOOP.md#code). |
 
 ## One-time setup (already done or on the list)
