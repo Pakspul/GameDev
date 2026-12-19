@@ -18,7 +18,7 @@
 import { CONFIG } from "./config.js";
 import {
   Ground, holeShape, coneMax, floorFor, limit, room, heapSpot, plantRect, rectDist, PLANT, local, fenceFor,
-  obstacles, route, path, along, dist,
+  obstacles, route, path, along, dist, OFFICE, officeRect,
 } from "./site.js";
 
 const C = CONFIG, S = C.site, F = C.floor, W = C.water;
@@ -45,8 +45,11 @@ export function layerAt(depth) {
 export function nextLayer(depth) { return C.layers.find((x) => x.from > depth) || null; }
 
 const empty = () => ({ t: 0, v: 0, q: 0 });
-const yardSpot = (i) => [S.yard[0] + (i % 6) * 1.1 - 2.8, S.yard[1] + Math.floor(i / 6) * 1.2];
+/** Where free crew number i waits: in the office's yard (the office at `o`). */
+const yardSpot = (i, o = S.office) => [o[0] + OFFICE.yard[0] + (i % 6) * 1.1 - 2.8, o[1] + OFFICE.yard[1] + Math.floor(i / 6) * 1.2];
 const overlap = (a, b) => a.x0 <= b.x1 && b.x0 <= a.x1 && a.z0 <= b.z1 && b.z0 <= a.z1;
+/** Do two footprints come within a metre of each other? */
+const near = (a, b) => a.x0 < b.x1 + 1 && a.x1 > b.x0 - 1 && a.z0 < b.z1 + 1 && a.z1 > b.z0 - 1;
 const boxOf = (sh) => ({ x0: sh.x - sh.reach - 1, x1: sh.x + sh.reach + 1, z0: sh.z - sh.reach - 1, z1: sh.z + sh.reach + 1 });
 
 // ---- A new game ---------------------------------------------------------------------------------------------
@@ -60,6 +63,7 @@ export function newState() {
     washers: [{ x: S.washer[0], z: S.washer[1], feed: empty(), move: 0 }],
     plant: { rate: 0, rec: 0, acc: 0, accT: 0 },
     land: { e: 0, w: 0, n: 0, s: 0 },
+    office: [S.office[0], S.office[1]],
     order: null, orderT: 20, orders: 0, rng: 12345,
   };
   for (let i = 0; i < C.worker.start; i++) s.workers.push(unit(i, yardSpot(i)));
@@ -154,15 +158,20 @@ export class Sim {
   /** What stops site i's next step: null, or { by: "washer" | "office" | "fence", i }. A plant on the grass stops
    *  a hole whose rim would come near it; a plant on a pit's floor only one that would dig under it. */
   blocker(i) {
-    const n = this.next(i), sh = n.sh, floors = this.s.washers.map((_, k) => this.floor(k));
-    const L = limit(sh.x, sh.z, this.s.washers, this.s.plant.rate, this.s.plant.rec, this.fence, floors);
+    const n = this.next(i), sh = n.sh, floors = this.s.washers.map((_, k) => this.floor(k)), o = this.s.office, of = this.officeFloor();
+    const L = limit(sh.x, sh.z, this.s.washers, this.s.plant.rate, this.s.plant.rec, this.fence, floors, o, of);
     if (sh.reach >= L.r) return { by: L.by, i: L.i };
     for (let k = 0; k < floors.length; k++) if (floors[k] > 0 && this.digsUnder(sh, this.rect(k), floors[k])) return { by: "washer", i: k };
+    if (of > 0 && coneMax(sh, Math.max(0, Math.hypot(sh.x - o[0], sh.z - o[1]) - S.officeR)) > of + 0.02) return { by: "office", i: -1 };
     return null;
   }
 
   /** The depth of the floor plant wi stands on: 0 on the grass. */
   floor(wi) { const w = this.s.washers[wi], d = w ? this.ground.depth(w.x, w.z) : 0; return d > 0.05 ? d : 0; }
+  /** The depth of the floor the office stands on: 0 on the grass. */
+  officeFloor() { const o = this.s.office, d = this.ground.depth(o[0], o[1]); return d > 0.05 ? d : 0; }
+  /** The office compound's footprint (at `o`, or where it is). */
+  officeRect(o = this.s.office) { return officeRect(o); }
   /** Would the cone `sh` dig below `floor` under a plant's footprint `r` (or within the gap round it)? */
   digsUnder(sh, r, floor) { return coneMax(sh, Math.max(0, rectDist(r, sh.x, sh.z) - S.gap)) > floor + 0.02; }
 
@@ -267,7 +276,7 @@ export class Sim {
       const to = [sh.x + Math.cos(a) * r, sh.z + Math.sin(a) * r];
       this.leg(u, "go", dist(here, to) / speed, [here, to]);
     } else {
-      const to = yardSpot(u.i + (kind === "worker" ? 0 : 12));
+      const to = yardSpot(u.i + (kind === "worker" ? 0 : 12), this.s.office);
       this.leg(u, "home", dist(here, to) / speed, [here, to]);
     }
   }
@@ -336,7 +345,7 @@ export class Sim {
     const b = this.fence, m = S.fenceGap + 1.2;
     if (this.active() >= this.maxSites() || this.s.sites.length >= S.maxRecords) return "max";
     if (x < b.x0 + m || x > b.x1 - m || z < b.z0 + m || z > b.z1 - m) return "fence";
-    if (Math.hypot(x - S.office[0], z - S.office[1]) < S.officeR + S.clear) return "office";
+    if (Math.hypot(x - this.s.office[0], z - this.s.office[1]) < S.officeR + S.clear) return "office";
     if (this.s.washers.some((w, i) => rectDist(this.rect(i), x, z) < S.clear + 1)) return "washer";
     if (this.shapes.some((h) => Math.hypot(x - h.x, z - h.z) < Math.max(4, h.rf + S.apart))) return "hole";
     return null;
@@ -553,12 +562,15 @@ export class Sim {
   washerProblem(wi, x, z, level = this.s.plant.rate) {
     const r = plantRect({ x, z }, level, this.s.plant.rec), b = this.fence;
     if (r.x0 < b.x0 + 1 || r.x1 > b.x1 - 1 || r.z0 < b.z0 + 1 || r.z1 > b.z1 - 1) return "fence";
-    if (rectDist(r, S.office[0], S.office[1]) < S.officeR + 1) return "office";
-    for (let k = 0; k < this.s.washers.length; k++) {
-      if (k === wi) continue;
-      const o = this.rect(k);
-      if (r.x0 < o.x1 + 1 && r.x1 > o.x0 - 1 && r.z0 < o.z1 + 1 && r.z1 > o.z0 - 1) return "washer";
-    }
+    if (near(r, this.officeRect())) return "office";
+    for (let k = 0; k < this.s.washers.length; k++) if (k !== wi && near(r, this.rect(k))) return "washer";
+    return this.groundProblem(r);
+  }
+
+  /** Can something with footprint r stand on the ground here? null if so, else "pit" (not level), "rim" (too
+   *  close to an old pit) or "dig" (in the way of a site that's digging). Level ground is the grass, or the flat
+   *  floor of an old pit. */
+  groundProblem(r) {
     const pad = S.gap + 0.4, floor = this.ground.levelIn(r, pad);
     if (floor < 0) return "pit";
     for (let i = 0; i < this.shapes.length; i++) {
@@ -569,6 +581,26 @@ export class Sim {
       if (!off && (d < h.rf + pad || this.digsUnder(this.next(i).sh, r, floor))) return "dig";
     }
     return null;
+  }
+
+  /** Can the office (and its yard, workshop and fuel tank) stand with the office at (x, z)? null if so, else why
+   *  not: "fence", "washer", or what groundProblem says. */
+  officeProblem(x, z) {
+    const r = officeRect([x, z]), b = this.fence;
+    if (r.x0 < b.x0 + 1 || r.x1 > b.x1 - 1 || r.z0 < b.z0 + 1 || r.z1 > b.z1 - 1) return "fence";
+    for (let k = 0; k < this.s.washers.length; k++) if (near(r, this.rect(k))) return "washer";
+    return this.groundProblem(r);
+  }
+
+  /** Move the office to (x, z): the whole compound goes, and free crews walk to the new yard. */
+  moveOffice(x, z) {
+    if (this.officeProblem(x, z)) return false;
+    const from = [...this.s.office];
+    this.s.office = [x, z];
+    this.s.workers.forEach((u) => { if (u.site < 0) this.sendTo(u, "worker", -1); });
+    this.s.exc.forEach((u) => { if (u.site < 0) this.sendTo(u, "exc", -1); });
+    this.emit({ type: "office", from });
+    return true;
   }
 
   /** Move plant wi to (x, z): it stops washing for a few seconds. */
@@ -614,6 +646,8 @@ export class Sim {
   /** What's at a point on the ground: a plant, a site (its floor), or open ground (maybe in an old pit). */
   pick(x, z) {
     for (let i = 0; i < this.s.washers.length; i++) if (rectDist(this.rect(i), x, z) < 0.4) return { kind: "washer", i };
+    const o = this.s.office;
+    if (Math.hypot(x - o[0], z - o[1]) < S.officeR) return { kind: "office" };
     let best = -1, bd = Infinity;
     this.shapes.forEach((h, i) => {
       const d = Math.hypot(x - h.x, z - h.z) - (h.off ? 0.5 : 0);

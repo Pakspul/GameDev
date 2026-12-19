@@ -141,7 +141,7 @@ $("zoomBtn").classList.toggle("far", !!view.zoom);
 
 // ---- Picking: a site, a plant, or open ground; moving a plant ------------------------------------------------
 let sel = null;              // { kind: "site" | "washer", i } or { kind: "ground", x, z }
-let mover = null;            // { i, x, z }: moving plant i, to (x, z) once picked
+let mover = null;            // { kind, i, x, z }: moving plant i ("washer") or the office, to (x, z) once picked
 const snap = (v) => Math.round(v * 2) / 2;
 function tap(px, py) {
   const p = view.groundAt(px, py);
@@ -158,7 +158,7 @@ function choose(s) {
   renderPanel(true);
 }
 function startMove(i) {
-  mover = { i, x: null, z: null };
+  mover = { kind: i < 0 ? "office" : "washer", i, x: null, z: null };
   closeShop();
   renderPanel(true);
 }
@@ -176,12 +176,13 @@ function renderPanel(force) {
   box.hidden = false;
   let html = "", key = "";
   if (mover) {
-    const ok = mover.x !== null && !sim.washerProblem(mover.i, mover.x, mover.z);
-    const why = mover.x === null ? "" : sim.washerProblem(mover.i, mover.x, mover.z);
-    key = ["m", mover.i, mover.x, mover.z, why].join();
-    view.preview(sim, mover.x === null ? null : { kind: "washer", x: mover.x, z: mover.z, ok });
-    html = `<div class="ph"><b>${_t("move.title")}</b></div>
-      <p class="pst${why ? " warn" : ""}">${mover.x === null ? _t("move.tap") : why ? _t("where." + why) : _t("move.ok")}</p>
+    const office = mover.kind === "office";
+    const why = mover.x === null ? "" : office ? sim.officeProblem(mover.x, mover.z) : sim.washerProblem(mover.i, mover.x, mover.z);
+    const ok = mover.x !== null && !why;
+    key = ["m", mover.kind, mover.i, mover.x, mover.z, why].join();
+    view.preview(sim, mover.x === null ? null : { kind: mover.kind, x: mover.x, z: mover.z, ok });
+    html = `<div class="ph"><b>${_t(office ? "move.officeTitle" : "move.title")}</b></div>
+      <p class="pst${why ? " warn" : ""}">${mover.x === null ? _t(office ? "move.officeTap" : "move.tap") : why ? _t("where." + (office && why === "pit" ? "officePit" : why)) : _t(office ? "move.officeOk" : "move.ok")}</p>
       <div class="pbtns"><button type="button" class="pb" data-a="cancel">${_t("cancel")}</button><button type="button" class="pb go" data-a="place" ${ok ? "" : "disabled"}>${_t("move.place")}</button></div>`;
   } else if (sel.kind === "ground") {
     const why = sim.siteProblem(sel.x, sel.z), deep = sim.ground.depth(sel.x, sel.z);
@@ -220,7 +221,7 @@ function renderPanel(force) {
     key = ["s", i, st, b && b.by, c.workers, c.excavators, r.workers, r.excavators, fw, fe, ow && ow.price, ow && ow.can, oe && oe.price, oe && oe.can, oe && oe.locked, Math.round(dig), sh.d < 10 ? sh.d.toFixed(1) : Math.floor(sh.d), Math.round(heap * 10), site.goal, Math.round(flood * 20)].join();
     html = `<div class="ph"><b>${siteName(i)}</b><span><i class="dot" style="background:${layer.color}"></i>${metres(sh.d)} · ${_t("layer." + layer.id)}</span>${close()}</div>
       ${status}
-      ${st === "blocked" && b.by === "washer" ? `<div class="pbtns"><button type="button" class="pb go" data-a="movefor">${_t("block.move")}</button></div>` : ""}
+      ${st === "blocked" && (b.by === "washer" || b.by === "office") ? `<div class="pbtns"><button type="button" class="pb go" data-a="movefor">${_t(b.by === "office" ? "block.moveOffice" : "block.move")}</button></div>` : ""}
       <div class="crew"><span>${_t("crew.workers")}</span><button type="button" class="pm" data-a="worker-" ${c.workers ? "" : "disabled"}>−</button><b>${c.workers}/${r.workers}</b>${plus("worker", c.workers, r.workers, fw, ow)}<small>${fw ? _t("free", { n: fw }) : ""}</small></div>
       <div class="crew"><span>${_t("crew.exc")}</span><button type="button" class="pm" data-a="exc-" ${c.excavators ? "" : "disabled"}>−</button><b>${c.excavators}/${r.excavators}</b>${plus("exc", c.excavators, r.excavators, fe, oe)}<small>${exNote}</small></div>
       <div class="crew goal"><span>${_t("goal")}</span><button type="button" class="pm" data-a="goal-" ${site.goal == null || site.goal > GOALS[0] ? "" : "disabled"}>−</button><b>${goalText(site.goal)}</b><button type="button" class="pm" data-a="goal+" ${site.goal == null ? "disabled" : ""}>+</button></div>
@@ -236,6 +237,12 @@ function renderPanel(force) {
       <p class="pst">${_t("order.text", { t: fmt(o.need), name: _t("layer." + o.layer), x: o.mult, from: L.from, done: fmt(o.done) })}</p>
       <p class="pst${at ? "" : " warn"}">${at ? _t("order.at", { n: at }) : _t("order.none", { m: L.from })}</p>
       <div class="pbtns"><button type="button" class="pb" data-a="skip">${_t("order.skip")}</button><button type="button" class="pb go" data-a="close">${_t("order.ok")}</button></div>`;
+  } else if (sel.kind === "office") {
+    view.preview(sim, null);
+    key = "office";
+    html = `<div class="ph"><b>${_t("office.title")}</b>${close()}</div>
+      <p class="pst">${_t("office.text")}</p>
+      <div class="pbtns"><button type="button" class="pb go" data-a="move">${_t("plant.move")}</button></div>`;
   } else if (sel.kind === "washer") {
     view.preview(sim, null);
     const w = sim.s.washers[sel.i];
@@ -259,7 +266,9 @@ $("panel").addEventListener("click", (e) => {
   if (a === "close") return choose(null);
   if (a === "cancel") return cancelMove();
   if (a === "place" && mover) {
-    if (sim.moveWasher(mover.i, mover.x, mover.z)) { sound.play("dump"); haptic(20); const i = mover.i; mover = null; choose({ kind: "washer", i }); writeSave(); }
+    if (mover.kind === "office") {
+      if (sim.moveOffice(mover.x, mover.z)) { sound.play("dump"); haptic(20); mover = null; choose({ kind: "office" }); writeSave(); }
+    } else if (sim.moveWasher(mover.i, mover.x, mover.z)) { sound.play("dump"); haptic(20); const i = mover.i; mover = null; choose({ kind: "washer", i }); writeSave(); }
     return;
   }
   if (a === "dig" && sel && sel.kind === "ground") {
@@ -274,11 +283,17 @@ $("panel").addEventListener("click", (e) => {
     return;
   }
   if (a === "move" && sel && sel.kind === "washer") return startMove(sel.i);
+  if (a === "move" && sel && sel.kind === "office") return startMove(-1);
   if (a === "skip") { sim.skipOrder(); writeSave(); return choose(null); }
   if (a === "upgrade") { choose(null); return openShop("wash"); }
   if (!sel || sel.kind !== "site") return;
   const i = sel.i;
-  if (a === "movefor") { const bl = sim.blocker(i); if (bl && bl.by === "washer") { view.lookAt(sim.s.washers[bl.i].x, sim.s.washers[bl.i].z); startMove(bl.i); } return; }
+  if (a === "movefor") {
+    const bl = sim.blocker(i);
+    if (bl && bl.by === "washer") { view.lookAt(sim.s.washers[bl.i].x, sim.s.washers[bl.i].z); startMove(bl.i); }
+    if (bl && bl.by === "office") { view.lookAt(sim.s.office[0], sim.s.office[1]); startMove(-1); }
+    return;
+  }
   if (a === "mothball") { sim.mothball(i); toast(_t("toast.mothball", { site: siteName(i) })); writeSave(); return choose(null); }
   if (a === "goal-" || a === "goal+") {
     const g = sim.s.sites[i].goal, d = sim.shapes[i].d;
@@ -367,7 +382,7 @@ function labels() {
     if (st === "off") return;            // mothballed: no label
     const b = st === "blocked" ? sim.blocker(i) : null;
     const m = sh.d < 10 ? sh.d.toFixed(1) : Math.floor(sh.d), wet = st !== "new" && sim.flood(i, dry) > 0.02;
-    const text = st === "blocked" ? (b.by === "washer" ? _t("lbl.move") : b.by === "fence" ? _t("lbl.fence") : _t("lbl.stuck")) : st === "new" ? _t("lbl.new") : st === "full" ? _t("lbl.full") : wet ? _t("lbl.flood") : st === "widen" ? _t("lbl.widen") : "";
+    const text = st === "blocked" ? (b.by === "washer" ? _t("lbl.move") : b.by === "fence" ? _t("lbl.fence") : _t("lbl.office")) : st === "new" ? _t("lbl.new") : st === "full" ? _t("lbl.full") : wet ? _t("lbl.flood") : st === "widen" ? _t("lbl.widen") : "";
     const y = view.y(sim, sh.x, sh.z) + 1.4;
     put(new THREE.Vector3(sh.x, Math.max(1.4, y), sh.z), `<b>${_t("depthM", { m })}</b>${text ? `<small>${text}</small>` : ""}`, "site " + st + (wet && text === _t("lbl.flood") ? " wet" : ""));
   });
@@ -562,7 +577,7 @@ function frame(now) {
     if (ready) view.sync(sim, dt);
     sim.events.length = 0;
   }
-  if (ready) { view.select(sim, mover ? { kind: "washer", i: mover.i } : sel); view.draw(dt); labels(); }
+  if (ready) { view.select(sim, mover ? { kind: mover.kind, i: mover.i } : sel); view.draw(dt); labels(); }
   hud(dt);
   slowT -= dt;
   if (slowT <= 0) { slowT = 0.25; hints(); watchBlocks(); renderPanel(); }

@@ -10,7 +10,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { CONFIG } from "../../games/idle-miner/src/config.js";
 import { Sim, newState, layerAt, nextLayer, nice, GOALS } from "../../games/idle-miner/src/sim.js";
-import { holeShape, shownDepth, heightOf, wallWidth, route, obstacles, room, crewSpots, plantRect, rectDist, fenceFor } from "../../games/idle-miner/src/site.js";
+import { holeShape, shownDepth, heightOf, wallWidth, route, obstacles, room, crewSpots, plantRect, rectDist, fenceFor, officeRect } from "../../games/idle-miner/src/site.js";
 import { Bot } from "../../games/idle-miner/src/bot.js";
 
 const S = CONFIG.site;
@@ -220,6 +220,48 @@ test("a plant can stand on the flat floor of an old pit; a hole stops at it only
   assert.ok(ev.some((e) => e.type === "dump" && e.w === 0), "dirt is tipped at the plant");
   assert.ok(sim.s.earned > 0, "and washed");
   assert.equal(sim.washerProblem(0, 48, -20), null, "it still fits where it is");
+});
+
+test("the office moves, with its yard: a site it stopped digs on, crews wait at the new yard, and it can go in an old pit", () => {
+  const sim = rich(), o = S.office;
+  assert.deepEqual(sim.pick(o[0], o[1]), { kind: "office" });
+  // A site that runs into the office.
+  const i = sim.newSite(o[0] - S.officeR - S.clear - 3, o[1]);
+  assert.ok(i >= 0);
+  for (let n = 0; n < 4; n++) sim.buy("worker");
+  while (sim.assign("worker", i));
+  let t = 0;
+  while (!sim.blocker(i) && t < 7200) { run(sim, 10); t += 10; }
+  assert.equal(sim.blocker(i).by, "office", "it runs into the office");
+  const d0 = sim.s.sites[i].d;
+  // Not onto the plant, the fence or the hole; out on the grass is fine.
+  const w = sim.s.washers[0];
+  assert.equal(sim.officeProblem(w.x, w.z), "washer");
+  assert.equal(sim.officeProblem(S.bounds.x1 - 3, 0), "fence");
+  assert.equal(sim.officeProblem(sim.shapes[i].x, sim.shapes[i].z), "pit");
+  const to = [60, 40];
+  assert.equal(sim.officeProblem(...to), null);
+  sim.unassign("worker", i);           // one free worker, to see it walk to the new yard
+  assert.ok(sim.moveOffice(...to));
+  assert.deepEqual(sim.s.office, to);
+  assert.equal(sim.blocker(i), null, "the site is free again");
+  assert.equal(sim.siteProblem(...to), "office");
+  assert.equal(sim.siteProblem(o[0] + 6, o[1]), null, "the old spot is open ground");
+  run(sim, 120);
+  assert.ok(sim.s.sites[i].d > d0, "and digs on");
+  const free = sim.s.workers.find((u) => u.site < 0), at = sim.at(free);
+  assert.ok(rectDist(officeRect(to), at[0], at[1]) < 0.01, "free crews wait at the new yard");
+  // Saved and loaded, it stays where it is.
+  assert.deepEqual(Sim.load(JSON.parse(JSON.stringify(sim.toJSON()))).s.office, to);
+  // On the flat floor of an old pit.
+  const p = sim.newSite(-40, 0);
+  sim.s.sites[p].rf = 22; sim.digTo(p, 50); sim.mothball(p);
+  assert.equal(sim.officeProblem(-40, 0), null, "on an old floor");
+  assert.equal(sim.officeProblem(-40, -20), "pit", "not on its wall");
+  assert.ok(sim.moveOffice(-40, 0));
+  assert.ok(Math.abs(sim.officeFloor() - 50) < 0.01);
+  assert.ok(sim.assign("worker", p));
+  assert.equal(sim.blocker(p).by, "office", "the old site, opened again, would dig under it");
 });
 
 test("a target depth: the site widens there, and when it can't any more its crew goes home and it's mothballed", () => {
