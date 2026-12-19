@@ -203,19 +203,34 @@ export function plantRect(w, level, rec, at = [w.x, w.z]) {
 export const rectDist = (r, x, z) => Math.hypot(Math.max(r.x0 - x, 0, x - r.x1), Math.max(r.z0 - z, 0, z - r.z1));
 export const local = (w, p) => [w.x + p[0], w.z + p[1]];
 
+// ---- The office ---------------------------------------------------------------------------------------------
+// The office comes with a toilet, the yard where free crews wait, and (once there are trucks) a fuel tank, a light
+// tower and the workshop: one compound that moves as one. Its layout, from the office at (0, 0), is the one in
+// CONFIG.site; `box` holds all of it. A hole stops at the office's own yard (officeR round the office).
+export const OFFICE = {
+  yard: [S.yard[0] - S.office[0], S.yard[1] - S.office[1]],
+  workshop: [S.workshop[0] - S.office[0], S.workshop[1] - S.office[1]],
+  fuel: [S.fuel[0] - S.office[0], S.fuel[1] - S.office[1]],
+  light: [S.yard[0] - 6 - S.office[0], S.yard[1] - 3 - S.office[1]],
+  box: { x0: -14, x1: 12, z0: -9, z1: 7.5 },
+};
+/** The compound's footprint with the office at `o` ([x, z]). */
+export const officeRect = (o) => ({ x0: o[0] + OFFICE.box.x0, x1: o[0] + OFFICE.box.x1, z0: o[1] + OFFICE.box.z0, z1: o[1] + OFFICE.box.z1 });
+
 // ---- What stops a hole ---------------------------------------------------------------------------------------
 /** How far a hole centred at (x, z) can reach before it hits something, and what: the nearest plant (washer, with
- *  its index), the office or the fence. Plants on a pit's floor (`floors[i]` > 0) aren't counted here: a hole
- *  stops at one only where it would dig under it (see Sim.blocker). */
-export function limit(x, z, washers, level, rec, fence = S.bounds, floors = []) {
+ *  its index), the office (at `office`) or the fence. Plants on a pit's floor (`floors[i]` > 0) aren't counted
+ *  here, nor the office when it's on one (`officeFloor` > 0): a hole stops at those only where it would dig under
+ *  them (see Sim.blocker). */
+export function limit(x, z, washers, level, rec, fence = S.bounds, floors = [], office = S.office, officeFloor = 0) {
   let best = { r: Infinity, by: "", i: -1 };
   washers.forEach((w, i) => {
     if (floors[i] > 0) return;
     const r = rectDist(plantRect(w, level, rec), x, z) - S.gap;
     if (r < best.r) best = { r, by: "washer", i };
   });
-  const o = Math.hypot(x - S.office[0], z - S.office[1]) - S.officeR;
-  if (o < best.r) best = { r: o, by: "office", i: -1 };
+  const o = Math.hypot(x - office[0], z - office[1]) - S.officeR;
+  if (!(officeFloor > 0) && o < best.r) best = { r: o, by: "office", i: -1 };
   const f = Math.min(x - fence.x0, fence.x1 - x, z - fence.z0, fence.z1 - z) - S.fenceGap;
   if (f < best.r) best = { r: f, by: "fence", i: -1 };
   return best;

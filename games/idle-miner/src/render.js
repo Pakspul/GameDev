@@ -5,7 +5,7 @@
 // with a finger. Labels are HTML, drawn by game.js.
 import { CONFIG } from "./config.js";
 import { layerAt } from "./sim.js";
-import { heightOf, shownDepth, crewSpots, plantLayout, plantRect, PLANT, local, path, along, dist, route, obstacles } from "./site.js";
+import { heightOf, shownDepth, crewSpots, plantLayout, plantRect, PLANT, local, path, along, dist, route, obstacles, OFFICE, officeRect } from "./site.js";
 
 const C = CONFIG, S = C.site;
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -253,7 +253,7 @@ export class View {
     const hash = (x, z) => { const v = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return v - Math.floor(v); };
     const i0 = box ? clamp(Math.floor((box.x0 - this.gx0) / CELL), 0, nx - 1) : 0, i1 = box ? clamp(Math.ceil((box.x1 - this.gx0) / CELL), 0, nx - 1) : nx - 1;
     const j0 = box ? clamp(Math.floor((box.z0 - this.gz0) / CELL), 0, nz - 1) : 0, j1 = box ? clamp(Math.ceil((box.z1 - this.gz0) / CELL), 0, nz - 1) : nz - 1;
-    const bounds = sim.fence;
+    const bounds = sim.fence, of = s.office, yd = [of[0] + OFFICE.yard[0], of[1] + OFFICE.yard[1]];
     const dAt = (i, j) => (i < 0 || j < 0 || i >= gnx || j >= G.nz ? 0 : g[j * gnx + i]);
     // Is there a pit within 1.5 m (the bare rim round it)?
     const rim = (gi, gj) => dAt(gi + 3, gj) > 0.05 || dAt(gi - 3, gj) > 0.05 || dAt(gi, gj + 3) > 0.05 || dAt(gi, gj - 3) > 0.05
@@ -271,7 +271,7 @@ export class View {
         const rd = inside ? RD[k] : Infinity;
         const inYard = rects.some((r) => x > r.x0 - 1.2 && x < r.x1 + 1.2 && z > r.z0 - 1.2 && z < r.z1 + 1.2);
         if (rd < roadW / 2) c.copy(trucks ? roadC : foot);
-        else if (rim(gi, gj) || inYard || rd < roadW / 2 + (trucks ? 1.2 : 0.15) || Math.hypot(x - S.office[0], z - S.office[1] - 1) < S.officeR + 0.8 || Math.hypot(x - S.yard[0], z - S.yard[1] - 1) < 4) c.copy(yard);
+        else if (rim(gi, gj) || inYard || rd < roadW / 2 + (trucks ? 1.2 : 0.15) || Math.hypot(x - of[0], z - of[1] - 1) < S.officeR + 0.8 || Math.hypot(x - yd[0], z - yd[1] - 1) < 4) c.copy(yard);
         else c.copy(hash(Math.floor(x / 2), Math.floor(z / 2)) < 0.5 ? grass : grass2);
       }
       const n = 0.94 + hash(x, z) * 0.1;
@@ -298,7 +298,7 @@ export class View {
     if (fk !== this.key.fence) { this.key.fence = fk; this.buildGround(sim); this.buildFence(sim); }
     this.paintT = (this.paintT || 0) - dt;
     if (this.paintT > 0 && !this.paintAll) return;
-    const roadKey = [s.fleet > 0, s.road, ...s.washers.map((w) => `${w.x},${w.z}`), s.plant.rate, s.plant.rec, ...s.sites.map((site, i) => !site.off && sim.manned(i))].join();
+    const roadKey = [s.fleet > 0, s.road, s.office.join(), ...s.washers.map((w) => `${w.x},${w.z}`), s.plant.rate, s.plant.rec, ...s.sites.map((site, i) => !site.off && sim.manned(i))].join();
     if (this.paintAll || roadKey !== this.key.roads || (this.roadT = (this.roadT || 0) + 1) > 8) {
       this.roadT = 0;
       const segs = this.roads(sim);
@@ -331,7 +331,7 @@ export class View {
     const s = sim.s;
     if (!this.scenery) this.buildScenery();
     if (!this.ground) { this.key.fence = JSON.stringify(sim.fence); this.buildGround(sim); this.buildFence(sim); }
-    const key = [s.fleet > 0, s.haulers.length >= 4, s.blast > 0, s.plant.rate >= 4].join();
+    const key = [s.fleet > 0, s.haulers.length >= 4, s.blast > 0, s.plant.rate >= 4, s.office.join()].join();
     if (key !== this.key.site) { this.key.site = key; this.buildExtras(sim); }
   }
 
@@ -363,11 +363,6 @@ export class View {
 
   buildScenery() {
     this.scenery = true;
-    // The office and a toilet: you start with those.
-    this.place("office", S.office[0], S.office[1], 0);
-    this.place("portaloo", S.office[0] + 3.2, S.office[1] + 0.4, -0.3);
-    this.place("cone", S.office[0] - 2.6, S.office[1] + 2.2, 0);
-    this.place("cone", S.office[0] - 3.4, S.office[1] + 2.4, 0);
     // The preview of a new site or a plant's new spot, and the ring round what's selected.
     this.ghostMat = new THREE.MeshBasicMaterial({ color: 0x5cff6a, transparent: true, opacity: 0.4, depthWrite: false });
     this.ghost = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.ghostMat);
@@ -384,17 +379,26 @@ export class View {
     this.scene.add(this.ghost, this.ghostRing, this.selRing, this.selBox);
   }
 
-  /** Things that come with what's bought: the fuel tank and lights for trucks, the workshop, the drill rig. */
+  /** The office compound (the office and a toilet, which you start with; the fuel tank and a light for trucks; the
+   *  workshop), wherever the office stands, on the grass or an old pit's floor. Things that come with what's
+   *  bought: more lights, the drill rig. */
   buildExtras(sim) {
-    const s = sim.s;
+    const s = sim.s, o = s.office;
     if (this.extras) this.scene.remove(this.extras);
     const g = this.extras = new THREE.Group();
     this.scene.add(g);
+    const c = new THREE.Group();
+    c.position.set(o[0], this.y(sim, o[0], o[1]), o[1]);
+    g.add(c);
+    this.place("office", 0, 0, 0, c);
+    this.place("portaloo", 3.2, 0.4, -0.3, c);
+    this.place("cone", -2.6, 2.2, 0, c);
+    this.place("cone", -3.4, 2.4, 0, c);
     if (s.fleet > 0) {
-      this.place("fuel_tank", S.fuel[0], S.fuel[1], 0.1, g);
-      this.place("light_tower", S.yard[0] - 6, S.yard[1] - 3, 2.4, g);
+      this.place("fuel_tank", OFFICE.fuel[0], OFFICE.fuel[1], 0.1, c);
+      this.place("light_tower", OFFICE.light[0], OFFICE.light[1], 2.4, c);
     }
-    if (s.haulers.length >= 4 && s.fleet > 0) this.place("workshop", S.workshop[0], S.workshop[1], 0, g);
+    if (s.haulers.length >= 4 && s.fleet > 0) this.place("workshop", OFFICE.workshop[0], OFFICE.workshop[1], 0, c);
     if (s.plant.rate >= 4) {
       this.place("light_tower", 30, -14, 3.0, g);
       this.place("light_tower", -14, 12, 0.7, g);
@@ -938,6 +942,9 @@ export class View {
       const w = s.washers[e.w], puff = (x, z) => this.dust(V3(x, this.y(sim, x, z) + 0.4, z), 1, 0xc8a77a, 1.6);
       if (e.from) for (let i = 0; i < 6; i++) puff(e.from[0] + (Math.random() - 0.5) * 5, e.from[1] + (Math.random() - 0.5) * 4);
       if (w) for (let i = 0; i < 6; i++) puff(w.x + (Math.random() - 0.5) * 5, w.z + (Math.random() - 0.5) * 4);
+    } else if (e.type === "office") {
+      const puff = (x, z) => this.dust(V3(x, this.y(sim, x, z) + 0.4, z), 1, 0xc8a77a, 1.8);
+      for (const at of [e.from, s.office]) for (let i = 0; i < 8; i++) puff(at[0] + (Math.random() - 0.5) * 10, at[1] + (Math.random() - 0.5) * 6);
     } else if (e.type === "site") {
       const sh = sim.shapes[e.i];
       if (sh) for (let i = 0; i < 4; i++) this.dust(V3(sh.x + (Math.random() - 0.5) * 2, 0.3, sh.z + (Math.random() - 0.5) * 2), 1, 0xc8a77a, 1);
@@ -1032,8 +1039,9 @@ export class View {
       this.selRing.position.set(sh.x, this.y(sim, sh.x, sh.z) + 0.12, sh.z);
       this.selRing.scale.setScalar(r);
       this.selRing.material.opacity = 0.6 + 0.3 * Math.sin(this.t * 5);
-    } else if (sel.kind === "washer" && sim.s.washers[sel.i]) {
-      const r = sim.rect(sel.i), m = 0.6, w = sim.s.washers[sel.i], y = this.y(sim, w.x, w.z) + 0.1;
+    } else if ((sel.kind === "washer" && sim.s.washers[sel.i]) || sel.kind === "office") {
+      const at = sel.kind === "office" ? { x: sim.s.office[0], z: sim.s.office[1] } : sim.s.washers[sel.i];
+      const r = sel.kind === "office" ? sim.officeRect() : sim.rect(sel.i), m = 0.6, y = this.y(sim, at.x, at.z) + 0.1;
       const p = this.selBox.geometry.attributes.position;
       p.setXYZ(0, r.x0 - m, y, r.z0 - m); p.setXYZ(1, r.x1 + m, y, r.z0 - m); p.setXYZ(2, r.x1 + m, y, r.z1 + m); p.setXYZ(3, r.x0 - m, y, r.z1 + m);
       p.needsUpdate = true;
@@ -1042,7 +1050,8 @@ export class View {
     }
   }
 
-  /** The preview of a new site (a ring) or of plant wi at a new spot (its footprint), green when it fits. */
+  /** The preview of a new site (a ring), or of a plant or the office at a new spot (its footprint), green when it
+   *  fits. */
   preview(sim, g) {
     if (!this.ghost) return;
     this.ghost.visible = false; this.ghostRing.visible = false;
@@ -1053,7 +1062,7 @@ export class View {
       this.ghostRing.position.set(g.x, this.y(sim, g.x, g.z) + 0.1, g.z);
       this.ghostRing.scale.setScalar(1.3);
     } else {
-      const r = plantRect({ x: g.x, z: g.z }, sim.s.plant.rate, sim.s.plant.rec);
+      const r = g.kind === "office" ? officeRect([g.x, g.z]) : plantRect({ x: g.x, z: g.z }, sim.s.plant.rate, sim.s.plant.rec);
       // On the highest ground under it, so it shows over a slope too (on a level floor, that's the floor).
       const y = Math.max(...[[r.x0, r.z0], [r.x1, r.z0], [r.x0, r.z1], [r.x1, r.z1], [g.x, g.z]].map(([x, z]) => this.y(sim, x, z)));
       this.ghost.visible = true;

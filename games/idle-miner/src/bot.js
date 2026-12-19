@@ -67,7 +67,7 @@ export class Bot {
       sim.s.washers.forEach((w, i) => { plant = Math.min(plant, rectDist(sim.rect(i), x, z)); });
       let holes = Infinity;
       for (const h of sim.shapes) holes = Math.min(holes, Math.hypot(x - h.x, z - h.z) - h.reach);
-      if (plant < 9 || holes < 5 || limit(x, z, [], 0, 0, b).r < 9) continue;
+      if (plant < 9 || holes < 5 || limit(x, z, [], 0, 0, b, [], sim.s.office, sim.officeFloor()).r < 9) continue;
       const sc = plant + Math.max(0, holes - 9) * 0.5;
       if (sc < score) { score = sc; best = [x, z]; }
     }

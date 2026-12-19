@@ -2,8 +2,8 @@
 // Idle Miner end to end, in a headless phone-sized Chromium, with real taps and drags: the menu, the Blender
 // models loading, tapping the ground and digging there, the wheelbarrow and the sluice box paying, hiring a worker
 // in the shop for the site you picked, the three steps at the bottom, a site stuck at the wash plant and moving the
-// plant out of the way, dragging to look around, the zoom button, the game kept after a reload, time away, and a
-// plant moved down onto the floor of an old pit.
+// plant out of the way, dragging to look around, the zoom button, the game kept after a reload, time away, a plant
+// moved down onto the floor of an old pit, and moving the office.
 // Serves dist/ (run `npm run build` first; `npm test` does it), or the source with --src.
 //
 //   node tests/idle-miner/e2e.mjs [--src]
@@ -204,6 +204,25 @@ await check("a plant goes down onto the flat floor of an old pit, and stands the
   await page.waitForTimeout(300);
   ok(await ev(() => { const w = IdleMiner.sim.s.washers[0]; return Math.abs(IdleMiner.view.plants[0].g.position.y - IdleMiner.sim.ground.height(w.x, w.z)) < 0.01; }), "it isn't drawn on the floor");
   await page.screenshot({ path: join(OUT, "idle-miner-pit-plant.png") });
+});
+
+await check("tap the office and move it: the whole compound goes", async () => {
+  const o = await ev(() => IdleMiner.sim.s.office);
+  await look(o[0], o[1]);
+  await tapWorld(o[0], o[1]);
+  ok(await ev(() => IdleMiner.sel && IdleMiner.sel.kind === "office"), "tapping the office doesn't pick it");
+  await page.click('[data-a="move"]');
+  ok(await ev(() => IdleMiner.mover && IdleMiner.mover.kind === "office"), "no moving the office");
+  const to = [-30, 30];
+  await look(to[0], to[1]);
+  await tapWorld(to[0], to[1]);
+  ok(!(await page.isDisabled('[data-a="place"]')), "the office can't go on open grass: " + await page.textContent("#panel"));
+  await page.screenshot({ path: join(OUT, "idle-miner-office-move.png") });
+  await page.click('[data-a="place"]');
+  ok(await ev(() => { const o = IdleMiner.sim.s.office; return !IdleMiner.mover && Math.hypot(o[0] + 30, o[1] - 30) < 1; }), "the office didn't move");
+  await page.waitForTimeout(1500);
+  ok(await ev(() => { const c = IdleMiner.view.extras.children[0].position, o = IdleMiner.sim.s.office; return Math.abs(c.x - o[0]) < 0.01 && Math.abs(c.z - o[1]) < 0.01; }), "the office isn't drawn at its new spot");
+  await page.screenshot({ path: join(OUT, "idle-miner-office.png") });
 });
 
 if (problems.length) { failures++; console.log("✗ no errors on the page\n    " + problems.join("\n    ")); }
