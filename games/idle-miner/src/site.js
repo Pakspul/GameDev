@@ -190,7 +190,7 @@ export const PLANT = { pile: [-4.7, 1.8], tip: [-3.1, 4.0], turn: [0.4, 6.7], by
 /** The plant's size at a level: lines, how much bigger the machines are, and its footprint (local). */
 export function plantLayout(level, rec = 0) {
   if (level <= 0) return { lines: 0, big: 1, x0: -1.6, x1: 1.6, z0: -2.4, z1: 3.2 };
-  const lines = level >= 5 ? 3 : level >= 4 ? 2 : 1, big = level >= 6 ? 1.2 : 1;
+  const lines = level >= 5 ? 3 : level >= 4 ? 2 : 1, big = level >= 8 ? 1.35 : level >= 6 ? 1.2 : 1;
   const end = 4.6 + 3.6 * big + (level >= 3 ? 2.5 * big : 0) + 4.4 * big;
   return { lines, big, end, x0: -6.4, x1: Math.max(end + 0.4, 8.6), z0: -(lines - 1) * PLANT.line - 1.9, z1: rec >= 2 ? 6.4 : 6.0 };
 }

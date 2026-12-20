@@ -140,7 +140,17 @@ export class Sim {
   haulSpeed() { return this.tier().speed * C.road.speed[this.s.road]; }
   plantRate() { return C.plant.rate[this.s.plant.rate] / 3600; }
   recovery() { return C.plant.recovery[this.s.plant.rec]; }
-  heapCap() { return Math.max(C.heap.min, C.heap.loads * this.payload()); }
+  /** How much site i's heap holds: `loads` truckloads, or (a big crew on big land, where a round trip takes a while)
+   *  `secs` seconds of its crew's digging, up to `most` loads. Without i, `loads` alone. */
+  heapCap(i) {
+    const base = Math.max(C.heap.min, C.heap.loads * this.payload());
+    if (i == null) return base;
+    // The whole crew sent there (not only who's digging now: the heap mustn't shrink when they stop for a full heap).
+    const c = this.crew(i), s = this.s;
+    let r = c.workers * this.workerRate(i) + c.excavators * this.excRate(i) + c.wheel * this.wheelRate(i);
+    for (const u of s.big) if (u.site === i) r += this.bigRate(i, u.m);
+    return Math.max(base, Math.min(r * C.heap.secs, C.heap.most * this.payload()));
+  }
   feedCap() { return Math.max(C.plant.feed * this.plantRate(), 4 * this.payload()); }
   rect(wi, level = this.s.plant.rate, at) { return plantRect(this.s.washers[wi], level, this.s.plant.rec, at); }
 
@@ -215,7 +225,7 @@ export class Sim {
     if (!this.manned(i)) return "new";
     const wide = this.next(i).mode === "widen";
     if (this.blocker(i)) return wide ? "widen" : "blocked";
-    if (site.heap.t >= this.heapCap() - 1e-9) return "full";
+    if (site.heap.t >= this.heapCap(i) - 1e-9) return "full";
     return wide ? "widen" : "dig";
   }
 
@@ -412,14 +422,12 @@ export class Sim {
     return null;
   }
 
-  /** Start a dig site at (x, z): stakes in the ground, or a floor in an old pit (as deep as the ground lets it
-   *  start without digging anything). Returns its index, or -1. */
-  newSite(x, z) {
-    if (this.siteProblem(x, z)) return -1;
+  /** The site newSite(x, z) would start, not added: stakes in the ground, or in an old pit the deepest floor that
+   *  fits in the ground as it is. */
+  startAt(x, z) {
     const s = this.s, i = s.sites.length;
-    const site = { n: ++s.siteN, x, z, d: 0, rf: F.rf[0], t: 0, acc: 0, accW: 0, heap: empty(), goal: null, off: false,
+    const site = { n: s.siteN + 1, x, z, d: 0, rf: F.rf[0], t: 0, acc: 0, accW: 0, heap: empty(), goal: null, off: false,
       seed: ((i * 2.399 + x * 0.37 + z * 0.73) % 6.283 + 6.283) % 6.283 };
-    // In an old pit: the deepest floor that fits in the ground as it is.
     let lo = 0, hi = this.ground.lowest(x, z, F.rf[0]);
     const fits = (d) => this.ground.cost(holeShape(site, d, floorFor(d))) < 1e-3;
     if (hi > 0.05) {
@@ -427,6 +435,22 @@ export class Sim {
       else for (let k = 0; k < 24; k++) { const mid = (lo + hi) / 2; if (fits(mid)) lo = mid; else hi = mid; }
       site.d = lo; site.rf = floorFor(lo);
     }
+    return site;
+  }
+
+  /** What would stop a site started at (x, z) at its first step (null if nothing): deep in an old pit its cone is
+   *  wide from the start, and can reach a plant, the office or the fence at once. */
+  startBlocker(x, z) {
+    const site = this.startAt(x, z), d2 = site.d + F.step + F.stepK * site.d;
+    return this.blockedBy(holeShape(site, d2, Math.max(site.rf, floorFor(d2))));
+  }
+
+  /** Start a dig site at (x, z): stakes in the ground, or a floor in an old pit (as deep as the ground lets it
+   *  start without digging anything). Returns its index, or -1. */
+  newSite(x, z) {
+    if (this.siteProblem(x, z)) return -1;
+    const s = this.s, i = s.sites.length, site = this.startAt(x, z);
+    s.siteN++;
     s.sites.push(site);
     this.cache[i] = null; this.cacheW[i] = null;
     this.refresh();
@@ -509,7 +533,7 @@ export class Sim {
   /** Put up to t tonnes dug at site i on its heap (as much as fits); returns what went. */
   toHeap(i, t) {
     const s = this.s, site = s.sites[i], o = s.order;
-    t = Math.min(t, this.heapCap() - site.heap.t);
+    t = Math.min(t, this.heapCap(i) - site.heap.t);
     if (t <= 1e-12) return 0;
     const L = layerAt(site.d);
     site.heap.t += t; site.heap.v += t * L.value;
@@ -699,10 +723,11 @@ export class Sim {
   /** A good free spot for plant wi: close to the working sites, with room around it. (Cached for a second: the
    *  shop asks every frame.) */
   washerSpot(wi, level = this.s.plant.rate) {
-    const key = [wi, level, Math.floor(this.s.time), this.s.sites.length, this.plots(), ...this.s.washers.map((w) => w.x + "," + w.z)].join();
-    if (this._spot && this._spot.key === key) return this._spot.at;
+    // Again every second, or every 10 seconds while there's none (the search is the slow part then).
+    const base = [wi, level, this.s.sites.length, this.plots(), ...this.s.washers.map((w) => w.x + "," + w.z)].join(), t = this.s.time, c = this._spot;
+    if (c && c.base === base && t >= c.t && t - c.t < (c.at ? 1 : 10)) return c.at;
     const at = this.findWasherSpot(wi, level);
-    this._spot = { key, at };
+    this._spot = { base, t, at };
     return at;
   }
   findWasherSpot(wi, level) {
@@ -710,18 +735,27 @@ export class Sim {
     const cx = list.length ? list.reduce((a, h) => a + h.x, 0) / list.length : S.washer[0];
     const cz = list.length ? list.reduce((a, h) => a + h.z, 0) / list.length : S.washer[1];
     let best = null, score = Infinity;
-    const b = this.fence;
-    for (let x = b.x0 + 2; x <= b.x1 - 2; x += 1.5) for (let z = b.z0 + 2; z <= b.z1 - 2; z += 1.5) {
-      // Nearest first: skip spots that can't beat the best so far.
-      const near = Math.hypot(x - cx, z - cz);
-      if (near >= score) continue;
-      if (this.washerProblem(wi, x, z, level)) continue;
-      // Leave the working holes room to grow: the closer the rim, the worse.
-      const r = plantRect({ x, z }, level, this.s.plant.rec);
-      let room = Infinity;
-      for (const h of work) room = Math.min(room, rectDist(r, h.x, h.z) - h.reach);
-      const sc = near + (room < 6 ? (6 - room) * 8 : 0);
-      if (sc < score) { score = sc; best = [x, z]; }
+    const b = this.fence, x0 = b.x0 + 2, x1 = b.x1 - 2, z0 = b.z0 + 2, z1 = b.z1 - 2;
+    // Square rings round the middle of the work, every 1.5 m close by and every 3 m from 40 m out, up to 260 m:
+    // the nearest spot is found first, and the search stops once a ring can't beat it.
+    const spots = [];
+    for (let r = 0; r <= 260 && r < score;) {
+      const step = r < 40 ? 1.5 : 3;
+      spots.length = 0;
+      if (r === 0) spots.push([cx, cz]);
+      else for (let t = -r; t < r; t += step) spots.push([cx + t, cz - r], [cx + r, cz + t], [cx - t, cz + r], [cx - r, cz - t]);
+      for (const [x, z] of spots) {
+        if (x < x0 || x > x1 || z < z0 || z > z1) continue;
+        const near = Math.hypot(x - cx, z - cz);
+        if (near >= score || this.washerProblem(wi, x, z, level)) continue;
+        // Leave the working holes room to grow: the closer the rim, the worse.
+        const rect = plantRect({ x, z }, level, this.s.plant.rec);
+        let room = Infinity;
+        for (const h of work) room = Math.min(room, rectDist(rect, h.x, h.z) - h.reach);
+        const sc = near + (room < 6 ? (6 - room) * 8 : 0);
+        if (sc < score) { score = sc; best = [x, z]; }
+      }
+      r += step;
     }
     return best;
   }
@@ -809,10 +843,11 @@ export class Sim {
     const nP = s.washers.length;
     card({ id: "washer", group: "wash", level: nP, max: P.extra.length, price: nP < P.extra.length ? nice(P.extra[nP]) : null,
       locked: s.plant.rate < 3 ? "needPlant" : nP < P.extra.length && !this.washerSpot(-1) ? "noSpot" : null });
-    // Land: a plot on each side of the fence.
-    const La = C.land, price = nice(La.price * Math.pow(La.grow, this.plots()));
+    // Land: a strip along each side of the fence, priced by its area.
+    const La = C.land, f = this.fence, perM2 = La.price * Math.pow(La.grow, this.plots());
     for (const side of ["n", "e", "w", "s"]) {
-      card({ id: "land_" + side, group: "land", level: s.land[side], max: La.max[side], price: s.land[side] < La.max[side] ? price : null, m: La.plot[side], side, sites: La.sites });
+      const area = La.plot[side] * (side === "e" || side === "w" ? f.z1 - f.z0 : f.x1 - f.x0);
+      card({ id: "land_" + side, group: "land", level: s.land[side], max: La.max[side], price: s.land[side] < La.max[side] ? nice(perM2 * area) : null, m: La.plot[side], side, sites: La.sites, area });
     }
     return out;
   }

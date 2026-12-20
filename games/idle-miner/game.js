@@ -217,7 +217,7 @@ function renderPanel(force) {
     const showBig = sim.s.big.length > 0 || bigOffers.some((o) => o.locked !== "needExcTier");
     const showWheel = sim.s.wheels.length > 0 || owh.locked !== "needExcTier";
     const wheelOn = c.wheel > 0, wb = wheelOn ? sim.wideBlocker(i) : null, out = sim.wheelDig(i, wa.dry, c) * 3600;
-    const dig = sim.digRate(i) * 3600, heap = site.heap.t / sim.heapCap();
+    const dig = sim.digRate(i) * 3600, heap = site.heap.t / sim.heapCap(i);
     const layer = layerAt(sh.d), flood = sim.flood(i, wa.dry);
     let status = "";
     if (st === "off") status = `<p class="pst">${_t("site.off")}</p>`;
@@ -414,6 +414,7 @@ function labels() {
   sim.shapes.forEach((sh, i) => {
     const st = sim.status(i);
     if (st === "off") return;            // mothballed: no label
+    if (view.dist > 600 && st !== "blocked") return;   // all the land in view: only the sites that need you
     const b = st === "blocked" ? sim.blocker(i) : null;
     const m = sh.d < 10 ? sh.d.toFixed(1) : Math.floor(sh.d), wet = st !== "new" && sim.flood(i, dry) > 0.02;
     const text = st === "blocked" ? (b.by === "washer" ? _t("lbl.move") : b.by === "fence" ? _t("lbl.fence") : _t("lbl.office")) : st === "new" ? _t("lbl.new") : st === "full" ? _t("lbl.full") : wet ? _t("lbl.flood") : st === "widen" ? _t("lbl.widen") : "";
@@ -447,7 +448,11 @@ function hints() {
     key = "tip.start"; target = W(S.start[0], S.start[1], 1.2);
   } else if (!tips.cash) key = s.earned > 0 ? "" : "tip.wait";
   else if (!tips.hire && s.workers.length <= CONFIG.worker.start) key = s.cash >= CONFIG.worker.price ? "tip.hire" : "tip.more";
-  else if (fenced >= 0) { key = "tip.fence"; vars = { n: s.sites[fenced].n }; }
+  else if (fenced >= 0) {
+    // Which side of the fence it's at: the land to buy.
+    const h = sim.shapes[fenced], f = sim.fence, d = { w: h.x - f.x0, e: f.x1 - h.x, n: h.z - f.z0, s: f.z1 - h.z };
+    key = "tip.fence"; vars = { n: s.sites[fenced].n, side: _t("side." + Object.keys(d).reduce((a, b) => (d[b] < d[a] ? b : a))) };
+  }
   else if (up && up.locked === "noRoom" && s.cash >= up.price * 0.5) { key = "tip.noRoom"; target = over(s.washers[0]); }
   else if (sim.water().dry < 0.7 && !tips.water) key = "tip.water";
   else if (sim.free("worker") > 0 && sim.bestSite("worker") < 0 && sim.active() < sim.maxSites()) key = "tip.newSite";
@@ -550,7 +555,7 @@ function describe(o) {
     case "recovery": return { a: pct(o.from), b: pct(o.to) };
     case "washer": return { n: o.level };
     case "pumps": return { a: fmt(o.from), b: fmt(o.to), in: fmt(o.inflow) };
-    default: return o.id.startsWith("land_") ? { side: _t("side." + o.side), m: o.m, n: o.sites } : {};
+    default: return o.id.startsWith("land_") ? { side: _t("side." + o.side), m: o.m, l: Math.round(o.area / o.m), k: o.level + 1, max: o.max, n: o.sites } : {};
   }
 }
 $("shopList").addEventListener("click", (e) => {
@@ -587,7 +592,7 @@ function events() {
     else if (e.type === "done") { toast(_t("toast.done", { site: siteName(e.site), m: Math.floor(sim.shapes[e.site].d) })); sound.play("full"); }
     else if (e.type === "order") toast(_t("toast.order", { name: _t("layer." + sim.s.order.layer), x: sim.s.order.mult }));
     else if (e.type === "orderDone") { toast(_t("toast.orderDone", { name: _t("layer." + e.layer) })); sound.play("cash"); haptic(30); }
-    else if (e.type === "land") { toast(_t("toast.land", { side: _t("side." + e.side) })); view.paintAll = true; }
+    else if (e.type === "land") { toast(_t("toast.land", { side: _t("side." + e.side) })); }
   }
 }
 /** A site that just ran into something: say so once. */

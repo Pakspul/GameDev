@@ -288,6 +288,29 @@ await check("the big machines: a mining shovel and a bucket wheel, bought from a
   await ev(() => IdleMiner.choose(null));
 });
 
+await check("buy land in the shop: the fence moves out, the ground grows, and the pits keep their shape", async () => {
+  const before = await ev(() => {
+    const sim = IdleMiner.sim, k = sim.deepest(), h = sim.shapes[k];
+    sim.s.cash = 1e12;
+    return { x1: sim.fence.x1, tiles: IdleMiner.view.terrain.stats.tiles, k, x: h.x, z: h.z };
+  });
+  await page.click("#shopBtn");
+  await page.waitForTimeout(500);
+  ok(/\d+ × \d+ m more land \(1 of \d+ on this side\)/.test(await page.textContent("#shopList")), "the shop doesn't say how much land: " + await page.textContent("#shopList"));
+  await page.click('.buy[data-id="land_e"]');
+  ok(await ev((x1) => IdleMiner.sim.fence.x1 > x1, before.x1), "buying land doesn't move the fence");
+  await page.click("#shopClose");
+  await page.waitForTimeout(1500);
+  ok(await ev((t) => IdleMiner.view.terrain.stats.tiles >= t, before.tiles), "the ground lost tiles");
+  ok(await ev((b) => Math.abs(IdleMiner.view.terrain.heightAt(b.x, b.z) - IdleMiner.sim.ground.height(b.x, b.z)) < 0.05, before), "the pit's shape is lost when the ground grows");
+  // The new strip is on screen when zoomed out to all the land.
+  await ev(() => IdleMiner.view.zoomAt(1, null));
+  await page.waitForTimeout(1500);
+  ok(await ev(() => { const b = IdleMiner.sim.fence, p = IdleMiner.screen(b.x1, (b.z0 + b.z1) / 2); return p && p[0] <= innerWidth; }), "the new land isn't in view: " + JSON.stringify(await ev(() => { const b = IdleMiner.sim.fence, v = IdleMiner.view; return { b, p: IdleMiner.screen(b.x1, (b.z0 + b.z1) / 2), w: innerWidth, z: v.zoom, d: v.dist, t: v.camTarget }; })));
+  await page.screenshot({ path: join(OUT, "idle-miner-land.png") });
+  await ev(() => IdleMiner.view.zoomAt(0, null));
+});
+
 if (problems.length) { failures++; console.log("✗ no errors on the page\n    " + problems.join("\n    ")); }
 await browser.close();
 server.close();

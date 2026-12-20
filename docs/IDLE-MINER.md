@@ -48,7 +48,7 @@ Fifth round (19 December 2026), with several sites going:
 
 You pan the site with one finger and **tap** to choose. **Zoom** with a pinch (the ground under your fingers stays under them), the mouse wheel (toward the pointer), − and +, or the button at the top right, which steps out from close up to the area round you, then to all your land inside the fence, and back in. The zoom is smooth all the way and kept in the save; the further out, the more the camera looks down from above.
 
-- **Tap grass**: a panel offers *Dig here* (free; up to 32 sites). It says why not when the spot is too close to a plant, the office, the fence or another hole.
+- **Tap grass**: a panel offers *Dig here* (free; up to 32 working sites, 2 more for every plot of land). It says why not when the spot is too close to a plant, the office, the fence or another hole.
 - **Tap a site**: its depth, layer and status (*starting*, *digging*, *blocked by the wash plant / office / fence*, *full*), with − and + for workers and excavators on it, and, once they're for sale, mining shovels and the bucket wheel. When nobody is free, + is a buy button with the price (for the mining shovels: the biggest model that may go this deep). A site has room for 2 workers at first, more as it gets wider (up to 10), for an excavator from 3 m, a second from 15 m, a third from 40 m, a fourth from 100 m and more on a widened floor; for a mining shovel from 30 m (more on a widened floor) and for one bucket wheel from 15 m.
 - **Tap a wash plant**: upgrade it, or **move** it. Moving shows a ghost on the ground that follows your finger, green where it fits and red where it doesn't, then *Put it here* or *Cancel*. The plant stops washing for a few seconds while it moves. It needs **level ground**: the grass (clear of every pit's rim), or the **flat floor of an old pit** (a mothballed site's floor, clear of its walls, and out of the way of any site that's still digging). When it doesn't fit, the panel says why: *needs level ground*, *too close to the edge of a pit*, *in the way of a site that's still digging*, the fence, the office or another plant.
 - **Tap the office**: **move** it, the same way as a plant. The office moves as one compound with its toilet, the yard where free crews wait, the fuel tank, a light tower and the workshop; free crews walk over to the new yard. The compound needs level ground like a plant: the grass, or the flat floor of an old pit. A site stopped by the office says so, with a button to move it.
@@ -59,9 +59,9 @@ Money comes from a chain of three steps. The bar at the bottom left shows each i
 |---|---|---|
 | **Dig** | Workers you put on a site (they walk there from the yard), excavators on deeper sites, mining shovels on deep ones, a bucket wheel widening a site, drill and blast for hard rock | more workers, better tools, excavators, bigger excavators, mining shovels, bucket wheels, blasting, more sites |
 | **Haul** | Haulers, on their own: each takes the fullest spoil heap to the plant with the most room, routing round the holes. First wheelbarrows pushed by workers, then a site dumper, 12/30/60 t articulated haulers, 150/320 t rigid mining trucks | more haulers, the fleet's model (one upgrade for all), a better road (from the first truck) |
-| **Wash** | The wash plants: from a sluice box to a hopper, conveyor, trommel, screen and sluice runs, more lines, a water tank, a loader | a bigger plant (tonnes an hour, and a bigger footprint), better recovery, up to five plants |
+| **Wash** | The wash plants: from a sluice box to a hopper, conveyor, trommel, screen and sluice runs, more lines, a water tank, a loader | a bigger plant (tonnes an hour, and a bigger footprint), better recovery, up to eight plants |
 
-Between the steps are two buffers: the **spoil heap** next to each site (holds 3 loads; when it's full the site's crew waits) and the **stockpile** at each plant (90 seconds of washing).
+Between the steps are two buffers: the **spoil heap** next to each site (holds 3 loads, or 90 seconds of its whole crew's digging if that's more, up to 12 loads; when it's full the site's crew waits) and the **stockpile** at each plant (90 seconds of washing).
 
 **The ground** (`src/site.js`) is a grid of real depths, every 0.5 m. Every dig site is a **cone** in it: a round floor (radius `rf`, from 1.2 m, growing to 7 m as it goes down) at its depth `d`, and walls up to the grass, as steep as the rock they cut (each layer's `slope`: topsoil 2.5 m down for each metre across, stone 6, gold 10). The ground is the deepest of all the cones. So:
 
@@ -74,7 +74,7 @@ Between the steps are two buffers: the **spoil heap** next to each site (holds 3
 
 **The crew** spreads over the floor (a sunflower pattern): the machines toward the edge, facing the wall (the bucket wheel and the mining shovels a little further in, their booms reaching the wall), workers between them. Room: 1 + 1.3 workers a metre of floor radius (up to 10); an excavator from 3 m, a second from 15 m, a third from 40 m, a fourth from 100 m, and one more for every 3.5 m of floor radius past 7 m (up to 8); a mining shovel from 30 m and one more for every 6 m of floor radius past 7 m (up to 4); one bucket wheel from 15 m. Only widening makes a floor wider than 7 m, so widening is how a site gets room for a big crew.
 
-**Crews for a big mine**: up to 80 workers, 40 excavators and 48 haulers (it was 24, 9 and 12: the autoplayer had them all by 2 hours, and then digging held everything up for good with cash piling up). Up to the old numbers the prices are as before; past them they grow slower (workers ×1.2 each, excavators ×1.22, haulers ×1.14), so the 30th excavator costs about $100M, a late-game buy.
+**Crews for a big mine**: up to 80 workers, 40 excavators and 96 haulers (48 until the land grew ten times, when the hauls got long; it was 24, 9 and 12: the autoplayer had them all by 2 hours, and then digging held everything up for good with cash piling up). Up to the old numbers the prices are as before; past them they grow slower (workers ×1.2 each, excavators ×1.22, haulers ×1.14), so the 30th excavator costs about $100M, a late-game buy.
 
 **Mining shovels** (the shop's dig section, from the 10 t excavators on): three models, each bought on its own, each with a bucket far bigger than any excavator's and its own room on a site. They crawl (1.1 m/s), and when they leave a site they climb out and park on the rim instead of driving back to the yard.
 
@@ -98,7 +98,7 @@ Each further one of a model costs ×1.45, up to 12 of each. + on a site sends th
 
 **Orders**: from the first plant upgrade, once a site has reached clay, a buyer at the gate wants so many tonnes of one layer you've reached (not the deepest, when there's a choice): about 18 minutes of all your digging. They pay ×1.5 to ×60, worked out so that digging that layer pays 1.4 times what your deepest layer does per second of digging. No deadline. The order shows top left; tap it for what it is and to turn it down (another comes after 45 seconds). Tonnes count as they're washed; the bonus rides along with the dirt from the heap to the plant. That's what dig targets are for: keep a site at clay while the others go deep.
 
-**Land** (a shop section): a plot on each side of the fence, 30 m deep (20 m to the south), at most two a side (one to the south). Each costs 4 times the one before (from $250K) and adds room for 4 more working sites (32 at first). The fence and the trees move out; a site stuck at the fence digs on.
+**Land** (a shop section): a strip along a whole side of the fence, 30 m deep (20 m to the south), up to 13 east and west, 10 north and 12 south: from 180 × 124 m to about 960 × 664 m, ten times the land (since 19 December 2026; before, two plots a side). A strip is priced by its area, $60 a square metre at first and ×1.28 for every plot bought before it, so the first costs about $200K and the last about $200B (all of it about $840B). Each adds room for 2 more working sites (32 at first, 128 with all the land). The shop's line says how big the strip is and how many of that side you have. The fence and the trees move out; a site stuck at the fence digs on.
 
 **Layers** (`CONFIG.layers`, $ a tonne before washing): topsoil, clay (5 m), gravel (15), stone (30), copper (60), iron (100), silver (160), gold (250), gems (400), crystal (650). Deeper is worth more, harder to dig (`hard` multiplies dig time; blasting takes a share off) and steeper (`slope`). Each site sells the layer at its floor; a deep site pays more for each tonne.
 
@@ -111,7 +111,7 @@ Each further one of a model costs ×1.45, up to 12 of each. + on a site sends th
 | Question | Decision |
 |---|---|
 | Why no player character? | The player asked for it, and walking and digging by hand made the first minutes about walking rather than deciding. Now every tap is a decision: where, who, which plant where. |
-| Why can holes be anywhere? | So the site is the player's: where you start a hole decides where the haul roads go and which plant gets in the way later. The site is 180 × 124 m inside the fence, room for 32 holes (it was 90 × 62 m with 8; the player asked for four times the land, and the fence moved out round the same office and plant, so old saves still fit). |
+| Why can holes be anywhere? | So the site is the player's: where you start a hole decides where the haul roads go and which plant gets in the way later. The site is 180 × 124 m inside the fence, room for 32 holes (it was 90 × 62 m with 8; the player asked for four times the land, and the fence moved out round the same office and plant, so old saves still fit). Land to buy makes it up to about 960 × 664 m. |
 | How do holes merge? | They don't need to: the ground is the deepest of all the sites' cones, and a site pays for the ground between the cone it has and the next. Two pits that meet are one dip. (Until 19 December 2026 each touching pair had a link whose channel had to be dug away, and a pit's shape was a function of its tonnes.) |
 | Why a grid of depths? | The player asked that a mothballed pit keeps its depth and that a new site on its slope starts where the ground is. With a grid, what a step costs is what it really takes out, so old pits are free and slopes are dug level first, without special rules. The grid is a cache: it's stamped from the sites (their cones) when the game loads, so the save stays small. Only the cells under a site's next cone are summed, and a step's cost is kept until another site digs under it. |
 | Why so wide? | A pit's walls stand only as steep as the rock: real open pits are wider than deep. With depth shown nearly straight, 120 m now looks twice as deep as 50 m, and a deep pit takes up much of the site: buying land is the answer. |
@@ -131,23 +131,37 @@ Each further one of a model costs ×1.45, up to 12 of each. + on a site sends th
 
 ## Pace
 
-The autoplayer (`src/bot.js`) plays like a manager: it starts sites on open ground (away from plants and other holes), puts free workers and excavators where there's room, moves a plant when it blocks a hole or when the plant upgrade needs room, mothballs a site stuck at the office or the fence, and buys what costs least, weighting the slowest step. It doesn't set targets or fill orders. `tests/idle-miner/rules.test.mjs` holds it to bands:
+The autoplayer (`src/bot.js`) plays like a manager: it starts sites on open ground (away from plants and other holes), puts free workers and excavators where there's room, moves a plant when it blocks a hole or when the plant upgrade needs room, mothballs (parks) a site stuck at the office, the fence or a plant with nowhere to go, buys land on the side where most sites are stuck at the fence (while there's land left there) and opens them again, and buys what costs least, weighting the slowest step. On big land it looks for new sites near the plants first, then anywhere; not where the site would be stuck at once (`sim.startBlocker`: deep in an old pit a new site's cone is wide from the start), and next to a fence that can't move any more only with 60 m of room. It doesn't set targets or fill orders. `tests/idle-miner/rules.test.mjs` holds it to bands:
 
 | First… | Now | Band |
 |---|---|---|
 | worker hired | 0.8 min | 0–3 min |
 | hauler | 3.2 min | 1–8 min |
-| plant upgrade | 18 min | 8–25 min |
-| dumper (fleet) | 24 min | 12–35 min |
+| plant upgrade | 17.6 min | 8–25 min |
+| dumper (fleet) | 23 min | 12–35 min |
 | excavator | 30 min | 15–45 min |
-| second plant | 76 min | 45–110 min |
-| pumps | 76 min | 40–120 min |
+| second plant | 74 min | 45–110 min |
+| pumps | 54 min | 40–120 min |
 
-Longest wait between purchases: about 5 minutes in the first hour and 9 in the second (the test allows 7 and 10). In 2 hours it starts at least 3 sites, moves a plant at least once and its pits meet; the deepest is about 54 m (band 30–120).
+Longest wait between purchases: about 5 minutes in the first hour and 7 in the second (the test allows 7 and 10). In 2 hours it starts 6 sites (at least 3), moves a plant 6 times (at least once) and its pits meet; the deepest is about 61 m (band 30–120).
 
 After 2 hours (since the bigger crews, 19 December 2026) it keeps hiring: about 45 workers and 14 excavators at 3 h, its first mining backhoes by 3 h 30 min and bucket wheels by 4 h; 120 m at about 3 h, 350 m at 4 h. It buys a hauler past the first dozen only when hauling is close to holding the others up, and a machine only where one fits.
 
-**Known**: its sites keep running into each other's walls, the office and the fence, it mothballs them, and by about 4 h 45 min its income stops (the wheels widen its sites into things a bit sooner than before). A person plays slower (the third concept reached 127 m in about 12 hours), but the late game needs more to do: see *Next*. A 1000 m pit is about 200 m across, about as much as all the land there is to buy.
+**The late game** (with ten times the land, 19 December 2026), one 16-hour run:
+
+| Hours | Earns an hour | Deepest | Land bought (of 48) | Plants |
+|---|---|---|---|---|
+| 3 | $81M | 138 m | 2 | 3 |
+| 5 | $3.8B | 510 m | 12 | 4 |
+| 8 | $11B | 710 m | 16 | 5 |
+| 11 | $28B | 980 m | 23 | 6 |
+| 13 | $49B | 1,240 m | 28 | 7 |
+| 15 | $55B | 1,260 m | 36 | 8 |
+| 16 | $38B | 1,260 m | 37 | 8 |
+
+From about 13 hours it earns $30–55B an hour, up and down as deep sites get stuck and new ones start; it buys the next plot within minutes of a site getting stuck at a fence that can still move. At 16 hours 11 plots are left, about $5B–$200B each: a long tail, and the place for what comes next ([IDLE-CITY.md](IDLE-CITY.md), step 3).
+
+How it got there: before, it stopped earning more at about 4 h 45 min (all its sites stuck at the fence or each other, no land left). With the land but nothing else changed, it stopped at about 7 hours on $10B an hour: washing was the slowest step by four times (5 plants of 120,000 t/h; digging and hauling about 2.6 million t/h). So up to eight plants (the sixth to eighth for $10B, $30B, $80B), a last plant upgrade to 360,000 t/h for $20B, and land ×1.28 a plot instead of ×1.5. Then the heaps: on big land a round trip takes about a minute, and 3 loads of a 320 t truck went in a minute at a deep site with mining shovels and a wheel, so the machines stood still while half the trucks waited for a load. A heap now holds 90 seconds of its crew's digging (at most 12 loads), and there can be 96 haulers. Last, at about 13.5 hours it ran away: with all the land to the north and east bought, it kept starting sites near the plants in that corner, which hit the fence within minutes (67 sites to 266 in an hour, income down to a tenth); see the autoplayer's rules above.
 
 Speed, at the autoplayer's state after 4 hours (26 sites, 400 m): 12 hours of time away takes about 1 second to work out on a laptop, a tick of 0.1 s about 2 ms. The autoplayer itself is slow there (0.6 s for a minute of play), which only matters for the tests.
 
@@ -186,11 +200,12 @@ Since 19 December 2026 (step 1 of the plan for a 10× bigger map, [IDLE-CITY.md]
 
 - **One grid, many tiles.** The renderer paints heights and colours into one grid, point for point on the simulation's 0.5 m grid (the holes, their benches, the channels where holes merge, roads and yards). The ground is drawn as tiles of 64 × 64 m. Only the tiles on screen are drawn, and a tile copies from the grid only where it changed, and sends only those rows to the GPU (before, the ground was one mesh: always drawn whole, and sent whole a few times a second while anyone dug).
 - **Less detail far away.** A tile uses every grid point, or every 2nd, 4th or 8th: the coarsest whose step is still at most 4 pixels on screen, with a little margin so it doesn't flip back and forth. Close up everything is full detail; it is coarser only when a 0.5 m cell is a pixel or two. Far away a point's colour is the average round it, so roads and the grass's grain blend instead of flickering. Skirts hang down from every tile's edge so no gap shows where two tiles of different detail meet.
-- **Repainting only what changed.** Where the ground was dug is repainted a few times a second. Roads, plant yards and the office's yard are compared with the last time: only the old and new places of what moved are repainted (before: the whole land in 8 bands), in pieces of at most 48 m, nearest the camera first, at most 4 ms a frame. Buying land builds the grid again at once.
+- **Repainting only what changed.** Where the ground was dug is repainted a few times a second. Roads, plant yards and the office's yard are compared with the last time: only the old and new places of what moved are repainted (before: the whole land in 8 bands), in pieces of at most 48 m, nearest the camera first, at most 4 ms a frame. When the game loads or land is bought, only the ground round the camera is painted at once; the rest follows in the same pieces (since step 2). Buying land copies the old heights and colours into the bigger grid, so nothing flashes.
 - **Picking** walks along the ray over the grid's heights instead of testing every triangle.
+- **Trees and the fence far away** (since step 2): past 300 m the trees are one simple shape each (a ball, or a cone for a pine, in the tree's own colour) in squares of 160 m without shadows, and the fence is one line. The trees cover all the land there can be, in clumps, so land you buy is already wooded.
 - **Trees and the fence** are instanced in squares of 40 m, each with its own bounds, so squares off screen or outside the sun's shadow aren't drawn (three.js r128 turns culling off for instanced meshes, so all 1,700 trees used to be drawn twice a frame, about 550,000 triangles each time).
 - **Nothing past the fog**: the camera's far plane is where the fog is complete.
-- **Far out**: past 260 m from the ground there are no shadows (the sun's shadow box is moved to where nothing is, so the shadow pass draws nothing), no dust or flying dirt, and workers a few pixels high aren't drawn; labels shrink to the depth past 300 m.
+- **Far out**: past 260 m from the ground there are no shadows (the sun's shadow box is moved to where nothing is, so the shadow pass draws nothing), no dust or flying dirt, and workers a few pixels high aren't drawn; labels shrink to the depth past 300 m, and past 600 m only a site that needs you keeps its label. Where people aren't drawn, every truck, excavator, mining shovel and bucket wheel is one box in its own colour, one draw call per colour (with 96 trucks all the land took 3,500 draw calls and 0.9 million triangles; now about 900 and 0.24 million). Zoomed right out, the land stays in the middle of the screen (close up you can still look at the fence).
 
 Measured at the autoplayer's site after 3 hours with all land bought, on a Pixel 7 profile in headless Chromium (triangles per frame, shadows included):
 
@@ -202,7 +217,9 @@ Measured at the autoplayer's site after 3 hours with all land bought, on a Pixel
 
 Draw calls stayed about the same (1,500 close, 3,500 at the old furthest zoom): those are the people and machines.
 
-**Next for speed**: the people and machines are many small meshes each (a worker has about 15), so a big mine is over a thousand draw calls; merging each model's parts, or a simpler model far away, is the next step. The first paint of the grid is still done at once when the game loads or land is bought: fine at today's size, to be spread over frames for the 10× map. The simulation's grid of depths still covers all the land there can be (1 MB today; about 10 MB at 10×, or a grid that only stores dug ground).
+With all ten times the land (step 2, the autoplayer's site after 3 hours on the 960 × 664 m land): close up 84,000 triangles in 91 draw calls; all the land in view 370,000 triangles and about 1,350 calls (most are people and machines). Loading that site with the phone's CPU slowed down 4 times: the grid about 85 ms, the first paint round the camera about 85 ms, each 48 m piece after that about 8 ms. The page holds about 72 MB.
+
+**Next for speed**: the people and machines are many small meshes each (a worker has about 15), so a big mine is over a thousand draw calls; merging each model's parts, or a simpler model far away, is the next step. The simulation's grid of depths covers all the land there can be (about 10 MB of floats at 10×); a grid that only stores dug ground would be smaller, and needed for a bigger map.
 
 ## Developer switch on the phone
 
@@ -222,8 +239,8 @@ Draw calls stayed about the same (1,500 close, 3,500 at the old furthest zoom): 
 | `src/audio.js` | Synthesised sounds |
 | `models/site.glb` | The Blender models (`blender/idle-miner/models.py`) |
 | `cover.webp` | The hub card (`scripts/idle-miner-cover.mjs`: the autoplayer's site after 110 minutes) |
-| `tests/idle-miner/rules.test.mjs` | Layers and prices, crews for a big mine (caps, prices past the old caps, room on a widened floor), mining shovels (unlocks, room, models, parking on the rim), the bucket wheel (widening while the crew digs down, alone, stopped by a plant, at a target), depth on screen, a site's cone and its crew, paying for what's dug (old pits, slopes, pits that meet), blocking by a plant and moving it (also onto an old pit's floor), moving the office, targets and widening, mothballing, groundwater, orders, land, haulers and their routes, the shop, time steps, saving (the ground is rebuilt) and time away, pace |
-| `tests/idle-miner/e2e.mjs` | A phone browser: the menu, the models, tapping grass to start a site, getting paid, hiring from the site's panel, moving a plant, panning, the zoom button out to all the land (every corner on screen, less detail far away, full detail close up) and back, the wheel and a pinch zooming toward the pointer and the fingers, a target and mothballing, a reload, time away, a plant moved onto an old pit's floor, moving the office, a mining shovel and a bucket wheel bought from a site's panel and at work |
+| `tests/idle-miner/rules.test.mjs` | Layers and prices, crews for a big mine (caps, prices past the old caps, room on a widened floor), mining shovels (unlocks, room, models, parking on the rim), the bucket wheel (widening while the crew digs down, alone, stopped by a plant, at a target), depth on screen, a site's cone and its crew, paying for what's dug (old pits, slopes, pits that meet), blocking by a plant and moving it (also onto an old pit's floor), moving the office, targets and widening, mothballing, groundwater, orders, land (strips priced by area, up to 13 a side, ten times the land) and the autoplayer buying it where its sites are stuck, haulers and their routes, the shop, time steps, saving (the ground is rebuilt) and time away, pace |
+| `tests/idle-miner/e2e.mjs` | A phone browser: the menu, the models, tapping grass to start a site, getting paid, hiring from the site's panel, moving a plant, panning, the zoom button out to all the land (every corner on screen, less detail far away, full detail close up) and back, the wheel and a pinch zooming toward the pointer and the fingers, a target and mothballing, a reload, time away, a plant moved onto an old pit's floor, moving the office, a mining shovel and a bucket wheel bought from a site's panel and at work, land bought in the shop (the fence moves, the ground grows, the pits keep their shape, the new land in view) |
 
 ## History
 
@@ -231,6 +248,7 @@ Draw calls stayed about the same (1,500 close, 3,500 at the old furthest zoom): 
 - **Second concept** (December 2026): one open pit that deepened and widened with benches and a ramp; you walked with a stick and dug by hand, carried bags to the sluice box, then bought miners, trucks on a haul road, excavators and a growing wash plant. It became a waiting game fast.
 - **Third concept** (December 2026): this page. On 18 December 2026 the land grew four times (180 × 124 m, up to 32 sites) at the player's request.
 - **Bigger crews and big machines** (19 December 2026), with several sites going: up to 80 workers, 40 excavators and 48 haulers (prices growing slower past the old caps), more excavator room on deep and widened floors, three mining shovels and a bucket-wheel excavator that widens sites, up to five wash plants.
+- **Ten times the land** (19 December 2026, step 2 of [IDLE-CITY.md](IDLE-CITY.md)): strips to buy on every side up to about 960 × 664 m, priced by area; up to eight plants and a last plant upgrade, 96 haulers, bigger heaps for big crews; the autoplayer buys land where it's stuck; far away the machines are boxes.
 - **Going deeper** (19 December 2026), after about 12 hours of play to 127 m, where 50 m and 120 m looked the same and the crew stood in a ring: the ground became a grid of depths with every site a cone in it (walls by rock, pits that meet are one, old pits free to dig again, new sites on slopes), depth shown nearly straight with benches, the crew spread over the floor, dig targets that widen, mothballing, groundwater and pumps, orders, and land to buy.
 
 ## Next
@@ -241,6 +259,6 @@ Draw calls stayed about the same (1,500 close, 3,500 at the old furthest zoom): 
 - **Underground**, later: a shaft and levels in a cutaway view, once open pits are done.
 - **Managers** (the player's idea): a site boss who puts crews where there's room, a fleet manager, a plant manager who moves plants out of the way.
 - **Something to discover**: a find now and then when a hole reaches a new layer (a fossil, a cave, a rich vein) ([IDLE-IDEAS.md](IDLE-IDEAS.md)).
-- **A 10× bigger map** (19 December 2026, the player's ask: more land to dig, bought plot by plot). Step 1 is done: the ground in tiles with less detail far away, and a smooth zoom out to all the land (*The ground on screen*). Next, step 2: ten times the land as plots to buy, and a rebalance so the late game keeps going.
+- **A 10× bigger map** (19 December 2026, the player's ask: more land to dig, bought plot by plot). Steps 1 and 2 are done: the ground in tiles with less detail far away, a smooth zoom out to all the land (*The ground on screen*), and ten times the land as strips to buy (*Land*, *Pace*). Next: a playtest on a phone, then step 3, the first factory.
 - **Idle City**: the mine as the first part of a region where plots get purposes (factories, a town, rail and air). Draft in [IDLE-CITY.md](IDLE-CITY.md).
 - A name of our own.
