@@ -40,6 +40,14 @@ function writeSave() {
 
 // ---- The scene ----------------------------------------------------------------------------------------------
 const view = new View($("cv"));
+// A site removed (by you, or swallowed by a bigger pit): the screen forgets it, and the later sites move up one.
+sim.onRemove.push((k) => {
+  view.dropSite(k);
+  const fix = (i) => (i === k ? -1 : i > k ? i - 1 : i);
+  if (sel && sel.kind === "site") { sel.i = fix(sel.i); if (sel.i < 0) sel = null; }
+  removeAsk = -1;
+  wasBlocked = new Set([...wasBlocked].map(fix).filter((i) => i >= 0));
+});
 view.zoom = view.zoomK = Math.min(1, Math.max(0, Number(save.zoom) || 0));
 if (sim.s.sites.length) { const k = sim.deepest(), h = sim.shapes[k]; view.camTarget.set(h.x, 0, h.z); }
 const sound = new Sound();
@@ -154,6 +162,7 @@ zoomButton();
 // ---- Picking: a site, a plant, or open ground; moving a plant ------------------------------------------------
 let sel = null;              // { kind: "site" | "washer", i } or { kind: "ground", x, z }
 let mover = null;            // { kind, i, x, z }: moving plant i ("washer") or the office, to (x, z) once picked
+let removeAsk = -1;          // the site whose panel asks whether to remove it
 const snap = (v) => Math.round(v * 2) / 2;
 function tap(px, py) {
   const p = view.groundAt(px, py);
@@ -165,6 +174,7 @@ function tap(px, py) {
 }
 function choose(s) {
   sel = s;
+  removeAsk = -1;
   sim.focus = s && s.kind === "site" ? s.i : -1;
   if (s) closeShop();
   renderPanel(true);
@@ -200,9 +210,9 @@ function renderPanel(force) {
     const why = sim.siteProblem(sel.x, sel.z), deep = sim.ground.depth(sel.x, sel.z);
     key = ["g", sel.x, sel.z, why, sim.free("worker"), Math.floor(deep)].join();
     view.preview(sim, { kind: "site", x: sel.x, z: sel.z, ok: !why });
-    const pit = deep > 0.3;
-    html = `<div class="ph"><b>${_t(pit ? "ground.pit" : "ground")}</b>${pit ? `<span><i class="dot" style="background:${layerAt(deep).color}"></i>${metres(deep)} · ${_t("layer." + layerAt(deep).id)}</span>` : ""}${close()}</div>
-      <p class="pst${why ? " warn" : ""}">${why ? _t("where." + why) : _t(pit ? "ground.pitText" : "ground.text")}</p>
+    const pit = deep > 0.3, floor = pit && sim.ground.lowest(sel.x, sel.z, 1.5) > deep - 0.05;
+    html = `<div class="ph"><b>${_t(floor ? "ground.floor" : pit ? "ground.pit" : "ground")}</b>${pit ? `<span><i class="dot" style="background:${layerAt(deep).color}"></i>${metres(deep)} · ${_t("layer." + layerAt(deep).id)}</span>` : ""}${close()}</div>
+      <p class="pst${why ? " warn" : ""}">${why ? _t("where." + why) : _t(floor ? "ground.floorText" : pit ? "ground.pitText" : "ground.text")}</p>
       ${why ? "" : `<div class="pbtns"><button type="button" class="pb go" data-a="dig">${_t("ground.dig")}</button></div>`}`;
   } else if (sel.kind === "site") {
     view.preview(sim, null);
@@ -241,7 +251,7 @@ function renderPanel(force) {
     const whNote = r.wheel === 0 ? _t("room.exc0", { m: CONFIG.wheel.needsDepth }) : fwh ? _t("free", { n: fwh }) : "";
     const exNote = r.excavators === 0 ? _t("room.exc0", { m: CONFIG.excavator.needsDepth[0] }) : oe && oe.locked && !fe && !c.excavators ? _t("lock." + oe.locked, { m: oe.depth }) : fe ? _t("free", { n: fe }) : "";
     key = ["s", i, st, b && b.by, c.workers, c.excavators, r.workers, r.excavators, fw, fe, ow && ow.price, ow && ow.can, oe && oe.price, oe && oe.can, oe && oe.locked, Math.round(dig),
-      c.big, c.wheel, c.digWh, r.big, r.wheel, fb, fwh, ob && ob.id, ob && ob.price, ob && ob.can, owh.price, owh.can, owh.locked, showBig, showWheel, wb && wb.by, Math.round(out), sh.rf.toFixed(1), sh.d < 10 ? sh.d.toFixed(1) : Math.floor(sh.d), Math.round(heap * 10), site.goal, Math.round(flood * 20)].join();
+      c.big, c.wheel, c.digWh, r.big, r.wheel, fb, fwh, ob && ob.id, ob && ob.price, ob && ob.can, owh.price, owh.can, owh.locked, showBig, showWheel, wb && wb.by, Math.round(out), sh.rf.toFixed(1), sh.d < 10 ? sh.d.toFixed(1) : Math.floor(sh.d), Math.round(heap * 10), site.goal, Math.round(flood * 20), removeAsk === i].join();
     html = `<div class="ph"><b>${siteName(i)}</b><span><i class="dot" style="background:${layer.color}"></i>${metres(sh.d)} · ${_t("layer." + layer.id)}</span>${close()}</div>
       ${status}
       ${st === "blocked" && (b.by === "washer" || b.by === "office") ? `<div class="pbtns"><button type="button" class="pb go" data-a="movefor">${_t(b.by === "office" ? "block.moveOffice" : "block.move")}</button></div>` : ""}
@@ -251,7 +261,10 @@ function renderPanel(force) {
       ${showWheel ? `<div class="crew"><span>${_t("crew.wheel")}</span><button type="button" class="pm" data-a="wheel-" ${c.wheel ? "" : "disabled"}>−</button><b>${c.wheel}/${r.wheel}</b>${plus("wheel", c.wheel, r.wheel, fwh, owh)}<small>${whNote}</small></div>` : ""}
       <div class="crew goal"><span>${_t("goal")}</span><button type="button" class="pm" data-a="goal-" ${site.goal == null || site.goal > GOALS[0] ? "" : "disabled"}>−</button><b>${goalText(site.goal)}</b><button type="button" class="pm" data-a="goal+" ${site.goal == null ? "disabled" : ""}>+</button></div>
       <p class="hintline">${_t(site.goal == null ? "goal.help" : "goal.then")}</p>
-      ${st === "off" ? "" : `<div class="pbtns"><button type="button" class="pb" data-a="mothball">${_t("site.mothball")}</button></div>`}`;
+      ${removeAsk === i
+    ? `<p class="pst warn">${_t("site.removeAsk", { site: siteName(i) })}</p>
+      <div class="pbtns"><button type="button" class="pb" data-a="keep">${_t("cancel")}</button><button type="button" class="pb go" data-a="removeYes">${_t("site.removeYes")}</button></div>`
+    : `<div class="pbtns">${st === "off" ? "" : `<button type="button" class="pb" data-a="mothball">${_t("site.mothball")}</button>`}<button type="button" class="pb" data-a="remove">${_t("site.remove")}</button></div>`}`;
   } else if (sel.kind === "order") {
     view.preview(sim, null);
     const o = sim.s.order;
@@ -320,6 +333,17 @@ $("panel").addEventListener("click", (e) => {
     return;
   }
   if (a === "mothball") { sim.mothball(i); toast(_t("toast.mothball", { site: siteName(i) })); writeSave(); return choose(null); }
+  if (a === "remove") { removeAsk = i; return renderPanel(true); }
+  if (a === "keep") { removeAsk = -1; return renderPanel(true); }
+  if (a === "removeYes") {
+    const n = sim.s.sites[i].n;
+    choose(null);
+    sim.remove(i);
+    // With dirt on its heap it goes once the haulers have taken it; say so now.
+    if (sim.s.sites.some((x) => x.n === n)) toast(_t("toast.removing", { site: _t("site", { n }) }));
+    writeSave();
+    return;
+  }
   if (a === "goal-" || a === "goal+") {
     const g = sim.s.sites[i].goal, d = sim.shapes[i].d;
     // − from "no limit" goes to the first target below the floor's next layer; + past the last is no limit.
@@ -593,6 +617,7 @@ function events() {
     else if (e.type === "order") toast(_t("toast.order", { name: _t("layer." + sim.s.order.layer), x: sim.s.order.mult }));
     else if (e.type === "orderDone") { toast(_t("toast.orderDone", { name: _t("layer." + e.layer) })); sound.play("cash"); haptic(30); }
     else if (e.type === "land") { toast(_t("toast.land", { side: _t("side." + e.side) })); }
+    else if (e.type === "removed") toast(_t(e.pit ? "toast.removed" : "toast.swallowed", { site: _t("site", { n: e.n }) }));
   }
 }
 /** A site that just ran into something: say so once. */
@@ -645,6 +670,8 @@ function setState(s) {
   if (s !== "play") { touches.clear(); drag = pinch = null; closeShop(); mover = null; choose(null); }
   nav.setBack(s === "play" ? () => setState("menu") : undefined, s === "play" ? _t("backToMenu") : undefined);
   if (s === "menu") refreshMenu();
+  // Sites that bigger pits had swallowed in an old save were tidied up when it loaded: say so once.
+  if (s === "play" && sim.swept) { toast(_t("toast.swept", { n: sim.swept })); sim.swept = 0; }
 }
 function refreshMenu() {
   const s = sim.s, started = s.earned > 0 || s.sites.length > 0;

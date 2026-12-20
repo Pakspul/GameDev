@@ -16,6 +16,8 @@ export class Bot {
     this.sim = sim; this.log = []; this.wait = 0; this.manageT = 0;
     this.moves = 0; this.sites = 0;
     this.parked = new Set();     // sites the bot mothballed because they were stuck
+    // A site removed (swallowed by another pit): the later ones move up one.
+    sim.onRemove.push((k) => { this.parked = new Set([...this.parked].filter((i) => i !== k).map((i) => (i > k ? i - 1 : i))); });
   }
 
   /** Which side of the fence site i is stuck at: "n", "e", "s" or "w". */

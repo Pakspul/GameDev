@@ -315,6 +315,138 @@ test("mothballing: the crew goes home, the site doesn't count, a crew opens it a
   assert.equal(sim.s.sites[i].off, false);
 });
 
+/** The ground stamped afresh from the save (sites and pits): what a reload would show. */
+const reloaded = (sim) => Array.from(Sim.load(JSON.parse(JSON.stringify(sim.toJSON()))).ground.g);
+
+test("a mothballed site a bigger pit swallows is removed; one that sticks out stays, and the rest move up", () => {
+  const sim = rich();
+  clearPlant(sim);
+  const a = sim.newSite(-30, 10);
+  sim.digTo(a, 6);
+  sim.mothball(a);
+  const keep = sim.newSite(40, -45);
+  sim.digTo(keep, 6);
+  sim.mothball(keep);
+  const big = sim.newSite(-24, 10), c = sim.newSite(-60, -40);
+  for (let n = 0; n < 4; n++) sim.buy("worker");
+  while (sim.assign("worker", c));
+  const crew = sim.crew(c).workers;
+  assert.ok(crew > 0);
+  run(sim, 2);
+  assert.equal(sim.s.sites.length, 4, "nothing swallowed yet");
+  sim.digTo(big, 40);
+  const ev = runEvents(sim, 2);
+  assert.deepEqual(sim.s.sites.map((x) => x.n), [2, 3, 4], "site 1 went");
+  assert.ok(ev.some((e) => e.type === "removed" && e.n === 1 && !e.pit), "with a toast");
+  assert.equal(sim.crew(2).workers, crew, "the crew of the last site still works there (it's number 2 now)");
+  assert.equal(sim.s.workers.filter((u) => u.site === 3).length, 0, "nobody points past the end");
+  assert.equal(sim.s.pits.length, 0, "no pit to keep: the bigger one holds it");
+  assert.deepEqual(reloaded(sim), Array.from(sim.ground.g), "the ground is the same after a reload");
+  assert.equal(sim.status(0), "off", "the mothballed site that sticks out stays");
+});
+
+test("a new site in an old pit isn't removed, though it starts inside the pit", () => {
+  const sim = rich();
+  clearPlant(sim);
+  const a = sim.newSite(-40, 15);
+  sim.digTo(a, 30);
+  sim.mothball(a);
+  const sh = sim.shapes[a], b = sim.newSite(sh.x + sh.R * 0.6, 15);
+  assert.ok(b >= 0);
+  assert.ok(sim.shapes[b].d > 5, "it starts down in the old pit");
+  run(sim, 3);
+  assert.equal(sim.s.sites.length, 2, "both stay: the new one is waiting for a crew, the old one sticks out past it");
+});
+
+test("removing a site: its pit stays, and a new site on its floor digs deeper where the old one was stuck at the fence", () => {
+  const sim = rich();
+  clearPlant(sim);
+  const i = sim.newSite(-50, 0), site = sim.s.sites[i];
+  sim.digTo(i, 40);
+  // Widened until it reaches the fence.
+  while (!sim.blocker(i)) { site.rf += 0.5; sim.refresh(); sim.ground.stamp(sim.shapes[i]); sim.cache[i] = null; }
+  assert.equal(sim.blocker(i).by, "fence");
+  const rf = site.rf, ground = Array.from(sim.ground.g);
+  assert.ok(sim.remove(i));
+  assert.equal(sim.s.sites.length, 0, "with an empty heap it goes at once");
+  assert.equal(sim.s.pits.length, 1, "its pit is kept");
+  assert.deepEqual(Array.from(sim.ground.g), ground, "the ground doesn't change");
+  assert.deepEqual(reloaded(sim), ground, "nor after a reload");
+  assert.equal(sim.pick(-50, 0).kind, "ground", "tapping its floor is open ground now");
+  assert.equal(sim.siteProblem(-50, 0), null, "where a new site can start");
+  const j = sim.newSite(-50, 0);
+  assert.ok(Math.abs(sim.shapes[j].d - 40) < 0.2, `it starts on the old floor (${sim.shapes[j].d.toFixed(1)} m)`);
+  assert.ok(sim.shapes[j].rf < rf, "with a narrow floor of its own");
+  assert.equal(sim.blocker(j), null, "so it isn't stuck at the fence");
+  for (let n = 0; n < 6; n++) sim.buy("worker");
+  for (const id of ["tools", "tools", "tools", "hauler", "hauler"]) sim.buy(id);
+  while (sim.assign("worker", j));
+  run(sim, 600);
+  assert.ok(sim.shapes[j].d > 40.1, `and it digs deeper (${sim.shapes[j].d.toFixed(2)} m)`);
+  // Haulers drive round the old pit as round any hole.
+  assert.ok(obstacles(sim.holes()).length > obstacles(sim.shapes).length);
+});
+
+test("a removed site with dirt on its heap waits for the haulers; a pit that a deeper site swallows is forgotten", () => {
+  const sim = rich();
+  clearPlant(sim);
+  const i = sim.newSite(-30, 10);
+  for (let n = 0; n < 3; n++) sim.buy("worker");
+  while (sim.assign("worker", i));
+  run(sim, 30);
+  assert.ok(sim.s.sites[i].heap.t > 0, "dirt on the heap");
+  sim.remove(i);
+  assert.equal(sim.s.sites.length, 1, "it waits");
+  assert.equal(sim.crew(i).workers, 0, "its crew went home");
+  assert.equal(sim.pick(-30, 10).kind, "ground", "and you can't tap it any more");
+  assert.equal(sim.active(), 0, "it doesn't count as working");
+  for (let t = 0; t < 600 && sim.s.sites.length; t += 10) run(sim, 10);
+  assert.equal(sim.s.sites.length, 0, "the haulers took the heap, and it went");
+  assert.equal(sim.s.pits.length, 1);
+  // A new site in the same spot digs deeper: once its cone holds the old pit, the pit isn't kept any more.
+  const j = sim.newSite(-30, 10);
+  sim.digTo(j, 30);
+  run(sim, 2);
+  assert.equal(sim.s.pits.length, 0, "swallowed");
+  assert.deepEqual(reloaded(sim), Array.from(sim.ground.g));
+});
+
+test("two pits that hold each other: one goes, the other stays, and the ground is kept", () => {
+  const sim = rich();
+  clearPlant(sim);
+  const a = sim.newSite(-30, 10);
+  sim.digTo(a, 12);
+  sim.s.sites[a].heap.t = 5;      // it waits for the haulers
+  sim.mothball(a);
+  // A removed pit in the same place, as deep: each holds the other.
+  sim.s.pits.push({ x: -30, z: 10, d: 12, rf: sim.s.sites[a].rf, seed: sim.s.sites[a].seed });
+  sim.refresh();
+  const ground = Array.from(sim.ground.g);
+  sim.sweepAll = true;
+  sim.sweep();
+  assert.equal(sim.s.pits.length, 1, "the pit isn't dropped for a site that's waiting to go");
+  sim.s.sites.forEach((x) => { x.heap.t = 0; });
+  sim.sweepAll = true;
+  sim.sweep();
+  assert.equal(sim.s.sites.length + sim.s.pits.length, 1, "once the heap is empty one of them goes, not both");
+  assert.deepEqual(reloaded(sim), ground, "the pit is still there after a reload");
+});
+
+test("an old save with sites that bigger pits swallowed is tidied up when it loads", () => {
+  const sim = rich();
+  clearPlant(sim);
+  for (const [x, z] of [[-30, 10], [-26, 16], [-34, 12]]) { const k = sim.newSite(x, z); sim.digTo(k, 4); sim.mothball(k); }
+  const big = sim.newSite(-30, 22);
+  sim.digTo(big, 50);
+  const json = JSON.parse(JSON.stringify(sim.toJSON()));
+  assert.equal(json.sites.length, 4);
+  const copy = Sim.load(json);
+  assert.equal(copy.swept, 3, "three sites lay inside the big pit");
+  assert.deepEqual(copy.s.sites.map((x) => x.n), [4]);
+  assert.deepEqual(Array.from(copy.ground.g), Array.from(sim.ground.g));
+  assert.equal(Sim.load(JSON.parse(JSON.stringify({ ...json, pits: undefined }))).s.pits.length, 0, "a save without pits has none");
+});
+
 test("below the groundwater the pits flood unless the pumps keep up", () => {
   const sim = rich();
   clearPlant(sim);
