@@ -3,7 +3,8 @@
 // models loading, tapping the ground and digging there, the wheelbarrow and the sluice box paying, hiring a worker
 // in the shop for the site you picked, the three steps at the bottom, a site stuck at the wash plant and moving the
 // plant out of the way, dragging to look around, the zoom button, the game kept after a reload, time away, a plant
-// moved down onto the floor of an old pit, moving the office, and a mining shovel and a bucket wheel at work.
+// moved down onto the floor of an old pit, moving the office, a mining shovel and a bucket wheel at work, and a
+// site removed from its panel (its pit stays, and a new site starts on its floor).
 // Serves dist/ (run `npm run build` first; `npm test` does it), or the source with --src.
 //
 //   node tests/idle-miner/e2e.mjs [--src]
@@ -285,6 +286,33 @@ await check("the big machines: a mining shovel and a bucket wheel, bought from a
   ok(/bucket wheel widens/.test(await page.textContent("#panel")), "the panel doesn't say the wheel widens: " + await page.textContent("#panel"));
   ok(await ev(() => IdleMiner.view.big.length === 1 && IdleMiner.view.wheels.length === 1 && IdleMiner.view.wheels[0].root.position.y < -5), "they aren't drawn in the pit");
   await page.screenshot({ path: join(OUT, "idle-miner-big.png") });
+  await ev(() => IdleMiner.choose(null));
+});
+
+await check("remove a site from its panel: the pit stays, and a new site on its floor starts down there", async () => {
+  const p = await ev(() => {
+    const sim = IdleMiner.sim, i = sim.newSite(-60, 25);
+    sim.s.sites[i].rf = 12; sim.digTo(i, 30); sim.mothball(i);
+    return { i, n: sim.s.sites.length, h: sim.ground.height(-60, 25) };
+  });
+  await look(-60, 25);
+  await tapWorld(-60, 25, p.h);
+  ok(await ev((i) => IdleMiner.sel && IdleMiner.sel.kind === "site" && IdleMiner.sel.i === i, p.i), "tapping the pit doesn't pick the site");
+  await page.click('[data-a="remove"]');
+  ok(/The pit stays/.test(await page.textContent("#panel")), "removing doesn't ask first: " + await page.textContent("#panel"));
+  await page.screenshot({ path: join(OUT, "idle-miner-remove-ask.png") });
+  await page.click('[data-a="removeYes"]');
+  ok(await ev((n) => IdleMiner.sim.s.sites.length === n - 1 && IdleMiner.sim.s.pits.length >= 1, p.n), "the site isn't removed, or its pit isn't kept");
+  ok(await ev((h) => Math.abs(IdleMiner.sim.ground.height(-60, 25) - h) < 1e-6, p.h), "the pit changed");
+  ok(await ev(() => !IdleMiner.sel), "the panel of a removed site stays open");
+  await page.waitForTimeout(400);
+  await tapWorld(-60, 25, p.h);
+  ok(await ev(() => IdleMiner.sel && IdleMiner.sel.kind === "ground"), "its floor isn't open ground");
+  ok(/floor of an old pit/.test(await page.textContent("#panel")), "the panel doesn't say it's a pit's floor: " + await page.textContent("#panel"));
+  await page.click('[data-a="dig"]');
+  ok(await ev(() => { const sim = IdleMiner.sim, k = sim.s.sites.length - 1, h = sim.shapes[k]; return Math.abs(h.x + 60) < 1 && Math.abs(h.d - 30) < 0.3 && h.rf < 12; }), "the new site doesn't start on the old floor with a floor of its own");
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: join(OUT, "idle-miner-remove-new.png") });
   await ev(() => IdleMiner.choose(null));
 });
 

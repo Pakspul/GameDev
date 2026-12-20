@@ -246,7 +246,7 @@ export class View {
 
   /** The roads: from each working site's heap to its plant (a footpath while the dirt goes by wheelbarrow). */
   roads(sim) {
-    const s = sim.s, segs = [], circles = obstacles(sim.shapes);
+    const s = sim.s, segs = [], circles = obstacles(sim.holes());
     s.sites.forEach((site, i) => {
       if (site.off || !sim.manned(i)) return;
       const heap = sim.heap(i), w = sim.nearestWasher(heap), stop = sim.stopAt(w);
@@ -371,7 +371,7 @@ export class View {
     this.paintT = (this.paintT || 0) - dt;
     if (this.paintT <= 0) {
       this.paintT = 0.25;
-      const roadKey = [s.fleet > 0, s.road, s.office.join(), ...s.washers.map((w) => `${w.x},${w.z}`), s.plant.rate, s.plant.rec, ...s.sites.map((site, i) => !site.off && sim.manned(i))].join();
+      const roadKey = [s.fleet > 0, s.road, s.office.join(), s.pits.length, ...s.washers.map((w) => `${w.x},${w.z}`), s.plant.rate, s.plant.rec, ...s.sites.map((site, i) => !site.off && sim.manned(i))].join();
       if (roadKey !== this.key.roads || (this.roadT = (this.roadT || 0) + 1) > 8) {
         this.roadT = 0; this.key.roads = roadKey;
         const old = this.features, now = this.featureList(sim, old), boxes = [];
@@ -680,6 +680,13 @@ export class View {
     if (m.userData.layer === layer) return;
     m.userData.layer = layer;
     m.material.color.copy(LAYER_COLOR[layer]).multiplyScalar(0.8);
+  }
+
+  /** Site i was removed: its stakes, heap and water go, and the later sites move up one. */
+  dropSite(i) {
+    const v = this.sites[i];
+    if (v) for (const m of [v.stakes, v.heap, v.water]) if (m) this.scene.remove(m);
+    this.sites.splice(i, 1);
   }
 
   /** Each dig site: stakes round it while it's new, its spoil heap. */

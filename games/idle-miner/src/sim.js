@@ -18,7 +18,7 @@
 import { CONFIG } from "./config.js";
 import {
   Ground, holeShape, coneMax, floorFor, limit, room, heapSpot, plantRect, rectDist, PLANT, local, fenceFor,
-  obstacles, route, path, along, dist, OFFICE, officeRect,
+  obstacles, route, path, along, dist, OFFICE, officeRect, coneAt,
 } from "./site.js";
 
 const C = CONFIG, S = C.site, F = C.floor, W = C.water;
@@ -69,6 +69,7 @@ export function newState() {
   const s = {
     v: SAVE_VERSION, cash: 0, earned: 0, time: 0, dug: 0,
     sites: [], siteN: 0, touched: [],
+    pits: [],                     // the cones of removed sites ({ x, z, d, rf, seed }): the ground keeps them
     workers: [], tools: 0,
     exc: [], excTier: 0, blast: 0, blastT: 0, pumps: 0,
     big: [], wheels: [],          // mining shovels (each with its model m) and bucket-wheel excavators
@@ -94,9 +95,17 @@ export class Sim {
     this.focus = -1;          // the site the player is looking at: new hires go there first
     this.cache = [];          // per site: its next step { sh, cost, mode, box }, or null
     this.cacheW = [];         // per site: its next step outward, for a bucket wheel
+    this.onRemove = [];       // called with a site's index when it's removed (the screen and the autoplayer renumber)
+    this.sweepAll = true;     // look for sites (and pits) swallowed by others at the next sweep: all of them
+    this.sweepBoxes = [];     // … or only those in these boxes, where something was dug
+    this.misses = new WeakMap();   // per site or pit: a point where it stuck out of the others when last looked at
+    this.inside = new WeakSet();   // sites and pits found swallowed (holes only grow, so they stay swallowed)
     this.ground = new Ground();
     this.refresh();
-    for (const sh of this.shapes) this.ground.stamp(sh);
+    for (const sh of [...this.shapes, ...this.pitShapes]) this.ground.stamp(sh);
+    // An old save may hold sites that bigger pits swallowed long ago: tidy them up now (no toasts for these).
+    this.swept = this.sweep();
+    this.events.length = 0;
   }
 
   static load(json) {
@@ -107,6 +116,7 @@ export class Sim {
     for (const site of s.sites) { site.heap = Object.assign(empty(), site.heap); site.acc = site.acc || 0; site.accW = site.accW || 0; }
     for (const w of s.washers) w.feed = Object.assign(empty(), w.feed);
     for (const h of s.haulers) h.load = Object.assign(empty(), h.load);
+    s.pits = Array.isArray(json.pits) ? json.pits : [];
     return new Sim(s);
   }
 
@@ -114,7 +124,12 @@ export class Sim {
   emit(e) { if (this.events.length < 400) this.events.push(e); }
 
   /** The sites' shapes, after anything was dug. */
-  refresh() { this.shapes = this.s.sites.map((site) => holeShape(site)); }
+  refresh() {
+    this.shapes = this.s.sites.map((site) => holeShape(site));
+    this.pitShapes = this.s.pits.map((p) => holeShape({ ...p, off: true }));
+  }
+  /** Every hole in the ground: the sites' and the removed sites' pits (haulers drive round them all). */
+  holes() { return this.pitShapes.length ? [...this.shapes, ...this.pitShapes] : this.shapes; }
 
   // ---- Numbers the screen shows -------------------------------------------------------------------------
   /** The fence, with the land bought. */
@@ -273,6 +288,8 @@ export class Sim {
     for (const h of s.haulers) this.run(h, dt, (a) => this.nextHauler(a));
     this.tickPlants(dt);
     this.tickOrders(dt);
+    // Once a second, tidy up the sites other pits swallowed.
+    if (Math.floor(s.time) !== Math.floor(s.time - dt)) this.sweep();
     if (s.blast && (s.exc.some((u) => u.s === "dig") || s.big.some((u) => u.s === "dig"))) {
       s.blastT += dt;
       if (s.blastT >= C.blasting.every) { s.blastT -= C.blasting.every; this.emit({ type: "blast", site: this.deepest() }); }
@@ -348,7 +365,7 @@ export class Sim {
    *  False if there's none free, or no room. */
   assign(kind, site, m) {
     const list = this.s[LIST[kind]], sh = this.shapes[site], rec = this.s.sites[site];
-    if (!sh) return false;
+    if (!sh || rec.drop) return false;
     if (rec.off && this.active() >= this.maxSites()) return false;
     if (this.fits(kind, site) <= 0) return false;
     const can = (u) => kind !== "big" || (m != null ? u.m === m : sh.d >= C.big.models[u.m].needsDepth);
@@ -357,7 +374,7 @@ export class Sim {
     const better = (u) => !best || (kind === "big" && u.m !== best.m ? u.m > best.m : dist(this.at(u), [sh.x, sh.z]) < dist(this.at(best), [sh.x, sh.z]));
     for (const u of list) if (u.site < 0 && can(u) && better(u)) best = u;
     if (!best) return false;
-    if (rec.off) { rec.off = false; this.refresh(); this.emit({ type: "reopen", site }); }
+    if (rec.off) { rec.off = false; this.inside.delete(rec); this.refresh(); this.emit({ type: "reopen", site }); }
     this.sendTo(best, kind, site);
     this.emit({ type: "assign", kind, site });
     return true;
@@ -383,7 +400,122 @@ export class Sim {
     for (const k of Object.keys(LIST)) while (this.unassign(k, i));
     site.off = true;
     this.refresh();
+    this.sweepAt(this.shapes[i]);
     return true;
+  }
+
+  // ---- Removing sites -----------------------------------------------------------------------------------
+  /** Is shape `sh` swallowed by the other holes: is the ground they dig at least as deep everywhere it digs? Then
+   *  it adds nothing to the ground, and the site (or pit) can go. `rec` is its site or pit (where it stuck out
+   *  last time is kept for it: holes only grow, so that's where to look first). */
+  covered(sh, rec) {
+    if (this.inside.has(rec)) return true;
+    if (sh.d < 0.05) return false;
+    // The others: not those already found swallowed (they're going), so that two pits that hold each other don't
+    // both go.
+    const box = boxOf(sh), others = [];
+    const add = (o, r) => { if (r !== rec && !this.inside.has(r) && o.d >= 0.05 && overlap(boxOf(o), box)) others.push(o); };
+    this.shapes.forEach((o, i) => add(o, this.s.sites[i]));
+    this.pitShapes.forEach((o, k) => add(o, this.s.pits[k]));
+    if (!others.length) return false;
+    const miss = (x, z) => { this.misses.set(rec, [x, z]); return false; };
+    const last = this.misses.get(rec);
+    if (last && !this.coveredAt(sh, others, last[0], last[1])) return false;
+    const G = this.ground, [i0, i1, j0, j1] = G.range(box.x0, box.x1, box.z0, box.z1), c = G.cell;
+    // A few points first (the middle of its floor, round the edge of the floor, halfway up the walls): a site that
+    // isn't swallowed usually shows it there, before the whole grid is looked at.
+    for (const [r, n] of [[0, 1], [sh.rf * 0.9, 8], [(sh.rf + sh.R) / 2 / 1.1, 8]]) for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2, x = sh.x + Math.cos(a) * r, z = sh.z + Math.sin(a) * r;
+      if (!this.coveredAt(sh, others, x, z)) return miss(x, z);
+    }
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const x = G.x0 + i * c, z = G.z0 + j * c;
+      if (!this.coveredAt(sh, others, x, z)) return miss(x, z);
+    }
+    this.inside.add(rec);
+    return true;
+  }
+  coveredAt(sh, others, x, z) {
+    const want = coneAt(sh, x, z);
+    if (want < 0.02) return true;
+    for (const o of others) if (coneAt(o, x, z) >= want - 0.01) return true;
+    return false;
+  }
+
+  /** Remove site i: its crew goes back to the yard and the site goes, but its pit stays in the ground (a new site
+   *  can start in it, and dig deeper from its floor). With dirt still on its heap it waits, mothballed, until the
+   *  haulers have taken it. True if it's gone or going. */
+  remove(i) {
+    const site = this.s.sites[i];
+    if (!site) return false;
+    if (!site.off) this.mothball(i);
+    site.drop = true;
+    this.sweepAt(this.shapes[i]);
+    this.sweep();
+    return true;
+  }
+
+  /** Look for swallowed sites near the shape `sh` (where something was dug, or a site was mothballed) at the
+   *  next sweep. */
+  sweepAt(sh) {
+    const b = boxOf(sh), list = this.sweepBoxes;
+    // The same site digging again and again: its box grows, it isn't added again.
+    for (const a of list) if (overlap(a, b)) { a.x0 = Math.min(a.x0, b.x0); a.x1 = Math.max(a.x1, b.x1); a.z0 = Math.min(a.z0, b.z0); a.z1 = Math.max(a.z1, b.z1); return; }
+    if (list.length < 64) list.push(b); else this.sweepAll = true;
+  }
+
+  /** Remove what's done with: mothballed sites swallowed by other pits, sites the player removed (their pits stay),
+   *  and removed pits that other pits swallowed. A site goes once the haulers have emptied its heap. Returns how
+   *  many sites went. */
+  sweep() {
+    const all = this.sweepAll, boxes = this.sweepBoxes;
+    this.sweepAll = false; this.sweepBoxes = [];
+    if (!all && !boxes.length) return 0;
+    const near = (sh) => { if (all) return true; const b = boxOf(sh); return boxes.some((a) => overlap(a, b)); };
+    let gone = 0;
+    for (let i = this.s.sites.length - 1; i >= 0; i--) {
+      const site = this.s.sites[i], sh = this.shapes[i];
+      if (!site.off || !(site.drop || near(sh))) continue;
+      const swallowed = this.covered(sh, site);
+      if (!site.drop && !swallowed) continue;
+      // Dirt still on the heap: the haulers take it first.
+      if (site.heap.t > 1e-6) { this.sweepAt(sh); continue; }
+      this.drop(i, !swallowed);
+      gone++;
+    }
+    for (let k = this.s.pits.length - 1; k >= 0; k--) {
+      const sh = this.pitShapes[k];
+      if (near(sh) && this.covered(sh, this.s.pits[k])) { this.s.pits.splice(k, 1); this.pitShapes.splice(k, 1); }
+    }
+    return gone;
+  }
+
+  /** Take site i out of the lists (keeping its pit in the ground, `pit`), and renumber the rest. */
+  drop(i, pit) {
+    const s = this.s, site = s.sites[i];
+    if (pit) { s.pits.push({ x: site.x, z: site.z, d: site.d, rf: site.rf, seed: site.seed }); }
+    for (const k of Object.keys(LIST)) for (const u of s[LIST[k]]) if (u.site === i) this.sendTo(u, k, -1);
+    s.sites.splice(i, 1);
+    this.cache.splice(i, 1); this.cacheW.splice(i, 1);
+    const fix = (j) => (j === i ? -1 : j > i ? j - 1 : j);
+    for (const k of Object.keys(LIST)) for (const u of s[LIST[k]]) u.site = fix(u.site);
+    for (const h of s.haulers) {
+      const was = h.site;
+      h.site = fix(h.site);
+      if (was === i && (h.s === "go" || h.s === "loadWait")) this.chooseHeap(h);
+    }
+    s.touched = s.touched.map((key) => key.split("-").map(Number)).filter(([a, b]) => a !== i && b !== i)
+      .map(([a, b]) => fix(a) + "-" + fix(b));
+    this.focus = fix(this.focus);
+    // Events not yet shown name sites by their index: renumber them, and forget those about this site.
+    this.events = this.events.filter((e) => {
+      for (const f of ["site", "a", "b"]) if (typeof e[f] === "number") { if (e[f] === i) return false; e[f] = fix(e[f]); }
+      if (e.type === "site") { if (e.i === i) return false; e.i = fix(e.i); }
+      return true;
+    });
+    this.refresh();
+    this.emit({ type: "removed", n: site.n, pit: !!pit });
+    for (const f of this.onRemove) f(i);
   }
 
   /** Tell site i how deep to dig (metres), or null for no limit. */
@@ -418,7 +550,7 @@ export class Sim {
     if (x < b.x0 + m || x > b.x1 - m || z < b.z0 + m || z > b.z1 - m) return "fence";
     if (Math.hypot(x - this.s.office[0], z - this.s.office[1]) < S.officeR + S.clear) return "office";
     if (this.s.washers.some((w, i) => rectDist(this.rect(i), x, z) < S.clear + 1)) return "washer";
-    if (this.shapes.some((h) => Math.hypot(x - h.x, z - h.z) < Math.max(4, h.rf + S.apart))) return "hole";
+    if (this.shapes.some((h, i) => !this.s.sites[i].drop && Math.hypot(x - h.x, z - h.z) < Math.max(4, h.rf + S.apart))) return "hole";
     return null;
   }
 
@@ -461,7 +593,7 @@ export class Sim {
   /** The heap of site i: on the rim toward the nearest plant. */
   heap(i) {
     const sh = this.shapes[i], w = this.nearestWasher([sh.x, sh.z]);
-    return heapSpot(sh, local(w, PLANT.byHand), this.shapes.filter((_, k) => k !== i));
+    return heapSpot(sh, local(w, PLANT.byHand), this.holes().filter((o) => o !== sh));
   }
   nearestWasher(p) {
     let best = this.s.washers[0];
@@ -474,7 +606,7 @@ export class Sim {
     const site = this.s.sites[i], n = out ? this.wide(i) : this.next(i), before = layerAt(site.d);
     site.d = n.sh.d; site.rf = n.sh.rf;
     this.cache[i] = null; this.cacheW[i] = null;
-    if (this.ground.stamp(n.sh)) this.dirty(n.box);
+    if (this.ground.stamp(n.sh)) { this.dirty(n.box); this.sweepAt(n.sh); }
     this.shapes[i] = holeShape(site);
     const after = layerAt(site.d);
     if (after !== before) this.emit({ type: "layer", layer: after.id, site: i });
@@ -575,7 +707,7 @@ export class Sim {
   }
 
   drive(h, s, to, loaded) {
-    const here = this.at(h), pts = route(here, to, obstacles(this.shapes), this.fence);
+    const here = this.at(h), pts = route(here, to, obstacles(this.holes()), this.fence);
     const p = path(pts), v = this.haulSpeed() * (loaded ? C.hauler.loaded : 1);
     this.leg(h, s, p.len / v, p.pts);
   }
@@ -688,6 +820,8 @@ export class Sim {
       // On a pit's floor: an old site's floor is fine; a working site's floor isn't, nor where its next step digs.
       if (!off && (d < h.rf + pad || this.digsUnder(this.next(i).sh, r, floor))) return "dig";
     }
+    // The pits of removed sites: on the grass, clear of their rims (their floors are like an old site's).
+    if (floor <= 0.05) for (const h of this.pitShapes) if (rectDist(r, h.x, h.z) < h.reach + pad) return "rim";
     return null;
   }
 
@@ -767,6 +901,7 @@ export class Sim {
     if (Math.hypot(x - o[0], z - o[1]) < S.officeR) return { kind: "office" };
     let best = -1, bd = Infinity;
     this.shapes.forEach((h, i) => {
+      if (this.s.sites[i].drop) return;
       const d = Math.hypot(x - h.x, z - h.z) - (h.off ? 0.5 : 0);
       if (d < Math.max(h.rf + 1.5, 2) && d < bd) { bd = d; best = i; }
     });
@@ -913,14 +1048,14 @@ export class Sim {
     site.d = m; site.rf = Math.max(site.rf, floorFor(m));
     this.refresh();
     const sh = this.shapes[i];
-    if (this.ground.stamp(sh)) this.dirty(boxOf(sh));
+    if (this.ground.stamp(sh)) { this.dirty(boxOf(sh)); this.sweepAt(sh); }
     this.cache[i] = null;
   }
 
   // ---- Rates (shown, so nothing is hidden) ----------------------------------------------------------------
   /** Tonnes an hour each step can do right now (dig, haul, wash), which one holds the others up, and $/s. */
   rates() {
-    const s = this.s, dry = this.water().dry, circles = obstacles(this.shapes);
+    const s = this.s, dry = this.water().dry, circles = obstacles(this.holes());
     let dig = 0, value = 0, far = 0, n = 0;
     s.sites.forEach((site, i) => {
       const c = this.crew(i);
