@@ -5,7 +5,8 @@
 // plant out of the way, dragging to look around, the zoom button, the game kept after a reload, time away, a plant
 // moved down onto the floor of an old pit, moving the office, a mining shovel and a bucket wheel at work, and a
 // site removed from its panel (its pit stays, and a new site starts on its floor), the list of sites (fly to one,
-// step with ‹ ›, remove the mothballed ones, then all), and a removed site going while you're away.
+// step with ‹ ›, remove the mothballed ones, then all), a deep pit (the camera goes down to its floor, the label
+// stands on it, the outlines of all sites on and off), and a removed site going while you're away.
 // Serves dist/ (run `npm run build` first; `npm test` does it), or the source with --src.
 //
 //   node tests/idle-miner/e2e.mjs [--src]
@@ -388,6 +389,51 @@ await check("buy land in the shop: the fence moves out, the ground grows, and th
   await page.waitForTimeout(1500);
   ok(await ev(() => { const b = IdleMiner.sim.fence, p = IdleMiner.screen(b.x1, (b.z0 + b.z1) / 2); return p && p[0] <= innerWidth; }), "the new land isn't in view: " + JSON.stringify(await ev(() => { const b = IdleMiner.sim.fence, v = IdleMiner.view; return { b, p: IdleMiner.screen(b.x1, (b.z0 + b.z1) / 2), w: innerWidth, z: v.zoom, d: v.dist, t: v.camTarget }; })));
   await page.screenshot({ path: join(OUT, "idle-miner-land.png") });
+  await ev(() => IdleMiner.view.zoomAt(0, null));
+});
+
+await check("a deep pit: close up the camera goes down to its floor, the label stands on the floor, and the outlines switch on and off", async () => {
+  // A site 300 m deep (60 m down on screen) on grass away from the rest.
+  const p = await ev(() => {
+    const sim = IdleMiner.sim, f = sim.fence;
+    for (let x = f.x1 - 30; x > f.x0 + 30; x -= 15) for (let z = f.z0 + 30; z < f.z1 - 30; z += 15) {
+      if (sim.siteProblem(x, z) || sim.ground.depth(x, z) > 0) continue;
+      const i = sim.newSite(x, z);
+      sim.digTo(i, 300);
+      const sh = sim.shapes[i];
+      return { i, x: sh.x, z: sh.z, floor: IdleMiner.view.y(sim, sh.x, sh.z) };
+    }
+    return null;
+  });
+  ok(p, "no room for a site");
+  ok(p.floor < -40, "the pit isn't deep on screen: " + p.floor);
+  await ev((p) => { IdleMiner.choose(null); IdleMiner.view.zoomAt(0, null); IdleMiner.view.lookAt(p.x, p.z); }, p);
+  await page.waitForTimeout(2500);
+  const cam = await ev(() => ({ y: IdleMiner.view.camTarget.y, far: IdleMiner.view.camera.far, cy: IdleMiner.view.camera.position.y }));
+  ok(cam.y < p.floor + 15, "close up the camera stays above the pit: " + JSON.stringify(cam));
+  ok(cam.cy - p.floor < cam.far * 0.5, "the floor is near the fog: " + JSON.stringify(cam));
+  // The label stands on the floor's middle, not over the pit at the grass.
+  const lbl = await ev((p) => {
+    const at = IdleMiner.screen(p.x, p.z, p.floor + 1.4);
+    const els = [...document.querySelectorAll("#labels .lbl.site")].filter((e) => e.style.display !== "none");
+    const best = els.map((e) => { const r = e.getBoundingClientRect(); return Math.hypot(r.left + r.width / 2 - at[0], r.bottom - at[1]); }).sort((a, b) => a - b)[0];
+    return best;
+  }, p);
+  ok(lbl != null && lbl < 12, "the site's label isn't on its floor: " + lbl);
+  await page.screenshot({ path: join(OUT, "idle-miner-deep.png") });
+  // The outlines: off at first, on with the button (and kept in the save), off again.
+  ok(await page.isVisible("#outlineBtn"), "no outlines button");
+  ok(await ev(() => !IdleMiner.view.outlineG || !IdleMiner.view.outlineG.visible), "outlines show before they're switched on");
+  await ev(() => IdleMiner.view.zoomAt(1, null));
+  await page.click("#outlineBtn");
+  await page.waitForTimeout(800);
+  const on = await ev(() => { const G = IdleMiner.view.outlineG; return { vis: G && G.visible, n: G ? G.children.filter((m) => m.visible).length : 0, sites: IdleMiner.sim.s.sites.filter((x) => !x.drop).length, pressed: document.getElementById("outlineBtn").getAttribute("aria-pressed"), saved: JSON.parse(localStorage.getItem("idle-miner.v4")).outlines }; });
+  ok(on.vis && on.n === on.sites && on.n > 0, "not every site has an outline: " + JSON.stringify(on));
+  ok(on.pressed === "true", "the button doesn't show it's on");
+  await page.screenshot({ path: join(OUT, "idle-miner-outlines.png") });
+  await page.click("#outlineBtn");
+  await page.waitForTimeout(300);
+  ok(await ev(() => !IdleMiner.view.outlineG.visible), "the outlines don't switch off");
   await ev(() => IdleMiner.view.zoomAt(0, null));
 });
 

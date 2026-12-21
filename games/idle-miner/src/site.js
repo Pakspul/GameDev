@@ -57,6 +57,9 @@ function wobble(seed, dx, dz) {
   return 1 + 0.05 * Math.sin(3 * a + seed) + 0.03 * Math.sin(5 * a + seed * 2.3);
 }
 
+/** How far the rim of shape `sh` reaches in direction `a` (radians, from +x toward +z). */
+export const rimAt = (sh, a) => sh.R * wobble(sh.seed, Math.cos(a), Math.sin(a));
+
 /** A site as it is now: centre, real floor depth d, shown depth D, floor radius rf and rim radius R. `reach` is the
  *  furthest its rim gets (with the wobble). */
 export function holeShape(site, d = site.d || 0, rf = site.rf || F.rf[0]) {
