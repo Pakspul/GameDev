@@ -135,6 +135,15 @@ button { font: inherit; color: inherit; cursor: pointer; }
 #sitesBtn b { font-size: .8rem; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 1px; }
 #sitesBtn.stuck { background: #ff5a3c; color: #fff; }
 #sitesBtn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+/* Under it: the outlines of all sites, on (dark) or off */
+#outlineBtn {
+  position: fixed; z-index: 3; right: 10px; top: calc(env(safe-area-inset-top) + 180px); width: 44px; height: 44px; border-radius: 14px;
+  background: var(--paper); border: 2px solid var(--ink); box-shadow: 0 3px 0 var(--ink); display: grid; place-items: center; padding: 0; color: var(--ink);
+}
+#outlineBtn[hidden], .state-menu #outlineBtn, .picking #outlineBtn { display: none; }
+#outlineBtn svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.4; }
+#outlineBtn.on { background: var(--ink); color: var(--paper); }
+#outlineBtn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
 #sites .sheet { max-height: 72vh; }
 .srow { width: 100%; text-align: left; font: inherit; color: inherit; }
 .srow:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }

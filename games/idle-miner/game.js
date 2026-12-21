@@ -21,7 +21,7 @@ const DEV = /[?&]dev(?!=0)/.test(location.search);
 // ---- Saving -------------------------------------------------------------------------------------------------
 const SAVE_KEY = "idle-miner.v4";
 function loadSave() {
-  const fresh = { site: null, at: 0, sound: true, haptics: true, tips: {}, zoom: 0 };
+  const fresh = { site: null, at: 0, sound: true, haptics: true, tips: {}, zoom: 0, outlines: false };
   try {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY));
     if (s && typeof s === "object") return Object.assign(fresh, s);
@@ -457,8 +457,9 @@ function labels() {
     const b = st === "blocked" ? sim.blocker(i) : null;
     const m = sh.d < 10 ? sh.d.toFixed(1) : Math.floor(sh.d), wet = st !== "new" && sim.flood(i, dry) > 0.02;
     const text = st === "blocked" ? (b.by === "washer" ? _t("lbl.move") : b.by === "fence" ? _t("lbl.fence") : _t("lbl.office")) : st === "new" ? _t("lbl.new") : st === "full" ? _t("lbl.full") : wet ? _t("lbl.flood") : st === "widen" ? _t("lbl.widen") : "";
+    // On the floor, where the crew is (not over the pit at the grass: seen from the side, far from the floor).
     const y = view.y(sim, sh.x, sh.z) + 1.4;
-    put(new THREE.Vector3(sh.x, Math.max(1.4, y), sh.z), `<b>${_t("depthM", { m })}</b>${text ? `<small>${text}</small>` : ""}`, "site " + st + (wet && text === _t("lbl.flood") ? " wet" : ""));
+    put(new THREE.Vector3(sh.x, y, sh.z), `<b>${_t("depthM", { m })}</b>${text ? `<small>${text}</small>` : ""}`, "site " + st + (wet && text === _t("lbl.flood") ? " wet" : ""));
   });
   for (const f of view.floating) {
     const pos = f.at.clone().add(new THREE.Vector3(0, f.t * 1.3, 0));
@@ -657,7 +658,20 @@ function sitesButton() {
   const n = String(list.length), stuck = list.some((i) => sim.status(i) === "blocked");
   if ($("sitesN").textContent !== n) $("sitesN").textContent = n;
   if (b.classList.contains("stuck") !== stuck) b.classList.toggle("stuck", stuck);
+  outlinesButton();
 }
+/** The outlines of all sites, on or off (the button under the list's): how each is drawn. */
+const outlineLook = (i) => {
+  const st = sim.s.sites[i] && !sim.s.sites[i].drop ? sim.status(i) : null;
+  return st === null ? null : st === "off" ? "off" : st === "blocked" ? "stuck" : "on";
+};
+function outlinesButton() {
+  const b = $("outlineBtn"), on = !!save.outlines;
+  b.hidden = $("sitesBtn").hidden;
+  if (b.classList.contains("on") !== on) b.classList.toggle("on", on);
+  b.setAttribute("aria-pressed", String(on));
+}
+$("outlineBtn").addEventListener("click", () => { sound.unlock(); save.outlines = !save.outlines; outlinesButton(); writeSave(); });
 /** A site's line in the list: what's wrong (or what it does), short. */
 function siteLine(i, st) {
   if (st === "off") return _t("list.off");
@@ -785,7 +799,7 @@ function frame(now) {
     if (ready) view.sync(sim, dt);
     sim.events.length = 0;
   }
-  if (ready) { view.select(sim, mover ? { kind: mover.kind, i: mover.i } : sel); view.draw(dt); labels(); }
+  if (ready) { view.select(sim, mover ? { kind: mover.kind, i: mover.i } : sel); view.outlines(sim, save.outlines && outlineLook); view.draw(dt); labels(); }
   hud(dt);
   slowT -= dt;
   if (slowT <= 0) { slowT = 0.25; hints(); watchBlocks(); renderPanel(); sitesButton(); }

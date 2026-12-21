@@ -6,7 +6,7 @@
 import { CONFIG } from "./config.js";
 import { layerAt } from "./sim.js";
 import { Terrain } from "./terrain.js";
-import { heightOf, shownDepth, MAX_FENCE, crewSpots, plantLayout, plantRect, PLANT, local, path, along, dist, route, obstacles, OFFICE, officeRect } from "./site.js";
+import { heightOf, shownDepth, rimAt, MAX_FENCE, crewSpots, plantLayout, plantRect, PLANT, local, path, along, dist, route, obstacles, OFFICE, officeRect } from "./site.js";
 
 const C = CONFIG, S = C.site;
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -1240,6 +1240,66 @@ export class View {
     }
   }
 
+  /** Every site's outline, while that is switched on (`look(i)` gives "on", "stuck" or "off" for site i, or null
+   *  to leave it out; no `look`: none at all): its rim on the ground, as it wobbles, and its floor. A band a few
+   *  pixels wide whatever the zoom, drawn over everything, so a site is found from far out and from down a pit. */
+  outlines(sim, look) {
+    let G = this.outlineG;
+    if (!G) {
+      G = this.outlineG = new THREE.Group();
+      const mat = (c) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.8, depthTest: false, depthWrite: false, side: THREE.DoubleSide });
+      this.outlineMat = { on: mat(0xffffff), stuck: mat(0xff5a3c), off: mat(0x9a9a9a) };
+      this.scene.add(G);
+    }
+    G.visible = !!look;
+    if (!look) return;
+    // A rim can lie on another pit's wall: the lines are laid again when any site gets a metre deeper.
+    const shapes = sim.shapes, w = clamp(3 / (this.ppm || 10), 0.08, 40), all = shapes.map((sh) => Math.round(sh.d)).join();
+    for (let i = 0; i < Math.max(shapes.length, G.children.length); i++) {
+      const sh = shapes[i], kind = sh && look(i);
+      let m = G.children[i];
+      if (!sh) { if (m) { m.visible = false; } continue; }
+      if (!m) { m = new THREE.Mesh(new THREE.BufferGeometry(), this.outlineMat.on); m.renderOrder = 20; m.frustumCulled = false; G.add(m); }
+      m.visible = !!kind;
+      if (!kind) continue;
+      m.material = this.outlineMat[kind] || this.outlineMat.on;
+      // The lines' middles (x, z, y and the way out), again only when the site changed.
+      const key = [sh.x, sh.z, sh.d.toFixed(2), sh.rf.toFixed(2), sh.seed, all].join();
+      if (m.userData.key !== key) {
+        const N = clamp(Math.round(sh.R * 1.5), 32, 160), pts = [], fy = this.y(sim, sh.x, sh.z);
+        for (let k = 0; k < N; k++) {
+          const a = k / N * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), r = rimAt(sh, a), x = sh.x + c * r, z = sh.z + s * r;
+          pts.push(x, z, this.y(sim, x, z) + 0.1, c, s);
+        }
+        for (let k = 0; k < N; k++) {
+          const a = k / N * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
+          pts.push(sh.x + c * sh.rf, sh.z + s * sh.rf, fy + 0.1, c, s);
+        }
+        const idx = [];
+        for (const o of [0, N]) for (let k = 0; k < N; k++) {
+          const a = 2 * (o + k), b = 2 * (o + (k + 1) % N);
+          idx.push(a, b, a + 1, b, b + 1, a + 1);
+        }
+        const g = m.geometry;
+        g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(pts.length / 5 * 2 * 3), 3));
+        g.setIndex(idx);
+        m.userData = { key, pts, w: 0 };
+      }
+      // The band's width follows the zoom.
+      const U = m.userData;
+      if (Math.abs(U.w - w) > w * 0.04) {
+        U.w = w;
+        const P = U.pts, pos = m.geometry.attributes.position;
+        for (let k = 0, v = 0; k < P.length; k += 5, v += 2) {
+          const [x, z, y, c, s] = [P[k], P[k + 1], P[k + 2], P[k + 3], P[k + 4]];
+          pos.setXYZ(v, x - c * w / 2, y, z - s * w / 2);
+          pos.setXYZ(v + 1, x + c * w / 2, y, z + s * w / 2);
+        }
+        pos.needsUpdate = true;
+      }
+    }
+  }
+
   /** The preview of a new site (a ring), or of a plant or the office at a new spot (its footprint), green when it
    *  fits. */
   preview(sim, g) {
@@ -1334,6 +1394,28 @@ export class View {
     t.z = clamp(t.z, lerp(Math.min(lz, b.z0 + 4), lz, k), lerp(Math.max(hz, b.z1), hz, k));
   }
 
+  /** The camera looks at the ground under the middle of the screen, down into a pit too: 800 m down is about 160 m
+   *  below the grass on screen, and a camera that stayed at the grass saw the floor of a deep pit only through the
+   *  fog, and far away. Close up it follows the ground fully; from halfway out it goes back to the grass, which is
+   *  what all the land is seen from. It stays high enough that the line to the camera clears the pit's walls. */
+  followGround(sim, dt) {
+    const t = this.camTarget, w = 1 - ease(clamp(this.zoomK * 2 - 1, 0, 1));
+    let want = w * Math.min(0, this.y(sim, t.x, t.z));
+    if (want < 0) {
+      // Over the line from the target to the camera, the ground must stay below it (and a little more).
+      const d = this.dist, oy = Math.sin(this.pitch) * d, oz = Math.cos(this.pitch) * d;
+      for (let k = 1; k <= 8; k++) {
+        const s = k / 8, need = this.y(sim, t.x, t.z + oz * s) + 1.5 + d * 0.06 - oy * s;
+        if (need > want) want = Math.min(0, need);
+      }
+    }
+    if (this.followY == null) this.followY = want;
+    // Climbing out goes faster than going down, so a wall never cuts through the view for long.
+    this.followY = lerp(this.followY, want, Math.min(1, dt * (want > this.followY ? 8 : 4)));
+    if (Math.abs(this.followY - want) < 0.01) this.followY = want;
+    t.y = this.followY;
+  }
+
   /** Put the camera where the target, the distance and the pitch say. */
   placeCamera() {
     const d = this.dist, p = this.pitch;
@@ -1348,10 +1430,13 @@ export class View {
     this.zoomK = Math.abs(this.zoomK - this.zoom) < 1e-4 ? this.zoom : lerp(this.zoomK, this.zoom, Math.min(1, dt * 6));
     const d = this.dist = this.distAt(this.zoomK);
     if (this.goTo) {
-      this.camTarget.lerp(this.goTo, Math.min(1, dt * 4));
-      if (this.camTarget.distanceTo(this.goTo) < 0.1) this.goTo = null;
+      // Across the land only: the height is the ground's (followGround).
+      const t = this.camTarget, k = Math.min(1, dt * 4);
+      t.x = lerp(t.x, this.goTo.x, k); t.z = lerp(t.z, this.goTo.z, k);
+      if (Math.hypot(t.x - this.goTo.x, t.z - this.goTo.z) < 0.1) this.goTo = null;
     }
     this.pitch = lerp(PITCH[0], PITCH[1], ease(this.zoomK));
+    this.followGround(sim, dt);
     this.placeCamera();
     // Zooming at a point: move so the ground point is under it again (on a level plane at its height).
     const A = this.anchor;
@@ -1366,8 +1451,10 @@ export class View {
     }
     this.clampTarget();
     this.placeCamera();
-    this.scene.fog.near = d * 1.2 + 30;
-    this.scene.fog.far = d * 2.6 + 90;
+    // Down in a pit the fog starts further out, so its walls up to the grass stay in view.
+    const f = d + Math.max(0, -this.camTarget.y) * 0.6;
+    this.scene.fog.near = f * 1.2 + 30;
+    this.scene.fog.far = f * 2.6 + 90;
     // Past the fog everything is the colour of the sky: don't draw it.
     const near = clamp(d * 0.04, 0.5, 100);
     if (Math.abs(this.camera.far - this.scene.fog.far - 5) > 1 || Math.abs(this.camera.near - near) > 0.05) { this.camera.far = this.scene.fog.far + 5; this.camera.near = near; this.camera.updateProjectionMatrix(); }
@@ -1383,7 +1470,7 @@ export class View {
     // (nothing is drawn into it, and everything is lit: the light comes from the same side).
     const span = clamp(d * 0.85, 18, 110), sc = this.sun.shadow.camera, off = d > SHADOW_MAX ? 1e4 : 0;
     if (Math.abs(sc.right - span) > 0.5) { sc.left = -span; sc.right = span; sc.top = span; sc.bottom = -span; sc.far = 160; sc.updateProjectionMatrix(); }
-    this.sun.position.set(this.camTarget.x - 10 + off, 34, this.camTarget.z + 14);
+    this.sun.position.set(this.camTarget.x - 10 + off, this.camTarget.y + 34, this.camTarget.z + 14);
     this.sun.target.position.set(this.camTarget.x + off, this.camTarget.y, this.camTarget.z);
   }
 
