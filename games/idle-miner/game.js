@@ -1,8 +1,9 @@
 // Idle Miner: the app shell. The frame loop, the touches (drag to look around, pinch, the wheel or the button to
 // zoom, tap to pick), the panel for what's picked (a dig site: its crew, how deep to dig, mothballing; a wash plant; open
 // ground, also on the slope of an old pit), the HUD (cash, the deepest site, the three steps: dig, haul, wash, and
-// the buyer's order), the shop, hints, time away and saving. The rules live in
-// src/sim.js (every number in src/config.js, the site's shape in src/site.js); src/render.js draws them.
+// the buyer's order), the list of dig sites (fly to one, remove many at once), the shop, hints, time away and
+// saving. The rules live in src/sim.js (every number in src/config.js, the site's shape in src/site.js);
+// src/render.js draws them.
 //
 // Saves under "idle-miner.v4" in localStorage: the whole site (src/sim.js state), when it was saved (for time
 // away), and the switches. (v1–v3 were earlier concepts; v3 had holes of a fixed shape: they aren't carried over.)
@@ -37,6 +38,15 @@ function writeSave() {
   save.zoom = Math.round(view.zoom * 1000) / 1000;
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* storage blocked */ }
 }
+
+// What's picked and what the screen keeps per site. Declared before time away is worked out (below), which can
+// remove sites (sim.onRemove) and show events.
+let sel = null;              // { kind: "site" | "washer", i } or { kind: "ground", x, z }
+let mover = null;            // { kind, i, x, z }: moving plant i ("washer") or the office, to (x, z) once picked
+let removeAsk = -1;          // the site whose panel asks whether to remove it
+let wasBlocked = new Set();  // sites stuck at the last look (a toast when one gets stuck)
+let sitesOpen = false, sitesAsk = "";   // the list of sites; sitesAsk: "off" | "all" while it asks to remove them
+const quiet = new Set();     // numbers of sites removed all at once: no toast for each as it goes
 
 // ---- The scene ----------------------------------------------------------------------------------------------
 const view = new View($("cv"));
@@ -134,7 +144,7 @@ addEventListener("keydown", (e) => {
     view.zoomAt(view.zoom + (e.code === "Minus" || e.code === "NumpadSubtract" ? 0.12 : -0.12), innerWidth / 2, innerHeight / 2);
     zoomButton();
   }
-  if (e.code === "Escape") { if (mover) cancelMove(); else choose(null); }
+  if (e.code === "Escape") { if (mover) cancelMove(); else if (sitesOpen) closeSites(); else choose(null); }
 });
 addEventListener("keyup", (e) => keys.delete(e.code));
 addEventListener("blur", () => keys.clear());
@@ -160,9 +170,6 @@ $("zoomBtn").addEventListener("click", () => { sound.unlock(); toggleZoom(); });
 zoomButton();
 
 // ---- Picking: a site, a plant, or open ground; moving a plant ------------------------------------------------
-let sel = null;              // { kind: "site" | "washer", i } or { kind: "ground", x, z }
-let mover = null;            // { kind, i, x, z }: moving plant i ("washer") or the office, to (x, z) once picked
-let removeAsk = -1;          // the site whose panel asks whether to remove it
 const snap = (v) => Math.round(v * 2) / 2;
 function tap(px, py) {
   const p = view.groundAt(px, py);
@@ -176,7 +183,7 @@ function choose(s) {
   sel = s;
   removeAsk = -1;
   sim.focus = s && s.kind === "site" ? s.i : -1;
-  if (s) closeShop();
+  if (s) { closeShop(); closeSites(); }
   renderPanel(true);
 }
 function startMove(i) {
@@ -252,7 +259,9 @@ function renderPanel(force) {
     const exNote = r.excavators === 0 ? _t("room.exc0", { m: CONFIG.excavator.needsDepth[0] }) : oe && oe.locked && !fe && !c.excavators ? _t("lock." + oe.locked, { m: oe.depth }) : fe ? _t("free", { n: fe }) : "";
     key = ["s", i, st, b && b.by, c.workers, c.excavators, r.workers, r.excavators, fw, fe, ow && ow.price, ow && ow.can, oe && oe.price, oe && oe.can, oe && oe.locked, Math.round(dig),
       c.big, c.wheel, c.digWh, r.big, r.wheel, fb, fwh, ob && ob.id, ob && ob.price, ob && ob.can, owh.price, owh.can, owh.locked, showBig, showWheel, wb && wb.by, Math.round(out), sh.rf.toFixed(1), sh.d < 10 ? sh.d.toFixed(1) : Math.floor(sh.d), Math.round(heap * 10), site.goal, Math.round(flood * 20), removeAsk === i].join();
-    html = `<div class="ph"><b>${siteName(i)}</b><span><i class="dot" style="background:${layer.color}"></i>${metres(sh.d)} · ${_t("layer." + layer.id)}</span>${close()}</div>
+    const many = listed().length > 1;
+    key += "," + many;
+    html = `<div class="ph"><b>${siteName(i)}</b><span><i class="dot" style="background:${layer.color}"></i>${metres(sh.d)} · ${_t("layer." + layer.id)}</span>${many ? arrows() : ""}${close()}</div>
       ${status}
       ${st === "blocked" && (b.by === "washer" || b.by === "office") ? `<div class="pbtns"><button type="button" class="pb go" data-a="movefor">${_t(b.by === "office" ? "block.moveOffice" : "block.move")}</button></div>` : ""}
       <div class="crew"><span>${_t("crew.workers")}</span><button type="button" class="pm" data-a="worker-" ${c.workers ? "" : "disabled"}>−</button><b>${c.workers}/${r.workers}</b>${plus("worker", c.workers, r.workers, fw, ow)}<small>${fw ? _t("free", { n: fw }) : ""}</small></div>
@@ -295,6 +304,8 @@ function renderPanel(force) {
   panelKey = key;
   box.innerHTML = html;
 }
+/** ‹ and › in a site's panel: the previous and next site, by number. */
+const arrows = () => ["prev", "next"].map((d) => `<button type="button" class="pn" data-a="${d}" aria-label="${_t("site." + d)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d === "prev" ? "M15 5l-7 7 7 7" : "M9 5l7 7-7 7"}" stroke="currentColor" stroke-width="2.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`).join("");
 const close = () => `<button type="button" class="px" data-a="close" aria-label="${_t("close")}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></svg></button>`;
 $("panel").addEventListener("click", (e) => {
   const b = e.target.closest("[data-a]");
@@ -326,6 +337,10 @@ $("panel").addEventListener("click", (e) => {
   if (a === "upgrade") { choose(null); return openShop("wash"); }
   if (!sel || sel.kind !== "site") return;
   const i = sel.i;
+  if (a === "prev" || a === "next") {
+    const list = listed(), k = list.indexOf(i);
+    return goToSite(list[(k + (a === "next" ? 1 : list.length - 1)) % list.length]);
+  }
   if (a === "movefor") {
     const bl = sim.blocker(i);
     if (bl && bl.by === "washer") { view.lookAt(sim.s.washers[bl.i].x, sim.s.washers[bl.i].z); startMove(bl.i); }
@@ -519,6 +534,7 @@ const ICONS = {
 };
 let shopOpen = false, shopFocus = "";
 function openShop(focus = "") {
+  closeSites();
   shopOpen = true;
   shopFocus = focus;
   $("shop").hidden = false;
@@ -596,6 +612,128 @@ $("shopList").addEventListener("click", (e) => {
   }
 });
 
+// ---- The dig sites: a list of every site (tap one to fly there), and removing many at once ------------------
+// With dozens of sites, most of them mothballed and without a label, a site is easy to lose: the list finds it.
+let sitesKey = "";
+/** The sites you can pick (not those going once their heap is hauled), by number. */
+function listed() {
+  return sim.s.sites.map((site, i) => (site.drop ? -1 : i)).filter((i) => i >= 0).sort((a, b) => sim.s.sites[a].n - sim.s.sites[b].n);
+}
+/** Fly to site i, zoomed so it fits, and open its panel. */
+function goToSite(i) {
+  const sh = sim.shapes[i];
+  if (!sh || sim.s.sites[i].drop) return;
+  // Its centre a little above the middle of the screen, so the panel at the bottom doesn't hide it.
+  const across = Math.max(24, sh.R * 2 + 14), dist = view.distFor(across);
+  view.zoomAt(view.zoomFor(dist), null);
+  zoomButton();
+  view.lookAt(sh.x, sh.z + dist * 0.12);
+  choose({ kind: "site", i });
+  writeSave();
+}
+function openSites() {
+  if (state !== "play") return;
+  mover = null;
+  choose(null);
+  closeShop();
+  sitesOpen = true;
+  sitesAsk = "";
+  $("sites").hidden = false;
+  requestAnimationFrame(() => $("sites").classList.add("open"));
+  renderSites(true);
+  $("sitesList").scrollTop = 0;
+}
+function closeSites() {
+  if (!sitesOpen) return;
+  sitesOpen = false;
+  sitesAsk = "";
+  $("sites").classList.remove("open");
+  setTimeout(() => { if (!sitesOpen) $("sites").hidden = true; }, 220);
+}
+/** The button: how many sites, red when one of them is stuck. */
+function sitesButton() {
+  const list = listed(), b = $("sitesBtn");
+  b.hidden = !list.length;
+  const n = String(list.length), stuck = list.some((i) => sim.status(i) === "blocked");
+  if ($("sitesN").textContent !== n) $("sitesN").textContent = n;
+  if (b.classList.contains("stuck") !== stuck) b.classList.toggle("stuck", stuck);
+}
+/** A site's line in the list: what's wrong (or what it does), short. */
+function siteLine(i, st) {
+  if (st === "off") return _t("list.off");
+  if (st === "blocked") { const b = sim.blocker(i); return b.by === "washer" ? _t("lbl.move") : b.by === "fence" ? _t("lbl.fence") : _t("lbl.office"); }
+  if (st === "new") return _t("lbl.new");
+  if (st === "full") return _t("lbl.full");
+  const wet = sim.flood(i) > 0.02;
+  return (st === "widen" ? _t("lbl.widen") : _t("list.dig")) + (wet ? " · " + _t("lbl.flood") : "");
+}
+function renderSites(force) {
+  if (!sitesOpen) return;
+  const list = listed();
+  const rows = list.map((i) => {
+    const site = sim.s.sites[i], sh = sim.shapes[i], st = sim.status(i), c = sim.crew(i);
+    return { i, n: site.n, st, d: sh.d < 10 ? sh.d.toFixed(1) : Math.floor(sh.d), line: siteLine(i, st), c: [c.workers, c.excavators, c.big, c.wheel] };
+  });
+  const nOff = rows.filter((r) => r.st === "off").length;
+  const key = rows.map((r) => [r.i, r.n, r.st, r.d, r.line, r.c].join(":")).join(",") + "|" + sitesAsk + "|" + (sel && sel.kind === "site" ? sel.i : -1);
+  if (key === sitesKey && !force) return;
+  sitesKey = key;
+  $("sitesTitle").textContent = _t("sites.title", { n: rows.length });
+  const icon = (id, n) => (n ? `<i><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[id]}</svg>${n}</i>` : "");
+  const row = (r) => {
+    const L = layerAt(sim.shapes[r.i].d), warn = r.st === "blocked" || r.st === "new" || r.st === "full";
+    return `<button type="button" class="item srow ${r.st}" data-i="${r.i}">
+      <i class="dot" style="background:${L.color}"></i>
+      <div class="txt"><b>${_t("site", { n: r.n })}<span>${_t("depthM", { m: r.d })} · ${_t("layer." + L.id)}</span></b><span${warn ? ' class="warn"' : ""}>${r.line}</span></div>
+      <span class="cc">${icon("worker", r.c[0])}${icon("excavator", r.c[1])}${icon("shovel", r.c[2])}${icon("wheel", r.c[3])}</span>
+    </button>`;
+  };
+  const groups = [
+    ["need", rows.filter((r) => r.st === "blocked" || r.st === "new" || r.st === "full")],
+    ["work", rows.filter((r) => r.st === "dig" || r.st === "widen")],
+    ["off", rows.filter((r) => r.st === "off")],
+  ];
+  $("sitesList").innerHTML = rows.length
+    ? `<p class="hintline">${_t("sites.tapHint")}</p>` + groups.filter(([, g]) => g.length).map(([k, g]) => `<h3>${_t("sites." + k)} <small>${g.length}</small></h3>` + g.map(row).join("")).join("")
+    : `<p class="empty">${_t("sites.none")}</p>`;
+  if (sitesAsk === "off" && !nOff) sitesAsk = "";
+  const n = sitesAsk === "off" ? nOff : rows.length;
+  $("sitesFoot").innerHTML = !rows.length ? ""
+    : sitesAsk
+      ? `<p class="pst warn">${_t(sitesAsk === "off" ? "sites.askOff" : "sites.askAll", { n })}</p>
+        <div class="pbtns"><button type="button" class="pb" data-s="keep">${_t("cancel")}</button><button type="button" class="pb go" data-s="yes">${_t("sites.yes", { n })}</button></div>`
+      : `<p class="hintline">${_t("sites.note")}</p>
+        <div class="pbtns"><button type="button" class="pb" data-s="off" ${nOff ? "" : "disabled"}>${_t("sites.removeOff", { n: nOff })}</button><button type="button" class="pb" data-s="all">${_t("sites.removeAll", { n: rows.length })}</button></div>`;
+}
+$("sitesBtn").addEventListener("click", () => { sound.unlock(); if (sitesOpen) closeSites(); else openSites(); });
+$("sitesClose").addEventListener("click", closeSites);
+$("sitesList").addEventListener("click", (e) => {
+  const b = e.target.closest(".srow");
+  if (!b) return;
+  sound.unlock();
+  goToSite(Number(b.dataset.i));
+});
+$("sitesFoot").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-s]");
+  if (!b || b.disabled) return;
+  sound.unlock();
+  const a = b.dataset.s;
+  if (a === "off" || a === "all") sitesAsk = a;
+  else if (a === "keep") sitesAsk = "";
+  else if (a === "yes" && sitesAsk) {
+    const ns = sim.removeAll(sitesAsk === "off");
+    sitesAsk = "";
+    for (const n of ns) quiet.add(n);
+    // Those with dirt on their heaps go once the haulers have taken it.
+    const w = sim.s.sites.filter((x) => quiet.has(x.n)).length;
+    if (ns.length) { toast(_t(w ? "toast.removedWait" : "toast.removedMany", { n: ns.length, w })); sound.play("dump"); haptic(20); }
+    writeSave();
+    sitesButton();
+    if (!listed().length) return closeSites();
+  }
+  renderSites(true);
+});
+
 // ---- Toasts, sounds and events ------------------------------------------------------------------------------
 let toastTimer = 0;
 function toast(text) {
@@ -605,7 +743,6 @@ function toast(text) {
   toastTimer = setTimeout(() => $("toast").classList.remove("on"), 2800);
 }
 function haptic(ms) { if (save.haptics) Platform.haptic(ms); }
-let wasBlocked = new Set();
 function events() {
   for (const e of sim.events) {
     if (e.type === "cash") { income.push([sim.s.time, e.amount]); sound.play("coin"); }
@@ -617,6 +754,7 @@ function events() {
     else if (e.type === "order") toast(_t("toast.order", { name: _t("layer." + sim.s.order.layer), x: sim.s.order.mult }));
     else if (e.type === "orderDone") { toast(_t("toast.orderDone", { name: _t("layer." + e.layer) })); sound.play("cash"); haptic(30); }
     else if (e.type === "land") { toast(_t("toast.land", { side: _t("side." + e.side) })); }
+    else if (e.type === "removed" && quiet.delete(e.n)) continue;     // one of many removed at once: one toast said so
     else if (e.type === "removed") toast(_t(e.pit ? "toast.removed" : "toast.swallowed", { site: _t("site", { n: e.n }) }));
   }
 }
@@ -650,8 +788,9 @@ function frame(now) {
   if (ready) { view.select(sim, mover ? { kind: mover.kind, i: mover.i } : sel); view.draw(dt); labels(); }
   hud(dt);
   slowT -= dt;
-  if (slowT <= 0) { slowT = 0.25; hints(); watchBlocks(); renderPanel(); }
+  if (slowT <= 0) { slowT = 0.25; hints(); watchBlocks(); renderPanel(); sitesButton(); }
   renderShop();
+  renderSites();
   saveT += dt;
   if (saveT > 5) { saveT = 0; writeSave(); }
 }
@@ -667,7 +806,7 @@ function setState(s) {
   state = s;
   document.body.className = "state-" + s;
   $("hint").hidden = s !== "play" || !hint.key;
-  if (s !== "play") { touches.clear(); drag = pinch = null; closeShop(); mover = null; choose(null); }
+  if (s !== "play") { touches.clear(); drag = pinch = null; closeShop(); closeSites(); mover = null; choose(null); }
   nav.setBack(s === "play" ? () => setState("menu") : undefined, s === "play" ? _t("backToMenu") : undefined);
   if (s === "menu") refreshMenu();
   // Sites that bigger pits had swallowed in an old save were tidied up when it loaded: say so once.
@@ -713,7 +852,7 @@ if (DEV) {
 // For the tests (tests/idle-miner/e2e.mjs) and the cover (scripts/idle-miner-cover.mjs).
 window.IdleMiner = {
   get sim() { return sim; }, get state() { return state; }, get sel() { return sel; }, get mover() { return mover; },
-  setState, view, writeSave, freeze() { frozen = true; }, toggleZoom, choose,
+  setState, view, writeSave, freeze() { frozen = true; }, toggleZoom, choose, openSites, goToSite,
   /** Where a world point is on the screen (CSS pixels), to tap it. */
   screen(x, z, y = 0) { return view.project(new THREE.Vector3(x, y, z)); },
 };
