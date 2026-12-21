@@ -411,6 +411,42 @@ test("a removed site with dirt on its heap waits for the haulers; a pit that a d
   assert.deepEqual(reloaded(sim), Array.from(sim.ground.g));
 });
 
+test("removing all sites at once (or only the mothballed ones): crews go home, the pits stay, heaps are hauled first", () => {
+  const sim = rich();
+  clearPlant(sim);
+  const a = sim.newSite(-50, 10), b = sim.newSite(-25, 30), c = sim.newSite(-60, 40);
+  sim.digTo(a, 12); sim.digTo(b, 8); sim.digTo(c, 5);
+  for (let n = 0; n < 4; n++) sim.buy("worker");
+  while (sim.assign("worker", b));
+  sim.mothball(a); sim.mothball(c);
+  const ground = Array.from(sim.ground.g);
+  // Only the mothballed ones: a and c go, b keeps digging.
+  const off = sim.removeAll(true);
+  assert.deepEqual(off.sort(), [1, 3]);
+  assert.equal(sim.s.sites.length, 1);
+  assert.equal(sim.s.sites[0].n, 2, "the working site stays");
+  assert.ok(sim.crew(0).workers > 0, "with its crew");
+  assert.equal(sim.s.pits.length, 2, "their pits are kept");
+  assert.deepEqual(Array.from(sim.ground.g), ground, "the ground doesn't change");
+  assert.deepEqual(sim.removeAll(true), [], "nothing mothballed is left");
+  // Then all: the working site has dirt on its heap, so it waits for the haulers.
+  run(sim, 20);
+  assert.ok(sim.s.sites[0].heap.t > 0);
+  const all = sim.removeAll();
+  assert.deepEqual(all, [2]);
+  assert.equal(sim.s.sites.length, 1, "it waits for the haulers");
+  assert.equal(sim.crew(0).workers, 0, "its crew went home");
+  assert.equal(sim.active(), 0);
+  assert.equal(sim.pick(-25, 30).kind, "ground", "and you can't tap it any more");
+  assert.deepEqual(sim.removeAll(), [], "a site already going isn't counted again");
+  for (let t = 0; t < 600 && sim.s.sites.length; t += 10) run(sim, 10);
+  assert.equal(sim.s.sites.length, 0, "then it goes");
+  assert.equal(sim.s.pits.length, 3);
+  assert.deepEqual(reloaded(sim), Array.from(sim.ground.g), "the ground is the same after a reload");
+  assert.equal(sim.siteProblem(-50, 10), null, "a new site can start on an old floor");
+  assert.equal(sim.heap(0), null, "with no sites there's no heap (the screen asks for one)");
+});
+
 test("two pits that hold each other: one goes, the other stays, and the ground is kept", () => {
   const sim = rich();
   clearPlant(sim);

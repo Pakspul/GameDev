@@ -4,7 +4,8 @@
 // in the shop for the site you picked, the three steps at the bottom, a site stuck at the wash plant and moving the
 // plant out of the way, dragging to look around, the zoom button, the game kept after a reload, time away, a plant
 // moved down onto the floor of an old pit, moving the office, a mining shovel and a bucket wheel at work, and a
-// site removed from its panel (its pit stays, and a new site starts on its floor).
+// site removed from its panel (its pit stays, and a new site starts on its floor), the list of sites (fly to one,
+// step with ‹ ›, remove the mothballed ones, then all), and a removed site going while you're away.
 // Serves dist/ (run `npm run build` first; `npm test` does it), or the source with --src.
 //
 //   node tests/idle-miner/e2e.mjs [--src]
@@ -316,6 +317,57 @@ await check("remove a site from its panel: the pit stays, and a new site on its 
   await ev(() => IdleMiner.choose(null));
 });
 
+await check("the list of sites: every site in it, tap one to fly there, step with ‹ ›, and remove the mothballed ones", async () => {
+  // Two far-off sites: one mothballed, one stuck waiting for a crew.
+  const p = await ev(() => {
+    const sim = IdleMiner.sim, a = sim.newSite(70, -40), b = sim.newSite(-75, -45);
+    sim.digTo(a, 6); sim.mothball(a);
+    return { a: sim.s.sites[a].n, b: sim.s.sites[b].n, n: sim.s.sites.filter((x) => !x.drop).length };
+  });
+  await ev(() => IdleMiner.view.zoomAt(1, null));
+  await page.waitForTimeout(600);
+  ok(await page.isVisible("#sitesBtn"), "no Sites button");
+  ok((await page.textContent("#sitesN")).trim() === String(p.n), "the button doesn't count the sites: " + await page.textContent("#sitesN"));
+  await page.click("#sitesBtn");
+  await page.waitForTimeout(400);
+  ok(await ev(() => document.querySelectorAll("#sitesList .srow").length) === p.n, "not every site is in the list");
+  const text = await page.textContent("#sitesList");
+  ok(/Mothballed/.test(text) && /Need you/.test(text) && /no crew/.test(text), "the list isn't grouped: " + text);
+  await page.screenshot({ path: join(OUT, "idle-miner-sites.png") });
+  // Tap the mothballed one: the sheet closes, the camera flies there and zooms in, and its panel opens.
+  const i = await ev((n) => IdleMiner.sim.s.sites.findIndex((x) => x.n === n), p.a);
+  await page.click(`.srow[data-i="${i}"]`);
+  await page.waitForTimeout(1800);
+  ok(await ev((i) => IdleMiner.sel && IdleMiner.sel.kind === "site" && IdleMiner.sel.i === i, i), "tapping a row doesn't pick that site");
+  ok(await ev(() => document.getElementById("sites").hidden), "the list stays open");
+  ok(await ev(() => IdleMiner.view.zoom < 0.6), "it doesn't zoom in");
+  ok(await ev((i) => { const h = IdleMiner.sim.shapes[i], at = IdleMiner.screen(h.x, h.z); return at && at[0] > 0 && at[0] < innerWidth && at[1] > 0 && at[1] < document.getElementById("panel").getBoundingClientRect().top; }, i), "the site isn't on screen above the panel");
+  await page.screenshot({ path: join(OUT, "idle-miner-sites-go.png") });
+  // › steps to the next site by number.
+  await page.click('#panel [data-a="next"]');
+  await page.waitForTimeout(300);
+  ok(await ev((i) => { const sim = IdleMiner.sim, list = sim.s.sites.map((x, k) => [x.n, k]).filter(([, k]) => !sim.s.sites[k].drop).sort((a, b) => a[0] - b[0]).map(([, k]) => k); return IdleMiner.sel.i === list[(list.indexOf(i) + 1) % list.length]; }, i), "› doesn't go to the next site");
+  await page.click('#panel [data-a="prev"]');
+  await page.waitForTimeout(300);
+  ok(await ev((i) => IdleMiner.sel.i === i, i), "‹ doesn't go back");
+  await ev(() => IdleMiner.choose(null));
+  // Remove the mothballed ones from the list's foot: it asks first.
+  await page.click("#sitesBtn");
+  await page.waitForTimeout(400);
+  const off = await ev(() => IdleMiner.sim.s.sites.filter((x) => x.off && !x.drop).length);
+  await page.click('#sitesFoot [data-s="off"]');
+  ok(/pits stay/.test(await page.textContent("#sitesFoot")), "it doesn't ask first: " + await page.textContent("#sitesFoot"));
+  await page.click('#sitesFoot [data-s="yes"]');
+  await page.waitForTimeout(300);
+  ok(await ev(() => !IdleMiner.sim.s.sites.some((x) => x.off && !x.drop)), "mothballed sites are left");
+  ok(await ev((n) => IdleMiner.sim.s.sites.some((x) => x.n === n && !x.drop), p.b), "a site that wasn't mothballed went too");
+  ok(/removed/.test(await page.textContent("#toast")), "no toast: " + await page.textContent("#toast"));
+  ok(await ev((k) => document.querySelectorAll("#sitesList .srow").length === k, p.n - off), "the list isn't updated");
+  await page.click("#sitesClose");
+  await page.waitForTimeout(300);
+  await ev(() => IdleMiner.view.zoomAt(0, null));
+});
+
 await check("buy land in the shop: the fence moves out, the ground grows, and the pits keep their shape", async () => {
   const before = await ev(() => {
     const sim = IdleMiner.sim, k = sim.deepest(), h = sim.shapes[k];
@@ -337,6 +389,45 @@ await check("buy land in the shop: the fence moves out, the ground grows, and th
   ok(await ev(() => { const b = IdleMiner.sim.fence, p = IdleMiner.screen(b.x1, (b.z0 + b.z1) / 2); return p && p[0] <= innerWidth; }), "the new land isn't in view: " + JSON.stringify(await ev(() => { const b = IdleMiner.sim.fence, v = IdleMiner.view; return { b, p: IdleMiner.screen(b.x1, (b.z0 + b.z1) / 2), w: innerWidth, z: v.zoom, d: v.dist, t: v.camTarget }; })));
   await page.screenshot({ path: join(OUT, "idle-miner-land.png") });
   await ev(() => IdleMiner.view.zoomAt(0, null));
+});
+
+await check("remove all sites from the list: every crew goes home, the pits stay, and the button goes", async () => {
+  const before = await ev(() => ({ pits: IdleMiner.sim.s.pits.length, h: IdleMiner.sim.ground.height(-60, 25) }));
+  await page.click("#sitesBtn");
+  await page.waitForTimeout(400);
+  await page.click('#sitesFoot [data-s="all"]');
+  ok(/Every crew goes back/.test(await page.textContent("#sitesFoot")), "it doesn't ask first");
+  await page.click('#sitesFoot [data-s="yes"]');
+  await page.waitForTimeout(300);
+  ok(await ev(() => IdleMiner.sim.s.sites.every((x) => x.drop && x.off)), "a site is left");
+  ok(await ev(() => IdleMiner.sim.s.workers.every((u) => u.site < 0)), "a worker is still on a site");
+  ok(await ev((b) => IdleMiner.sim.s.pits.length > b.pits && Math.abs(IdleMiner.sim.ground.height(-60, 25) - b.h) < 1e-6, before), "the pits aren't kept");
+  // Those with dirt on their heaps go once it's hauled (here one truck and a small plant would take hours: empty
+  // the heaps as if it had); then the button goes, with no toast for each.
+  await ev(() => IdleMiner.sim.s.sites.forEach((x) => { x.heap.t = 0; }));
+  await fastForward(3);
+  await page.waitForTimeout(600);
+  ok(await ev(() => IdleMiner.sim.s.sites.length === 0), "sites waiting for the haulers never went: " + JSON.stringify(await ev(() => { const s = IdleMiner.sim.s; return { sites: s.sites.map((x) => [x.n, x.heap.t, x.off, x.drop]), haulers: s.haulers.map((h) => [h.s, h.site, h.load.t]), feed: s.washers.map((w) => [w.feed.t, w.move]) }; })));
+  ok(await ev(() => document.getElementById("sites").hidden), "the empty list stays open");
+  ok(await page.isHidden("#sitesBtn"), "the Sites button stays with no sites");
+});
+
+await check("a removed site that goes while you're away (its heap hauled) doesn't stop the game loading", async () => {
+  await ev(() => {
+    IdleMiner.freeze();
+    const sim = IdleMiner.sim, i = sim.newSite(-30, 10);
+    while (sim.assign("worker", i));
+    for (let t = 0; t < 60; t += 0.25) { sim.tick(0.25); sim.events.length = 0; }
+    sim.remove(i);
+    // Saved an hour ago (the game is frozen, so it doesn't save over this).
+    const s = JSON.parse(localStorage.getItem("idle-miner.v4"));
+    s.site = sim.toJSON(); s.at = Date.now() - 3600e3;
+    localStorage.setItem("idle-miner.v4", JSON.stringify(s));
+  });
+  ok(await ev(() => IdleMiner.sim.s.sites.length === 1 && IdleMiner.sim.s.sites[0].heap.t > 0), "the removed site isn't waiting for the haulers");
+  await page.reload();
+  await page.waitForTimeout(1500);
+  ok(await ev(() => !!window.IdleMiner && IdleMiner.sim.s.sites.length === 0), "the game didn't load, or the site didn't go while away");
 });
 
 if (problems.length) { failures++; console.log("✗ no errors on the page\n    " + problems.join("\n    ")); }

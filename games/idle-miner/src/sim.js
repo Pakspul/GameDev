@@ -455,6 +455,22 @@ export class Sim {
     return true;
   }
 
+  /** Remove every site at once (`onlyOff`: only the mothballed ones), to plan the next dig on the old floors. Each
+   *  goes as remove() says (its pit stays; with dirt on its heap it waits for the haulers). Returns the sites
+   *  removed or going (their numbers, `n`). */
+  removeAll(onlyOff = false) {
+    const list = this.s.sites.filter((site) => !site.drop && (!onlyOff || site.off));
+    // Nothing leaves the lists until the sweep, so the indices hold while each is mothballed and marked.
+    for (const site of list) {
+      const i = this.s.sites.indexOf(site);
+      if (!site.off) this.mothball(i);
+      site.drop = true;
+      this.sweepAt(this.shapes[i]);
+    }
+    this.sweep();
+    return list.map((site) => site.n);
+  }
+
   /** Look for swallowed sites near the shape `sh` (where something was dug, or a site was mothballed) at the
    *  next sweep. */
   sweepAt(sh) {
@@ -590,9 +606,11 @@ export class Sim {
     return i;
   }
 
-  /** The heap of site i: on the rim toward the nearest plant. */
+  /** The heap of site i: on the rim toward the nearest plant (null if there's no site i: all removed). */
   heap(i) {
-    const sh = this.shapes[i], w = this.nearestWasher([sh.x, sh.z]);
+    const sh = this.shapes[i];
+    if (!sh) return null;
+    const w = this.nearestWasher([sh.x, sh.z]);
     return heapSpot(sh, local(w, PLANT.byHand), this.holes().filter((o) => o !== sh));
   }
   nearestWasher(p) {
