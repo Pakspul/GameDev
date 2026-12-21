@@ -19,6 +19,19 @@ Template: copy this to the top for a new day
 -
 -->
 
+## 2026-12-21
+
+**Done**
+- **New game: Goldseam**, asked for as a surprise. A pot fell and broke: put it back together shard by shard in 3D, and every crack fills with flowing gold. Quarter-turned shards, lost ones (a lump of gold fills the gap) and borrowed ones from another pot; 36 painted pots with a story each, then endless ones, a daily pot, and a shelf with everything you mended. The shapes, the cracks and the paintings are all made in code; the workshop, its light, the wheel, the cloth and the hub card are rendered in Blender, the card with the game's own pots. See docs/GOLDSEAM.md.
+
+**Decided**
+- A shard needs something to hold on to (the foot or another shard), so there is an order and every shard closes a crack.
+- Quarter turns, not free rotation. No clock, no coins; hints and wrong tries only cost stars.
+- On the hub as New, at the top.
+
+**Next**
+- Playtest Goldseam on a phone: dragging, how forgiving a drop is, the frame rate with many shards.
+
 ## 2026-12-18
 
 **Done**

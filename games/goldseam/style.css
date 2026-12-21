@@ -1,0 +1,153 @@
+/* Goldseam: a mending bench at dusk. Indigo night, linen white and real gold; Marcellus for names, Alegreya Sans for
+   the rest (fonts/). The room and the cloth are Blender pictures (art/), the pot is drawn over them. */
+:root {
+  --night: #0e1230;
+  --ink: #f7efe0;
+  --muted: #b9b8d6;
+  --edge: rgba(236, 214, 160, .2);
+  --accent: #f3bd55;
+  --accent-ink: #2e1c00;
+  --font: "Alegreya Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --display: "Marcellus", Georgia, "Times New Roman", serif;
+  --gold: linear-gradient(100deg, #b97a1e, #ffe9a8 22%, #e0a236 45%, #fff3c4 62%, #c98a28 82%, #ffdf8c);
+  --sab: env(safe-area-inset-bottom, 0px);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; }
+body {
+  background: var(--night); color: var(--ink); font: 500 16px/1.35 var(--font);
+  -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; touch-action: manipulation;
+}
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+#room {
+  position: fixed; inset: 0; z-index: 0;
+  background: radial-gradient(75% 45% at 50% 40%, rgba(14, 18, 48, .12), rgba(14, 18, 48, .62)), url(art/room.webp) 50% 40%/cover no-repeat, #1b1d3c;
+}
+#cloth {
+  position: fixed; z-index: 0; border-radius: 14px 14px 0 0; background: url(art/cloth.webp) center/cover, #28346c;
+  box-shadow: 0 -10px 26px rgba(4, 6, 20, .55), inset 0 2px 0 rgba(255, 255, 255, .1), inset 0 -40px 50px -20px rgba(4, 6, 24, .55);
+}
+body.side #cloth { border-radius: 14px 0 0 14px; box-shadow: -10px 0 26px rgba(4, 6, 20, .55), inset 2px 0 0 rgba(255, 255, 255, .1); }
+#cv { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 1; touch-action: none; }
+body:not(.state-play):not(.state-pause) #cloth { visibility: hidden; }
+
+/* Back button, menu drawer and lobby (shared/js/gamenav.js, gamelobby.js). */
+:root {
+  --gn-size: 44px; --gn-radius: 22px; --gn-bg: rgba(18, 22, 56, .86); --gn-fg: var(--ink); --gn-border: 1px solid var(--edge);
+  --gn-shadow: 0 6px 16px rgba(0, 0, 0, .35);
+  --gn-icon: 22px; --gn-stroke: 2.1; --gn-top: 10px; --gn-side: 12px; --gn-z: 6;
+  --gn-panel-bg: #171b41; --gn-panel-fg: var(--ink); --gn-panel-radius: 20px; --gn-muted: var(--muted); --gn-line: rgba(236, 214, 160, .14);
+  --gn-hover: rgba(255, 255, 255, .06); --gn-accent: var(--accent); --gn-accent-ink: var(--accent-ink); --gn-backdrop: rgba(6, 8, 24, .62);
+  --gn-surface: rgba(255, 246, 224, .065); --gn-ink: var(--ink); --gn-chosen: var(--accent); --gn-chosen-ink: var(--accent-ink);
+  --gn-star: var(--accent); --gn-star-off: rgba(255, 255, 255, .16);
+  --gn-card-radius: 16px; --gn-tile-radius: 12px;
+  --gn-display: var(--display); --gn-font: var(--font); --gn-title-font: var(--display);
+}
+
+/* ---------- While mending ---------- */
+#hud {
+  position: fixed; left: 0; right: 0; top: 0; z-index: 3; display: flex; align-items: flex-start; gap: 8px; pointer-events: none;
+  padding: calc(env(safe-area-inset-top, 0px) + 10px) max(12px, env(safe-area-inset-right, 0px)) 0 max(12px, env(safe-area-inset-left, 0px));
+}
+body.side.state-play #hud, body.side.state-pause #hud { right: var(--cloth, 0px); }
+#hud button { pointer-events: auto; }
+body:not(.state-play):not(.state-pause) .hud-mid, body:not(.state-play):not(.state-pause) #tools { visibility: hidden; }
+.state-menu #hud { visibility: hidden; }
+.hud-mid { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; text-shadow: 0 1px 8px rgba(4, 6, 24, .9); }
+#hudName { margin: 0; font: 400 23px/1.1 var(--display); text-align: center; text-wrap: balance; }
+.hud-sub { display: flex; align-items: center; gap: 8px; }
+.lvl { font-size: 13px; font-weight: 700; color: #d6d2ea; }
+.mini { display: inline-flex; }
+.mini svg { width: 14px; height: 14px; color: rgba(255, 255, 255, .24); }
+.mini svg.on { color: var(--accent); }
+.bar { width: min(190px, 60%); height: 5px; margin-top: 3px; border-radius: 3px; background: rgba(6, 8, 28, .6); overflow: hidden; }
+.bar i { display: block; height: 100%; width: 0; border-radius: 3px; background: var(--gold); transition: width .7s ease; }
+#tools { position: fixed; z-index: 3; right: max(12px, env(safe-area-inset-right, 0px)); display: flex; }
+#tools button {
+  min-height: 44px; padding: 6px 15px 6px 12px; border-radius: 22px; display: flex; align-items: center; gap: 6px; font-weight: 700;
+  background: rgba(18, 22, 56, .86); border: 1px solid var(--edge); color: var(--ink); box-shadow: 0 6px 16px rgba(0, 0, 0, .35);
+}
+#tools button svg { width: 21px; height: 21px; color: var(--accent); }
+#tools button:active { transform: translateY(1px); }
+#toast {
+  position: fixed; z-index: 5; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 84px); transform: translate(-50%, -6px);
+  width: max-content; max-width: min(88vw, 380px); padding: 10px 16px; border-radius: 14px; text-align: center; text-wrap: balance;
+  background: rgba(247, 239, 224, .96); color: #262248; font-weight: 500; box-shadow: 0 8px 24px rgba(4, 6, 24, .5);
+  opacity: 0; pointer-events: none; transition: opacity .2s ease, transform .2s ease;
+}
+#toast.on { opacity: 1; transform: translate(-50%, 0); }
+
+/* ---------- Menu, shelf and result ---------- */
+.overlay {
+  position: fixed; inset: 0; z-index: 4; display: flex; align-items: flex-start; justify-content: center; overflow-y: auto;
+  padding: calc(env(safe-area-inset-top, 0px) + 64px) 16px calc(env(safe-area-inset-bottom, 0px) + 16px);
+  background: rgba(10, 12, 36, .42);
+}
+.overlay[hidden], .sheet[hidden] { display: none; }
+.card {
+  width: min(100%, 460px); border-radius: 22px; padding: 18px; display: flex; flex-direction: column; gap: 14px;
+  background: linear-gradient(rgba(30, 34, 80, .97), rgba(17, 20, 52, .985)); border: 1px solid var(--edge);
+  box-shadow: inset 0 1px 0 rgba(255, 240, 200, .1), 0 24px 60px rgba(4, 6, 24, .6);
+}
+.card.wide { width: min(100%, 720px); }
+.card h2 { margin: 0; font: 400 1.75rem/1.1 var(--display); text-wrap: balance; }
+.card p { margin: 0; }
+/* The picture at the top of the menu: the hub card's still, rendered in Blender (blender/goldseam/cover.py). */
+.hero {
+  margin: -18px -18px 0; height: 210px; border-radius: 21px 21px 0 0;
+  background: linear-gradient(to top, #1d214f, rgba(29, 33, 79, 0) 42%), url(cover.webp) 78% 46%/cover no-repeat, #1b1f48;
+}
+/* Two words, mended into one: a hair out of line, with a gold seam between. */
+.logo { position: relative; align-self: flex-start; margin: -50px 0 0; font: 400 3.3rem/1.05 var(--display); }
+.logo .half { display: block; text-shadow: 0 2px 12px rgba(6, 8, 30, .7); }
+.logo .a { clip-path: polygon(-5% -20%, 46.5% -20%, 48% 14%, 45.5% 27%, 47.5% 42%, 45.8% 57%, 48.6% 72%, 47% 86%, 48.5% 120%, -5% 120%); transform: rotate(-.8deg); transform-origin: 46% 80%; }
+.logo .b { position: absolute; inset: 0; clip-path: polygon(46.5% -20%, 48% 14%, 45.5% 27%, 47.5% 42%, 45.8% 57%, 48.6% 72%, 47% 86%, 48.5% 120%, 105% 120%, 105% -20%); transform: translate(2px, 1px); }
+.logo svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 5px rgba(255, 190, 80, .75)); }
+.logo path { fill: none; stroke: #ffcf6a; stroke-width: 1.8; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+/* Marcellus writes a nought like the letter O: numbers in the other font. */
+.lob-stats b { font-family: var(--font); font-weight: 800; }
+.lead { color: var(--muted); }
+.lobby { display: flex; flex-direction: column; gap: 12px; }
+.shelfcard {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 72px; padding: 10px 14px; text-align: left; border: 0;
+  border-radius: var(--gn-card-radius); background: linear-gradient(rgba(255, 246, 224, .05), rgba(255, 246, 224, .05)), linear-gradient(to top, #6b4526 0 7px, transparent 7px), var(--gn-surface);
+}
+.shelfcard .pots { display: flex; margin-left: auto; }
+.shelfcard canvas { width: 54px; height: 54px; margin-left: -8px; }
+.shelfcard b { display: block; font: 400 1.25rem/1.15 var(--display); }
+.shelfcard small { color: var(--muted); font-size: 14px; }
+.eyebrow { font-size: 14px; font-weight: 700; color: var(--accent); }
+.stars { display: flex; justify-content: center; gap: 6px; }
+.stars:empty { display: none; }
+.stars svg { width: 30px; height: 30px; color: rgba(255, 255, 255, .15); }
+.stars svg.on { color: var(--accent); filter: drop-shadow(0 0 7px rgba(255, 196, 84, .55)); }
+.story { font-size: 17px; line-height: 1.4; text-wrap: pretty; }
+.story:empty, .note:empty { display: none; }
+.note { color: var(--muted); font-size: 15px; }
+.row { display: flex; gap: 10px; margin-top: 4px; }
+.row button { flex: 1; }
+.primary, .secondary { min-height: 48px; border-radius: 14px; font-weight: 800; font-size: 17px; border: 0; padding: 8px 14px; }
+.primary { background: linear-gradient(#ffe3a0, var(--accent)); color: var(--accent-ink); box-shadow: inset 0 -3px 0 #c48a2a, 0 4px 14px rgba(0, 0, 0, .3); }
+.secondary { background: rgba(255, 246, 224, .08); color: var(--ink); border: 1px solid var(--edge); }
+.primary:active, .secondary:active { transform: translateY(1px); }
+.how { margin: 0; padding-left: 1.1em; color: var(--muted); }
+.how li { margin: 5px 0; }
+
+/* The result lies low, so the pot stays in view and can be turned. */
+.sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 4; display: flex; justify-content: center; pointer-events: none; padding: 0 12px calc(env(safe-area-inset-bottom, 0px) + 12px); }
+.sheet .card { width: min(100%, 440px); pointer-events: auto; text-align: center; gap: 8px; animation: rise .45s cubic-bezier(.2, .9, .3, 1); }
+@keyframes rise { from { transform: translateY(40px); opacity: 0; } }
+body.side .sheet { left: auto; top: 0; width: 46%; align-items: center; padding-top: 64px; }
+
+/* The shelf: rows of planks with the mended pots on them. */
+#shelfRows { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 14px 0; }
+.potcell { position: relative; border: 0; padding: 0 4px 12px; background: linear-gradient(to top, #4a2f1a 0 3px, #8a5a33 3px 11px, #a87245 11px 12px, transparent 12px); min-width: 0; }
+.potcell .pic { display: block; aspect-ratio: 1; margin-bottom: -4px; }
+.potcell canvas { width: 100%; height: 100%; display: block; animation: rise .3s ease; }
+.potcell .tag { display: block; padding: 5px 2px 0; margin-bottom: -40px; }
+.potcell small { position: absolute; left: 0; right: 0; bottom: -1px; font-size: 11px; line-height: 12px; color: #ffe7b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 5px; }
+@media (max-width: 359px) { .logo { font-size: 2.8rem; } }
+@media (max-height: 640px) { .hero { height: 150px; } #hudName { font-size: 20px; } }
+@media (prefers-reduced-motion: reduce) { #toast, .bar i { transition: none; } .sheet .card, .potcell canvas { animation: none; } }
