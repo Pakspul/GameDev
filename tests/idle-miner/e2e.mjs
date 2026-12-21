@@ -6,7 +6,8 @@
 // moved down onto the floor of an old pit, moving the office, a mining shovel and a bucket wheel at work, and a
 // site removed from its panel (its pit stays, and a new site starts on its floor), the list of sites (fly to one,
 // step with ‹ ›, remove the mothballed ones, then all), a deep pit (the camera goes down to its floor, the label
-// stands on it, the outlines of all sites on and off), and a removed site going while you're away.
+// stands on it, the outlines of all sites on and off), a removed site going while you're away, and time away on a
+// big deep mine (worked out behind a bar, the game closed halfway).
 // Serves dist/ (run `npm run build` first; `npm test` does it), or the source with --src.
 //
 //   node tests/idle-miner/e2e.mjs [--src]
@@ -206,6 +207,7 @@ await check("the mine is kept after a reload, and time away pays", async () => {
   const before = await ev(() => { const s = JSON.parse(JSON.stringify(IdleMiner.sim.toJSON())); localStorage.setItem("idle-miner.v4", JSON.stringify({ site: s, at: Date.now() - 2 * 3600 * 1000, sound: true, haptics: true, tips: { cash: true, hire: true }, zoom: 0 })); return s.earned; });
   await page.reload();
   await page.waitForFunction(() => window.IdleMiner);
+  await page.waitForSelector("#awayOk");
   ok(await ev(() => IdleMiner.sim.s.workers.length) === 3, "the workers are gone");
   ok(await ev(() => IdleMiner.sim.s.sites.length) === 1, "the site is gone");
   ok(await page.isVisible("#away"), "no 'while you were away'");
@@ -474,6 +476,45 @@ await check("a removed site that goes while you're away (its heap hauled) doesn'
   await page.reload();
   await page.waitForTimeout(1500);
   ok(await ev(() => !!window.IdleMiner && IdleMiner.sim.s.sites.length === 0), "the game didn't load, or the site didn't go while away");
+});
+
+await check("time away on a big mine is worked out behind a bar, and closing the game halfway loses nothing", async () => {
+  await ev(() => {
+    // Five deep sites with room to go on for hours, everything bought; saved ten hours ago.
+    IdleMiner.freeze();
+    const sim = IdleMiner.sim, s = sim.s;
+    s.cash = 1e30;
+    for (let k = 0; k < 6; k++) for (const d of "news") sim.buy("land_" + d);
+    Object.assign(s, { fleet: 6, tools: 3, excTier: 5, blast: 4, pumps: 7, road: 4 });
+    Object.assign(s.plant, { rate: 8, rec: 6 });
+    Object.assign(s.washers[0], { x: -150, z: -80 });
+    for (const [x, z] of [[-160, -140], [-40, -150], [80, -150], [180, -60], [-150, 60]]) sim.digTo(sim.newSite(x, z), 500);
+    for (const [id, n] of [["excavator", 20], ["eshovel", 10], ["wheel", 3], ["worker", 60], ["hauler", 90]]) for (let k = 0; k < n; k++) sim.buy(id);
+    s.cash = 0;
+    localStorage.setItem("idle-miner.v4", JSON.stringify({ site: s, at: Date.now() - 10 * 3600e3, sound: false, haptics: false, tips: {}, zoom: 0 }));
+  });
+  // About as slow as a phone, so there's time to look.
+  const cdp = await ctx.newCDPSession(page);
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 6 });
+  await page.reload();
+  await page.waitForSelector("#awayBar");
+  ok(await ev(() => document.getElementById("awayBar").hidden || document.getElementById("awayOk").hidden), "you can collect before it's worked out");
+  await page.waitForFunction(() => document.getElementById("awayBar").value > 0.1);
+  await page.screenshot({ path: join(OUT, "idle-miner-away-busy.png") });
+  // Closed now: what's saved is the mine as far as it got, and the time it still has to work out.
+  const time = await ev(() => IdleMiner.sim.s.time);
+  await page.reload();
+  await page.waitForSelector("#awayBar");
+  const left = await ev(() => { const s = JSON.parse(localStorage.getItem("idle-miner.v4")); return { time: s.site.time, hours: (Date.now() - s.at) / 3600e3 }; });
+  ok(left.time >= time && left.hours > 0 && left.hours < 9.1, `saved at ${left.time} s with ${left.hours.toFixed(2)} h to go`);
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+  await page.waitForSelector("#awayOk", { timeout: 60000 });
+  ok(!(await page.isVisible("#awayBar")), "the bar is still there");
+  const now = await ev(() => IdleMiner.sim.s.time);
+  ok(now >= left.time + left.hours * 3600 - 60, `${((now - left.time) / 3600).toFixed(2)} h worked out of the ${left.hours.toFixed(2)} h left`);
+  await page.click("#awayOk");
+  ok(!(await page.isVisible("#away")), "the box doesn't close");
+  await page.waitForFunction(() => IdleMiner.view.painted);
 });
 
 if (problems.length) { failures++; console.log("✗ no errors on the page\n    " + problems.join("\n    ")); }

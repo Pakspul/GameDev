@@ -37,14 +37,15 @@ export function wallWidth(d) {
   for (const l of LAY) { if (d <= l.from) break; w += (Math.min(d, l.to) - l.from) / l.slope; }
   return w;
 }
+// Where each layer starts across a wall (metres in from the grass), at what depth, and its slope.
+const WALL_W = Float64Array.from(LAY, (l) => wallWidth(l.from)), WALL_D = Float64Array.from(LAY, (l) => l.from), WALL_S = Float64Array.from(LAY, (l) => l.slope);
+const WALL_LAST = LAY.length - 1;
+let wallK = 0;                  // the layer found last: the next point asked about is nearly always in the same one
 /** The depth a wall has reached `w` metres in from the grass (the inverse of wallWidth). */
 function wallDepth(w) {
-  for (const l of LAY) {
-    const span = (l.to - l.from) / l.slope;
-    if (w <= span) return l.from + w * l.slope;
-    w -= span;
-  }
-  return LAY[LAY.length - 1].from;
+  while (wallK > 0 && w < WALL_W[wallK]) wallK--;
+  while (wallK < WALL_LAST && w >= WALL_W[wallK + 1]) wallK++;
+  return WALL_D[wallK] + (w - WALL_W[wallK]) * WALL_S[wallK];
 }
 
 /** A site's floor radius for a depth, before any widening. */
@@ -52,19 +53,25 @@ export const floorFor = (d) => Math.min(F.rf[1], F.rf[0] + d * F.grow);
 
 /** The rim isn't a perfect circle: it wobbles by up to this much. */
 const WOBBLE = 0.08;
-function wobble(seed, dx, dz) {
-  const a = Math.atan2(dz, dx);
-  return 1 + 0.05 * Math.sin(3 * a + seed) + 0.03 * Math.sin(5 * a + seed * 2.3);
+/** 1 + 0.05 sin(3a + seed) + 0.03 sin(5a + 2.3 seed) in the direction (dx, dz), `r` long. Worked out without the
+ *  angle a (sin 3a and the rest are polynomials of sin a and cos a): this runs for every point of a pit, over
+ *  100,000 times for one 800 m deep. */
+function wobble(sh, dx, dz, r) {
+  if (r < 1e-9) return 1 + 0.05 * sh.s3 + 0.03 * sh.s5;
+  const c = dx / r, s = dz / r, c2 = c * c, s2 = s * s;
+  return 1 + 0.05 * (s * (3 - 4 * s2) * sh.c3 + c * (4 * c2 - 3) * sh.s3)
+    + 0.03 * (s * ((16 * s2 - 20) * s2 + 5) * sh.c5 + c * ((16 * c2 - 20) * c2 + 5) * sh.s5);
 }
 
 /** How far the rim of shape `sh` reaches in direction `a` (radians, from +x toward +z). */
-export const rimAt = (sh, a) => sh.R * wobble(sh.seed, Math.cos(a), Math.sin(a));
+export const rimAt = (sh, a) => sh.R * wobble(sh, Math.cos(a), Math.sin(a), 1);
 
 /** A site as it is now: centre, real floor depth d, shown depth D, floor radius rf and rim radius R. `reach` is the
  *  furthest its rim gets (with the wobble). */
 export function holeShape(site, d = site.d || 0, rf = site.rf || F.rf[0]) {
-  const R = rf + wallWidth(d);
-  return { x: site.x, z: site.z, d, D: shownDepth(d), rf, R, reach: R * (1 + WOBBLE), seed: site.seed || 0, off: !!site.off };
+  const R = rf + wallWidth(d), seed = site.seed || 0;
+  return { x: site.x, z: site.z, d, D: shownDepth(d), rf, R, reach: R * (1 + WOBBLE), seed, off: !!site.off,
+    s3: Math.sin(seed), c3: Math.cos(seed), s5: Math.sin(seed * 2.3), c5: Math.cos(seed * 2.3) };
 }
 
 /** The deepest the cone of shape `sh` gets at a distance from its centre, in any direction (where the wobble
@@ -80,7 +87,7 @@ export function coneMax(sh, dist) {
 export function coneAt(sh, x, z) {
   const dx = x - sh.x, dz = z - sh.z, r2 = dx * dx + dz * dz;
   if (r2 > sh.reach * sh.reach) return 0;
-  const r = Math.sqrt(r2) / wobble(sh.seed, dx, dz);
+  const l = Math.sqrt(r2), r = l / wobble(sh, dx, dz, l);
   if (r <= sh.rf) return sh.d;
   const w = sh.R - r;
   return w <= 0 ? 0 : wallDepth(w);
@@ -96,6 +103,7 @@ export function fenceFor(land = {}) {
 export const MAX_FENCE = fenceFor(L.max);
 
 // ---- The ground: a grid of real depths ---------------------------------------------------------------------
+const BLOCK = 3;                  // 2^3 = 8 grid points (4 m) along a block
 export class Ground {
   constructor() {
     const b = MAX_FENCE, m = G.margin, c = this.cell = G.cell;
@@ -104,7 +112,10 @@ export class Ground {
     this.nz = Math.round((b.z1 - b.z0 + 2 * m) / c) + 1;
     this.g = new Float32Array(this.nx * this.nz);
     this.ver = 0;                 // bumped whenever the ground changes
-    this.dirty = null;            // the box that changed since the renderer last looked
+    this.dirty = [];              // the boxes that changed since the renderer last looked
+    this.tonnes = c * c * G.density;     // tonnes in a metre of depth at one grid point
+    this.blocks = { t: new Float64Array(0), i0: 0, j0: 0, n: 0, m: 0, q: 1 };   // what the last stamp dug, per block
+    this.coarse = false; this.rough = new Map();   // digging roughly, for time away (below)
   }
 
   /** Real depth at grid point (i, j). */
@@ -129,31 +140,109 @@ export class Ground {
 
   /** Tonnes it takes to dig the ground down to the cone `sh` (what's already deeper costs nothing). */
   cost(sh) {
-    const [i0, i1, j0, j1] = this.range(sh.x - sh.reach, sh.x + sh.reach, sh.z - sh.reach, sh.z + sh.reach);
-    const c = this.cell, g = this.g;
-    let t = 0;
-    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-      const want = coneAt(sh, this.x0 + i * c, this.z0 + j * c), k = j * this.nx + i;
-      if (want > g[k]) t += want - g[k];
-    }
-    return t * c * c * G.density;
+    const s = this.strideFor(sh);
+    this.settle(sh, s);
+    return this.pass(sh, null, sh, null, s).cost;
   }
 
-  /** Dig the ground down to the cone `sh`. */
-  stamp(sh) {
-    const r = sh.reach, [i0, i1, j0, j1] = this.range(sh.x - r, sh.x + r, sh.z - r, sh.z + r);
-    const c = this.cell, g = this.g;
-    let changed = false;
-    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-      const want = coneAt(sh, this.x0 + i * c, this.z0 + j * c), k = j * this.nx + i;
-      if (want > g[k]) { g[k] = want; changed = true; }
-    }
-    if (changed) {
+  /** Dig the ground down to the cone `sh`. Returns the tonnes that came out (0: it was that deep already). `next`
+   *  and `wide`: bigger cones of the same site whose cost is wanted right after; they're priced in the same go
+   *  over the ground (into `costs`: [next, wide]). `key`: whose cone it is (the site), needed to dig roughly. */
+  stamp(sh, next = null, wide = null, costs = null, key = null) {
+    const area = this.bigger(this.bigger(sh, next), wide), s = key ? this.strideFor(sh) : 1;
+    this.settle(area, s);
+    const p = this.pass(area, sh, next, wide, s);
+    if (s > 1) this.rough.set(key, { sh, s });
+    if (costs) { costs[0] = p.cost; costs[1] = p.wide; }
+    if (p.dug > 0) {
+      // A cone's box, once: the one of a site that dug before grows with it.
+      const r = sh.reach + 1, had = this.dirty.find((d) => d.x === sh.x && d.z === sh.z);
+      const b = had || { x: sh.x, z: sh.z };
+      b.x0 = sh.x - r; b.x1 = sh.x + r; b.z0 = sh.z - r; b.z1 = sh.z + r;
       this.ver++;
-      const d = this.dirty, x0 = sh.x - r - 1, x1 = sh.x + r + 1, z0 = sh.z - r - 1, z1 = sh.z + r + 1;
-      this.dirty = d ? { x0: Math.min(d.x0, x0), x1: Math.max(d.x1, x1), z0: Math.min(d.z0, z0), z1: Math.max(d.z1, z1) } : { x0, x1, z0, z1 };
+      if (!had) this.dirty.push(b);
     }
-    return changed;
+    return p.dug;
+  }
+  bigger(a, b) { return b && b.reach > a.reach ? b : a; }
+
+  // ---- Digging roughly, for time away ----
+  // Twelve hours of a big mine is tens of thousands of steps, each over a pit of 100,000 points or more. While
+  // `coarse` is on, a wide pit is dug and priced at every 2nd or 4th grid point only (the tonnes come out within a
+  // fraction of a percent), and `rough` remembers which cones still have to be dug at every point: once each, by
+  // finish(), whatever number of steps it took to get there. A small pit is always done at every point, and what
+  // it overlaps is first dug properly there (settle).
+  /** Every how many grid points the cone `sh` is dug and priced. */
+  strideFor(sh) { return !this.coarse || sh.reach < 20 ? 1 : sh.reach < 45 ? 2 : 4; }
+  /** Dig at every point the cones that were dug more roughly than every `s` points and overlap `area`. */
+  settle(area, s) {
+    for (const [k, r] of this.rough) {
+      if (r.s <= s || Math.hypot(r.sh.x - area.x, r.sh.z - area.z) > r.sh.reach + area.reach) continue;
+      this.pass(r.sh, r.sh, null);
+      this.rough.delete(k);
+    }
+  }
+  /** Back to every point: dig what was only dug roughly. */
+  finish() {
+    this.coarse = false;
+    for (const r of this.rough.values()) this.pass(r.sh, r.sh, null);
+    this.rough.clear();
+  }
+
+  /** Once over every grid point within reach of `area`: dig down to the cone `dig` (if any), and add up what the
+   *  cones `next` and `wide` would then cost. All of them are cones of one site (the same centre and seed), so
+   *  what's slow (how far out a point is, with the wobble) is worked out once. What was dug is also kept per block
+   *  of BLOCK × BLOCK points (dugNear). `s`: only every s-th point of the grid, each counting for s × s. */
+  pass(area, dig, next, wide = null, s = 1) {
+    const g = this.g, nx = this.nx, c = this.cell, reach = area.reach, reach2 = reach * reach, X = area.x, Z = area.z;
+    const [i0, i1, j0, j1] = this.range(X - reach, X + reach, Z - reach, Z + reach);
+    const none = -1;                  // a cone that isn't asked for: never reaches anything
+    const Rd = dig ? dig.R : none, fd = dig ? dig.rf : none, dd = dig ? dig.d : 0;
+    const Rn = next ? next.R : none, fn = next ? next.rf : none, dn = next ? next.d : 0;
+    const Rw = wide ? wide.R : none, fw = wide ? wide.rf : none, dw = wide ? wide.d : 0;
+    const B = this.blocks, bi0 = i0 >> BLOCK, bj0 = j0 >> BLOCK, bn = (i1 >> BLOCK) - bi0 + 1, bm = (j1 >> BLOCK) - bj0 + 1;
+    if (dig) {
+      if (B.t.length < bn * bm) B.t = new Float64Array(bn * bm); else B.t.fill(0, 0, bn * bm);
+      B.i0 = bi0; B.j0 = bj0; B.n = bn; B.m = bm;
+    }
+    const bt = B.t;
+    let dug = 0, tn = 0, tw = 0;
+    for (let j = Math.ceil(j0 / s) * s; j <= j1; j += s) {
+      const dz = this.z0 + j * c - Z, half = reach2 - dz * dz;
+      if (half < 0) continue;
+      // The part of this row inside the circle.
+      const w = Math.sqrt(half), a = Math.max(i0, Math.ceil((X - w - this.x0) / c)), b = Math.min(i1, Math.floor((X + w - this.x0) / c));
+      const row = j * nx, br = ((j >> BLOCK) - bj0) * bn - bi0;
+      for (let i = Math.ceil(a / s) * s; i <= b; i += s) {
+        const dx = this.x0 + i * c - X, l = Math.sqrt(dx * dx + dz * dz), r = l / wobble(area, dx, dz, l), k = row + i;
+        let y = g[k];
+        if (r < Rd) {
+          const want = r <= fd ? dd : wallDepth(Rd - r);
+          if (want > y) { const t = want - y; dug += t; bt[br + (i >> BLOCK)] += t; g[k] = want; y = g[k]; }
+        }
+        if (r < Rn) { const want = r <= fn ? dn : wallDepth(Rn - r); if (want > y) tn += want - y; }
+        if (r < Rw) { const want = r <= fw ? dw : wallDepth(Rw - r); if (want > y) tw += want - y; }
+      }
+    }
+    const q = this.tonnes * s * s;
+    if (dig) B.q = q;
+    return { dug: dug * q, cost: tn * q, wide: tw * q };
+  }
+
+  /** At most how many tonnes the last stamp took out within reach of the cone `sh`. */
+  dugNear(sh) {
+    const B = this.blocks, s = this.cell * (1 << BLOCK), r2 = sh.reach * sh.reach;
+    let t = 0;
+    for (let j = 0; j < B.m; j++) {
+      const z = this.z0 + (B.j0 + j) * s, dz = Math.max(z - sh.z, 0, sh.z - z - s);
+      for (let i = 0; i < B.n; i++) {
+        const v = B.t[j * B.n + i];
+        if (!v) continue;
+        const x = this.x0 + (B.i0 + i) * s, dx = Math.max(x - sh.x, 0, sh.x - x - s);
+        if (dx * dx + dz * dz <= r2) t += v;
+      }
+    }
+    return t * B.q;
   }
 
   /** The shallowest ground on a disc (where a new site's floor starts). */
@@ -180,8 +269,8 @@ export class Ground {
     return lo === Infinity ? 0 : lo;
   }
 
-  /** The changed box since the last call (for the renderer), or null. */
-  takeDirty() { const d = this.dirty; this.dirty = null; return d; }
+  /** The boxes that changed since the last call (for the renderer): one for each site that dug. */
+  takeDirty() { const d = this.dirty; this.dirty = []; return d; }
 }
 
 // ---- Wash plants -------------------------------------------------------------------------------------------
@@ -329,10 +418,12 @@ export function route(a, b, circles, fence = S.bounds, depth = 0) {
   const dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz;
   if (l2 < 1e-6) return [a, b];
   for (const c of circles) {
-    if (Math.hypot(a[0] - c[0], a[1] - c[1]) < c[2] || Math.hypot(b[0] - c[0], b[1] - c[1]) < c[2]) continue;
     const t = clamp(((c[0] - a[0]) * dx + (c[1] - a[1]) * dz) / l2, 0, 1);
-    const px = a[0] + dx * t, pz = a[1] + dz * t, d = Math.hypot(px - c[0], pz - c[1]);
-    if (d < c[2] && t < best) { best = t; hit = { c, px, pz, d }; }
+    if (t >= best) continue;
+    const px = a[0] + dx * t, pz = a[1] + dz * t, ex = px - c[0], ez = pz - c[1];
+    if (ex * ex + ez * ez >= c[2] * c[2]) continue;
+    if (dist(a, c) < c[2] || dist(b, c) < c[2]) continue;      // starts or ends inside it
+    best = t; hit = { c, px, pz, d: Math.sqrt(ex * ex + ez * ez) };
   }
   if (!hit) return [a, b];
   const { c, px, pz, d } = hit, l = Math.sqrt(l2);

@@ -857,6 +857,67 @@ test("time away is capped, and a save picks up where it left off, ground and all
   assert.ok(i >= 0);
 });
 
+/** A rich mine with deep pits that overlap, everything bought, and a crew on every site. */
+function deepMine() {
+  const sim = rich();
+  sim.s.cash = 1e30;
+  for (let k = 0; k < 3; k++) for (const d of "news") sim.buy("land_" + d);
+  Object.assign(sim.s, { fleet: 6, tools: 3, excTier: 5, blast: 4, pumps: 7, road: 4 });
+  Object.assign(sim.s.plant, { rate: 8, rec: 6 });
+  Object.assign(sim.s.washers[0], { x: -150, z: -80 });
+  for (const [x, z, d] of [[-60, 0, 500], [-10, -40, 300], [60, -60, 420], [90, 30, 60], [-40, 60, 15]]) sim.digTo(sim.newSite(x, z), d);
+  for (const [id, n] of [["excavator", 12], ["backhoe", 2], ["eshovel", 3], ["wheel", 2], ["worker", 30], ["hauler", 30]]) for (let k = 0; k < n; k++) sim.buy(id);
+  sim.s.sites.forEach((_, i) => { for (const k of ["wheel", "big", "exc", "worker"]) while (sim.assign(k, i)); });
+  sim.s.cash = 0;       // what it earns would drown in 1e30
+  return sim;
+}
+const near = (a, b, share, what) => assert.ok(Math.abs(a - b) <= share * Math.max(Math.abs(a), Math.abs(b)), `${what}: ${a} and ${b}`);
+
+test("what's kept between ticks (prices, crews, haulers coming) is what counting again gives", () => {
+  const sim = deepMine(), dug = sim.s.dug;
+  for (let k = 0; k < 40; k++) {
+    for (let t = 0; t < 10; t++) { sim.tick(1); sim.events.length = 0; }
+    if (k === 15) sim.mothball(3);
+    if (k === 20) sim.remove(3);
+    assert.deepEqual(sim.s.sites.map((_, i) => sim.crew(i)), sim.countCrews(), "crews");
+    if (sim.claims) assert.deepEqual(sim.claims, sim.countClaims(), "haulers coming");
+    sim.s.sites.forEach((_, i) => {
+      for (const n of [sim.next(i), sim.wide(i)]) {
+        const real = sim.ground.cost(n.sh);
+        // The lowest it says it could be is never more than it is: a site is never told to wait too long.
+        if (n.known >= 0) assert.ok(n.known - n.cut <= real + 1e-6, `at least ${n.known - n.cut} t, really ${real} t`);
+        near(n.cost, real, 1e-9, "the price of a step");
+      }
+    });
+  }
+  assert.ok(sim.s.dug > dug && sim.s.sites.length === 4, "it did dig, and a site went");
+});
+
+test("time away on a deep mine: rough digging comes to the same, the ground is whole after it, and slices change nothing", () => {
+  const start = JSON.stringify(deepMine().toJSON()), load = () => Sim.load(JSON.parse(start));
+  const exact = load(), away = load(), sliced = load(), T = 1800;
+  for (let t = 0; t < T; t++) { exact.tick(1); exact.events.length = 0; }
+  const r = away.advance(T);
+  assert.equal(r.seconds, T);
+  const was = JSON.parse(start).sites, deeper = was.map((site, i) => away.s.sites[i].d - site.d);
+  assert.ok(r.cash > 0 && deeper.filter((d) => d > 5).length >= 2, `sites went deeper while away: ${deeper.map((d) => d.toFixed(1))}`);
+  near(away.s.dug, exact.s.dug, 0.01, "tonnes");
+  near(away.s.earned, exact.s.earned, 0.01, "dollars");
+  exact.s.sites.forEach((site, i) => near(away.s.sites[i].d, site.d, 0.02, `depth of site ${i}`));
+  // Every point of the ground is dug, not only the ones looked at on the way: the same as loading the save.
+  assert.equal(away.ground.rough.size, 0);
+  assert.deepEqual(away.ground.g, Sim.load(JSON.parse(JSON.stringify(away.toJSON()))).ground.g);
+  // In slices of no time at all (a tick each), with more time added on the way.
+  const job = sliced.away(T - 600);
+  let n = 0;
+  while (!job.run(0)) if (++n === 100) job.more(600);
+  assert.ok(n > 1000, "many slices");
+  assert.deepEqual(job.result(), r);
+  assert.deepEqual(sliced.toJSON(), away.toJSON());
+  job.more(1e9);
+  assert.equal(job.total, CONFIG.away.cap, "still capped");
+});
+
 test("pace: the autoplayer's first two hours", () => {
   const sim = new Sim(), bot = new Bot(sim);
   run(sim, 2 * 3600, 0.1, bot);
