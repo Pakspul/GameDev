@@ -30,11 +30,13 @@ function loadSave() {
 }
 const save = loadSave();
 let sim = Sim.load(save.site);
+let job = null;              // time away being worked out (sim.away), or null
 let frozen = false;          // the tests stop saving to fake time away
 function writeSave() {
   if (frozen) return;
   save.site = sim.toJSON();
-  save.at = Date.now();
+  // Still working out time away: saved as of the moment it has got to, so the rest is worked out next time.
+  save.at = Date.now() - (job ? job.left * 1000 : 0);
   save.zoom = Math.round(view.zoom * 1000) / 1000;
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* storage blocked */ }
 }
@@ -71,17 +73,41 @@ addEventListener("resize", resize);
 resize();
 
 // ---- Time away ----------------------------------------------------------------------------------------------
+// Twelve hours of a big, deep mine takes a phone some seconds to work out. It's done in slices, a bar showing how
+// far it is, so the page never hangs. Most mines are done in the first slice and never show the bar.
+const SLICE = 60;            // milliseconds of work between two frames
+let awayFor = 0;             // seconds away, before the cap
 function catchUp() {
   if (!save.at) return;
   const away = (Date.now() - save.at) / 1000;
   save.at = Date.now();
+  if (job) {
+    // The game was hidden while it was still working: the time hidden comes on top.
+    const extra = Math.max(0, away - job.left);
+    awayFor += extra; job.more(extra);
+    return;
+  }
   if (away < CONFIG.away.min) return;
-  const r = sim.advance(away);
-  if (r.cash < 1) return;
-  events();
+  awayFor = away;
+  job = sim.away(away);
+  if (!workAway(100)) {
+    $("awayText").textContent = _t("away.busy", { time: duration(job.total) });
+    busyAway(true); $("away").hidden = false;
+  }
+}
+function busyAway(on) { $("away").classList.toggle("busy", on); $("awayBar").hidden = !on; $("awayOk").hidden = on; }
+/** Work on the time away for about `ms`; true when it's done, with what the mine made in the box. */
+function workAway(ms) {
+  const done = job.run(ms);
+  $("awayBar").value = 1 - job.left / job.total;
+  if (!done) return false;
+  const r = job.result();
+  job = null;
+  busyAway(false);
+  $("away").hidden = r.cash < 1;
   $("awayText").innerHTML = _t("away.text", { time: duration(r.seconds), cash: fmt(r.cash), m: r.depth.toFixed(1) })
-    + (away > CONFIG.away.cap ? "<br><small>" + _t("away.cap", { time: duration(CONFIG.away.cap) }) + "</small>" : "");
-  $("away").hidden = false;
+    + (awayFor > CONFIG.away.cap ? "<br><small>" + _t("away.cap", { time: duration(CONFIG.away.cap) }) + "</small>" : "");
+  return true;
 }
 function duration(s) {
   const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60);
@@ -792,6 +818,12 @@ function frame(now) {
   raf = requestAnimationFrame(frame);
   const dt = Math.min(0.1, last ? (now - last) / 1000 : 1 / 60);
   last = now;
+  if (job) {
+    // Time away first: the mine stands still on screen (nothing reads the ground) until it has caught up.
+    if (workAway(SLICE)) { last = 0; writeSave(); if (state === "menu") refreshMenu(); }
+    else if ((saveT += dt) > 5) { saveT = 0; writeSave(); }
+    return;
+  }
   if (state === "play") readKeys(dt);
   for (let i = 0; i < speed; i++) {
     sim.tick(dt);

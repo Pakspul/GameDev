@@ -6,7 +6,7 @@
 import { CONFIG } from "./config.js";
 import { layerAt } from "./sim.js";
 import { Terrain } from "./terrain.js";
-import { heightOf, shownDepth, rimAt, MAX_FENCE, crewSpots, plantLayout, plantRect, PLANT, local, path, along, dist, route, obstacles, OFFICE, officeRect } from "./site.js";
+import { heightOf, shownDepth, rimAt, MAX_FENCE, crewSpots, plantLayout, plantRect, PLANT, local, path, along, dist, route, OFFICE, officeRect } from "./site.js";
 
 const C = CONFIG, S = C.site;
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -246,7 +246,7 @@ export class View {
 
   /** The roads: from each working site's heap to its plant (a footpath while the dirt goes by wheelbarrow). */
   roads(sim) {
-    const s = sim.s, segs = [], circles = obstacles(sim.holes());
+    const s = sim.s, segs = [], circles = sim.round();
     s.sites.forEach((site, i) => {
       if (site.off || !sim.manned(i)) return;
       const heap = sim.heap(i), w = sim.nearestWasher(heap), stop = sim.stopAt(w);
@@ -342,9 +342,15 @@ export class View {
       clamp(Math.floor((b.z0 - this.gz0) / CELL), 0, this.nz - 1), clamp(Math.ceil((b.z1 - this.gz0) / CELL), 0, this.nz - 1)];
   }
 
-  /** Repaint a box over the next frames: in pieces, those nearest the camera first. */
+  /** Repaint a box over the next frames: in pieces, those nearest the camera first. The pieces lie on a fixed
+   *  pattern, so one that's still waiting isn't queued twice (a pit dug again before it was all repainted). */
   queueBox(b) {
-    for (let x = b.x0; x < b.x1; x += PIECE) for (let z = b.z0; z < b.z1; z += PIECE) this.queue.push({ x0: x, x1: Math.min(b.x1, x + PIECE), z0: z, z1: Math.min(b.z1, z + PIECE) });
+    const P = PIECE, waiting = new Map(this.queue.map((q) => [q.k, q]));
+    for (let i = Math.floor(b.x0 / P); i * P < b.x1; i++) for (let j = Math.floor(b.z0 / P); j * P < b.z1; j++) {
+      const k = i + "," + j, x0 = Math.max(b.x0, i * P), x1 = Math.min(b.x1, (i + 1) * P), z0 = Math.max(b.z0, j * P), z1 = Math.min(b.z1, (j + 1) * P), q = waiting.get(k);
+      if (q) { q.x0 = Math.min(q.x0, x0); q.x1 = Math.max(q.x1, x1); q.z0 = Math.min(q.z0, z0); q.z1 = Math.max(q.z1, z1); }
+      else this.queue.push({ k, x0, x1, z0, z1 });
+    }
     const c = this.camTarget, d = (b) => Math.hypot((b.x0 + b.x1) / 2 - c.x, (b.z0 + b.z1) / 2 - c.z);
     this.queue.sort((a, b) => d(a) - d(b));
   }
@@ -384,8 +390,11 @@ export class View {
         }
       }
       // Where the ground was dug.
-      const box = sim.ground.takeDirty();
-      if (box) this.paintGround(sim, { x0: box.x0 - 2, x1: box.x1 + 2, z0: box.z0 - 2, z1: box.z1 + 2 });
+      for (const box of sim.ground.takeDirty()) {
+        const b = { x0: box.x0 - 2, x1: box.x1 + 2, z0: box.z0 - 2, z1: box.z1 + 2 };
+        // A small hole at once; a deep pit (200 m across at 800 m) in pieces, or the game would stutter at every step.
+        if ((b.x1 - b.x0) * (b.z1 - b.z0) <= PIECE * PIECE) this.paintGround(sim, b); else this.queueBox(b);
+      }
     }
     if (this.queue.length) {
       const t0 = performance.now();
