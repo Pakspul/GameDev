@@ -11,6 +11,7 @@ Most "free" mobile games make you watch an ad after every level, until you spend
 | **Jade Pavilion** | Mahjong solitaire on a lantern-lit 3D table |
 | **Sortery** *(new)* | Give every colour a home of its own, in two variants: **Nuts & Bolts** (screw nuts from bolt to bolt, in 3D) and **Water** (pour coloured water from bottle to bottle). See [docs/SORTERY.md](docs/SORTERY.md) |
 | **Freightown** *(new, prototype)* | A city builder that runs on freight: zone the land, lay roads, rails and an airport, and get cargo from forest and mine to factory and shop. See [docs/FREIGHTOWN.md](docs/FREIGHTOWN.md). |
+| **Nook & Cranny** *(new, prototype)* | A calm hidden-object game: a busy corner by a Dutch canal, full of things to find. Drag, pinch closer, look again; no timer. See [docs/HIDDEN-OBJECTS.md](docs/HIDDEN-OBJECTS.md) |
 | **Goldseam** *(new)* | A jigsaw in the round: put broken pots back together shard by shard, and the cracks fill with gold. See [docs/GOLDSEAM.md](docs/GOLDSEAM.md) |
 | **Outbound** | Every arrow leaves the way it points; find the order that clears the board (2D and 3D shapes) |
 | **Unscrew** | Take 3D objects apart screw by screw |
@@ -73,7 +74,7 @@ docs/               guides
 - [HISTORY.md](HISTORY.md): what was done, per day
 - [docs/ROADMAP.md](docs/ROADMAP.md): tips and ideas for new games
 - [docs/BACKLOG.md](docs/BACKLOG.md): the next games: ten puzzle games and one chaotic action game
-- [docs/HIDDEN-OBJECTS.md](docs/HIDDEN-OBJECTS.md): a hidden-object game idea, and how its painted scenes could be made
+- [docs/HIDDEN-OBJECTS.md](docs/HIDDEN-OBJECTS.md): Nook & Cranny, the hidden-object game: how its scenes are built from a kit of Blender objects, what the first test asks, and the plan
 - [docs/ISSUES.md](docs/ISSUES.md): issues and player feedback, per game
 - [docs/UNSCREW-MODELS.md](docs/UNSCREW-MODELS.md): Unscrew's 3D models by category, ideas for new ones, and a recipe for adding one
 - [docs/NAMING.md](docs/NAMING.md): notes for choosing the final name ("Honest Arcade" is a working title)
