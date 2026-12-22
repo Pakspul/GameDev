@@ -41,7 +41,8 @@ export class Renderer {
   }
   /** Everything onto the graphics chip. False when this browser can't. */
   prepare() {
-    const g = this.cv.getContext("webgl2", { alpha: false, antialias: false, powerPreference: "low-power" });
+    // not `alpha: false`: Chrome then left a black strip under the bar on some screens (360 wide, for one)
+    const g = this.cv.getContext("webgl2", { antialias: false, powerPreference: "low-power" });
     if (!g || !art) return false;
     const program = ([vs, fs]) => {
       const p = g.createProgram();

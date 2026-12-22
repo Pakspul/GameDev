@@ -174,6 +174,26 @@ await check("everything can be found by zooming in and tapping it; then the star
   await page.tap("#resultMain");
   ok(await ev(() => Nook.state === "menu" && Nook.save.scenes.canal.stars === 2), "stars not saved");
 });
+await check("what reaches the screen is the picture, without holes, on other sizes of phone too", async () => {
+  for (const [width, height, deviceScaleFactor] of [[360, 740, 3], [360, 740, 2], [390, 844, 3], [320, 640, 2], [800, 1200, 2]]) {
+    const c = await browser.newContext({ viewport: { width, height }, deviceScaleFactor, isMobile: true, hasTouch: true }), p = await c.newPage();
+    await p.goto(`http://127.0.0.1:${server.address().port}/games/nook/index.html`);
+    await p.waitForFunction(() => window.Nook);
+    await p.evaluate(() => Nook.ready);
+    await p.tap(".lob-play .lob-go");
+    await p.waitForTimeout(400);
+    const black = await p.evaluate(async (png) => {
+      const i = new Image(); i.src = "data:image/png;base64," + png; await i.decode();
+      const q = document.createElement("canvas"); q.width = i.width; q.height = i.height;
+      const g = q.getContext("2d"); g.drawImage(i, 0, 0);
+      const d = g.getImageData(0, 0, i.width, i.height).data; let n = 0;
+      for (let k = 0; k < d.length; k += 4) if (d[k] + d[k + 1] + d[k + 2] === 0) n++;
+      return n / (d.length / 4);
+    }, (await p.screenshot()).toString("base64"));
+    await c.close();
+    ok(black < 0.002, `${width} × ${height} at ${deviceScaleFactor}: ${(black * 100).toFixed(1)}% of the screen is black`);
+  }
+});
 await check("no errors, nothing missing", async () => ok(!problems.length, problems.join("\n    ")));
 
 await browser.close();
