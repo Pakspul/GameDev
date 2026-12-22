@@ -1,8 +1,9 @@
 // Nook & Cranny: every number that decides how it feels.
 export const CONFIG = {
   zoom: {
-    sharp: 1.4,        // how far the sprites may be enlarged past their own pixels
+    sharp: 1.3,        // how far the sprites may be enlarged past their own pixels
     max: [58, 92],     // the closest zoom, in CSS pixels per unit, stays between these
+    give: 0.18,        // past those limits it stretches like a rubber band, this much (0 = not at all)
     double: 2.4,       // a double tap zooms in this much, or back out
   },
   tap: {
@@ -12,8 +13,8 @@ export const CONFIG = {
     double: 300,       // ms between the taps of a double tap
   },
   fair: {              // what every item in a scene must live up to (tests/nook)
-    visible: 0.42,     // at least this part of it can be seen
-    size: 34,          // and it is at least this big (its larger side, CSS pixels) at the closest zoom
+    visible: 0.33,     // at least this part of it can be seen
+    size: 30,          // and it is at least this big (its larger side, CSS pixels) at the closest zoom
     apart: 0.9,        // units between two items
   },
   hint: { ms: 4200, zoom: 2.2 },

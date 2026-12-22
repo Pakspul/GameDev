@@ -35,11 +35,13 @@ let kind = null;                          // the card chosen in the tray (for th
 let raf = 0, toastTimer = 0, move = null; // move: a flick, or a glide to a place
 const view = new View(CANAL.w, CANAL.h), R = new Renderer($("cv")), sound = new Sound();
 sound.on = save.sound;
+R.onback = () => kick();
 const haptic = (ms) => { if (save.haptics) Platform.haptic(ms); };
 
 // ---- Drawing: only when something changes -----------------------------------------------------------------------
 function frame(t) {
   raf = 0;
+  follow();
   if (move) move = move(t);
   if (R.hint && t >= R.hint.until) R.hint = null;
   R.draw(play.scene, view, t);
@@ -55,60 +57,74 @@ function layout() {
 }
 /** Glide to scene point (x, y) at scale s. */
 function glide(x, y, s, ms = 420) {
-  const a = { x: view.cx, y: view.cy, s: view.s }, t0 = performance.now();
+  const a = { cx: view.cx, cy: view.cy, s: view.s }, t0 = performance.now();
+  const b = Object.assign(new View(CANAL.w, CANAL.h), view, { cx: x, cy: y, s }).clamp();
   if (calm.matches) ms = 1;
   move = (t) => {
-    const k = Math.min(1, Math.max(0, (t - t0) / ms)), e = 1 - (1 - k) ** 3;
-    view.s = a.s * (s / a.s) ** e; view.cx = a.x + (x - a.x) * e; view.cy = a.y + (y - a.y) * e;
-    view.clamp();
+    const k = Math.min(1, Math.max(0, (t - t0) / ms));
+    view.between(a, b, 1 - (1 - k) ** 3);
     return k < 1 ? move : null;
   };
   kick();
 }
 
 // ---- Fingers ----------------------------------------------------------------------------------------------------
+// The browser reports fingers one by one, and more often than it draws. So only note where they are; the picture
+// follows once per frame, with all fingers at once. (Moving it per finger made a pinch shake.)
 const cv = $("cv"), fingers = new Map();
-let moved = false, lastTap = null, speed = [0, 0], lastAt = 0;
+let moved = false, lastTap = null, track = [], pinchAt = 0, stale = false;
+const where = () => [...fingers.values()].slice(0, 2).map((f) => [f.x, f.y]);
+function follow() {
+  if (!stale) return;
+  stale = false;
+  if (moved && fingers.size && view.held) view.follow(where());
+}
 cv.addEventListener("pointerdown", (e) => {
   sound.unlock();
   if (state !== "play") return;
   try { cv.setPointerCapture(e.pointerId); } catch (err) { /* already gone */ }
-  if (!fingers.size) { moved = false; speed = [0, 0]; }
-  else moved = true;
+  follow();
+  moved = fingers.size > 0;
   fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY });
-  move = null; lastAt = e.timeStamp;
+  move = null; track = [];
+  view.grab(where());
 });
 cv.addEventListener("pointermove", (e) => {
   const f = fingers.get(e.pointerId);
   if (!f) return;
-  if (!moved && Math.hypot(e.clientX - f.x0, e.clientY - f.y0) < CONFIG.tap.slop) return;
-  if (fingers.size === 1) {
-    const dx = e.clientX - f.x, dy = e.clientY - f.y, dt = Math.max(1, e.timeStamp - lastAt);
-    if (moved) { view.pan(dx, dy); speed = [speed[0] * 0.6 + (dx / dt) * 0.4, speed[1] * 0.6 + (dy / dt) * 0.4]; }
-    moved = true;
-  } else if (fingers.size === 2) {
-    const o = [...fingers].find(([id]) => id !== e.pointerId)[1];
-    const d0 = Math.hypot(f.x - o.x, f.y - o.y), d1 = Math.hypot(e.clientX - o.x, e.clientY - o.y);
-    view.pan((e.clientX - f.x) / 2, (e.clientY - f.y) / 2);
-    if (d0 > 8 && d1 > 8) view.zoomAt((e.clientX + o.x) / 2, (e.clientY + o.y) / 2, d1 / d0);
-    speed = [0, 0];
+  f.x = e.clientX; f.y = e.clientY;
+  if (!moved) {
+    if (Math.hypot(f.x - f.x0, f.y - f.y0) < CONFIG.tap.slop) return;
+    moved = true; view.grab(where());                    // from here on, so the first bit doesn't jump
   }
-  f.x = e.clientX; f.y = e.clientY; lastAt = e.timeStamp;
-  kick();
+  if (fingers.size === 1) { track.push([e.timeStamp, f.x, f.y]); while (e.timeStamp - track[0][0] > 90) track.shift(); }
+  stale = true; kick();
 });
 function lift(e) {
-  if (!fingers.delete(e.pointerId) || fingers.size) return;
-  if (e.type === "pointercancel" || state !== "play") return;
+  const f = fingers.get(e.pointerId);
+  if (!f) return;
+  follow();
+  const mid = where(), px = mid.reduce((n, p) => n + p[0], 0) / mid.length, py = mid.reduce((n, p) => n + p[1], 0) / mid.length;
+  if (fingers.size > 1) pinchAt = e.timeStamp;
+  fingers.delete(e.pointerId);
+  if (fingers.size) { track = []; view.grab(where()); return; }      // the other finger holds on, exactly where it is
+  view.held = null;
+  if (state !== "play") return;
+  const back = view.rest(px, py);
+  if (back) { glide(back.cx, back.cy, back.s, 260); return; }
+  if (e.type === "pointercancel") return;
   if (!moved) { tap(e.clientX, e.clientY, e.timeStamp); return; }
-  if (e.timeStamp - lastAt < 60 && Math.hypot(...speed) > 0.25 && !calm.matches) {
-    let v = speed, last = performance.now();
-    move = (t) => {
-      const dt = Math.min(40, Math.max(0, t - last)), k = Math.exp(-CONFIG.fling * dt);
-      last = t; view.pan(v[0] * dt, v[1] * dt); v = [v[0] * k, v[1] * k];
-      return Math.hypot(...v) > 0.02 ? move : null;
-    };
-    kick();
-  }
+  // a flick; but not the last finger of a pinch slipping away
+  const a = track[0], z = track[track.length - 1];
+  if (!a || z[0] - a[0] < 12 || e.timeStamp - z[0] > 50 || e.timeStamp - pinchAt < 250 || calm.matches) return;
+  let v = [(z[1] - a[1]) / (z[0] - a[0]), (z[2] - a[2]) / (z[0] - a[0])], last = performance.now();
+  if (Math.hypot(...v) < 0.2) return;
+  move = (t) => {
+    const dt = Math.min(40, Math.max(0, t - last)), k = Math.exp(-CONFIG.fling * dt);
+    last = t; view.pan(v[0] * dt, v[1] * dt); v = [v[0] * k, v[1] * k];
+    return Math.hypot(...v) > 0.02 ? move : null;
+  };
+  kick();
 }
 cv.addEventListener("pointerup", lift);
 cv.addEventListener("pointercancel", lift);
@@ -148,14 +164,14 @@ function found({ n, kind: k, left, done }) {
   sound.play("find", play.found.size); if (!left) sound.play("kind");
   haptic(14);
   keep();
-  fly(k, t.flip, px, py, Math.max(bw, bh) * view.s, () => { drawTray(); if (done) finish(); });
+  fly(k, t, px, py, Math.max(bw, bh) * view.s, () => { drawTray(); if (done) finish(); });
   hud(); kick();
 }
 /** The item lifts off, and flies to its card in the tray. */
-function fly(k, flip, px, py, size, then) {
+function fly(k, item, px, py, size, then) {
   const card = document.querySelector(`#tray [data-kind="${k}"] .pic`), r = card.getBoundingClientRect();
-  const big = Math.max(size, 30) * 1.5, c = sprite(k, big), fx = $("fx");
-  const w = parseFloat(c.style.width), h = parseFloat(c.style.height), f = flip ? "scaleX(-1)" : "";
+  const big = Math.max(size, 30) * 1.5, c = sprite(item.o, big), fx = $("fx");
+  const w = parseFloat(c.style.width), h = parseFloat(c.style.height), f = item.flip ? "scaleX(-1)" : "";
   const at = (x, y, s) => `translate(${x - w / 2}px,${y - h / 2}px) scale(${s}) ${f}`;
   fx.append(c);
   const ms = calm.matches ? 1 : 760;
@@ -275,7 +291,10 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) { fin
 // ---- Start ------------------------------------------------------------------------------------------------------
 setState("menu"); lobby(); layout();
 toast(_t("loading"), 60000);
-const ready = loadArt().then(() => { $("toast").classList.remove("on"); if (state !== "menu") drawTray(); kick(); return true; }, () => { toast(_t("failed"), 60000); return false; });
+const ready = loadArt().then(() => {
+  if (!R.prepare()) throw new Error("no WebGL");
+  $("toast").classList.remove("on"); if (state !== "menu") drawTray(); kick(); return true;
+}).catch(() => { toast(_t("failed"), 60000); return false; });
 
 window.Nook = {
   ready, view, R, save, start, toMenu,

@@ -54,17 +54,24 @@ KIT = {
     'football': ('football', {}), 'buoypost': ('buoypost', {}),
     'tuft': ('tuft', {}), 'daisies': ('tuft', dict(c='#fbf6ea', seed=3)), 'poppies': ('tuft', dict(c='#e2473f', seed=5)),
     'baker': ('person', dict(top='#fbf6ea', hat='chef', apron=True, carry='bread')),
-    'gardener': ('person', dict(skin='#a86f4c', hair='#2f2233', top='#2f8f57', hat='straw')),
-    'girl': ('person', dict(hair='#d9702a', top='#f287a6', style='buns', legs='#f3bf98', carry='balloon')),
+    'gardener': ('person', dict(skin='#a86f4c', hair='#2f2233', top='#2f8f57', hat='straw', look='scarf')),
+    'girl': ('person', dict(hair='#d9702a', top='#f287a6', style='buns', legs='#f3bf98', carry='balloon', look='dots')),
     'lady': ('person', dict(skin='#f3bf98', hair='#5b3a8c', top='#f9c738', style='long')),
-    'boy': ('person', dict(skin='#8a5a3c', hair='#2f2233', top='#f08a34', legs='#3f7fd6')),
-    'painter': ('person', dict(hair='#d9b04a', top='#8c67c9', apron=True)),
+    'boy': ('person', dict(skin='#8a5a3c', hair='#2f2233', top='#f08a34', legs='#3f7fd6', look='stripes')),
+    'painter': ('person', dict(hair='#d9b04a', top='#8c67c9', apron=True, look='scarf')),
     'postie': ('person', dict(skin='#c98d62', hair='#3a2622', top='#3f7fd6', hat='cap')),
-    'duck': ('duck', {}), 'clog': ('clog', {}), 'letter': ('letter', {}), 'key': ('key', {}), 'teapot': ('teapot', {}), 'cat': ('cat', {}),
+    'lemons': ('fruitcrate', dict(c='#ffd23a')), 'pumpkins': ('pumpkins', {}), 'vases': ('vases', {}), 'parcels': ('parcels', {}), 'breadcrate': ('breadcrate', {}), 'can': ('can', {}),
+    # To find. After the dash: another colour, or another pose (`turn`, degrees round x, y, z).
+    'duck': ('duck', {}), 'duck-back': ('duck', dict(turn=(0, 0, 140))),
+    'clog': ('clog', {}), 'clog-red': ('clog', dict(c='#d9483c', d='#9c2a26', f='#f9c738')), 'clog-up': ('clog', dict(c='#d9a45c', d='#a8743a', turn=(0, 62, 20))),
+    'letter': ('letter', {}), 'letter-kraft': ('letter', dict(c='#dba566', turn=(0, 9, 0))), 'letter-lean': ('letter', dict(turn=(0, -24, 14))),
+    'key': ('key', {}), 'key-iron': ('key', dict(c='#56648a', d='#343f5c', turn=(0, 0, -35))), 'key-up': ('key', dict(turn=(68, 0, 52))),
+    'teapot': ('teapot', {}), 'teapot-clay': ('teapot', dict(c='#d9703f', b='#a34a26', turn=(0, 0, 24))),
+    'cat': ('cat', {}), 'cat-grey': ('cat', dict(c='#7f86a8', d='#565c80', w='#e4e6f2')), 'cat-black': ('cat', dict(c='#3b3550', d='#28233a', w='#5a5275')),
 }
 
 FIND = {'duck', 'clog', 'letter', 'key', 'teapot', 'cat'}
-FIND_SCALE = 0.8        # what there is to find is made a bit smaller than it was modelled
+FIND_SCALE = 0.7        # what there is to find is made a bit smaller than it was modelled
 
 
 def fingerprint(name, px):
@@ -78,7 +85,7 @@ def fingerprint(name, px):
         seen[f] = inspect.getsource(getattr(objects, f))
         todo += [g for g in re.findall(r'\b([a-z]\w*)\(', seen[f]) if callable(getattr(objects, g, None)) and getattr(objects, g).__module__ == 'objects']
     with open(os.path.join(HERE, 'kit.py')) as fh:
-        return hashlib.sha1((fh.read() + json.dumps(seen, sort_keys=True) + json.dumps(KIT.get(name)) + str(px) + str(name in FIND and FIND_SCALE)).encode()).hexdigest()
+        return hashlib.sha1((fh.read() + json.dumps(seen, sort_keys=True) + json.dumps(KIT.get(name)) + str(px) + str(name.split('-')[0] in FIND and FIND_SCALE)).encode()).hexdigest()
 
 
 def render(job):
@@ -95,7 +102,8 @@ def render(job):
         meta = {}
     else:
         f, args = KIT[name]
-        with kit.group(scale=FIND_SCALE if name in FIND else 1):
+        args = dict(args)
+        with kit.group(rot=args.pop('turn', (0, 0, 0)), scale=FIND_SCALE if name.split('-')[0] in FIND else 1):
             getattr(objects, f)(**args)
         im, ax, ay = kit.render_sprite(px, kit.SAMPLES if px == kit.PX else 8, 0.5 if f == 'tuft' else 1)
         im.save(os.path.join(tmp, name + '.png'))

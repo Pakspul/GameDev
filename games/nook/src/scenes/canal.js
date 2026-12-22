@@ -52,7 +52,7 @@ put("fountain", 9.6, 15.9);
 put("flowerstall", 12.4, 13.7); put("gardener", 13.75, 15.0); put("tulips-red", 11.05, 14.4); put("tulips-yellow", 11.55, 14.75); put("bucket", 12.3, 14.75); put("tulips-red", 12.85, 14.7);
 put("bench", 7.2, 14.1); put("lamp", 8.4, 13.3); put("planter", 6.6, 16.5); put("bush2", 9.6, 13.2); put("pot-pink", 10.4, 13.4); put("sack", 13.9, 13.7);
 put("parasol", 2.1, 19.9); put("parasol", 7.5, 19.6); put("cafetable", 10.0, 19.7);
-put("greengrocer", 12.3, 17.9); put("lady", 10.1, 18.0); put("lamp", 14.05, 16.6); put("lamp", 4.75, 20.5); put("boy", 11.3, 19.5, { flip: true });
+put("greengrocer", 12.3, 17.9); put("lady", 10.1, 18.0); put("lamp", 14.05, 16.6); put("lamp", 4.75, 20.5); put("boy", 8.75, 17.5, { flip: true });
 put("apples", 12.3, 19.0); put("oranges", 13.4, 18.95); put("crate", 13.8, 19.9); put("barrel", 13.0, 20.1); put("sack", 12.4, 20.3); put("apples", 13.8, 19.9, { lift: 0.53, key: 20.3 });
 put("carton", 0.4, 18.2); put("sack", 0.95, 18.55); put("churn", 0.2, 18.9); put("sack", 5.3, 19.2); put("gull", 7.3, 17.7); put("gull", 8.1, 17.95, { flip: true }); put("suitcase", 5.9, 19.6);
 row("bollard", [14.2], 12.9); put("pot-yellow", 7.9, 16.9); put("pot-pink", 5.75, 20.4); put("bicycle", 9.3, 20.55); put("buoypost", 11.6, 20.65);
@@ -74,21 +74,45 @@ row("hedge", [1.2, 3.6], 26.0); put("lamp", 5.3, 25.4); put("crate", 7.0, 25.4);
 put("bush", 13.6, 26.0); put("bicycle", 3.0, 25.15); put("tree", 0.2, 27.4); put("bush", 19.3, 25.8); put("tree2", 21.6, 27.2); put("planter", 20.2, 25.2); put("gull", 10.7, 25.2); put("suitcase", 4.4, 25.3);
 put("postie", 16.1, 24.0, { flip: true }); put("churn", 6.3, 25.3); put("pot-pink", 13.0, 25.2); put("buoypost", 18.5, 25.1);
 
-// ---- To find ----
-hide("duck", 9.05, 16.45, { lift: 0.48, key: 16.93 });    // swimming in the fountain
-hide("duck", 6.3, 22.35);                                  // in the canal, behind the boat
-hide("duck", 1.15, 8.1, { lift: 0.36, key: 8.55 });       // on the bench
-hide("duck", 4.0, 14.9, { lift: 1.0, key: 17.45 });       // on the bakery's roof
-hide("duck", 12.3, 14.75, { lift: 0.27, key: 14.8 });     // in a bucket
-hide("clog", 5.35, 8.7); hide("clog", 10.7, 25.6); hide("clog", 18.2, 19.95, { flip: true });
-hide("clog", 0.95, 10.75, { lift: 1.07, key: 11.24 });    // on the crates
-hide("letter", 13.5, 8.05); hide("letter", 17.4, 23.7);
-hide("letter", 10.05, 19.7, { lift: 0.6, key: 19.95 });   // on a table
-hide("letter", 3.1, 9.0);
-hide("key", 8.85, 12.85); hide("key", 15.75, 18.2); hide("key", 3.3, 20.45); hide("key", 19.4, 9.7);
-hide("teapot", 21.45, 15.5, { lift: 0.36, key: 15.9 }); hide("teapot", 2.0, 9.8);
-hide("teapot", 9.75, 23.5, { lift: 1.02, key: 24.1 });    // on the boat
-hide("cat", 10.95, 5.45); hide("cat", 6.35, 25.95);
-hide("cat", 17.3, 3.3, { key: 7.7 });                      // on a roof
+// ---- Lookalikes: things in the colours and shapes of what's hidden, so nothing gives itself away ----
+put("pumpkins", 9.05, 18.45); put("pumpkins", 20.1, 25.3); put("pumpkins", 14.0, 19.65);
+put("vases", 7.0, 15.35); put("vases", 18.95, 8.5); put("parcels", 12.75, 9.75); put("parcels", 4.35, 9.95); put("parcels", 19.9, 11.7);
+put("breadcrate", 3.4, 18.55); put("breadcrate", 6.65, 17.45); put("lemons", 11.4, 19.05, { key: 19.02 }); put("lemons", 17.1, 11.6); put("lemons", 9.95, 25.05);
+put("can", 10.35, 14.45); put("can", 6.1, 8.5); put("can", 19.0, 14.9, { flip: true }); put("can", 7.55, 25.05);
+put("pot-yellow", 0.75, 8.55); put("tulips-yellow", 14.75, 8.1); put("tulips-yellow", 5.95, 14.85); put("sack", 1.7, 10.35); put("churn", 14.15, 18.4);
 
-export const CANAL = { id: "canal", w: 22, h: 26, kinds: ["duck", "clog", "letter", "key", "teapot", "cat"], things };
+// ---- To find: each where it blends in, most of them half behind something. `npm run nook:seek` tells how well. ----
+const on = (o, x, y, key, opt) => hide(o, x, y, { key, lift: 0.001, ...opt });       // it stands on something, so no shadow
+on("duck", 11.72, 13.93, 14.74);                    // among the yellow tulips
+on("duck-back", 11.55, 18.78, 19.2);               // on the lemons
+on("duck", 16.3, 17.42, 18.4);                      // on the yellow van
+on("duck", 7.95, 16.55, 16.92, { flip: true });     // in a pot of yellow flowers
+hide("duck", 6.25, 22.6);                          // in the canal, behind the boat
+on("duck-back", 10.05, 24.8, 25.55);               // in the tulips on the quay
+hide("cat", 9.2, 18.15, { flip: true });          // behind the pumpkins
+on("cat-grey", 13.45, 3.5, 7.7);                   // on a slate roof
+hide("cat-black", 6.55, 13.2);                     // in the shade of the cypress
+on("cat", 7.22, 24.85, 25.68);                     // on the crate
+hide("cat-grey", 2.8, 8.28);                        // behind the milk churns
+on("clog", 3.55, 18.3, 18.9);                      // on the bread
+on("clog-red", 13.75, 19.35, 20.5);                // on the apples
+hide("clog-up", 1.15, 10.98, { key: 11.3 });       // against the crates
+hide("clog-red", 9.35, 8.75, { flip: true });      // behind the red bicycle
+hide("clog", 8.4, 24.86, { key: 25.45 });         // between barrel and sack
+on("letter-lean", 12.6, 9.3, 9.8);                 // behind the parcels
+on("letter-kraft", 11.35, 7.95, 8.8);              // on the cartons
+on("letter", 10.05, 19.2, 19.95);                  // on a white table
+hide("letter-lean", 17.95, 22.9);                  // against the wall of the bridge
+on("letter-kraft", 21.35, 10.1, 10.75, { flip: true });   // on the cartons
+hide("key-iron", 9.55, 20.75);                     // behind the railing
+hide("key-iron", 8.75, 10.15);                     // on the drain cover
+on("key", 6.65, 17.12, 17.8);                      // on the bread
+hide("key-up", 19.55, 15.15);                       // in the grass, by the yellow watering can
+on("key", 17.05, 11.32, 11.85);                    // on the lemons
+on("teapot", 7.42, 15.42, 15.7);                  // on the rack of Delft blue
+hide("teapot-clay", 10.75, 13.6, { key: 13.42 });  // among the flower pots
+on("teapot", 9.05, 15.3, 16.95);                   // on the fountain
+hide("teapot-clay", 20.65, 18.15, { key: 18.2 });  // in the park, by the wheelbarrow
+
+/** rev: raise it when the things to find change; a half-played scene then starts again (stars stay). */
+export const CANAL = { id: "canal", rev: 2, w: 22, h: 26, kinds: ["duck", "clog", "letter", "key", "teapot", "cat"], things };

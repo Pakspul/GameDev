@@ -22,6 +22,7 @@ Template: copy this to the top for a new day
 ## 2026-12-22
 
 **Done**
+- **Nook & Cranny after its first playtest.** Animals, people and items are sculpted in one piece instead of stacked from balls and tubes; bushes have leaves, wood a grain, walls bricks. Zooming no longer jolts: it's drawn with WebGL now, moves with both fingers at once and gives way at its limits. And it's harder: 30 things instead of 23, in several colours and poses, hidden among lookalikes (a duck in yellow tulips, a grey cat on a slate roof). A new tool, `npm run nook:seek`, measures how well each is hidden. The tray fits narrow phones.
 - **New prototype: Nook & Cranny** (working title), the hidden-object game from the ideas list, after a second screenshot of the genre. One scene to try: Canal corner, 23 things to find by dragging, pinching and tapping. The scene isn't one painting but 65 separate objects, rendered in Blender with ink lines and placed about 240 times; all its art is 720 KB. Tests check that every item can really be found. On the hub as New and Prototype, with `?dev`. See docs/HIDDEN-OBJECTS.md.
 - **New prototype: Freightown** (working title), asked for as "SimCity / Pocket City with logistics and some factory building". Zone homes, shops, factories and raw materials; lay streets, avenues, rails and an airport. Ten goods in six recipes; every load is made, driven by a truck you can follow, worked, and used up for money. Traffic queues for real, trains and planes take over bulk. 15 goals, tools that open as the town grows, traffic / happiness / ground layers, day and night. 44 models from Blender. On the hub at the top as New and Prototype, with `?dev`. See docs/FREIGHTOWN.md.
 - The smoke test can run one language (`--lang=nl`), so both can run next to each other.
@@ -33,7 +34,7 @@ Template: copy this to the top for a new day
 - Clearing gives all the money back, and the city stands still while the game is closed.
 
 **Next**
-- Playtest Nook & Cranny on a phone: is the look good enough, is it too easy or too hard? Then a placement editor that works on the phone.
+- Playtest Nook & Cranny again: is it hard enough now, is zooming smooth? Then a placement editor that works on the phone.
 - Playtest Freightown on a phone: is the logistics fun, is it clear why something stands still, the pace, the frame rate.
 
 ## 2026-12-21

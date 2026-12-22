@@ -76,6 +76,48 @@ await check("two fingers zoom in, one finger looks around, and neither counts as
   ok(await ev((x) => Nook.view.cx > x + 0.8, b[1]), "the drag didn't move the picture");
   ok(await ev(() => Nook.play.found.size === 0), "something was found by dragging");
 });
+await check("a pinch let go one finger at a time, and past the closest zoom: no jump, no slide", async () => {
+  const at = () => ev(() => [Nook.view.s, Nook.view.cx, Nook.view.cy, Nook.view.max]);
+  await touch("touchStart", [[180, 400], [230, 400]]);
+  for (let i = 1; i <= 10; i++) await touch("touchMove", [[180 - i * 17, 400], [230 + i * 17, 400]]);
+  await ev(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  const a = await at();
+  ok(a[0] > a[3], "it doesn't give way past the closest zoom");
+  await touch("touchEnd", [[10, 400]]);
+  for (let i = 1; i <= 3; i++) await touch("touchMove", [[10 + i * 5, 400]]);
+  await touch("touchEnd", []);
+  await still();
+  const b = await at();
+  ok(Math.abs(b[0] - b[3]) < 1e-6, `settled at ${b[0]}, the closest is ${b[3]}`);
+  ok(Math.hypot(b[1] - a[1], b[2] - a[2]) < 0.6, `slid away: ${a} → ${b}`);
+});
+await check("zooming changes the sharpness gradually, it never jumps", async () => {
+  const worst = await ev(() => {
+    const V = Nook.view, cv = document.getElementById("cv"), c = document.createElement("canvas"), N = 300, g = c.getContext("2d", { willReadFrequently: true });
+    const was = [V.s, V.cx, V.cy]; c.width = c.height = N;
+    let last = 0, worst = 0;
+    for (let s = V.min * 1.02; s < V.max; s *= 1.015) {
+      V.s = s; V.cx = 9.6; V.cy = 18; V.clamp(); Nook.R.draw(Nook.play.scene, V, 0);
+      g.drawImage(cv, (cv.width - N) / 2, (cv.height - N) / 2, N, N, 0, 0, N, N);
+      const d = g.getImageData(0, 0, N, N).data; let e = 0;
+      for (let i = N * 4 + 5; i < d.length - N * 4 - 4; i += 4) e += Math.abs(4 * d[i] - d[i - 4] - d[i + 4] - d[i - N * 4] - d[i + N * 4]);
+      if (last) worst = Math.max(worst, Math.abs(e / last - 1));
+      last = e;
+    }
+    [V.s, V.cx, V.cy] = was;
+    return worst;
+  });
+  ok(worst < 0.2, `a jump of ${Math.round(worst * 100)}% in one step`);
+});
+await check("the tray fits on narrow phones", async () => {
+  const size = page.viewportSize();
+  for (const width of [320, 360]) {
+    await page.setViewportSize({ width, height: 640 });
+    const r = await ev(() => { const q = [...document.querySelectorAll("#tray button")].map((b) => b.getBoundingClientRect()); return [q[0].left, q.at(-1).right, innerWidth]; });
+    ok(r[0] >= 0 && r[1] <= r[2], `at ${width}: ${r}`);
+  }
+  await page.setViewportSize(size);
+});
 await check("a double tap zooms out and in again; a wrong tap costs nothing", async () => {
   // a spot without an item near it
   const spot = () => ev(() => { const V = Nook.view, S = Nook.play.scene; for (let y = V.top + 80; y < V.top + V.h - 80; y += 20) for (let x = 60; x < 330; x += 20) if (S.itemAt(...V.toScene(x, y), 0.8) < 0) return [x, y]; });
@@ -88,7 +130,7 @@ await check("a double tap zooms out and in again; a wrong tap costs nothing", as
   ok(await ev(() => Nook.play.found.size === 0 && Nook.play.hints === 0 && Nook.play.stars === 3), "a wrong tap cost something");
 });
 await check("a tapped item flies to the tray, and its count goes down", async () => {
-  const kind = await ev(() => Nook.play.scene.items[0].o), n = () => page.textContent(`#tray [data-kind="${kind}"] > b`);
+  const kind = await ev(() => Nook.play.scene.items[0].kind), n = () => page.textContent(`#tray [data-kind="${kind}"] > b`);
   const before = +(await n());
   await page.waitForTimeout(350);
   await page.touchscreen.tap(...(await goTo(0)));
@@ -102,7 +144,7 @@ await check("the hint rings an item of the chosen kind and takes a star", async 
   await page.tap('#tray [data-kind="cat"]');
   await page.tap("#btnHint");
   await page.waitForTimeout(900);
-  const r = await ev(() => { const h = Nook.R.hint, V = Nook.view, [x, y] = V.toPage(h.x, h.y); return { kind: Nook.play.scene.items[h.n].o, x, y, in: x > 0 && x < V.w && y > V.top && y < V.top + V.h, stars: Nook.play.stars }; });
+  const r = await ev(() => { const h = Nook.R.hint, V = Nook.view, [x, y] = V.toPage(h.x, h.y); return { kind: Nook.play.scene.items[h.n].kind, x, y, in: x > 0 && x < V.w && y > V.top && y < V.top + V.h, stars: Nook.play.stars }; });
   await page.screenshot({ path: join(OUT, "nook-e2e-hint.png") });
   ok(r.kind === "cat" && r.in && r.stars === 2, JSON.stringify(r));
   await page.touchscreen.tap(r.x, r.y);
