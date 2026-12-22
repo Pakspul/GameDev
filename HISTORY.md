@@ -19,6 +19,20 @@ Template: copy this to the top for a new day
 -
 -->
 
+## 2026-12-22
+
+**Done**
+- **New prototype: Freightown** (working title), asked for as "SimCity / Pocket City with logistics and some factory building". Zone homes, shops, factories and raw materials; lay streets, avenues, rails and an airport. Ten goods in six recipes; every load is made, driven by a truck you can follow, worked, and used up for money. Traffic queues for real, trains and planes take over bulk. 15 goals, tools that open as the town grows, traffic / happiness / ground layers, day and night. 44 models from Blender. On the hub at the top as New and Prototype, with `?dev`. See docs/FREIGHTOWN.md.
+- The smoke test can run one language (`--lang=nl`), so both can run next to each other.
+
+**Decided**
+- A game of its own rather than the next step of Idle Miner, so the city side can be tried right away.
+- You build the network, trucks find their own way: no routes to draw. Whether that's enough grip is the first playtest question.
+- Clearing gives all the money back, and the city stands still while the game is closed.
+
+**Next**
+- Playtest Freightown on a phone: is the logistics fun, is it clear why something stands still, the pace, the frame rate.
+
 ## 2026-12-21
 
 **Done**

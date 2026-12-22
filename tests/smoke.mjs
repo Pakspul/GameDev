@@ -13,6 +13,7 @@
 //
 //   npm test            tests dist/ (run `npm run build` first; `npm test` does it for you)
 //   npm test -- --src   tests the source folders directly
+//   node tests/smoke.mjs --lang=nl   one language only (run both next to each other to halve the wait)
 import { createRequire } from "node:module";
 import { mkdir, readdir } from "node:fs/promises";
 import { existsSync } from "node:fs";
@@ -37,7 +38,7 @@ await mkdir(OUT, { recursive: true });
 
 // SwiftShader = software WebGL, so this also works on CI machines without a GPU.
 const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--autoplay-policy=no-user-gesture-required"] });
-const LANGS = ["en", "nl"];
+const ONE = process.argv.find((a) => a.startsWith("--lang=")), LANGS = ONE ? [ONE.slice(7)] : ["en", "nl"];
 const contexts = {};
 for (const lang of LANGS) {
   contexts[lang] = await browser.newContext({ ...devices["Pixel 7"] });

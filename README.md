@@ -10,6 +10,7 @@ Most "free" mobile games make you watch an ad after every level, until you spend
 |---|---|
 | **Jade Pavilion** | Mahjong solitaire on a lantern-lit 3D table |
 | **Sortery** *(new)* | Give every colour a home of its own, in two variants: **Nuts & Bolts** (screw nuts from bolt to bolt, in 3D) and **Water** (pour coloured water from bottle to bottle). See [docs/SORTERY.md](docs/SORTERY.md) |
+| **Freightown** *(new, prototype)* | A city builder that runs on freight: zone the land, lay roads, rails and an airport, and get cargo from forest and mine to factory and shop. See [docs/FREIGHTOWN.md](docs/FREIGHTOWN.md). |
 | **Goldseam** *(new)* | A jigsaw in the round: put broken pots back together shard by shard, and the cracks fill with gold. See [docs/GOLDSEAM.md](docs/GOLDSEAM.md) |
 | **Outbound** | Every arrow leaves the way it points; find the order that clears the board (2D and 3D shapes) |
 | **Unscrew** | Take 3D objects apart screw by screw |
@@ -63,6 +64,7 @@ docs/               guides
 - [docs/WALLBREAKER.md](docs/WALLBREAKER.md): Wallbreaker: the plan, how it is built, and where each acceptance criterion is tested
 - [docs/INKFIELD.md](docs/INKFIELD.md): Inkfield: the rules, how it is built, ideas for add-ons
 - [docs/LOOPLINE.md](docs/LOOPLINE.md): Loopline: the rules of both modes, difficulty, how levels are made solvable, how it's built, what to playtest, and V2 (3D)
+- [docs/FREIGHTOWN.md](docs/FREIGHTOWN.md): Freightown: the flow of cargo, the logistics, the numbers, the models, and what to find out by playing
 - [docs/GOLDSEAM.md](docs/GOLDSEAM.md): Goldseam: the rules, how pots are broken, painted and mended, the Blender art, and what to playtest
 - [docs/STARFLIP.md](docs/STARFLIP.md): Starflip: how it plays, the missions and bonus tables, how it's built, and what to playtest
 - [docs/COIN-DOZER.md](docs/COIN-DOZER.md): Coin Dozer: the spec, how it is built, where it differs from the spec, and where each acceptance criterion is tested

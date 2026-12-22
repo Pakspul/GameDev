@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0b5d43">
+<meta name="description" content="Build a city that runs on freight: zone the land, lay roads, rails and airports, and get raw materials to factories and shops. No ads, no purchases, no tracking." data-i18n-attr="content:metaDesc">
+<title>Freightown</title>
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="../../shared/css/gamenav.css">
+<link rel="stylesheet" href="../../shared/css/gamelobby.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="state-menu">
+
+<canvas id="cv" role="img" data-i18n-attr="aria-label:scene"></canvas>
+<div id="labels" aria-hidden="true"></div>
+<!-- Takes the touches while playing: move, zoom, turn, draw with a tool, tap a building -->
+<div id="touch" aria-hidden="true"></div>
+
+<!-- Money and people, on a road sign -->
+<header id="hud" class="hud">
+  <div class="sign main"><b id="cash">$0</b><small id="rate"></small><span class="sep"></span><b id="pop">0</b><small id="titleName"></small></div>
+  <button type="button" id="goal" class="sign goal"><span id="goalText"></span><span id="goalNum" class="num"></span><span id="goalHow" class="how"></span><i id="goalBar"></i></button>
+</header>
+<!-- What the town asks for: homes, shops, work -->
+<div id="demand" class="sign hud"></div>
+<div id="side" class="hud">
+  <button type="button" id="speed" class="round" data-i18n-attr="aria-label:speed">▶</button>
+  <button type="button" id="layers" class="round" data-i18n-attr="aria-label:layers"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5zM3 12.5l9 5 9-5M3 17l9 5 9-5"/></svg></button>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="dev" hidden></div>
+
+<!-- What you tapped -->
+<section id="panel" class="sheet" hidden aria-live="polite"></section>
+
+<!-- The tool in your hand -->
+<section id="hand" hidden><div class="what"><b id="handName"></b><span id="handCost"></span><small id="handTip"></small></div><button type="button" id="undo" disabled data-i18n="undo"></button><button type="button" id="handDone" data-i18n="done"></button></section>
+<div id="tray" hidden></div>
+<nav id="bar" class="hud"></nav>
+
+<!-- Cargo: made, used up, prices, export -->
+<section id="cargo" class="full" hidden aria-labelledby="cargoTitle"><div class="card"><div class="head"><h2 id="cargoTitle" data-i18n="cargo.title"></h2><button type="button" id="cargoClose" class="x" data-i18n-attr="aria-label:close">✕</button></div><div id="cargoBody"></div></div></section>
+
+<!-- Start screen -->
+<section id="menu" class="overlay" aria-label="Freightown">
+  <div class="card">
+    <span class="tag" data-i18n="prototype"></span>
+    <h1>Freightown</h1>
+    <p class="lead" data-i18n="lead"></p>
+    <div id="lobby"></div>
+    <details><summary data-i18n="how"></summary><ul class="howto" id="howList"></ul></details>
+  </div>
+</section>
+
+<noscript>Freightown needs JavaScript.</noscript>
+<script src="../../shared/js/platform.js"></script>
+<script src="../../shared/js/i18n.js"></script>
+<script src="../../shared/js/gamenav.js"></script>
+<script src="../../shared/js/gamelobby.js"></script>
+<script src="strings.js"></script>
+<script type="module" src="game.js"></script>
+</body>
+</html>
