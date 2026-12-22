@@ -22,7 +22,7 @@ The concrete next steps, roughly in order. Tick a box when it's done (`- [x]`), 
 - [x] "Back to arcade" button in four games: see **Release issues**, item 1 (now in every game: back top left, menu top right, issue H-1)
 - [x] Language work for Unscrew, per the decision above
 - [ ] Freightown: playtest on a phone (is the logistics fun, drawing with one finger, the pace, frame rate in a big city; questions in [docs/FREIGHTOWN.md](docs/FREIGHTOWN.md))
-- [ ] Nook & Cranny: second playtest on a phone (still too easy or too hard now, are the animals and people good, is zooming smooth; questions in [docs/HIDDEN-OBJECTS.md](docs/HIDDEN-OBJECTS.md))
+- [ ] Nook & Cranny: playtest the six places on a phone (smooth and not too warm, is 45 things right, is opening and the keys clear, is the night too dark; questions in [docs/HIDDEN-OBJECTS.md](docs/HIDDEN-OBJECTS.md#what-to-look-at-in-the-next-playtest))
 - [ ] Goldseam: playtest on a phone (dragging, how forgiving a drop is, turned shards from pot 13, frame rate; see [docs/GOLDSEAM.md](docs/GOLDSEAM.md))
 - [ ] Colour-blind check: can Unscrew's screws and boxes be told apart without colour?
 - [x] Loopline: Easy / Medium / Hard tracks, Depot as a bus stop with looping pixels, a pixel-art look

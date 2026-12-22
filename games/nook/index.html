@@ -20,30 +20,29 @@
   <div class="hud-mid"><b id="hudScene"></b><span id="hudFound" aria-live="polite"></span></div>
 </header>
 
-<!-- Under the scene: what to find, and the hint -->
+<!-- Under the scene: what to find, the keys in your hand, and the hint -->
 <footer id="dock">
+  <div id="keys" hidden><span class="pic" aria-hidden="true"></span><b></b></div>
   <button type="button" id="btnHint" data-i18n-attr="aria-label:hint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5.5 5.5"/></svg></button>
   <div id="tray" role="group" data-i18n-attr="aria-label:tray"></div>
 </footer>
 <div id="toast" role="status" aria-live="polite"></div>
 
-<!-- Start screen -->
-<section id="menu" class="overlay" aria-label="Nook &amp; Cranny">
-  <div class="card">
-    <div class="hero" aria-hidden="true"></div>
-    <h1 class="logo">Nook &amp; Cranny</h1>
-    <p class="lead" data-i18n="lead"></p>
-    <div class="lobby" id="lobby"></div>
-  </div>
+<!-- The menu: the map, with a pin on every place, and a card for the one you chose -->
+<section id="menu" aria-label="Nook &amp; Cranny">
+  <h1 class="logo">Nook &amp; Cranny</h1>
+  <div id="pins"></div>
+  <div id="lobby"></div>
 </section>
 
 <!-- Everything found -->
 <section id="result" class="overlay" data-i18n-attr="aria-label:result" hidden>
   <div class="card narrow">
     <div id="resultStars" class="stars" aria-hidden="true"></div>
-    <h2 data-i18n="res.title"></h2>
+    <h2 id="resultTitle"></h2>
     <p id="resultText"></p>
-    <button type="button" class="primary" id="resultMain" data-i18n="menu"></button>
+    <div id="resultPair" class="pair"></div>
+    <button type="button" class="primary" id="resultMain" data-i18n="toMap"></button>
     <button type="button" class="secondary" id="resultLook" data-i18n="res.look"></button>
   </div>
 </section>

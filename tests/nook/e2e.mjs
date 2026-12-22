@@ -1,12 +1,16 @@
 #!/usr/bin/env node
 // Nook & Cranny end to end, in a headless phone-sized Chromium, with real fingers: the art loads, a drag looks
-// around, a pinch and a double tap zoom, a wrong tap costs nothing, an item flies to the tray, the hint, leaving
-// and going on after a reload, and the whole scene found by zooming in and tapping each item where it shows.
+// around, a pinch and a double tap zoom, a wrong tap costs nothing, an item flies to the tray, the hint, opening
+// things, wishes, leaving and going on after a reload, and the whole scene found by zooming in and tapping each item
+// where it shows; then the map, the other scenes, hidden again, today's round and the editor.
 // Serves dist/ (run `npm run build` first; `npm test` does it), or the source with --src.
 //
-//   node tests/nook/e2e.mjs [--src]
+// It runs in three parts at the same time, each with a browser of its own; one alone: --part play|again|sizes.
+//
+//   node tests/nook/e2e.mjs [--src] [--part play]
 import { createRequire } from "node:module";
 import { existsSync, mkdirSync } from "node:fs";
+import { spawn } from "node:child_process";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { startServer } from "../../scripts/serve.mjs";
@@ -16,6 +20,15 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const DIR = process.argv.includes("--src") ? ROOT : join(ROOT, "dist"), OUT = join(ROOT, "test-results");
 if (!existsSync(join(DIR, "games/nook/index.html"))) { console.error(`No Nook & Cranny in ${DIR}. Run: npm run build`); process.exit(1); }
 mkdirSync(OUT, { recursive: true });
+const PART = process.argv.includes("--part") ? process.argv[process.argv.indexOf("--part") + 1] : "";
+if (!PART) {
+  const codes = await Promise.all(["play", "again", "sizes"].map((part) => new Promise((done) => {
+    let out = ""; const p = spawn(process.execPath, [fileURLToPath(import.meta.url), ...process.argv.slice(2), "--part", part]);
+    p.stdout.on("data", (d) => (out += d)); p.stderr.on("data", (d) => (out += d)); p.on("close", (code) => { console.log(out.trimEnd()); done(code); });
+  })));
+  console.log(codes.some(Boolean) ? "\nNook & Cranny: something failed" : "\nNook & Cranny: all good");
+  process.exit(codes.some(Boolean) ? 1 : 0);
+}
 
 const server = await startServer({ dir: DIR, port: 0, host: "127.0.0.1" });
 const browser = await chromium.launch();
@@ -34,8 +47,41 @@ async function check(name, fn) {
 const ok = (v, msg) => { if (!v) throw new Error(msg); };
 const ev = (fn, arg) => page.evaluate(fn, arg);
 const still = () => page.waitForFunction(() => !Nook.busy);
+const said = () => page.textContent("#toast");
+/** Zoom to a place where thing i shows and no item is near, and tap it there. */
+async function tapThing(i) {
+  const at = await ev((i) => {
+    const V = Nook.view, S = Nook.play.scene, t = S.things[i], [bx, by, bw, bh] = S.box(t); let best = null;
+    for (let y = by; y < by + bh; y += 0.1) for (let x = bx; x < bx + bw; x += 0.1) if (S.thingAt(x, y) === t && S.itemAt(x, y, 0.32) < 0) { const d = Math.hypot(x - bx - bw / 2, y - by - bh * 0.6); if (!best || d < best[0]) best = [d, x, y]; }
+    if (!best) return null;
+    V.s = V.max; V.cx = best[1]; V.cy = best[2]; V.clamp(); dispatchEvent(new Event("resize"));
+    return V.toPage(best[1], best[2]);
+  }, i);
+  if (!at) throw new Error("nowhere to tap " + (await ev((i) => Nook.play.scene.things[i].o, i)));
+  await page.waitForTimeout(330);                    // not a double tap with the one before
+  await page.touchscreen.tap(...at);
+}
+/** Find everything that is left, opening what's shut and using the keys, as a player would. */
+async function playOut() {
+  for (let round = 0; round < 6 && !(await ev(() => Nook.play.done)); round++) {
+    await page.waitForTimeout(350);                  // what was just opened: a tap right after it is a double tap
+    for (const n of await ev(() => Nook.play.scene.items.map((t) => t.item).filter((n) => !Nook.play.found.has(n)))) {
+      if (await ev((n) => Nook.play.found.has(n) || !!Nook.play.scene.hiddenBy(n), n)) continue;
+      await page.touchscreen.tap(...(await goTo(n)));
+      ok(await ev((n) => Nook.play.found.has(n), n), `item ${n} (${await ev((n) => Nook.play.scene.items[n].o, n)}) wasn't found`);
+    }
+    for (const i of await ev(() => [...new Set(Nook.play.scene.items.filter((t) => !Nook.play.found.has(t.item)).map((t) => Nook.play.scene.hiddenBy(t.item)).filter(Boolean).map((t) => t.i))])) {
+      if (await ev((i) => { const t = Nook.play.scene.things[i]; return t.open || (t.opens.lock && Nook.play.keys < 1); }, i)) continue;
+      await tapThing(i);
+      ok(await ev((i) => Nook.play.scene.things[i].open, i), `${await ev((i) => Nook.play.scene.things[i].o, i)} didn't open`);
+    }
+  }
+  ok(await ev(() => Nook.play.done), "not everything was found");
+}
 const cdp = await page.context().newCDPSession(page);
 const touch = (type, pts) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
+/** Two quick taps, sent together: a slow machine must not make them two separate ones. */
+const twice = (p) => Promise.all([["touchStart", [p]], ["touchEnd", []], ["touchStart", [p]], ["touchEnd", []]].map(([t, q]) => touch(t, q)));
 /** Zoom to item n as a player would end up, and give its place on the page. */
 const goTo = (n, s) => ev(([n, s]) => {
   const V = Nook.view, p = Nook.play.scene.seen(n);
@@ -43,20 +89,32 @@ const goTo = (n, s) => ev(([n, s]) => {
   return V.toPage(p.x, p.y);
 }, [n, s]);
 
-await page.goto(`http://127.0.0.1:${server.address().port}/games/nook/index.html`);
-await page.waitForFunction(() => window.Nook);
-
-await check("the menu shows the scene, and all the art loads", async () => {
+const HOME = `http://127.0.0.1:${server.address().port}/games/nook/index.html`;
+/** Open the game, with a save if one is given; living: whether the picture moves by itself (that's slow without a graphics chip). */
+async function open(query = "", save = {}, living = false) {
+  await page.goto(HOME);
+  await ev((s) => localStorage.setItem("nook.v1", JSON.stringify({ ...JSON.parse(localStorage.getItem("nook.v1") || "{}"), ...s })), { ...save, living });
+  await page.goto(HOME + query); await page.waitForFunction(() => window.Nook); await ev(() => Nook.ready);
+}
+if (PART === "play") {
+await open("", {}, true);
+await check("the menu is the map, with a pin for every place and only the first one open; all the art loads", async () => {
   ok(await ev(() => Nook.ready), "the art didn't load");
-  ok(await page.isVisible("#menu .lob-play .lob-go"), "no play button");
+  ok(await page.isVisible("#btnPlay"), "no play button");
+  const pins = await ev(() => [...document.querySelectorAll("#pins button")].map((b) => b.className));
+  ok(pins.length === 6 && pins.filter((c) => /locked/.test(c)).length === 5, pins.join("|"));
+  await page.tap('[data-place="harbour"]'); await still();
+  ok(await page.isDisabled("#btnPlay"), "a locked place can be played");
+  await page.tap('[data-place="canal"]'); await still();
+  ok((await page.locator("#btnToday").count()) === 0, "today's round before the first find");
   await page.screenshot({ path: join(OUT, "nook-e2e-menu.png") });
 });
 await check("play: the picture fills the space between the bar and the tray, with a card for every kind", async () => {
-  await page.tap(".lob-play .lob-go");
+  await page.tap("#btnPlay");
   await still();
   const r = await ev(() => ({ s: Nook.state, cards: document.querySelectorAll("#tray button").length, kinds: Nook.play.scene.kinds.length, top: Nook.view.top, hud: document.getElementById("hud").getBoundingClientRect().bottom,
     end: Nook.view.top + Nook.view.h, dock: document.getElementById("dock").getBoundingClientRect().top, wide: document.getElementById("tray").scrollWidth <= innerWidth }));
-  ok(r.s === "play" && r.cards === r.kinds, JSON.stringify(r));
+  ok(r.s === "play" && r.cards === r.kinds + 1, JSON.stringify(r));
   ok(Math.abs(r.top - r.hud) < 1.5 && Math.abs(r.end - r.dock) < 1.5, "the picture runs under the bar or the tray: " + JSON.stringify(r));
   ok(r.wide, "the tray doesn't fit");
   await page.screenshot({ path: join(OUT, "nook-e2e-play.png") });
@@ -97,7 +155,7 @@ await check("zooming changes the sharpness gradually, it never jumps", async () 
     const was = [V.s, V.cx, V.cy]; c.width = c.height = N;
     let last = 0, worst = 0;
     for (let s = V.min * 1.02; s < V.max; s *= 1.015) {
-      V.s = s; V.cx = 9.6; V.cy = 18; V.clamp(); Nook.R.draw(Nook.play.scene, V, 0);
+      V.s = s; V.cx = 9.6; V.cy = 18; Nook.R.live = false; V.clamp(); Nook.R.draw(Nook.play.scene, V, 0);
       g.drawImage(cv, (cv.width - N) / 2, (cv.height - N) / 2, N, N, 0, 0, N, N);
       const d = g.getImageData(0, 0, N, N).data; let e = 0;
       for (let i = N * 4 + 5; i < d.length - N * 4 - 4; i += 4) e += Math.abs(4 * d[i] - d[i - 4] - d[i + 4] - d[i - N * 4] - d[i + N * 4]);
@@ -120,15 +178,16 @@ await check("the tray fits on narrow phones", async () => {
 });
 await check("a double tap zooms out and in again; a wrong tap costs nothing", async () => {
   // a spot without an item near it
-  const spot = () => ev(() => { const V = Nook.view, S = Nook.play.scene; for (let y = V.top + 80; y < V.top + V.h - 80; y += 20) for (let x = 60; x < 330; x += 20) if (S.itemAt(...V.toScene(x, y), 0.8) < 0) return [x, y]; });
+  const spot = () => ev(() => { const V = Nook.view, S = Nook.play.scene; for (let y = V.top + 80; y < V.top + V.h - 80; y += 20) for (let x = 60; x < 330; x += 20) if (S.itemAt(...V.toScene(x, y), 0.8) < 0 && !S.thingAt(...V.toScene(x, y))) return [x, y]; });
   let p = await spot();
-  await page.touchscreen.tap(...p); await page.touchscreen.tap(...p); await still();
+  await twice(p); await still();
   ok(await ev(() => !Nook.view.zoomed), "didn't zoom out");
   p = await spot();
-  await page.touchscreen.tap(...p); await page.touchscreen.tap(...p); await still();
+  await twice(p); await still();
   ok(await ev(() => Nook.view.zoomed), "didn't zoom in");
   ok(await ev(() => Nook.play.found.size === 0 && Nook.play.hints === 0 && Nook.play.stars === 3), "a wrong tap cost something");
 });
+await ev(() => { Nook.save.living = false; });
 await check("a tapped item flies to the tray, and its count goes down", async () => {
   const kind = await ev(() => Nook.play.scene.items[0].kind), n = () => page.textContent(`#tray [data-kind="${kind}"] > b`);
   const before = +(await n());
@@ -151,22 +210,39 @@ await check("the hint rings an item of the chosen kind and takes a star", async 
   await still();
   ok(await ev(() => Nook.play.found.size === 2 && !Nook.R.hint), "the cat in the ring wasn't found");
 });
+await check("a box opens and shuts, a lock rattles, and someone who misses something says so", async () => {
+  const id = (k) => ev((k) => Nook.play.scene.things.find((t) => t.id === k).i, k), open = (i) => ev((i) => Nook.play.scene.things[i].open, i);
+  const barrel = await id("barrel1"), chest = await id("chest1");
+  await tapThing(barrel); ok(await open(barrel), "the barrel didn't open");
+  await page.waitForTimeout(400); await page.screenshot({ path: join(OUT, "nook-e2e-open.png") });
+  await tapThing(barrel); ok(!(await open(barrel)), "the barrel didn't shut");
+  await tapThing(chest); ok(!(await open(chest)) && /Locked/.test(await said()), "the lock: " + (await said()));
+  await tapThing(await ev(() => Nook.play.scene.people[0].i)); ok(/missing|lost|off|left|without/.test(await said()), "the wish: " + (await said()));
+  await tapThing(await ev(() => Nook.play.scene.things.find((t) => t.o === "gull").i));
+  ok(await ev(() => Nook.play.found.size === 2 && Nook.play.hints === 1), "that cost something");
+});
+await check("the card with what's lost brings you to who lost it, and finding it makes them happy", async () => {
+  await page.tap('#tray [data-kind="lost"]'); await still();
+  const r = await ev(() => { const S = Nook.play.scene, V = Nook.view, near = S.people.map((t) => Math.hypot(t.x - V.cx, t.y - V.cy)); return [Math.min(...near), S.items.find((t) => t.lost && !S.hiddenBy(t.item)).item]; });
+  ok(r[0] < 5, "nobody in the middle: " + r[0]);
+  await page.touchscreen.tap(...(await goTo(r[1])));
+  await page.waitForTimeout(1300);
+  await page.screenshot({ path: join(OUT, "nook-e2e-thanks.png") });
+  await still();
+  ok(await ev((n) => { const S = Nook.play.scene, t = S.items[n]; return S.people.find((p) => p.wants === t.o).helped; }, r[1]), "not helped");
+});
 await check("back to the menu, a reload, and go on where you were", async () => {
   await page.click(".gnav-back");
   ok(await ev(() => Nook.state === "menu"), "back didn't go to the menu");
   await page.reload();
   await page.waitForFunction(() => window.Nook);
   await ev(() => Nook.ready);
-  ok(/2/.test(await page.textContent(".lob-play p")), "the menu doesn't show the progress");
-  await page.tap(".lob-play .lob-go");
-  ok(await ev(() => Nook.state === "play" && Nook.play.found.size === 2 && Nook.play.hints === 1), "progress lost");
+  ok(/^3 of/.test(await page.textContent(".place-top p")), "the menu doesn't show the progress");
+  await page.tap("#btnPlay");
+  ok(await ev(() => Nook.state === "play" && Nook.play.found.size === 3 && Nook.play.hints === 1), "progress lost");
 });
 await check("everything can be found by zooming in and tapping it; then the stars", async () => {
-  const todo = await ev(() => Nook.play.scene.items.map((t) => t.item).filter((n) => !Nook.play.found.has(n)));
-  for (const n of todo) {
-    await page.touchscreen.tap(...(await goTo(n)));
-    ok(await ev((n) => Nook.play.found.has(n), n), `item ${n} (${await ev((n) => Nook.play.scene.items[n].o, n)}) wasn't found`);
-  }
+  await playOut();
   await page.waitForFunction(() => Nook.state === "over");
   await page.waitForTimeout(800);
   ok((await page.locator("#resultStars .on").count()) === 2, "not two stars after one hint");
@@ -174,13 +250,66 @@ await check("everything can be found by zooming in and tapping it; then the star
   await page.tap("#resultMain");
   ok(await ev(() => Nook.state === "menu" && Nook.save.scenes.canal.stars === 2), "stars not saved");
 });
+await check("the next place is open, the place that's done has its colours, and Nook and Cranny are kept", async () => {
+  await still(); await page.waitForTimeout(300);
+  await page.screenshot({ path: join(OUT, "nook-e2e-map.png") });
+  const r = await ev(() => ({ locked: document.querySelectorAll("#pins .locked").length, spot: Nook.R.spots[0][3], pair: Nook.save.scenes.canal.pair, place: Nook.place, off: document.querySelectorAll("#lobby .pair .off").length }));
+  ok(r.locked === 4 && r.spot === 1 && r.pair.nook && r.pair.cranny && r.place === "harbour", JSON.stringify(r));
+});
+}
+if (PART === "again") {
+await open("", { scenes: { canal: { stars: 2, rounds: 1, best: 45 } }, tips: { start: 1 } });
+await check("hidden again: the same place, everything somewhere else", async () => {
+  await page.tap('[data-place="canal"]'); await still();
+  const where = () => ev(() => Nook.play.scene.items.map((t) => t.o + t.x.toFixed(2)));
+  await page.tap("#btnPlay"); await still(); const a = new Set(await where());
+  await ev(() => { for (const t of Nook.play.scene.items) Nook.play.take(t.item); }); await page.click(".gnav-back");
+  ok(/Hide again/.test(await page.textContent("#btnPlay")), await page.textContent("#btnPlay"));
+  await page.tap("#btnPlay"); await still();
+  const b = await where();
+  ok(b.filter((k) => a.has(k)).length < b.length / 2 && (await ev(() => Nook.play.found.size)) === 0, "still in the same places");
+  await page.click(".gnav-back");
+});
+await check("today's round: twelve things, found, and done for today", async () => {
+  await page.tap("#btnToday"); await still();
+  ok(await ev(() => Nook.play.total === 12 && !Nook.play.scene.people.length), "not a round of twelve");
+  await playOut();
+  await page.waitForFunction(() => Nook.state === "over"); await page.waitForTimeout(700);
+  await page.tap("#resultMain");
+  ok(/Done/.test(await page.textContent("#btnToday")) && (await ev(() => Nook.save.scenes.canal.stars === 3)), "not kept");
+});
+await check("every other place opens and draws, without a hitch", async () => {
+  await open("?dev", {}, true);
+  for (const id of await ev(() => Nook.SCENES.map((s) => s.id).slice(1))) {
+    await ev((id) => { Nook.choose(id); }, id); await still(); await page.tap("#btnPlay"); await still(); await page.waitForTimeout(500);
+    ok(await ev((id) => Nook.play.scene.id === id && Nook.loaded, id), id + " didn't start");
+    await page.screenshot({ path: join(OUT, `nook-e2e-${id}.png`) });
+    await page.click(".gnav-back");
+  }
+});
+}
+if (PART === "sizes") {
+await check("the editor: drag a thing, take it back, add one, and the lines to paste; then try it", async () => {
+  await open("?editor&scene=canal"); await page.waitForFunction(() => window.Nook?.editor && Nook.loaded && !Nook.busy);
+  const at = await ev(() => { const V = Nook.view, E = Nook.editor, S = E.scene, t = S.things.find((q) => q.o === "barrel" && S.thingAt(q.x, q.y - 0.4) === q); V.s = 50; V.cx = t.x; V.cy = t.y; V.clamp(); dispatchEvent(new Event("resize")); return [...V.toPage(t.x, t.y - 0.4), t.i]; });
+  await touch("touchStart", [[at[0], at[1]]]); for (let i = 1; i <= 6; i++) await touch("touchMove", [[at[0] + i * 6, at[1] + i * 3]]); await touch("touchEnd", []);
+  await page.waitForTimeout(200); await page.screenshot({ path: join(OUT, "nook-e2e-editor.png") });
+  const text = await ev(() => Nook.editor.text());
+  ok(/^barrel [\d.]+ [\d.]+ > [\d.]+ [\d.]+/m.test(text), "the lines: " + text);
+  await page.click('#editor [data-do="add"]'); await page.click("#editor .ed-list button >> nth=3");
+  ok(/^\+ /m.test(await ev(() => Nook.editor.text())), "nothing added");
+  await page.click('#editor [data-do="undo"]'); await page.click('#editor [data-do="undo"]');
+  ok(!(await ev(() => Nook.editor.text())), "undo left something: " + (await ev(() => Nook.editor.text())));
+  await page.click('#editor [data-do="try"]'); await still();
+  ok(await ev(() => Nook.state === "play" && !Nook.editor), "try didn't start");
+});
 await check("what reaches the screen is the picture, without holes, on other sizes of phone too", async () => {
   for (const [width, height, deviceScaleFactor] of [[360, 740, 3], [360, 740, 2], [390, 844, 3], [320, 640, 2], [800, 1200, 2]]) {
     const c = await browser.newContext({ viewport: { width, height }, deviceScaleFactor, isMobile: true, hasTouch: true }), p = await c.newPage();
     await p.goto(`http://127.0.0.1:${server.address().port}/games/nook/index.html`);
     await p.waitForFunction(() => window.Nook);
     await p.evaluate(() => Nook.ready);
-    await p.tap(".lob-play .lob-go");
+    await p.tap("#btnPlay");
     await p.waitForTimeout(400);
     // every line of the screen between the bar and the tray must have picture in it, not one flat colour
     const flat = await p.evaluate(async (png) => {
@@ -199,9 +328,9 @@ await check("what reaches the screen is the picture, without holes, on other siz
     ok(!flat, `${width} × ${height} at ${deviceScaleFactor}: no picture on ${flat}`);
   }
 });
-await check("no errors, nothing missing", async () => ok(!problems.length, problems.join("\n    ")));
+}
+await check(PART + ": no errors, nothing missing", async () => ok(!problems.length, problems.join("\n    ")));
 
 await browser.close();
 server.close();
-console.log(failures ? `\n${failures} failed` : "\nNook & Cranny: all good");
 process.exit(failures ? 1 : 0);
