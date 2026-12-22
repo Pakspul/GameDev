@@ -54,6 +54,8 @@ The player's rule from [IDLE-IDEAS.md](IDLE-IDEAS.md): *automation yes, logistic
 - The decision is **where** a rail yard or airfield goes (which plots it reaches) and **what** it carries. Moving one or changing a plot's purpose refunds it fully, so no early choice is wrong for good.
 - On screen: trucks on the roads, trains on the track, planes landing. It looks like logistics, but you never route a belt.
 
+> [FREIGHTOWN.md](FREIGHTOWN.md) (22 December 2026) is a separate prototype that starts at the city: zoning, roads, rail, an airport and factories. What works there can come back here.
+
 ## The town
 
 - **Housing** is a purpose for a plot. Houses grow in place, level by level (huts, houses, terraces, flats, towers), when the town has what that level needs: bricks first, then concrete, steel, electronics.

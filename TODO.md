@@ -21,6 +21,7 @@ The concrete next steps, roughly in order. Tick a box when it's done (`- [x]`), 
 
 - [x] "Back to arcade" button in four games: see **Release issues**, item 1 (now in every game: back top left, menu top right, issue H-1)
 - [x] Language work for Unscrew, per the decision above
+- [ ] Freightown: playtest on a phone (is the logistics fun, drawing with one finger, the pace, frame rate in a big city; questions in [docs/FREIGHTOWN.md](docs/FREIGHTOWN.md))
 - [ ] Goldseam: playtest on a phone (dragging, how forgiving a drop is, turned shards from pot 13, frame rate; see [docs/GOLDSEAM.md](docs/GOLDSEAM.md))
 - [ ] Colour-blind check: can Unscrew's screws and boxes be told apart without colour?
 - [x] Loopline: Easy / Medium / Hard tracks, Depot as a bus stop with looping pixels, a pixel-art look

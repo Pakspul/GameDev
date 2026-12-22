@@ -184,6 +184,10 @@ Coin Dozer has two currencies, both earned only by playing: **coins** (the bank 
 
 Idle Miner (dollars) is an idle game: no levels, stars or help to buy, so it keeps its own numbers in `games/idle-miner/src/config.js`, paced by an autoplayer in `tests/idle-miner/rules.test.mjs`. Rule 9 holds: dollars are only dug, never bought. See [IDLE-MINER.md](IDLE-MINER.md).
 
+## Freightown: its own economy
+
+Freightown (dollars) is a city builder: money is what cargo pays when it's used up, plus taxes. Its numbers are in `games/freightown/src/config.js`, paced by an autoplayer in `tests/freightown/rules.test.mjs`. Rule 9 holds: dollars are only earned, never bought. See [FREIGHTOWN.md](FREIGHTOWN.md).
+
 ## Adding a currency to a game, or a new item
 
 1. Create `games/<name>/economy.js` with `Economy.register("<name>", { rewards, anchor, items })`, and load it in `index.html` after `../../shared/js/economy.js` and before `game.js`.
