@@ -182,16 +182,21 @@ await check("what reaches the screen is the picture, without holes, on other siz
     await p.evaluate(() => Nook.ready);
     await p.tap(".lob-play .lob-go");
     await p.waitForTimeout(400);
-    const black = await p.evaluate(async (png) => {
+    // every line of the screen between the bar and the tray must have picture in it, not one flat colour
+    const flat = await p.evaluate(async (png) => {
       const i = new Image(); i.src = "data:image/png;base64," + png; await i.decode();
       const q = document.createElement("canvas"); q.width = i.width; q.height = i.height;
       const g = q.getContext("2d"); g.drawImage(i, 0, 0);
-      const d = g.getImageData(0, 0, i.width, i.height).data; let n = 0;
-      for (let k = 0; k < d.length; k += 4) if (d[k] + d[k + 1] + d[k + 2] === 0) n++;
-      return n / (d.length / 4);
+      const k = i.height / innerHeight, a = Math.ceil(Nook.view.top * k) + 2, b = Math.floor((Nook.view.top + Nook.view.h) * k) - 2, out = [];
+      for (let y = a; y < b; y++) {
+        const d = g.getImageData(0, y, i.width, 1).data, n = {};
+        for (let x = 0; x < d.length; x += 4) { const c = d[x] + "," + d[x + 1] + "," + d[x + 2]; n[c] = (n[c] || 0) + 1; }
+        if (Math.max(...Object.values(n)) > i.width * 0.9) out.push(y);
+      }
+      return out.length ? `lines ${out[0]} to ${out.at(-1)}` : "";
     }, (await p.screenshot()).toString("base64"));
     await c.close();
-    ok(black < 0.002, `${width} × ${height} at ${deviceScaleFactor}: ${(black * 100).toFixed(1)}% of the screen is black`);
+    ok(!flat, `${width} × ${height} at ${deviceScaleFactor}: no picture on ${flat}`);
   }
 });
 await check("no errors, nothing missing", async () => ok(!problems.length, problems.join("\n    ")));

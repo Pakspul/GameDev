@@ -134,6 +134,8 @@ When the hiding places of a scene change, raise its `rev`: a half-played scene t
 
 WebGL without a library, ES modules. Draws only when something changes.
 
+When something covers part of a WebGL canvas (the tray), Chrome can cut that part off the wrong side: a strip at the top stays empty. So the canvas covers only the window on the scene (`place()` in `render.js`), and the browser test looks at real screenshots.
+
 | File | What |
 |---|---|
 | `games/nook/game.js` | The shell: drag, pinch, double tap, flick, picking up, the tray, the hint, the menu, saving (`nook.v1`), `window.Nook` for the tests |

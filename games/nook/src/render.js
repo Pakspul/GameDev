@@ -41,8 +41,7 @@ export class Renderer {
   }
   /** Everything onto the graphics chip. False when this browser can't. */
   prepare() {
-    // not `alpha: false`: Chrome then left a black strip under the bar on some screens (360 wide, for one)
-    const g = this.cv.getContext("webgl2", { antialias: false, powerPreference: "low-power" });
+    const g = this.cv.getContext("webgl2", { alpha: false, antialias: false, powerPreference: "low-power" });
     if (!g || !art) return false;
     const program = ([vs, fs]) => {
       const p = g.createProgram();
@@ -70,10 +69,17 @@ export class Renderer {
     this.made = null; this.gl = g;
     return true;
   }
-  resize() {
-    this.dpr = Math.min(3, window.devicePixelRatio || 1);
-    const w = Math.round(innerWidth * this.dpr), h = Math.round(innerHeight * this.dpr);
-    if (this.cv.width !== w || this.cv.height !== h) { this.cv.width = w; this.cv.height = h; }
+  get dpr() { return Math.min(3, window.devicePixelRatio || 1); }
+  /**
+   * The canvas covers just the window on the scene, never what's behind the bar or the tray. Chrome leaves out the
+   * part of a canvas that something covers; with WebGL it then cut a strip as high as the tray off the top instead.
+   */
+  place(view) {
+    const { left, top, w, h } = view, key = [left, top, w, h, this.dpr].join();
+    if (key === this.placed) return;
+    this.placed = key;
+    Object.assign(this.cv.style, { left: left + "px", top: top + "px", width: w + "px", height: h + "px" });
+    this.cv.width = Math.round(w * this.dpr); this.cv.height = Math.round(h * this.dpr);
   }
   /** All corners of all pictures; again only when something was picked up. */
   build(scene) {
@@ -100,14 +106,11 @@ export class Renderer {
     const g = this.gl, d = this.dpr;
     if (!g || g.isContextLost()) return;
     if (this.made?.scene !== scene || this.made.gone !== scene.gone.size) this.build(scene);
+    this.place(view);
     const W = this.cv.width, H = this.cv.height;
     g.viewport(0, 0, W, H);
-    g.disable(g.SCISSOR_TEST);
     g.clearColor(0.114, 0.337, 0.408, 1); g.clear(g.COLOR_BUFFER_BIT);
-    g.enable(g.SCISSOR_TEST);
-    const y1 = Math.round((view.top + view.h) * d);
-    g.scissor(Math.round(view.left * d), H - y1, Math.round(view.w * d), y1 - Math.round(view.top * d));
-    const [ox, oy] = view.toPage(0, 0), v = [(2 * view.s * d) / W, (-2 * view.s * d) / H, (2 * ox * d) / W - 1, 1 - (2 * oy * d) / H];
+    const [px, py] = view.toPage(0, 0), ox = px - view.left, oy = py - view.top, v = [(2 * view.s * d) / W, (-2 * view.s * d) / H, (2 * ox * d) / W - 1, 1 - (2 * oy * d) / H];
     g.useProgram(this.pic.p); g.uniform4f(this.pic.u.v, ...v);
     const part = (tex, a, b) => { g.bindTexture(g.TEXTURE_2D, this.tex[tex]); g.drawArrays(g.TRIANGLES, a, b - a); };
     part("ground", 0, 6); part("shadows", 6, this.made.shadows); part("atlas", this.made.shadows, this.made.all);

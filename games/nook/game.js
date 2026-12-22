@@ -51,7 +51,6 @@ function kick() { if (!raf) raf = requestAnimationFrame(frame); }
 function layout() {
   const menu = state === "menu";
   const top = menu ? 0 : Math.round($("hud").getBoundingClientRect().height), dock = menu ? 0 : Math.round($("dock").getBoundingClientRect().height);
-  R.resize();
   view.resize(0, top, innerWidth, Math.max(120, innerHeight - top - dock), R.dpr, PX);
   kick();
 }
