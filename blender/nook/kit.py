@@ -6,6 +6,10 @@
 - Light from the upper left, a little from the front; the shade is violet-blue.
 - Ink lines, added after rendering: a thicker one round the shape, thinner ones where two parts meet or a
   surface bends sharply. Ink is a dark version of the colour next to it, which is what makes it look drawn.
+- Living things are sculpted, not stacked: sculpt() melts simple shapes into one skin, and details (a wing's
+  feathers, a cat's stripes) are painted on it. Parts that each keep an outline look like a pile of parts.
+- Leaves are leaves (leaves()), wood has a grain, walls have bricks: something to look at up close, and busy
+  enough to hide things in.
 - Rendered at PX pixels per unit: about three times what a phone shows with the whole scene in view.
 - The shadow on the ground is a picture of its own (soft, small). The game paints all shadows first, so no
   shadow ever falls over the object behind it.
@@ -27,7 +31,7 @@ SHADOW_PX = 40
 ELEV = math.radians(42)
 SIN, COS = math.sin(ELEV), math.cos(ELEV)     # a unit of depth / of height, in units on the screen
 SUN = Vector((-0.62, -0.42, 1.0)).normalized()
-OUTER, INNER = 6.5, 4.0                       # line widths in pixels at PX
+OUTER, INNER = 5.2, 2.8                       # line widths in pixels at PX
 INK = np.array([0x2b, 0x1f, 0x3d]) / 255
 SAMPLES = 20
 SHADE = 105                                   # how dark a shadow is on the ground, of 255
@@ -77,7 +81,8 @@ _mats = {}
 
 
 def mat(color, kind='matte'):
-    """matte | gloss (paint, metal) | glass (a window: a pale streak across) | leaf (blotches of light green)"""
+    """matte | gloss (paint, metal) | glass (a window: a pale streak across) | wall (bricks, seen from the front) |
+    rooftile | grain-x, -y, -z (wood, with its grain along that axis) | paint (colours from the mesh) | the ground's"""
     key = (color, kind)
     if key in _mats:
         return _mats[key]
@@ -88,30 +93,62 @@ def mat(color, kind='matte'):
     b.inputs['Base Color'].default_value = (*lin(color), 1)
     b.inputs['Roughness'].default_value = {'gloss': 0.28, 'glass': 0.2}.get(kind, 0.85)
     b.inputs['Specular IOR Level'].default_value = {'gloss': 0.5, 'glass': 0.4}.get(kind, 0.12)
+    if kind == 'paint':                          # the colours are in the mesh: sculpt(), leaves()
+        at = nt.nodes.new('ShaderNodeAttribute')
+        at.attribute_name = 'Col'
+        nt.links.new(at.outputs['Color'], b.inputs['Base Color'])
+    if kind in ('grain-x', 'grain-y', 'grain-z', 'wall', 'rooftile'):
+        pattern_mat(nt, b, color, kind)
     if kind in ('brick', 'tiles', 'water', 'grass'):
         ground_mat(nt, b, color, kind)
-    if kind in ('glass', 'leaf'):
+    if kind == 'glass':
         tc = nt.nodes.new('ShaderNodeTexCoord')
         ramp = nt.nodes.new('ShaderNodeValToRGB')
         base = lin(color)
-        lite = tuple(min(1, x * 1.0 + 0.28) for x in base) if kind == 'glass' else tuple(min(1, x * 1.38 + 0.01) for x in base)
+        lite = tuple(min(1, x + 0.28) for x in base)
         ramp.color_ramp.elements[0].color = (*base, 1)
         ramp.color_ramp.elements[1].color = (*lite, 1)
-        if kind == 'glass':
-            t = nt.nodes.new('ShaderNodeTexWave')
-            t.bands_direction = 'DIAGONAL'
-            t.inputs['Scale'].default_value = 0.75
-            ramp.color_ramp.elements[0].position, ramp.color_ramp.elements[1].position = 0.66, 0.7
-        else:
-            t = nt.nodes.new('ShaderNodeTexNoise')
-            t.inputs['Scale'].default_value = 3.2
-            t.inputs['Detail'].default_value = 0
-            ramp.color_ramp.elements[0].position, ramp.color_ramp.elements[1].position = 0.5, 0.62
+        t = nt.nodes.new('ShaderNodeTexWave')
+        t.bands_direction = 'DIAGONAL'
+        t.inputs['Scale'].default_value = 0.75
+        ramp.color_ramp.elements[0].position, ramp.color_ramp.elements[1].position = 0.66, 0.7
         nt.links.new(tc.outputs['Object'], t.inputs['Vector'])
         nt.links.new(t.outputs['Fac'], ramp.inputs['Fac'])
         nt.links.new(ramp.outputs['Color'], b.inputs['Base Color'])
     _mats[key] = m
     return m
+
+
+def pattern_mat(nt, b, color, kind):
+    """Wood with a grain, a brick wall, a tiled roof."""
+    link, new = nt.links.new, nt.nodes.new
+    base = lin(color)
+    dim = lambda k: (*[min(1, x * k) for x in base], 1)
+    tc = new('ShaderNodeTexCoord')
+    if kind.startswith('grain'):
+        mp, t, ramp = new('ShaderNodeMapping'), new('ShaderNodeTexNoise'), new('ShaderNodeValToRGB')
+        mp.inputs['Scale'].default_value = [1.3 if a == kind[-1] else 15 for a in 'xyz']
+        t.inputs['Scale'].default_value, t.inputs['Detail'].default_value = 1, 1.5
+        e = ramp.color_ramp.elements
+        e[0].position, e[0].color, e[1].position, e[1].color = 0.38, dim(0.70), 0.46, dim(1)
+        x = e.new(0.62)
+        x.color = dim(1.12)
+        link(tc.outputs['Object'], mp.inputs['Vector'])
+        link(mp.outputs['Vector'], t.inputs['Vector'])
+        link(t.outputs['Fac'], ramp.inputs['Fac'])
+        link(ramp.outputs['Color'], b.inputs['Base Color'])
+        return
+    sep, com, t = new('ShaderNodeSeparateXYZ'), new('ShaderNodeCombineXYZ'), new('ShaderNodeTexBrick')
+    link(tc.outputs['Object'], sep.inputs[0])
+    link(sep.outputs['X' if kind == 'wall' else 'Y'], com.inputs[0])
+    link(sep.outputs['Z'], com.inputs[1])
+    t.inputs['Scale'].default_value = 1
+    t.inputs['Brick Width'].default_value, t.inputs['Row Height'].default_value = (0.34, 0.13) if kind == 'wall' else (0.3, 0.22)
+    t.inputs['Mortar Size'].default_value, t.inputs['Mortar Smooth'].default_value = 0.011, 0.3
+    t.inputs['Color1'].default_value, t.inputs['Color2'].default_value = dim(1.10), dim(0.88)
+    t.inputs['Mortar'].default_value = (*[x * 0.75 + 0.14 for x in base], 1) if kind == 'wall' else dim(0.5)
+    link(com.outputs[0], t.inputs['Vector'])
+    link(t.outputs['Color'], b.inputs['Base Color'])
 
 
 def ground_mat(nt, b, color, kind):
@@ -174,8 +211,13 @@ def obj(bm, m, bevel=0.0, smooth=False, at=(0, 0, 0), rot=(0, 0, 0)):
     return o
 
 
+WOODS = set()          # colours that are wood: a box in one of them gets a grain along its longest side
+
+
 def box(at, size, m, bevel=0.03, rot=(0, 0, 0)):
     """A box; `at` is the middle of its bottom."""
+    if m in WOODS:
+        m = mat(m, 'grain-' + 'xyz'[max(range(3), key=lambda i: size[i])])
     bm = bmesh.new()
     bmesh.ops.create_cube(bm, size=1)
     for v in bm.verts:
@@ -218,17 +260,182 @@ def ball(at, r, m, seg=28, rot=(0, 0, 0)):
 
 
 def lump(at, r, m, seed=0, rough=0.16, freq=3.4):
-    """A ball of puffs with creases between them: leaves, a bush, a cloud."""
+    """A ball of puffs with creases between them: earth, a chef's hat, a lettuce."""
     from mathutils import noise
     r = (r, r, r) if isinstance(r, (int, float)) else r
     bm = bmesh.new()
     size = max(r)
-    bmesh.ops.create_icosphere(bm, subdivisions=2 if size < 0.16 else 3 if size < 0.4 else 4 if size < 0.8 else 5, radius=1)
+    bmesh.ops.create_icosphere(bm, subdivisions=2 if size < 0.16 else 3 if size < 0.4 else 4, radius=1)
     for v in bm.verts:
         n = v.co.normalized()
         k = 1 - rough + rough * 3.2 * abs(noise.noise(n * freq + Vector((seed * 7.3, seed * 1.7, 0))))
         v.co = Vector((n.x * r[0] * k, n.y * r[1] * k, n.z * r[2] * k))
     return obj(bm, m, 0, True, at)
+
+
+def painted(verts, faces, colors, kind='paint', smooth=True):
+    """A mesh with a colour at every corner point."""
+    me = bpy.data.meshes.new('p')
+    me.from_pydata([], [], [])
+    faces = np.asarray(faces, np.int32)
+    me.vertices.add(len(verts))
+    me.vertices.foreach_set('co', np.asarray(verts, np.float32).ravel())
+    n = faces.shape[1]
+    me.loops.add(faces.size)
+    me.loops.foreach_set('vertex_index', faces.ravel())
+    me.polygons.add(len(faces))
+    me.polygons.foreach_set('loop_start', np.arange(0, faces.size, n, dtype=np.int32))
+    me.update(calc_edges=True)
+    col = me.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT')
+    col.data.foreach_set('color', np.hstack([colors, np.ones((len(colors), 1))]).astype(np.float32).ravel())
+    me.polygons.foreach_set('use_smooth', np.full(len(faces), smooth))
+    o = bpy.data.objects.new('p', me)
+    bpy.context.scene.collection.objects.link(o)
+    m = mat('#ffffff', 'paint')
+    if kind == 'gloss':
+        m = mat('#fefefe', 'paint')
+        m.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = 0.3
+        m.node_tree.nodes['Principled BSDF'].inputs['Specular IOR Level'].default_value = 0.45
+    me.materials.append(m)
+    return o
+
+
+def leaves(at, r, c, seed=0, size=None):
+    """A puff of leaves: folded little blades all over a dark core, lighter towards the sun, no ink inside."""
+    r = np.array((r, r, r) if isinstance(r, (int, float)) else r, float)
+    g = np.random.default_rng(seed * 101 + 7)
+    big = r.max()
+    L = size or float(np.clip(0.085 + 0.075 * big, 0.075, 0.165))
+    n = int(4 * math.pi * (r.prod() ** (1 / 3)) ** 2 / (L * L) * 1.5) + 12
+    i = np.arange(n) + 0.5
+    ph, th = np.arccos(1 - 2 * i / n), math.pi * (1 + 5 ** 0.5) * i
+    d = np.stack([np.cos(th) * np.sin(ph), np.sin(th) * np.sin(ph), np.cos(ph)], 1) + g.normal(0, 0.09, (n, 3))
+    d /= np.linalg.norm(d, axis=1, keepdims=True)
+    d = d[d @ np.array([0, -COS, SIN]) > -0.35]
+    n = len(d)
+    clump = 0.93 + 0.10 * np.sin(d @ np.array([5.1, 2.3, 3.7]) + seed) * np.sin(d @ np.array([-2.2, 4.4, 5.3]) + seed * 2)
+    p = d * r * (clump * g.uniform(0.92, 1.08, n))[:, None]
+    nr = d + g.normal(0, 0.38, (n, 3))
+    nr /= np.linalg.norm(nr, axis=1, keepdims=True)
+    down = np.array([0, 0, -1.0]) + g.normal(0, 0.55, (n, 3))      # they hang, more or less
+    t = down - nr * (down * nr).sum(1, keepdims=True)
+    t /= np.linalg.norm(t, axis=1, keepdims=True)
+    b = np.cross(nr, t)
+    l = (L * g.uniform(0.75, 1.25, n))[:, None]
+    w = l * 0.42
+    v = np.stack([p - t * l * 0.7, p - t * l * 0.1 + b * w + nr * l * 0.12, p + t * l * 0.8 - nr * l * 0.05, p - t * l * 0.1 - b * w + nr * l * 0.12, p + nr * l * 0.02], 1)
+    k = np.arange(n)[:, None] * 5
+    f = np.concatenate([k + q for q in ([0, 1, 4], [1, 2, 4], [2, 3, 4], [3, 0, 4])])
+    base = np.array(lin(c))
+    sun = np.clip(d @ np.array(SUN), -0.4, 1)
+    tone = (0.80 + 0.42 * sun) * g.uniform(0.84, 1.16, n)
+    warm = np.clip(sun, 0, 1)[:, None] * np.array([0.10, 0.07, 0.0])
+    col = np.clip(base * tone[:, None] + warm * base.max(), 0, 1)
+    o = painted(v.reshape(-1, 3), f, np.repeat(col, 5, 0), smooth=False)
+    core = ball((0, 0, 0), tuple(r * 0.88), '#' + ''.join(f'{int(int(c[q:q + 2], 16) * 0.64):02x}' for q in (1, 3, 5)))
+    for x in (o, core):
+        x.location = at
+        x['noink'] = True
+    return o
+
+
+# Shapes to sculpt with. Each is (kind, numbers, colour, k): k is how softly it melts into what is already there.
+def E(at, r, c=None, k=0.05, rot=(0, 0, 0)):
+    """An egg shape."""
+    return ('E', (np.array(at, float), np.array((r, r, r) if isinstance(r, (int, float)) else r, float), rot), c, k)
+
+
+def T(pts, rs, c=None, k=0.05):
+    """A bendy, tapering limb through points, with a thickness at each."""
+    p, rs = np.array(pts, float), np.array(rs if isinstance(rs, (list, tuple)) else [rs] * len(pts), float)
+    q = np.vstack([2 * p[0] - p[1], p, 2 * p[-1] - p[-2]])
+    out, ro = [], []
+    for i in range(1, len(q) - 2):
+        for u in np.linspace(0, 1, 7)[: 6 if i < len(q) - 3 else 7]:
+            a, b_, c_, d = q[i - 1:i + 3]
+            out.append(0.5 * (2 * b_ + (c_ - a) * u + (2 * a - 5 * b_ + 4 * c_ - d) * u ** 2 + (3 * b_ - a - 3 * c_ + d) * u ** 3))
+            ro.append(rs[i - 1] + (rs[i] - rs[i - 1]) * u)
+    return ('T', (np.array(out), np.array(ro)), c, k)
+
+
+def S(pts, r, c, k=0.0):
+    """A brush stroke on the front, along points (x, z). Only to paint with."""
+    s = T([(x, 0, z) for x, z in pts], r, c, k)
+    return ('S', s[1], c, k)
+
+
+def dist(shape, P):
+    """How far each point is outside a shape (negative: inside)."""
+    kind, a = shape[0], shape[1]
+    if kind == 'E':
+        at, r, rot = a
+        q = P - at
+        if any(rot):
+            q = q @ np.array((Matrix.Rotation(math.radians(rot[2]), 3, 'Z') @ Matrix.Rotation(math.radians(rot[1]), 3, 'Y') @ Matrix.Rotation(math.radians(rot[0]), 3, 'X')))
+        k0, k1 = np.linalg.norm(q / r, axis=1), np.linalg.norm(q / (r * r), axis=1)
+        return k0 * (k0 - 1) / np.maximum(k1, 1e-6)
+    pts, rs = a
+    if kind == 'S':
+        P = P * [1, 0, 1]
+    d = np.full(len(P), 9.0)
+    for i in range(len(pts) - 1):
+        ab = pts[i + 1] - pts[i]
+        t = np.clip((P - pts[i]) @ ab / max(ab @ ab, 1e-9), 0, 1)
+        d = np.minimum(d, np.linalg.norm(P - pts[i] - t[:, None] * ab, axis=1) - (rs[i] + (rs[i + 1] - rs[i]) * t))
+    return d
+
+
+def sculpt(shapes, paint=(), cut=(), kind='paint', step=0.011, at=(0, 0, 0)):
+    """Shapes melted into one skin, like clay. `cut` takes shapes away, `paint` colours what lies inside a shape."""
+    from skimage.measure import marching_cubes
+    lo, hi = np.full(3, 9.0), np.full(3, -9.0)
+    for q in shapes:
+        a = q[1]
+        m, r = (a[0], a[1].max()) if q[0] == 'E' else (a[0], a[1].max())
+        lo, hi = np.minimum(lo, (m - r).min(0) if m.ndim > 1 else m - r), np.maximum(hi, (m + r).max(0) if m.ndim > 1 else m + r)
+    lo, hi = lo - 0.05, hi + 0.05
+    n = np.ceil((hi - lo) / step).astype(int) + 1
+    ax = [lo[i] + step * np.arange(n[i]) for i in range(3)]
+    def field(P):
+        d = None
+        for q in shapes:
+            e = dist(q, P)
+            if d is None:
+                d = e
+            else:
+                k = max(q[3], 1e-4)
+                h = np.maximum(k - np.abs(d - e), 0) / k
+                d = np.minimum(d, e) - h * h * k / 4
+        for q in cut:
+            d = np.maximum(d, -dist(q, P))
+        return d
+    # coarse first; the fine steps only where the skin is
+    c = 4
+    cx = [q[::c] for q in (np.append(q, q[-1] + step * np.arange(1, c + 1)) for q in ax)]
+    rough = field(np.stack(np.meshgrid(*cx, indexing='ij'), -1).reshape(-1, 3)).reshape([len(q) for q in cx])
+    full = rough.repeat(c, 0).repeat(c, 1).repeat(c, 2)[:n[0], :n[1], :n[2]].copy()
+    near = np.argwhere(np.abs(full) < step * c * 2.2)
+    full[tuple(near.T)] = field(lo + near * step)
+    v, f, nrm, _ = marching_cubes(full, 0.0, spacing=(step,) * 3)
+    v = v + lo
+    nrm = nrm * np.sign(field(v + nrm * step).mean())        # pointing out
+    ds = np.stack([dist(q, v) for q in shapes], 1)
+    w = np.exp(-(ds - ds.min(1, keepdims=True)) / 0.006)
+    col = (w[..., None] * np.array([lin(q[2]) for q in shapes])).sum(1) / w.sum(1, keepdims=True)
+    for q in paint:
+        d = dist(q, v)
+        if q[0] == 'S':
+            d = np.where(nrm[:, 1] < -0.12, d, 9)        # the front only
+        a = np.clip(0.5 - d / 0.012, 0, 1)[:, None]
+        col = col * (1 - a) + np.array(lin(q[2])) * a
+    o = painted(v, f[:, ::-1], col, kind)
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(o.data)
+    bm.free()
+    o.location = at
+    return o
 
 
 def ring(at, r, t, m, rot=(0, 0, 0), arc=360, seg=40):
@@ -442,7 +649,7 @@ def render_flat(b, px=PX, samples=SAMPLES, crease=0.62, outer=OUTER, inner=INNER
     for dx, dy in shifts(max(1, r)):
         i2, n2, z2, q2 = shift(ids, dx, dy), shift(n, dx, dy), shift(z, dx, dy), shift(quiet, dx, dy)
         both = (ids > 0) & (i2 > 0) & ~quiet & ~q2
-        e = both & ((ids != i2) | ((n * n2).sum(-1) < crease) | (np.abs(z - z2) > 0.22))
+        e = both & ((ids != i2) | ((n * n2).sum(-1) < crease) | (np.abs(z - z2) > 0.13))
         line = np.maximum(line, e)
     edge = grow(alpha, outer * px / PX)      # half in, half out, at twice the size
     core = 1 - grow(1 - alpha, max(1, outer * px / PX * 0.4))

@@ -22,6 +22,9 @@ export function maskOf(name) {
   return (masks[name] = { w: f.mw, h: f.mh, on, n, stride });
 }
 
+/** What an item counts as in the tray: "cat-grey" is a cat. */
+export const kindOf = (name) => name.split("-")[0];
+
 export class Scene {
   constructor(def) {
     this.def = def; this.id = def.id; this.w = def.w; this.h = def.h;
@@ -29,7 +32,7 @@ export class Scene {
     this.things = def.things.map((t, i) => {
       const f = FRAMES[t.o];
       if (!f) throw new Error(`scene ${def.id}: no art for "${t.o}"`);
-      return { ...t, i, f, item: -1, lift: t.lift || 0, key: t.key ?? t.y + (DEPTH[t.o] || 0) };
+      return { ...t, i, f, kind: kindOf(t.o), item: -1, lift: t.lift || 0, key: t.key ?? t.y + (DEPTH[t.o] || 0) };
     });
     this.items = [];
     for (const t of this.things) if (t.find) { t.item = this.items.length; this.items.push(t); }

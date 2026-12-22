@@ -37,8 +37,8 @@ test("items lie apart, so a tap always means one of them", () => {
 
 test("the tray's kinds are exactly the kinds in the scene, and none of them is scenery too", () => {
   const s = new Scene(CANAL);
-  assert.deepEqual([...new Set(s.items.map((t) => t.o))].sort(), [...CANAL.kinds].sort());
-  for (const t of s.things) if (t.item < 0) assert.ok(!CANAL.kinds.includes(t.o), `${t.o} is there but can't be found`);
+  assert.deepEqual([...new Set(s.items.map((t) => t.kind))].sort(), [...CANAL.kinds].sort());
+  for (const t of s.things) if (t.item < 0) assert.ok(!CANAL.kinds.includes(t.kind), `${t.o} is there but can't be found`);
 });
 
 test("everything placed is drawn with art that exists, back to front", () => {
@@ -51,7 +51,7 @@ test("tapping the visible middle of each item finds all of them, in any order, o
   const p = new Play(new Scene(CANAL)), n = p.total;
   for (let k = 0; k < n; k++) {
     const i = (k * 7) % n === 0 && k ? [...Array(n).keys()].find((q) => !p.found.has(q)) : [...Array(n).keys()].filter((q) => !p.found.has(q))[(k * 5) % (n - k)];
-    const at = p.scene.seen(i), before = p.left(p.scene.items[i].o), got = p.tap(at.x, at.y, 0.3);
+    const at = p.scene.seen(i), before = p.left(p.scene.items[i].kind), got = p.tap(at.x, at.y, 0.3);
     assert.ok(got, `nothing at ${p.scene.items[i].o} ${i}`);
     assert.equal(got.left, p.left(got.kind));
     assert.ok(got.n !== i || got.left === before - 1);
@@ -72,7 +72,7 @@ test("a tap on an item hidden behind something else doesn't count, one beside it
 
 test("hints: the chosen kind first, one star each, never the last star; saved with what is found", () => {
   const p = new Play(new Scene(CANAL));
-  assert.equal(p.scene.items[p.hint("cat").n].o, "cat");
+  assert.equal(p.scene.items[p.hint("cat").n].kind, "cat");
   assert.equal(p.stars, 2);
   const at = p.scene.seen(3); p.tap(at.x, at.y, 0);
   const q = new Play(new Scene(CANAL), JSON.parse(JSON.stringify(p)));
@@ -80,7 +80,8 @@ test("hints: the chosen kind first, one star each, never the last star; saved wi
   assert.equal(q.hints, 1);
   assert.ok(q.scene.gone.has([...p.found][0]));
   assert.deepEqual([0, 1, 2, 3, 9].map(starsFor), [3, 2, 1, 1, 1]);
-  assert.equal(new Play(new Scene(CANAL), { found: [0, 999, -2] }).found.size, 1); // a save from another version
+  assert.equal(new Play(new Scene(CANAL), { rev: CANAL.rev, found: [0, 999, -2] }).found.size, 1);
+  assert.equal(new Play(new Scene(CANAL), { found: [0, 1, 2], hints: 2 }).found.size, 0);   // saved before the hiding places changed: start again
 });
 
 test("the view: always filled with picture, zooms around the finger, there and back", () => {
@@ -96,4 +97,47 @@ test("the view: always filled with picture, zooms around the finger, there and b
   for (const [dx, dy] of [[9999, 0], [-9999, 9999], [0, -9999]]) { v.pan(dx, dy); assert.ok(inside()); }
   v.zoomAt(10, 100, 100); assert.equal(v.s, v.max); assert.ok(inside());
   v.zoomAt(400, 600, 0.001); assert.equal(v.s, v.min); assert.ok(inside());
+});
+
+test("a pinch: what the fingers hold stays under them, however they move, and there and back is exactly back", () => {
+  const v = phone(); v.zoomAt(206, 385, 2); const was = [v.s, v.cx, v.cy];
+  const a = [[150, 350], [250, 420]], b = [[120, 300], [290, 500]];
+  const hold = v.toScene(200, 385);
+  v.grab(a);
+  for (let i = 1; i <= 30; i++) v.follow(a.map((p, k) => p.map((q, j) => q + (b[k][j] - q) * (i / 30))));
+  const now = v.toScene(205, 400);
+  assert.ok(Math.hypot(now[0] - hold[0], now[1] - hold[1]) < 1e-6);
+  v.follow(a);
+  assert.ok([v.s, v.cx, v.cy].every((q, i) => Math.abs(q - was[i]) < 1e-6));
+  // one finger lets go: nothing moves
+  v.follow(b); const s = [v.s, v.cx, v.cy];
+  v.grab([b[0]]); v.follow([b[0]]);
+  assert.ok([v.s, v.cx, v.cy].every((q, i) => Math.abs(q - s[i]) < 1e-9));
+});
+
+test("past the closest and the widest zoom it gives way, without a jolt, and settles on the limit", () => {
+  for (const [from, to, end] of [[60, 1200, "max"], [600, 12, "min"]]) {
+    const v = phone(); if (end === "min") v.zoomAt(206, 385, 1.5);
+    const pair = (d) => [[206 - d / 2, 385], [206 + d / 2, 385]];
+    v.grab(pair(from));
+    let last = v.s;
+    for (let i = 1; i <= 200; i++) { v.follow(pair(from * (to / from) ** (i / 200))); assert.ok(Math.abs(Math.log(v.s / last)) < 0.03, "a jump"); last = v.s; }
+    assert.ok(end === "max" ? v.s > v.max && v.s < v.max * 2.2 : v.s < v.min && v.s > v.min / 3);
+    const r = v.rest(206, 385);
+    assert.equal(r.s, v[end]);
+    v.between({ cx: v.cx, cy: v.cy, s: v.s }, r, 1);
+    assert.ok(Math.abs(v.s - v[end]) < 1e-9); assert.equal(v.rest(206, 385), null);
+  }
+});
+
+test("gliding closer goes in a straight line: the tapped place never swerves", () => {
+  const v = phone(), a = { cx: v.cx, cy: v.cy, s: v.s }, [x, y] = v.toScene(120, 500);
+  const b = Object.assign(new View(CANAL.w, CANAL.h), v); b.zoomAt(120, 500, 2.4);
+  for (let e = 0; e <= 1; e += 0.05) { v.between(a, b, e); const [px, py] = v.toPage(x, y); assert.ok(Math.hypot(px - 120, py - 500) < 1e-6); }
+});
+
+test("the scene is no giveaway: things are hidden in more than one colour, and part of them behind something", () => {
+  const s = new Scene(CANAL);
+  assert.ok(new Set(s.items.map((t) => t.o)).size >= CANAL.kinds.length * 1.5);
+  assert.ok(s.items.filter((t) => s.seen(t.item).part < 0.8).length >= s.items.length / 4);
 });
