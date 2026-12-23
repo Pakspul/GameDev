@@ -22,12 +22,15 @@ Template: copy this to the top for a new day
 ## 2026-12-23
 
 **Done**
+- **Freightown: a demo city on free roads.** The first version felt childish and blocky; measured, a street took 81% of a tile and an avenue 96%, so they looked the same and dwarfed the houses. The demo (from Freightown's menu, `demo.html`) has roads that follow your finger, slopes and flyovers, a motorway with ramps, traffic lights, neighbourhoods with gardens, stations that trains drive through with the stored goods in the yard, farms with their own fields, and street lamps and headlights at night. It starts the same every time and never saves; the real game hasn't changed. ([docs/FREIGHTOWN.md](docs/FREIGHTOWN.md))
 - **Nook & Cranny: from 6 to 21 puzzles, without new art.** Every place has three now, each with its own things to find, other people who miss something, and its own stars: hens and eggs all over the canal, a harbour crate that fell open in town, an anchor in the tulip field. Finishing one opens the next. New place: the windmill by night, with a fire and lamps. Stars from before stay. The hiding places come from the tool; tests check nine rounds of every puzzle, and that a place never repeats itself. Six more kinds of things to find: books, mugs, fish, carrots, watering cans and footballs.
 
 **Decided**
+- Freightown goes to free roads, trains that drive themselves, and a toy-like look with right proportions. Old cities may be lost when the real game moves over.
 - More puzzles before more places: a puzzle is a picture plus a list, and only the picture is expensive. Really new places wait for the playtest.
 
 **Next**
+- Play the Freightown demo city on a phone: do drawing roads, raising them and growing a station feel right? Then the real game moves onto it.
 - Playtest Nook & Cranny's 21 puzzles on a phone: is the third one in the same street still fun, or do you know the place by then?
 
 ## 2026-12-22

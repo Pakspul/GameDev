@@ -1,0 +1,10 @@
+/* Freightown demo: what the demo city's page has on top of the game's own road signs (style.css). */
+#hud .tag { box-shadow: 0 2px 8px rgba(10, 30, 22, .28); padding: 4px 10px; }
+#bar { grid-template-columns: repeat(6, 1fr); }
+#tray { flex-wrap: wrap; } #tray button { flex: 1 0 21%; }
+#hand { flex-wrap: wrap; } #hand .what { flex: 1 0 100%; } #hand #handInfo { font-weight: 600; } #hand #handInfo.bad { color: var(--red); } #hand button { flex: 1; }
+#hand #high[aria-pressed="true"] { background: var(--yellow); color: var(--yellow-ink); }
+.sheet .acts { display: flex; flex-wrap: wrap; gap: 8px; } .sheet .acts .act { flex: 1 0 40%; background: #e7ebe3; color: var(--ink); } .sheet .acts .act.buy { background: var(--green); color: #fff; }
+.slots { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 0 0 11px; } .slots div { height: 46px; border-radius: 7px; background: linear-gradient(0deg, var(--c) var(--p), rgba(20, 37, 31, .1) var(--p)); display: grid; align-content: end; text-align: center; font-size: .8rem; font-weight: 700; line-height: 1.1; padding: 2px; overflow: hidden; } .slots span { background: rgba(251, 250, 245, .86); border-radius: 4px; overflow: hidden; text-overflow: ellipsis; }
+#loading { position: fixed; inset: 0; z-index: 7; display: grid; place-items: center; background: var(--green); color: #fff; font-weight: 700; font-size: 1.3rem; }
+@media (orientation: landscape) and (max-height: 520px) { #side { grid-auto-flow: column; } }
