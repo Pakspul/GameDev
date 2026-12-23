@@ -4,6 +4,42 @@ A city builder that runs on freight (working title, prototype of 22 December 202
 
 It is a separate game from Idle Miner. [IDLE-CITY.md](IDLE-CITY.md) grows a mine into a town step by step; Freightown starts at the city, so ideas can be tried here first.
 
+## The demo city: where the look is going
+
+After the first version the verdict was: nice, but childish and blocky. Decided on 23 December 2026:
+
+1. **Free roads.** Curves, any angle, their real width, slopes and flyovers. Lots line up along the road instead of on a grid. Old cities may be lost when this reaches the real game.
+2. **Trains drive themselves.** You lay track and build yards; that's enough work.
+3. **Toy-like, but in proportion.** Less detail is fine (and faster), wrong sizes aren't.
+
+`demo.html` ("Demo city" in Freightown's menu) shows all of that in one finished town to look round and build in. It always starts from the same city, everything is free, and **it never saves**: it doesn't touch `localStorage`, nor the city of the real game. The real game still runs on the old grid.
+
+What was wrong, measured in the old game, and what the demo does:
+
+| | Grid version | Demo |
+|---|---|---|
+| Street | 81% of a 4-unit tile, asphalt as wide as 5 cars | 2.84 with pavements, asphalt as wide as 3 cars |
+| Avenue | 96% of a tile, so nearly the same as a street | 4.84, two lanes each way, trees in the middle |
+| Motorway | None | 2 + 2 lanes, no houses along it, ramps on the right side only |
+| Rail | Has to touch a station's edge | Runs *through* the station: an end on both sides, a track per train |
+| Station storage | A number, at most 24 crates drawn | Containers, logs, heaps, tanks and silos, each as full as what's stored |
+| Trains | Drive through each other | Reserve the track ahead, wait for each other, an engine at both ends |
+
+**How it works for the player**
+
+- *Roads*: draw with one finger, the road follows the bow. Start on a road to branch off, end on one to join. Tap a street with the avenue tool to widen it, and the other way round. **Raised** puts the far end up high. Junctions with an avenue get traffic lights, with a green of its own for every side.
+- *Zones* line up along a road when you drag beside it. *Farms* and *lumber camps* stand at a road; the fields and woods you drag next to them set how much they make.
+- *Stations*: a tap opens the panel with what's stored, **+ Track** (more trains at once) and **+ Storage**. Raw goods go by train to the station nearest the factories, products go to the world over the line in the west.
+- The map button walks past six sights; the layers button shows the traffic.
+
+**Where it is**: `games/freightown/demo/`. `net.js` (curves, junctions, what may join what), `traffic.js` (lanes, paths over junctions, lights, routes), `trains.js` (track reservations), `town.js` (lots, land, stations, storage, metro, cargo; the sizes and rates are at the top), `city.js` (the fixed city, laid with the same calls as your finger; `lost` lists what didn't fit and has to stay empty), `draw.js` (roads, rails, fields and land as geometry), `props.js` (simple models in code), `view.js` (the 3D view), `app.js` (touches and panels), `strings.js`. None of the rules need a browser.
+
+**Tests**: `demo.test.mjs` in `npm test`, and `demo-e2e.mjs` with real touches on a phone-sized screen.
+
+**Not in the demo**: money, happiness, unlocks, buying land, metro tunnels, a cargo sheet, saving. Buildings don't take cargo to be built.
+
+**Next, if this is the direction**: move the real game onto the free roads (money, growth and orders on top of `town.js`), give farms and factories more kinds of buildings and yards, and fill the insides of the blocks in the centre.
+
 ## The game in one minute
 
 1. **Zone.** Homes, shops, offices, a factory, raw materials. Something goes up by itself when the lot has a road to the trade depot and the town wants it (the bars H, S and W at the top left).
@@ -112,7 +148,7 @@ A city of 4,200 residents costs about 0.3 ms of rules a step on the test machine
 - Freight trains on one line don't see each other: they pass through a train that waits. (Metro trains do keep their distance.)
 - No power, water, police or buses. Residents' cars are drawn for part of the trips; they aren't tied to one home and one job.
 - The metro has no timetable or line editor: where the track goes is where the train goes. A trip has one change at most.
-- One airport kind, no one-way roads, road tunnels or motorways.
+- One airport kind, no one-way roads, road tunnels or motorways (motorways and ramps are in the demo city).
 - Cargo on the road goes back to its origin when a game is loaded, and people on a metro train go home.
 
 ## To find out by playing

@@ -330,9 +330,11 @@ function setState(s) {
   nav.setBack(s === "play" ? () => setState("menu") : undefined, s === "play" ? _t("backToMenu") : undefined);
   if (s === "menu") lobby(); else { hudSlow(); $("goal").classList.toggle("open", city.s.goal < 3); }
 }
+/** The demo city (demo.html): a whole town on free roads to look round and build in. It never saves, and leaves this city alone. */
+function demoCard() { const a = document.createElement("a"); a.id = "demo"; a.className = "demo"; a.href = "demo.html"; a.innerHTML = `<b>${_t("demo.card")}</b><span>${_t("demo.card.text")}</span>`; return a; }
 function lobby() {
   const started = city.lots.size > 1 || city.s.time > 30, f = [...city.lots.values()].filter((l) => l.zone === "ind").length;
-  $("lobby").replaceChildren(GameLobby.play({ eyebrow: _t("lobby.eyebrow"), title: started ? _t("title." + city.s.title) : _t("lobby.new"), text: started ? _t("lobby.text", { n: fmt(city.pop), f, t: city.veh.filter((v) => v.kind === "truck").length }) : _t("lobby.first"), action: { label: _t(started ? "resume" : "play"), onClick: () => { sound.unlock(); setState("play"); } }, stats: started ? [[cash(city.s.cash), _t("lobby.cash")], [fmt(city.pop), _t("lobby.pop")]] : [] }));
+  $("lobby").replaceChildren(GameLobby.play({ eyebrow: _t("lobby.eyebrow"), title: started ? _t("title." + city.s.title) : _t("lobby.new"), text: started ? _t("lobby.text", { n: fmt(city.pop), f, t: city.veh.filter((v) => v.kind === "truck").length }) : _t("lobby.first"), action: { label: _t(started ? "resume" : "play"), onClick: () => { sound.unlock(); setState("play"); } }, stats: started ? [[cash(city.s.cash), _t("lobby.cash")], [fmt(city.pop), _t("lobby.pop")]] : [] }), demoCard());
 }
 const howTo = [1, 2, 3, 4, 7, 5, 8, 6].map((n) => `<li>${_t("how." + n)}</li>`).join(""); $("howList").innerHTML = howTo;
 function newCity(seed) { city = new City(seed); select(null); undoList = []; for (const n of needs.values()) n.el.remove(); needs.clear(); shown = city.s.cash; if (ready) view.build(city); home(); }

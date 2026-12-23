@@ -1,0 +1,122 @@
+// Freightown demo: the page. Starts from the same city every time (city.js), lets you build in it with every tool, and
+// never writes anything to storage: a reload is a fresh start. Touches, toolbar, panels; the rules are in town.js.
+import { demoCity } from "./city.js";
+import { LOTS, RECIPES, HEAP } from "./town.js";
+import { KINDS, HIGH } from "./net.js";
+import { View } from "./view.js";
+import { Sound } from "../src/audio.js";
+import { CONFIG } from "../src/config.js";
+
+const _t = I18n.t, $ = (id) => document.getElementById(id), fmt = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, I18n.lang === "nl" ? "." : ","), good = (g) => _t("good." + g), crate = (g) => `<i class="crate" style="--c:${CONFIG.goods[g].color}"></i>`;
+const view = new View($("cv")), sound = new Sound(); let town = null, ready = false, speed = 1, frozen = false, sel = null, tool = null, tray = null, high = false, undos = [], sight = -1;
+function fresh() { const c = demoCity(); town = c.town; window.FreightDemo && (window.FreightDemo.lost = c.lost); if (c.lost.length) console.warn("demo city:", c.lost.join("; ")); for (let k = 0; k < 900; k++) { town.step(0.05); town.events.length = 0; } c.stock(); undos = []; select(null); if (ready) view.build(town); return c.lost; }
+const resize = () => view.resize(innerWidth, innerHeight); addEventListener("resize", resize); resize();
+
+// ---- Tools -------------------------------------------------------------------------------------------------------------
+const I = {
+  street: '<path d="M7 3v18M17 3v18M12 4v3M12 10.500v3M12 17v3"/>', avenue: '<path d="M4 3v18M20 3v18M11 3v18M13 3v18M7.500 5v3M7.500 13v3M16.500 5v3M16.500 13v3"/>', highway: '<path d="M3 21C6 14 6 10 6 3M21 21c-3-7-3-11-3-18M12 3v18M9 5v3M9 12v3M15 5v3M15 12v3"/>', ramp: '<path d="M6 21V3M10 21V13C10 8 13 6 19 6M16 2.500L19.500 6 16 9.500"/>',
+  rail: '<path d="M8 3v18M16 3v18M5 6h14M5 12h14M5 18h14"/>', station: '<path d="M3 9.500L12 4l9 5.500M5 9.500V15M19 9.500V15M3 18h18M3 21h18M9 15v-3h6v3"/>', metro: '<path d="M3 9h18M5.500 9v11M18.500 9v11M7 9V5.500C7 4.500 8 4 9 4h6c1 0 2 .500 2 1.500V9M9.500 6.500h5"/>', stop: '<circle cx="12" cy="12" r="9"/><path d="M8 16.500v-9l4 5.500 4-5.500v9"/>',
+  zone: '<rect x="3.500" y="3.500" width="7" height="7" rx="1"/><rect x="13.500" y="3.500" width="7" height="7" rx="1"/><rect x="3.500" y="13.500" width="7" height="7" rx="1"/><path d="M13.500 17h7M17 13.500v7"/>', home: '<path d="M4 11.500L12 4.500l8 7M6.500 10v10h11V10M10.500 20v-5h3v5"/>', flats: '<path d="M5 21V6h14v15M3 21h18M8.500 9.500h2M13.500 9.500h2M8.500 13h2M13.500 13h2M10.500 21v-4h3v4"/>', tower: '<path d="M8 21V4h8v17M4 21h16M10.500 7.500h3M10.500 11h3M10.500 14.500h3"/>', sky: '<path d="M9 21V7l3-5 3 5v14M4 21h16M9 11h6M9 15h6"/>',
+  shop: '<path d="M4 9l1.500-5h13L20 9M4 9c0 3 4 3 4 0 0 3 4 3 4 0 0 3 4 3 4 0 0 3 4 3 4 0M5.500 12v8h13v-8M9 20v-4h4v4"/>', mall: '<path d="M3 20h18M4 20v-8a8 8 0 0 1 16 0v8M8 20v-7h8v7M12 13v7"/>', office: '<path d="M5 21V4.500h9V21M14 10h5v11M3 21h18M8 8.500h3M8 12.500h3M8 16.500h3"/>', office4: '<path d="M7 21V5l10-2v18M4 21h16M10 8h4M10 12h4M10 16h4"/>', factory: '<path d="M3.500 20V10l5 3.500V10l5 3.500V10l3 2V4h3.500v16zM7 17h2M12 17h2"/>',
+  farm: '<path d="M4 20V10l5-5 5 5v10zM7 20v-6h4v6M17 20V8a2 2 0 0 1 4 0v12z"/>', field: '<path d="M3 18L8 6h8l5 12zM8 18l2-12M16 18L14 6M12 18V6"/>', lumber: '<circle cx="7" cy="16" r="3.500"/><circle cx="17" cy="16" r="3.500"/><circle cx="12" cy="8.500" r="3.500"/>', wood: '<path d="M8 3l4 6H9.500l3.500 5H3l3.500-5H4zM8 14v6M17 8l3 5h-2l2.500 4h-7M17 17v3"/>', mine: '<path d="M4 20L10 6h4l6 14M7.500 12h9M3 20h18M12 6v14"/>', well: '<path d="M4 20h16M8 20l4-11 4 11M4 11l15-5M19 6v6M4 11v3"/>', quarry: '<path d="M2 20h20M5 20l3-7 5-2 3 4 3 5M8 13l3 7"/>',
+  civic: '<path d="M3 20h18M5 20v-9M19 20v-9M9.500 20v-9M14.500 20v-9M3.500 11L12 4.500l8.500 6.500z"/>', park: '<path d="M12 21v-7M12 14c-4 0-6-2.200-6-5s2.500-6 6-6 6 3.200 6 6-2 5-6 5zM12 11l-2.500-2.500M12 9l2-2"/>', school: '<path d="M2.500 9.500L12 5l9.500 4.500L12 14zM6.500 11.500v5c1.500 1.500 3.500 2 5.500 2s4-.500 5.500-2v-5M21.500 9.500V15"/>', clinic: '<rect x="4" y="4" width="16" height="16" rx="2.500"/><path d="M12 8v8M8 12h8"/>', airport: '<path d="M12 3c1 0 1.500 1.500 1.500 3v3.500l7 4.500v2l-7-2v4l2 1.500V21L12 20l-3.500 1v-1.500l2-1.500v-4l-7 2v-2l7-4.500V6c0-1.500.500-3 1.500-3z"/>', clear: '<path d="M3 20h18M5 20l1.500-6M9 14.500L18.500 5l2 2L11 16.500l-4 .500zM15 8.500l2 2"/>',
+};
+I.road = I.street; I.land = I.farm; I.sandpit = I.quarry; I.office3 = I.office;
+const GROUPS = { road: ["street", "avenue", "highway", "ramp"], zone: ["home", "flats", "tower", "sky", "shop", "mall", "office", "office4", "factory"], land: ["farm", "field", "lumber", "wood", "mine", "well", "quarry", "sandpit"], rail: ["rail", "station", "metro", "stop"], civic: ["park", "school", "clinic", "airport"], clear: null };
+const TIPS = new Set(["station", "stop", "field", "wood", "clear"]), TINT = { road: "#5d626b", zone: "#3fa336", land: "#a5672f", rail: "#c9503f", civic: "#1d64b0", clear: "#d63a2f" }, ROW = new Set(["home", "flats", "shop", "office", "park", "tower", "sky", "office4", "mall", "factory"]), svg = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
+const groupOf = (t) => Object.keys(GROUPS).find((g) => (GROUPS[g] ? GROUPS[g].includes(t) : g === t));
+function drawBar() { $("bar").innerHTML = Object.keys(GROUPS).map((g) => `<button type="button" data-g="${g}" class="${tray === g || (tool && groupOf(tool) === g) ? "on" : ""}">${svg(g)}<span>${_t("demo.g." + g)}</span></button>`).join(""); }
+$("bar").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; const g = b.dataset.g; sound.unlock(); sound.play("tick"); select(null); if (!GROUPS[g]) return setTool(tool === g ? null : g); const same = tray === g || (tool && groupOf(tool) === g); setTool(null); if (!same) { tray = g; showTray(); } });
+function showTray() { $("tray").hidden = !tray; drawBar(); if (tray) $("tray").innerHTML = GROUPS[tray].map((t) => `<button type="button" data-t="${t}" style="--c:${TINT[tray]}">${svg(t)}<span>${_t("demo.t." + t)}</span></button>`).join(""); }
+$("tray").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { sound.play("tick"); setTool(b.dataset.t); } });
+function setTool(t) { tool = t; tray = null; act = null; view.plan(null); view.ghost(null); $("tray").hidden = true; $("hand").hidden = !t; high = false; $("high").setAttribute("aria-pressed", "false"); $("high").hidden = !(t && KINDS[t] && t !== "metro"); if (t) { $("hand").style.setProperty("--c", TINT[groupOf(t)]); $("handName").textContent = _t("demo.t." + t); $("handTip").textContent = _t("demo.tip." + (KINDS[t] || TIPS.has(t) ? t : ROW.has(t) ? "row" : "one")); info(null); $("undo").disabled = !undos.length; } drawBar(); }
+const info = (why) => { $("handInfo").textContent = why ? _t("demo.no." + why) : ""; $("handInfo").classList.toggle("bad", !!why); };
+$("handDone").addEventListener("click", () => { setTool(null); sound.play("tick"); });
+$("high").addEventListener("click", () => { high = !high; $("high").setAttribute("aria-pressed", String(high)); sound.play("tick"); });
+$("undo").addEventListener("click", () => { const o = undos.pop(); if (o) { town.undo(o); sound.play("clear"); } $("undo").disabled = !undos.length; });
+const remember = () => { undos.push(town.snapshot()); if (undos.length > 15) undos.shift(); $("undo").disabled = false; }, forget = () => { undos.pop(); $("undo").disabled = !undos.length; };
+let toastT = 0; function toast(s, bad) { const e = $("toast"); e.textContent = s; e.className = "on" + (bad ? " bad" : ""); clearTimeout(toastT); toastT = setTimeout(() => (e.className = ""), 2600); }
+const no = (why) => { toast(_t("demo.no." + why), true); sound.play("no"); Platform.haptic && Platform.haptic(25); };
+
+// ---- Drawing with a finger -----------------------------------------------------------------------------------------------
+const touches = new Map(); let act = null, move = null, two = null; const el = $("touch"), tapR = () => Math.max(1.6, view.dist * 0.016);
+/** How high the finger is working: a way that starts up high is drawn at that height. */
+const here = (e) => view.ground2(e.clientX, e.clientY, act && act.y ? act.y : 0);
+function begin(e) {
+  let p = view.ground2(e.clientX, e.clientY); if (!p) return; const K = KINDS[tool]; act = { from: p, path: [p], y: 0, n: 0, x: e.clientX, py: e.clientY };
+  if (K) { const net = town.nets[K.net], up = view.ground2(e.clientX, e.clientY, HIGH), s = up && net.snap(up[0], up[1], tapR()); if (tool === "metro" || (s && s.h > 1)) { act.y = HIGH; act.path = [act.from = up]; } }
+  else if (tool === "clear") { remember(); wipe(p); } else if (tool === "field" || tool === "wood") { /* a box from here */ } else { if (ROW.has(tool)) { remember(); row(p, true); } else preview(p); }
+}
+function drag(e) {
+  const p = here(e); if (!p) return; const K = KINDS[tool], q = act.path[act.path.length - 1]; if (K) { if (Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.8) return; act.path.push([p[0], p[1]]); if (act.path.length > 160) act.path = act.path.filter((_, i) => i % 2 === 0 || i === act.path.length - 1); planWay(); }
+  else if (tool === "clear") wipe(p); else if (tool === "field" || tool === "wood") { act.area = town.areaSpot(tool, act.from, p); view.ghost([act.area]); info(act.area.ok ? null : act.area.small ? "small" : "taken"); } else if (ROW.has(tool)) { const d = Math.hypot(p[0] - q[0], p[1] - q[1]), n = Math.max(1, Math.ceil(d / 1.5)); for (let k = 1; k <= n; k++) row([q[0] + (p[0] - q[0]) * k / n, q[1] + (p[1] - q[1]) * k / n]); act.path = [[p[0], p[1]]]; } else preview(p);
+}
+function planWay() {
+  // Up: the far end lies high. Coming from up high without "Raised", it comes down again.
+  const p = act.plan = town.plan(tool, act.path, { high: tool === "metro" ? HIGH : 0, ends: [high && act.lift ? HIGH : 0, high ? HIGH : 0], r: tapR() }); view.plan(p, KINDS[tool].half); info(p.ok ? null : p.why); if (Math.floor(p.curve.len / 4) !== act.n) { act.n = Math.floor(p.curve.len / 4); sound.play("tick"); }
+}
+function preview(p) { const s = tool === "station" ? town.stationSpot(p[0], p[1]) : tool === "stop" ? town.stopSpot(p[0], p[1]) : town.spot(tool, p[0], p[1]); act.spot = s; view.ghost(s ? [s] : null); info(s ? (s.ok ? null : "room") : tool === "stop" ? "track" : "road"); }
+function row(p, first) { const s = town.spot(tool, p[0], p[1]); if (!s || !s.ok || Math.hypot(s.x - p[0], s.z - p[1]) > Math.max(s.d, 6)) { if (first) act.miss = s ? "room" : "road"; return; } town.put(tool, s); act.n++; act.miss = null; sound.play("zone"); Platform.haptic && Platform.haptic(8); }
+function wipe(p) { const o = town.at(p[0], p[1]); if (o && !(o.station && act.gone === o.station) && town.clear(p[0], p[1])) { act.n++; sound.play("clear"); } }
+function finish() {
+  const a = act; act = null; view.plan(null); view.ghost(null); info(null); const K = KINDS[tool];
+  if (K) {
+    if (!a.plan || (a.plan.curve.len < 2.5 && a.path.length < 4)) { const o = town.at(...a.from); if (o && o.edge && K.front && o.net === town.roads) { if (o.edge.kind === tool) return; remember(); if (town.convert(o.edge, tool)) sound.play("road"); else { forget(); no(o.edge.k.front ? "room" : "fast"); } } return; }
+    if (!a.plan.ok) return no(a.plan.why); remember(); town.lay(a.plan); sound.play("road"); Platform.haptic && Platform.haptic(12);
+  } else if (tool === "clear" || ROW.has(tool)) { if (!a.n) { forget(); if (a.miss) no(a.miss); } }
+  else if (tool === "field" || tool === "wood") { if (!a.area) return; if (!a.area.ok) return no(a.area.small ? "small" : "taken"); remember(); town.putArea(a.area); sound.play("zone"); }
+  else { const s = a.spot; if (!s) return no(tool === "stop" ? "track" : "road"); if (!s.ok) return no("room"); remember(); if (tool === "station") town.putStation(s); else if (tool === "stop") town.putStop(s); else town.put(tool, s); sound.play("zone"); Platform.haptic && Platform.haptic(12); }
+}
+el.addEventListener("pointerdown", (e) => {
+  sound.unlock(); if (!ready) return; e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch (x) { /* a made-up pointer in a test */ } touches.set(e.pointerId, [e.clientX, e.clientY]);
+  if (touches.size === 2) { if (act) { if ((tool === "clear" || ROW.has(tool)) && undos.length) { const o = undos.pop(); if (act.n) town.undo(o); $("undo").disabled = !undos.length; } act = null; view.plan(null); view.ghost(null); info(null); } move = null; const [a, b] = [...touches.values()]; two = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), a: Math.atan2(b[1] - a[1], b[0] - a[0]), x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 }; return; }
+  if (touches.size > 2) return; if (tool && e.button === 0) begin(e); else move = { x0: e.clientX, y0: e.clientY, far: false };
+});
+el.addEventListener("pointermove", (e) => {
+  const p = touches.get(e.pointerId); if (!p) return; const [ox, oy] = p; p[0] = e.clientX; p[1] = e.clientY;
+  if (two && touches.size >= 2) { const [a, b] = [...touches.values()], d = Math.max(24, Math.hypot(a[0] - b[0], a[1] - b[1])), g = Math.atan2(b[1] - a[1], b[0] - a[0]), x = (a[0] + b[0]) / 2, y = (a[1] + b[1]) / 2; let turn = g - two.a; turn = Math.atan2(Math.sin(turn), Math.cos(turn)); view.pan(two.x, two.y, x, y); view.zoom(two.d / d, turn, x, y); two = { d, a: g, x, y }; return; }
+  if (act) return drag(e); if (move) { if (!move.far && Math.hypot(e.clientX - move.x0, e.clientY - move.y0) > 9) move.far = true; if (move.far) view.pan(ox, oy, e.clientX, e.clientY); }
+});
+const up = (e) => { if (!touches.delete(e.pointerId)) return; if (two) { if (touches.size < 2) { two = null; move = null; } return; } if (act) { if (e.type === "pointerup") finish(); else { act = null; view.plan(null); view.ghost(null); } return; } if (move && !move.far && e.type === "pointerup") tap(e.clientX, e.clientY); move = null; };
+el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up); el.addEventListener("contextmenu", (e) => e.preventDefault());
+el.addEventListener("wheel", (e) => { e.preventDefault(); view.zoom(Math.exp(e.deltaY * 0.0012), e.shiftKey ? e.deltaY * 0.002 : 0, e.clientX, e.clientY); }, { passive: false });
+const keys = new Set(); addEventListener("keydown", (e) => { if (e.ctrlKey || e.metaKey) return; keys.add(e.key.toLowerCase()); if (e.key === "Escape") { if (tool || tray) { tray = null; setTool(null); } else select(null); } }); addEventListener("keyup", (e) => keys.delete(e.key.toLowerCase())); addEventListener("blur", () => keys.clear());
+function readKeys(dt) { if (!keys.size) return; const s = view.dist * dt * 0.8, k = (a, b) => (keys.has(a) || keys.has(b) ? 1 : 0), x = k("d", "arrowright") - k("a", "arrowleft"), z = k("s", "arrowdown") - k("w", "arrowup"); if (x || z) { view.goal = null; view.target.x += (x * Math.cos(view.az) + z * Math.sin(view.az)) * s; view.target.z += (z * Math.cos(view.az) - x * Math.sin(view.az)) * s; } view.az += (k("e", "e") - k("q", "q")) * dt * 1.4; }
+
+// ---- What you tapped -------------------------------------------------------------------------------------------------------------
+function tap(x, y) { if (tray) { tray = null; showTray(); return; } const o = view.over(x, y); select(o && (o.lot || o.station || o.stop) ? o : null); if (sel) sound.play("tick"); }
+function select(o) { sel = o; $("panel").hidden = !o; $("panel").innerHTML = ""; if (!o) { view.select(null); return; } const r = o.lot || (o.station ? o.station.rect : o.stop); view.select(r); panel(); }
+const row2 = (a, b) => `<div><span>${a}</span><b>${b}</b></div>`;
+function panel() {
+  if (!sel) return; const { lot: l, station: s, stop: m } = sel; if ((l && town.lots.get(l.id) !== l) || (s && town.stations.get(s.id) !== s) || (m && town.stops.get(m.id) !== m)) return select(null); let h = "", key;
+  if (l) {
+    const K = LOTS[l.kind], g = town.makes(l), title = l.kind === "factory" ? _t("kind." + RECIPES[l.make].kind) : _t("demo.t." + l.kind), warn = !l.e ? _t("demo.noRoad") : K.area && !l.land ? _t("demo.noLand") : ""; let rows = ""; if (K.people) rows += row2(_t("row.people"), K.people); if (K.area) rows += row2(_t("demo.row.land"), Math.round(l.land / 10) * 10 + " m²"); if (K.makes) rows += row2(crate(g) + " " + good(g), K.area ? Math.min(12, l.land / 34).toFixed(1) + " " + _t("demo.flow") : K.rate + " " + _t("demo.flow")); if (g) rows += row2(crate(g) + " " + _t("row.ready"), Math.floor(l.out)); for (const i in l.kind === "factory" ? RECIPES[l.make].in : K.uses || {}) rows += row2(crate(i) + " " + good(i), Math.floor(l.stock[i] || 0)); if (K.trucks) rows += row2(_t("demo.row.trucks"), l.busy + " / " + K.trucks);
+    h = `<h2>${title}</h2><p class="st ${warn ? "warn" : ""}">${warn}</p><div class="rows">${rows}</div>` + (l.kind === "factory" ? `<b>${_t("demo.makes")}</b><div class="chips">${Object.keys(RECIPES).map((q) => `<button type="button" data-make="${q}" aria-pressed="${q === l.make}">${crate(q)} ${good(q)}</button>`).join("")}</div>` : "");
+  } else if (s) {
+    const near = [...town.stations.values()].filter((o) => town.joined(s, o)), trains = town.trains.list.filter((t) => t.at === s.id || near.some((o) => o.id === t.at)).length;
+    h = `<h2>${_t("demo.k.station")}</h2><p class="st ${near.length ? "" : "warn"}">${near.length ? _t("demo.st.station", { t: s.n, r: trains }) : _t("demo.st.alone")}</p><b>${_t("demo.stored")}</b><div class="slots">${s.slots.map((q) => `<div style="--c:${q.g ? CONFIG.goods[q.g].color : "transparent"};--p:${Math.round(q.n / HEAP * 100)}%"><span>${q.g ? good(q.g) + " " + Math.round(q.n) : _t("demo.empty")}</span></div>`).join("")}</div><div class="rows">${row2(_t("demo.moved"), fmt(s.moved)) + row2(_t("demo.row.trucks"), s.busy)}</div><div class="acts"><button type="button" class="act buy" data-act="track" ${s.n >= 8 ? "disabled" : ""}>${_t("demo.addTrack")}</button><button type="button" class="act buy" data-act="yard" ${s.slots.length >= town.most(s) ? "disabled" : ""}>${_t("demo.addYard")}</button></div>`;
+  } else h = `<h2>${_t("demo.k.stop")}</h2><div class="rows">${row2(_t("demo.row.waits"), Math.floor(m.wait))}</div>`;
+  h += `<button type="button" class="x" data-act="close" aria-label="${_t("close")}">✕</button>`; key = h; if ($("panel").dataset.key !== key || !$("panel").innerHTML) { const top = $("panel").scrollTop; $("panel").dataset.key = key; $("panel").innerHTML = h; $("panel").scrollTop = top; }
+}
+$("panel").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b || !sel) return; const d = b.dataset; if (d.act === "close") return select(null); if (d.make) { town.setMake(sel.lot, d.make); sound.play("zone"); } if (d.act === "track") { remember(); if (town.addTrack(sel.station)) { sound.play("road"); view.select(sel.station.rect); } else { forget(); no("room"); } } if (d.act === "yard") { remember(); if (town.addYard(sel.station)) sound.play("zone"); else forget(); } panel(); });
+
+// ---- The rest of the page ------------------------------------------------------------------------------------------------------------
+const setSpeed = (s) => { speed = s; $("speed").textContent = s === 0 ? "❚❚" : s === 1 ? "▶" : "▶▶"; $("speed").classList.toggle("on", s !== 1); };
+$("speed").addEventListener("click", () => { sound.unlock(); setSpeed(speed === 1 ? 3 : speed === 3 ? 0 : 1); }); $("layers").addEventListener("click", () => { view.lay = view.lay ? null : "traffic"; $("layers").classList.toggle("on", !!view.lay); });
+// A walk past what's new here: where to look, from how far and from which side.
+const SIGHTS = [[0, -52, 92, 0.5], [-92, -2, 84, 0.35], [-20, 62, 112, 0.3], [38, 126, 50, 2.75], [190, 62, 118, 0.5], [-92, 114, 88, 0.45]]; const go = (k) => { const [x, z, dist, az] = SIGHTS[k], f = innerWidth < innerHeight ? 1.35 : 1; view.goal = { x, z, dist: dist * f, az }; };
+$("tour").addEventListener("click", () => { sight = (sight + 1) % SIGHTS.length; go(sight); toast(_t("demo.s." + sight)); });
+const how = `<ul class="howto">${[1, 2, 3, 4, 5, 6].map((n) => `<li>${_t("demo.how." + n)}</li>`).join("")}</ul>`;
+const nav = GameNav.create({ title: "Freightown", items: () => [{ icon: "help", label: _t("demo.help"), html: how }, { icon: "sound", label: _t("demo.sound"), checked: sound.on, onToggle(on) { sound.on = on; } }, { icon: "restart", label: _t("demo.again"), onSelect() { setTool(null); fresh(); } }] }); nav.setBack(() => { location.href = "index.html"; }, _t("demo.back")); document.body.append(GameNav.bar(nav));
+
+let last = 0, slow = 0, hudT = 0, rest = 0, stale = false; const STEP = 0.05;
+function frame(now) {
+  requestAnimationFrame(frame); const dt = Math.min(0.1, (now - last) / 1000 || 0.016); last = now; if (!ready || document.hidden) return; readKeys(dt); if (stale) { stale = false; resize(); }
+  if (!frozen) { rest = Math.min(rest + dt * speed, 0.4); while (rest >= STEP) { town.step(STEP); rest -= STEP; } for (const e of town.events) if (e.type === "depart" && view.dist < 150) { const [t] = [e.t], s = town.stations.get(t.from); if (s && Math.hypot(s.rect.x - view.target.x, s.rect.z - view.target.z) < 60) sound.play("train"); } town.events.length = 0; }
+  view.draw(dt, frozen ? 0 : speed); if ((hudT -= dt) < 0) { hudT = 0.5; $("pop").textContent = fmt(town.pop); $("flow").textContent = fmt(town.flow); panel(); }
+  // A phone that can't keep up gets fewer pixels.
+  slow = slow * 0.95 + dt * 0.05; if (slow > 0.036 && !frozen && view.quality > 0.55 && now > 6000) { view.quality -= 0.15; slow = 0.02; stale = true; }
+}
+window.FreightDemo = { get town() { return town; }, get ready() { return ready; }, get tool() { return tool; }, get sel() { return sel; }, view, setTool, setSpeed, fresh, go, freeze(on = true) { frozen = on; }, lost: [], screen: (x, z, h = 0) => view.project(x, h, z) };
+drawBar(); setTool(null); requestAnimationFrame(frame);
+setTimeout(() => view.load(new URL("../models/town.glb", import.meta.url).href).then(() => { fresh(); view.build(town); go(2); Object.assign(view.target, { x: -10, z: 10 }); view.dist = 190; go(0); ready = true; $("loading").hidden = true; }).catch((e) => { console.error(e); $("loading").textContent = _t("err.models"); }), 30);
