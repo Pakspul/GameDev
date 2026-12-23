@@ -1,15 +1,17 @@
 // Freightown's rules in Node, without a browser: building and getting the money back, roads and rail that cross,
-// trucks that find a buyer, trains, saving, and the autoplayer's pace on two maps held to bands.
+// trucks that find a buyer, trains, land for sale, the metro over and under the ground, skyscrapers and offices, and
+// saving, also of a city from before the map grew. The autoplayer's pace is in pace-*.test.mjs.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { CONFIG as C, TERRAIN as T, GOODS } from "../../games/freightown/src/config.js";
-import { City, GATE } from "../../games/freightown/src/sim.js";
+import { City, GATE, LEVEL } from "../../games/freightown/src/sim.js";
+import { gunzipSync } from "node:zlib";
 import { Bot } from "../../games/freightown/src/bot.js";
 
 const N = C.size, idx = (x, y) => y * N + x;
 /** A city on flat grass with plenty of money. */
-function flat(cash = 1e6) { const c = new City(1); c.terrain.fill(T.grass); c.s.cash = cash; c.s.all = true; return c; }
+function flat(cash = 1e6) { const c = new City(1); c.terrain.fill(T.grass); c.s.cash = cash; c.s.all = true; c.land.fill(1); return c; }
 const ground = (c, x, y, w, h, t) => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) c.terrain[idx(x + i, y + j)] = t; };
 const build = (c, tool, a, b = a, first = 0) => { const p = c.plan(tool, a, b, first), op = c.build(p); assert.ok(op, `${tool} at ${a} → ${b}: ${p.why}`); return op; };
 const run = (c, s) => { for (let t = 0; t < s; t += 0.1) { c.step(0.1); } };
@@ -19,7 +21,8 @@ test("the start: a depot, a road at it, money, and the same map for the same see
   assert.deepEqual([...a.terrain], [...b.terrain]); assert.equal(a.s.cash, C.start); assert.ok(a.road[idx(...a.gate)]);
   for (let s = 1; s <= 25; s++) {
     const c = new City(s), n = {}; for (const t of c.terrain) n[t] = (n[t] || 0) + 1;
-    for (const t of ["forest", "fertile", "ore", "oil"]) assert.ok(n[T[t]] >= 12, `seed ${s}: enough ${t} (${n[T[t]]})`);
+    for (const t of ["forest", "fertile", "ore", "oil", "stone", "sand"]) assert.ok(n[T[t]] >= 12, `seed ${s}: enough ${t} (${n[T[t]]})`);
+    for (const t of ["forest", "fertile", "ore", "oil"]) assert.ok([...c.terrain].filter((v, i) => v === T[t] && c.owned(i % N, (i / N) | 0)).length >= 8, `seed ${s}: ${t} on the land you start with`);
   }
 });
 
@@ -72,11 +75,11 @@ test("nothing works without a road, and clearing one doesn't lose the game", () 
   for (let x = gx + 4; x <= gx + 10; x++) c.clear(x, gy); run(c, 30); assert.equal(c.veh.length, 0, "no truck is left on a road that's gone");
 });
 
-test("a train takes cargo to the north edge, and pays more than the depot", () => {
-  const c = flat(), [gx, gy] = c.gate, [rx] = c.railGate; ground(c, gx + 6, gy + 1, 8, 2, T.forest);
+test("a train takes cargo to the line from the north, and pays more than the depot", () => {
+  const c = flat(), [gx, gy] = c.gate, [rx, ry] = c.railEnd; ground(c, gx + 6, gy + 1, 8, 2, T.forest);
   build(c, "street", [gx + 3, gy], [rx - 3, gy]); build(c, "raw", [gx + 6, gy + 1], [gx + 13, gy + 2]);
   build(c, "station", [rx - 2, gy - 1]);   // a station lies round the finger, not from it
-  assert.equal(c.lot(rx - 3, gy - 1)?.zone, "station"); build(c, "rail", [rx - 1, gy - 1], [rx, 0], 0);
+  assert.equal(c.lot(rx - 3, gy - 1)?.zone, "station"); build(c, "rail", [rx - 1, gy - 1], [rx, ry], 0);
   run(c, 400); assert.equal(c.trains.length, 1); assert.ok(c.s.counts.rail > 0, "loads went by rail"); assert.ok(C.railPay > 1);
 });
 
@@ -87,18 +90,65 @@ test("a save comes back the same, and a broken one doesn't crash", () => {
   assert.ok(JSON.stringify(s).length < 200000, "a save is small"); for (const bad of [null, {}, { v: 99 }, "x"]) assert.equal(City.load(bad), null);
 });
 
-for (const seed of [1, 2]) test(`the autoplayer's pace, map ${seed}: a village in 3 minutes, a real city in 25, and cargo that adds up`, () => {
-  const c = new City(seed), b = new Bot(c), at = (m) => { b.run(m * 60 - c.s.time); return c.pop; };
-  const p3 = at(3), p10 = at(10), p25 = at(25);
-  assert.ok(p3 > 60 && p3 < 260, `3 min: ${p3}`); assert.ok(p10 > 300 && p10 < 1000, `10 min: ${p10}`); assert.ok(p25 > 900, `25 min: ${p25}`);
-  assert.equal(c.goalAt(), null, "every goal can be done"); assert.ok(c.s.cash > 0);
-  for (const g of GOODS) { const made = c.s.counts["made." + g] || 0, sold = c.s.counts["sold." + g] || 0; assert.ok(made > 0, g + " is made"); assert.ok(sold <= made, `${g}: never more sold (${sold}) than made (${made})`); }
-  for (const l of c.lots.values()) for (const o of [l.out, l.inp, l.coming]) for (const g in o) assert.ok(o[g] > -1e-6, `${l.zone} has ${o[g]} ${g}`);
+/** A flat city with stations (ready to use) at these places, and streets to them. */
+function withStops(...at) { const c = flat(1e7), [gx, gy] = c.gate; build(c, "street", [gx + 3, gy], [gx + 40, gy]); for (const [x, y] of at) { build(c, "mstop", [gx + x, gy + y]); const l = c.lot(gx + x, gy + y); l.want = null; l.built = 1; } c.fixMetro(); return { c, gx, gy }; }
+
+test("land beyond the start is for sale, a piece at a time, next to your own", () => {
+  const c = new City(1); c.s.cash = 1e6; const all = []; for (let y = 0; y < N; y += C.parcel) for (let x = 0; x < N; x += C.parcel) all.push(c.parcel(x, y));
+  const mine = all.filter((p) => p.owned).length, open = all.find((p) => p.open && !p.owned), far = all.find((p) => !p.open && !p.owned); assert.ok(mine >= 4 && open && far);
+  assert.equal(c.plan("home", [open.x + 5, open.y + 5]).why, "land"); assert.ok(!c.buyLand(open.k), "too early"); c.s.peak = C.land.from; assert.ok(!c.buyLand(far.k), "not next to yours");
+  const cash = c.s.cash; assert.ok(c.buyLand(open.k)); assert.equal(c.s.cash, cash - open.price); assert.ok(c.owned(open.x, open.y)); assert.ok(c.landPrice() > open.price, "the next one costs more"); assert.ok(!c.buyLand(open.k), "not twice");
+  const d = City.load(JSON.parse(JSON.stringify(c.toJSON()))); assert.ok(d.owned(open.x, open.y), "still yours after a reload");
+});
+
+test("metro track over a street joins stations into a line with trains; without a second station there's none", () => {
+  const { c, gx, gy } = withStops([8, 0], [16, 0], [24, 0]); assert.equal(c.lines.length, 0);
+  const cash = c.s.cash; const op = build(c, "metro", [gx + 8, gy], [gx + 24, gy]); assert.equal(c.lines.length, 1); const l = c.lines[0]; assert.equal(l.stops.length, 3); assert.equal(l.down, 0); assert.ok(l.trains.length >= 1);
+  assert.ok(c.reach[idx(gx + 30, gy)], "the street under it stays open"); c.undo(op); assert.equal(c.lines.length, 0); assert.equal(c.s.cash, cash, "undo gives it all back");
+});
+
+test("a tunnel goes under water and houses, clears on its own, and slopes up to elevated track", () => {
+  const { c, gx, gy } = withStops([8, 0], [30, 8]); ground(c, gx + 18, gy - 5, 3, 20, T.water); build(c, "home", [gx + 26, gy + 1], [gx + 26, gy + 2]);
+  build(c, "metro", [gx + 8, gy], [gx + 14, gy + 4], 0); build(c, "subway", [gx + 14, gy + 4], [gx + 30, gy + 8], 1);
+  assert.equal(c.lines.length, 1); const l = c.lines[0]; assert.ok(l.down > 8 && l.down < l.tiles.length, "part of it is underground"); assert.ok(l.tiles.some((t) => t < LEVEL && c.ramp(t) >= 0), "with a slope");
+  assert.ok(c.lot(gx + 26, gy + 1), "the house stands"); const t = l.tiles.find((t) => t >= LEVEL && !c.road[t - LEVEL] && !c.lotAt[t - LEVEL]) - LEVEL, x = t % N, y = (t / N) | 0;
+  assert.equal(c.clear(x, y), -1, "you don't dig up a tunnel by accident"); assert.ok(c.clear(x, y, true) > 0); assert.ok(!c.tube[t + LEVEL]);
+});
+
+test("people take the metro, changing lines, and pay for it", () => {
+  const { c, gx, gy } = withStops([6, 0], [20, 0], [20, 14]); build(c, "street", [gx + 19, gy], [gx + 19, gy + 18], 1);
+  build(c, "metro", [gx + 6, gy], [gx + 20, gy]); build(c, "subway", [gx + 20, gy], [gx + 20, gy + 14], 1); assert.equal(c.lines.length, 2); assert.equal(c.lot(gx + 20, gy).lines.length, 2, "both stop there");
+  build(c, "home", [gx + 4, gy + 1], [gx + 9, gy + 1]); build(c, "home", [gx + 4, gy - 1], [gx + 9, gy - 1]); ground(c, gx + 17, gy + 13, 2, 4, T.forest); build(c, "raw", [gx + 17, gy + 13], [gx + 18, gy + 16]);
+  run(c, 500); assert.ok(c.pop > 40, `people: ${c.pop}`); assert.ok((c.s.counts.riders || 0) > 0, "nobody rode"); assert.ok(c.money.metro > 0, "no fares"); assert.ok(c.share > 0 && c.share <= 1);
+  assert.ok(c.lot(gx + 20, gy + 14).made > 0, "people got out on the second line");
+});
+
+test("a tower block becomes a skyscraper only with a metro station in walking distance", () => {
+  for (const metro of [false, true]) {
+    const { c, gx, gy } = withStops([8, 0], [16, 0]); if (metro) build(c, "metro", [gx + 8, gy], [gx + 16, gy]);
+    build(c, "home", [gx + 10, gy + 1], [gx + 11, gy + 2]); run(c, 20); const l = c.lot(gx + 10, gy + 1);
+    for (const o of [...c.lots.values()]) if (o !== l && o.zone === "home") c.removeLot(o);
+    Object.assign(l, { s: 2, lv: 2, built: 1, k: 1, people: C.home.cap[2] }); for (const [i, j] of [[0, 0], [1, 0], [0, 1], [1, 1]]) c.lotAt[idx(l.x + i, l.y + j)] = l.id; c.rebuild(); c.fixMetro(); c.s.peak = 5000;
+    for (let k = 0; k < 20 && !l.want; k++) { l.happy = 95; l.people = C.home.cap[2]; c.target = 1e4; c.ripen(); }
+    assert.equal(!!l.want, metro, metro ? "it orders concrete, steel and glass" : "not without a metro");
+    if (metro) { assert.deepEqual(l.want, C.home.needs[3]); c.levelUp(l); assert.equal(l.lv, 3); assert.equal(l.s, 2); }
+  }
+});
+
+test("a city from before the map grew comes back whole, and runs on", () => {
+  const old = JSON.parse(gunzipSync(readFileSync(new URL("v1-save.json.gz", import.meta.url)))); assert.equal(old.v, 1); const c = City.load(old); assert.ok(c);
+  assert.equal(c.lots.size, old.lots.length + 1, "all of it, and the depot"); assert.ok(c.pop > 0); const pop = c.pop; assert.ok(c.reach[idx(...c.gate)]);
+  run(c, 90); assert.ok(c.veh.length > 0, "trucks drive"); assert.ok(c.trains.length > 0, "trains too"); assert.ok(c.pop > pop * 0.8, `${pop} → ${c.pop}`); assert.equal(c.toJSON().v, 2);
+});
+
+test("the last goals count what they say", () => {
+  const c = flat(); const at = (id) => { for (let k = 0; ; k++) { const g = c.goalAt(k); if (!g) return null; if (g.id === id) return g; } };
+  c.pop = 5000; assert.ok(at("metropolis").done); c.sky = 8; assert.ok(at("skyline").done); c.sky = 7; assert.ok(!at("skyline").done);
 });
 
 test("every model the game draws is in town.glb, with one tile to four units", () => {
   const b = readFileSync(new URL("../../games/freightown/models/town.glb", import.meta.url)), j = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString()), have = new Set(j.nodes.map((n) => n.name));
   const src = readFileSync(new URL("../../games/freightown/src/render.js", import.meta.url), "utf8"), list = src.match(/this\.names = \[([^\]]+)\]/)[1].match(/"(\w+)"/g).map((s) => s.slice(1, -1));
-  for (const n of [...list, "truck", "truck_load", "crate", "car_a", "car_b", "loco", "wagon", "wagon_load", "plane"]) assert.ok(have.has(n), n);
+  for (const n of [...list, "truck", "truck_load", "crate", "car_a", "car_b", "loco", "wagon", "wagon_load", "plane", "well_arm", "scaffold", "crane", "person", "mcar", "mcar_end", "forsale", "rock"]) assert.ok(have.has(n), n);
   assert.equal(GATE, -1);
 });
