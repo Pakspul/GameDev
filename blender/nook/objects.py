@@ -691,8 +691,9 @@ def tuft(c=None, seed=0):
             ball((x, y - 0.03, z + 0.035), 0.03, YELLOW if c != YELLOW else ORANGE)
 
 
-def person(skin='#f3bf98', hair='#5a3522', top=BLUE, legs='#3f4c7a', style='short', hat=None, apron=False, carry=None, look=None):
-    """look: stripes | dots | scarf, something of one's own on the clothes."""
+def person(skin='#f3bf98', hair='#5a3522', top=BLUE, legs='#3f4c7a', style='short', hat=None, apron=False, carry=None, look=None, hc=RED):
+    """look: stripes | dots | scarf, something of one's own on the clothes. hat: chef | cap | straw | wool | captain |
+    souwester, in colour hc."""
     dk, hd, sk = shade(top, 0.78), shade(hair, 0.68), shade(skin, 0.86)
     shoe = '#6a4230'
     for s in (-1, 1):
@@ -727,7 +728,7 @@ def person(skin='#f3bf98', hair='#5a3522', top=BLUE, legs='#3f4c7a', style='shor
     for s in (-1, 1):
         eye((s * 0.125, -0.312, 1.135), 0.047)
     # hair: one mop with locks, combed with a few strokes
-    z0, zm, r0 = (1.32, 1.27, 0.07) if hat in ('cap', 'straw') else (1.47, 1.38, 0.10)      # a hat needs room
+    z0, zm, r0 = (1.32, 1.27, 0.07) if hat in ('cap', 'straw', 'wool', 'captain', 'souwester') else (1.47, 1.38, 0.10)      # a hat needs room
     lock = lambda x0, x1, z1, y=-0.27, r=r0: T([(x0, -0.10, z0), (x1 * 0.9, y, zm), (x1, y - 0.03, min(z1, zm - 0.07))], [r, r * 0.9, 0.02], hair, 0.05)
     h = [E((0, 0.07, 1.22), (0.385, 0.34, 0.32), hair), lock(0.04, -0.27, 1.23), lock(0.05, -0.13, 1.32), lock(0.05, 0.05, 1.33), lock(0.08, 0.20, 1.30), lock(0.1, 0.32, 1.20, -0.2)]
     st = [S([(0.05, 1.55), (x * 0.6, 1.47), (x, 1.32)], [0.004, 0.009, 0.004], hd) for x in (-0.31, -0.19, -0.04, 0.12, 0.25)]
@@ -745,8 +746,17 @@ def person(skin='#f3bf98', hair='#5a3522', top=BLUE, legs='#3f4c7a', style='shor
         cyl((0, 0.02, 1.42), 0.29, 0.15, WHITE, 0.30, bevel=0.02)
         sculpt([E((0, 0.03, 1.66), (0.30, 0.28, 0.14), WHITE)] + [E((0.25 * math.cos(a), 0.03 + 0.22 * math.sin(a), 1.67), (0.15, 0.14, 0.13), WHITE, 0.05) for a in [math.tau * i / 7 + 0.2 for i in range(7)]], paint=[S([(x, 1.57), (x * 1.2, 1.66)], [0.008, 0.003], '#b9bcd6') for x in (-0.18, -0.06, 0.06, 0.18)])
     if hat == 'cap':
-        sculpt([E((0, 0.08, 1.40), (0.41, 0.39, 0.22), RED), E((0, -0.30, 1.38), (0.24, 0.20, 0.035), '#b8332f', 0.02), E((0, 0.05, 1.62), 0.035, '#b8332f', 0.02)],
-               paint=[S([(0, 1.6), (x, 1.42)], 0.007, '#b8332f') for x in (-0.2, 0, 0.2)] + [S([(0, 1.452), (0.001, 1.45)], 0.055, YELLOW)])
+        hd2 = shade(hc, 0.8)
+        sculpt([E((0, 0.08, 1.40), (0.41, 0.39, 0.22), hc), E((0, -0.30, 1.38), (0.24, 0.20, 0.035), hd2, 0.02), E((0, 0.05, 1.62), 0.035, hd2, 0.02)],
+               paint=[S([(0, 1.6), (x, 1.42)], 0.007, hd2) for x in (-0.2, 0, 0.2)] + [S([(0, 1.452), (0.001, 1.45)], 0.055, YELLOW)])
+    if hat == 'wool':
+        sculpt([E((0, 0.06, 1.42), (0.40, 0.37, 0.25), hc)], cut=[E((0, 0, 1.0), (1, 1, 0.33))], paint=[S([(x, 1.42), (x * 0.6, 1.66)], 0.009, shade(hc, 0.75)) for x in (-0.3, -0.18, -0.06, 0.06, 0.18, 0.3)])
+        sculpt([E((0, 0.03, 1.36), (0.42, 0.40, 0.065), WHITE)], paint=[S([(x, 1.31), (x, 1.41)], 0.007, '#c9bcd6') for x in [-0.36 + 0.08 * i for i in range(10)]])
+        lump((0, 0.05, 1.72), 0.12, WHITE, 3)
+    if hat == 'captain':
+        sculpt([E((0, 0.05, 1.50), (0.44, 0.41, 0.10), WHITE), T([(0, 0.05, 1.38), (0, 0.05, 1.46)], [0.36, 0.38], '#2b3f6b', 0.02), E((0, -0.28, 1.36), (0.24, 0.17, 0.03), '#2b1f3d', 0.01)], paint=[S([(0, 1.44), (0.001, 1.42)], 0.045, YELLOW)])
+    if hat == 'souwester':
+        sculpt([E((0, 0.06, 1.44), (0.37, 0.35, 0.22), hc), E((0, 0.10, 1.36), (0.50, 0.50, 0.04), hc, 0.05)], paint=[S([(-0.5, 1.385), (0.5, 1.385)], 0.012, shade(hc, 0.75))], kind='gloss')
     if hat == 'straw':
         sculpt([E((0, 0.03, 1.40), (0.56, 0.52, 0.035), '#f3d27a'), E((0, 0.05, 1.47), (0.29, 0.27, 0.17), '#f3d27a', 0.05)], paint=[E((0, 0.05, 1.47), (0.4, 0.4, 0.032), RED)] + [S([(-0.5 + i * 0.1, 1.36), (-0.44 + i * 0.1, 1.43)], 0.005, '#c9a048') for i in range(10)])
     if carry == 'bread':
@@ -889,11 +899,12 @@ def cat(c='#f0913a', d='#c9601f', w='#fff1d8', nose=PINK):
 
 
 # ---- The ground of the canal corner ---------------------------------------------------------------------------
-def ground():
+def ground(winter=False):
     """Everything flat, in one picture: 22 x 26 screen units, the same numbers as games/nook/src/scenes/canal.js.
     X runs with the screen; Y() turns a distance down the screen into Blender's depth."""
     from kit import SIN
     Y = lambda y: -y / SIN
+    swap = {} if not winter else {'grass': '#d3def2', 'brick': '#b9b7cf', 'tiles': '#cfd6ea', 'ice': '#bfe3f2'}
     def slab(x0, y0, x1, y1, z, m, bevel=0.0, h=0.3):
         cx, cy = (x0 + x1) / 2, (Y(y0) + Y(y1)) / 2
         o = box((0, 0, 0), (1, 1, 1), m, 0)
@@ -903,7 +914,7 @@ def ground():
             b = o.modifiers.new('b', 'BEVEL')
             b.width, b.segments = bevel, 2
         return o
-    grass, brick, tiles, kerb = mat('#86bd58', 'grass'), mat('#cda692', 'brick'), mat('#ecd8b6', 'tiles'), '#cbc3d2'
+    grass, brick, tiles, kerb = mat(swap.get('grass', '#86bd58'), 'grass'), mat(swap.get('brick', '#cda692'), 'brick'), mat(swap.get('tiles', '#ecd8b6'), 'tiles'), '#e6e6f3' if winter else '#cbc3d2'
     slab(-2, -4, 24, 21, -0.12, grass)
     slab(-2, 24.6, 24, 30, -0.12, grass)
     slab(-2, 6.2, 24, 9.2, 0.0, tiles)
@@ -921,16 +932,16 @@ def ground():
     for i in range(5):
         slab(12.7 + i * 0.14, 11.65, 12.76 + i * 0.14, 11.9, -0.02, '#6d7c94')
     # paths in the park
-    slab(18.0, 15.7, 24, 16.9, -0.03, mat('#ecd8b6', 'tiles'))
+    slab(18.0, 15.7, 24, 16.9, -0.03, mat(swap.get('tiles', '#ecd8b6'), 'tiles'))
     for i, (x, y) in enumerate(((3.4, 11.3), (9.0, 10.0), (19.2, 10.7), (16.4, 19.4))):       # drain covers
         cyl((x, Y(y), -0.05), 0.42, 0.03, '#8a93a8')
         cyl((x, Y(y), -0.03), 0.32, 0.02, '#76809a')
-    for i, (x, y) in enumerate(((0, 0), (1, 0), (2, 0.5), (2, -0.5), (3, 0), (4, 0.5), (4, -0.5), (5, 0))):       # chalk: hopscotch
+    for i, (x, y) in enumerate(() if winter else ((0, 0), (1, 0), (2, 0.5), (2, -0.5), (3, 0), (4, 0.5), (4, -0.5), (5, 0))):       # chalk: hopscotch
         c = [PINK, YELLOW, TEAL][i % 3]
         for a, b in (((-0.27, -0.27), (0.27, -0.27)), ((0.27, -0.27), (0.27, 0.27)), ((0.27, 0.27), (-0.27, 0.27)), ((-0.27, 0.27), (-0.27, -0.27))):
             rod((6.6 + x * 0.56 + a[0], Y(10.55) + y * 0.56 + a[1], -0.05), (6.6 + x * 0.56 + b[0], Y(10.55) + y * 0.56 + b[1], -0.05), 0.022, c)['noink'] = True
     # the canal: water a metre down, brick walls
-    slab(-2, 20, 24, 27, -1.0, mat('#4fb3dd', 'water'))
+    slab(-2, 20, 24, 27, -1.0, mat('#bfe3f2', 'ice') if winter else mat('#4fb3dd', 'water'))
     wall = '#b56a55'
     box((11, Y(21.0) + 0.23, -1.3), (26, 0.5, 1.1), wall, 0)
     for i in range(4):
@@ -943,4 +954,16 @@ def ground():
     slab(14.6, 20.7, 17.8, 25.0, -0.048, brick, 0, 0.35)['same'] = 1
     for x in (14.45, 17.95):
         slab(x - 0.2, 20.7, x + 0.2, 24.95, 0.5, '#d9a06a', 0.03, 0.9)
-        slab(x - 0.27, 20.65, x + 0.27, 25.0, 0.6, '#f1e4c8', 0.03, 0.12)
+        slab(x - 0.27, 20.65, x + 0.27, 25.0, 0.6, '#f4f8ff' if winter else '#f1e4c8', 0.03, 0.12)
+    if winter:          # snow blown against things, and tracks through it
+        from places import oval, patch
+        g = random.Random(9)
+        for i in range(26):
+            x, y = g.uniform(0, 22), g.choice([g.uniform(6.6, 8.8), g.uniform(12.8, 20.4), g.uniform(9.6, 11.9)])
+            if not 14.2 < x < 18.2 or y < 11.5:
+                patch(oval(x, y, g.uniform(0.5, 1.3), g.uniform(0.18, 0.4), 8, 0.2, i), 0.012 + i * 0.001, '#eef3ff', 0.02)['noink'] = True
+        for y in (10.2, 10.75):
+            slab(-2, y, 24, y + 0.16, -0.04, '#c3bfd6', 0, 0.03)['noink'] = True
+        for i in range(9):
+            x = g.uniform(-1, 21)
+            patch(oval(x, g.choice([21.9, 23.9, 24.2]), g.uniform(0.6, 1.5), 0.16, 8, 0.2, i + 40), -0.985 + i * 0.001, '#eef3ff', 0.012)['noink'] = True

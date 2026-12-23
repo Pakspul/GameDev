@@ -99,7 +99,7 @@ def mat(color, kind='matte'):
         nt.links.new(at.outputs['Color'], b.inputs['Base Color'])
     if kind in ('grain-x', 'grain-y', 'grain-z', 'wall', 'rooftile'):
         pattern_mat(nt, b, color, kind)
-    if kind in ('brick', 'tiles', 'water', 'grass'):
+    if kind in ('brick', 'tiles', 'plank', 'water', 'grass', 'sand', 'ice'):
         ground_mat(nt, b, color, kind)
     if kind == 'glass':
         tc = nt.nodes.new('ShaderNodeTexCoord')
@@ -157,16 +157,16 @@ def ground_mat(nt, b, color, kind):
     base = lin(color)
     dim = lambda k: (*[min(1, x * k) for x in base], 1)
     tc = new('ShaderNodeTexCoord')
-    if kind in ('brick', 'tiles'):
+    if kind in ('brick', 'tiles', 'plank'):
         t = new('ShaderNodeTexBrick')
         t.inputs['Scale'].default_value = 1
-        t.inputs['Brick Width'].default_value, t.inputs['Row Height'].default_value = (0.5, 0.26) if kind == 'brick' else (0.95, 0.95)
+        t.inputs['Brick Width'].default_value, t.inputs['Row Height'].default_value = {'brick': (0.5, 0.26), 'tiles': (0.95, 0.95), 'plank': (2.6, 0.42)}[kind]
         t.inputs['Mortar Size'].default_value = 0.014 if kind == 'brick' else 0.016
         t.inputs['Mortar Smooth'].default_value = 0.2
         t.inputs['Bias'].default_value = -0.2
-        k = 0.09 if kind == 'brick' else 0.045
+        k = {'brick': 0.09, 'tiles': 0.045, 'plank': 0.12}[kind]
         t.inputs['Color1'].default_value, t.inputs['Color2'].default_value = dim(1 + k), dim(1 - k)
-        t.inputs['Mortar'].default_value = dim(0.72 if kind == 'brick' else 0.76)
+        t.inputs['Mortar'].default_value = dim({'brick': 0.72, 'tiles': 0.76, 'plank': 0.55}[kind])
         link(tc.outputs['Object'], t.inputs['Vector'])
         link(t.outputs['Color'], b.inputs['Base Color'])
         return
@@ -183,6 +183,18 @@ def ground_mat(nt, b, color, kind):
         x.color = dim(1)
         x = e.new(0.35)
         x.color = dim(0.8)
+    elif kind == 'ice':                          # long pale streaks, where skates went
+        mp.inputs['Scale'].default_value = (0.5, 1.6, 1)
+        mp.inputs['Rotation'].default_value = (0, 0, 0.35)
+        t.inputs['Scale'].default_value, t.inputs['Detail'].default_value = 1.5, 3
+        e[0].position, e[0].color, e[1].position, e[1].color = 0.49, dim(1), 0.5, dim(1.35)
+        x = e.new(0.512)
+        x.color = dim(1.35)
+        x = e.new(0.52)
+        x.color = dim(1.04)
+    elif kind == 'sand':
+        t.inputs['Scale'].default_value = 1.1
+        e[0].position, e[0].color, e[1].position, e[1].color = 0.44, dim(0.95), 0.56, dim(1.04)
     else:
         t.inputs['Scale'].default_value = 0.9
         e[0].position, e[0].color, e[1].position, e[1].color = 0.48, dim(1), 0.52, dim(1.13)
@@ -617,6 +629,22 @@ def grow(m, r):
     return out
 
 
+MASK = None             # of the last picture, h x w x 2: where snow settles, and what is lit at night
+
+
+def lit(o):
+    """How much a part glows after dark: a lamp, most windows (some people are out), whatever has `glow` set."""
+    if 'glow' in o:
+        return float(o['glow'])
+    m = o.data.materials[0].name if o.data.materials else ''
+    if m.startswith('#ffe58a'):
+        return 1.0
+    if 'glass' in m:
+        x, _, z = o.matrix_world.translation
+        return [0.95, 0.75, 0.9, 0.0][int(abs(x * 7.3 + z * 3.1)) % 4]
+    return 0.0
+
+
 def render_flat(b, px=PX, samples=SAMPLES, crease=0.62, outer=OUTER, inner=INNER):
     """The objects as a drawn picture: RGBA floats, plus the ink. b = the screen box."""
     sc = bpy.context.scene
@@ -628,11 +656,13 @@ def render_flat(b, px=PX, samples=SAMPLES, crease=0.62, outer=OUTER, inner=INNER
     aim(b, px)
     col = shot('col')
     # What is where, at twice the size: part number and depth, and which way the surface faces.
-    noink = []
+    noink, glows = [], {}
     for i, o in enumerate(parts()):
         o.pass_index = 1000 + o['same'] if 'same' in o else i + 1       # `same`: parts that are one surface
         if o.get('noink'):
             noink.append(o.pass_index)
+        if lit(o):
+            glows[o.pass_index] = lit(o)
     sc.cycles.samples, sc.cycles.use_denoising, sc.cycles.filter_width = 1, False, 0.01
     sc.view_settings.view_transform = 'Raw'
     sc.render.resolution_x, sc.render.resolution_y = col.shape[1] * 2, col.shape[0] * 2
@@ -666,6 +696,15 @@ def render_flat(b, px=PX, samples=SAMPLES, crease=0.62, outer=OUTER, inner=INNER
     out = c * (1 - k) + ink * k
     rgba = np.dstack([out * edge[..., None], edge])
     h, w = col.shape[:2]
+    global MASK
+    g = np.random.default_rng(5)
+    wavy = np.asarray(Image.fromarray((g.random((h // 9 + 2, w // 9 + 2)) * 255).astype(np.uint8)).resize((w * 2, h * 2), Image.BICUBIC)).astype(np.float32) / 255
+    snow = ((n[..., 2] > np.where(quiet, 0.42, 0.52) + 0.22 * (wavy - 0.5)) & (ids > 0)).astype(np.float32)
+    glow = np.zeros_like(alpha)
+    for i, q in glows.items():
+        glow[ids == i] = q
+    MASK = np.dstack([snow, glow]) * (1 - k)
+    MASK = MASK.reshape(h, 2, w, 2, 2).mean((1, 3))
     rgba = rgba.reshape(h, 2, w, 2, 4).mean((1, 3))
     rgba[..., :3] /= np.maximum(rgba[..., 3:4], 1e-3)
     return np.clip(rgba, 0, 1)
@@ -678,7 +717,7 @@ def grade(c):
 
 
 def render_sprite(px=PX, samples=SAMPLES, fine=1.0):
-    """(PIL picture, anchor x, anchor y): the anchor is the object's origin, in pixels in the picture.
+    """(PIL picture, anchor x, anchor y, PIL mask with snow in red and glow in green): the anchor is the object's origin, in pixels in the picture.
     `fine` below 1 draws thinner lines, for things as thin as grass."""
     b = screen_box()
     m = 8 / px
@@ -687,7 +726,9 @@ def render_sprite(px=PX, samples=SAMPLES, fine=1.0):
     ys, xs = np.where(a[..., 3] > 0.02)
     x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
     im = Image.fromarray((a[y0:y1, x0:x1] * 255 + 0.5).astype(np.uint8))
-    return im, -b[0] * px - x0, -b[1] * px - y0
+    m = MASK[y0:y1, x0:x1]
+    m = Image.fromarray((np.dstack([m, np.zeros_like(m[..., :1])]) * 255 + 0.5).astype(np.uint8))
+    return im, -b[0] * px - x0, -b[1] * px - y0, m
 
 
 def render_shadow(px=SHADOW_PX):

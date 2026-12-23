@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Nook & Cranny's card in the hub and the picture in its menu: a still from the scene itself, without the things to
-// find (that would give them away). Rerun it when the art or the scene changes (docs/HIDDEN-OBJECTS.md).
+// Nook & Cranny's card in the hub: the same corner of the canal by day, by night and in winter, side by side, without
+// the things to find (that would give them away). Rerun it when the art or the scene changes (docs/HIDDEN-OBJECTS.md).
 //
 //   npm run nook:cover      writes games/nook/cover.webp (1080 × 540)
 import { createRequire } from "node:module";
@@ -20,13 +20,20 @@ await page.goto(`http://127.0.0.1:${server.address().port}/games/nook/index.html
 await page.waitForFunction(() => window.Nook);
 if (!(await page.evaluate(() => Nook.ready))) problems.push("the art didn't load");
 const b64 = await page.evaluate(async () => {
-  Nook.start(true);
-  const V = Nook.view, S = Nook.play.scene, cv = document.getElementById("cv");
-  S.remove(S.items.map((t) => t.item));
-  V.resize(0, 0, 1080, 540, 1, 160);
-  V.s = 80; V.cx = 8.1; V.cy = 16.4; V.clamp();
-  Nook.R.draw(S, V, 0);
-  return cv.toDataURL("image/webp", 0.8).split(",")[1];
+  const [{ Scene }, { View }] = await Promise.all(["scene", "view"].map((m) => import(`./src/${m}.js`)));
+  Nook.start(); await new Promise((r) => setTimeout(r, 600));           // the canvas takes the size of the page
+  const W = 1080, H = 540, cv = document.getElementById("cv"), out = document.createElement("canvas"), g = out.getContext("2d");
+  out.width = W; out.height = H; Nook.R.live = false; Nook.R.hint = null;
+  const looks = ["canal", "night", "winter"], cut = [-200, 390, 735, 1300], lean = 70;
+  for (const [i, id] of looks.entries()) {
+    const def = Nook.SCENES.find((s) => s.id === id), S = new Scene(def, def.things.filter((t) => !t.find).map((t) => ({ ...t, wants: undefined }))), V = new View(def.w, def.h);
+    await Nook.R.prepare(def);
+    V.resize(0, 0, W, H, 1, 160); V.s = 68; V.cx = 9.3; V.cy = 15.6; V.clamp();
+    Nook.R.draw(S, V, 0);
+    g.save(); g.beginPath(); g.moveTo(cut[i] + lean, 0); g.lineTo(cut[i + 1] + lean, 0); g.lineTo(cut[i + 1] - lean, H); g.lineTo(cut[i] - lean, H); g.clip(); g.drawImage(cv, 0, 0, W, H); g.restore();
+    if (i) { g.strokeStyle = "#fff6e4"; g.lineWidth = 9; g.beginPath(); g.moveTo(cut[i] + lean, -9); g.lineTo(cut[i] - lean, H + 9); g.stroke(); }
+  }
+  return out.toDataURL("image/webp", 0.82).split(",")[1];
 });
 await writeFile(join(ROOT, "games", "nook", "cover.webp"), Buffer.from(b64, "base64"));
 await browser.close();

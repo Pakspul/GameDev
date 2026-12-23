@@ -22,6 +22,7 @@ Template: copy this to the top for a new day
 ## 2026-12-22
 
 **Done**
+- **Nook & Cranny, step two: "implement everything, go wild".** From one scene to six on a map: Canal corner, The harbour, Canal by night, The windmill, Harbour after dark, Canal in winter. The map is a pencil drawing that gets its colours as you find things. Barrels, cases, doors and shutters open; chests and front doors need a key; people have lost something and thank you when it's back; Nook the gnome and Cranny the mouse hide in every place. The picture lives (trees, boats, the mill, a lighthouse beam, snow, fireflies) and everything answers a tap, with sound. A finished place can be hidden again, endlessly, and there's a round of twelve every day. About 150 new objects; all the art is 2.5 MB. `npm run nook:hide` finds hiding places, and every round checks itself for fairness. An editor for the phone (`?editor`). See docs/HIDDEN-OBJECTS.md.
 - **Freightown grows up: skyscrapers, a metro and four times the land**, asked for after the first version. Elevated track over the streets and tunnels under everything; lines get trains by themselves and people change where they cross. Everyone who takes the metro is a car less in the way of your trucks. Tower blocks and offices with a station nearby become skyscrapers, for concrete, steel and glass from the new stone and sand; cars are the third big product. Schools, clinics and offices, land for sale around the first map, 25 goals. All buildings are modelled again with bay windows, gables, round corners, roof gardens and glass that mirrors the sky: 84 models in 2.9 MB. Cities saved in the first version still load. See docs/FREIGHTOWN.md.
 - **Nook & Cranny after its first playtest.** Animals, people and items are sculpted in one piece instead of stacked from balls and tubes; bushes have leaves, wood a grain, walls bricks. Zooming no longer jolts: it's drawn with WebGL now, moves with both fingers at once and gives way at its limits. And it's harder: 30 things instead of 23, in several colours and poses, hidden among lookalikes (a duck in yellow tulips, a grey cat on a slate roof). A new tool, `npm run nook:seek`, measures how well each is hidden. The tray fits narrow phones.
 - **New prototype: Nook & Cranny** (working title), the hidden-object game from the ideas list, after a second screenshot of the genre. One scene to try: Canal corner, 23 things to find by dragging, pinching and tapping. The scene isn't one painting but 65 separate objects, rendered in Blender with ink lines and placed about 240 times; all its art is 720 KB. Tests check that every item can really be found. On the hub as New and Prototype, with `?dev`. See docs/HIDDEN-OBJECTS.md.
@@ -29,6 +30,7 @@ Template: copy this to the top for a new day
 - The smoke test can run one language (`--lang=nl`), so both can run next to each other.
 
 **Decided**
+- Nook & Cranny: no streaks, no coins, nothing to buy. Night and winter are another look of the same kit, not new art. What's locked never makes you wait: there are always as many keys as locks.
 - Hidden-object scenes are built from a kit of objects in Blender, not generated as one picture: sharp up close, things can stand behind each other, and the next scene reuses the kit. An image generator stays an option for single objects.
 - A game of its own rather than the next step of Idle Miner, so the city side can be tried right away.
 - You build the network, trucks find their own way: no routes to draw. Whether that's enough grip is the first playtest question.
@@ -36,7 +38,7 @@ Template: copy this to the top for a new day
 - Freightown's metro carries people, not cargo: it helps the factory side by emptying the roads. A skyscraper needs one in walking distance, so the skyline grows around your stations.
 
 **Next**
-- Playtest Nook & Cranny again: is it hard enough now, is zooming smooth? Then a placement editor that works on the phone.
+- Playtest Nook & Cranny's six places on a phone: smooth, not too warm, not too long, is it clear what opens?
 - Playtest Freightown on a phone: is the metro worth building, do you find out what a skyscraper needs, is the logistics fun, is it clear why something stands still, the pace, the frame rate.
 
 ## 2026-12-21

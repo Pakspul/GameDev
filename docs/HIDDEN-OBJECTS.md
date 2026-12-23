@@ -2,13 +2,13 @@
 
 *Working title: Nook & Cranny.* A calm hidden-object game for phones, played in portrait. Each level is one big, busy scene full of things: a harbour market, a fairy forest, a reading corner, a night bridge. A tray at the bottom shows what to find ("8 masks, 4 bowls of oranges, 2 strings of beads"). Pan and pinch around the scene, tap an item when you spot it, and it flies into the tray. No timer, no rush.
 
-**Status: first test playable (2026-12-22).** One scene, *Canal corner*, in `games/nook/`: a street corner by a Dutch canal, made of 81 objects rendered in Blender and placed about 270 times, with 30 things to find. It answers the question that held this idea up, "how do we ever make such pictures?": **not as one painting, but as a kit of separate objects** (see [The art](#the-art-a-kit-not-a-painting)). On the hub as New and Prototype. Played on a phone the same day; see [the first playtest](#the-first-playtest) for what came of it. The next step is a second one.
+**Status: six places on a map (2026-12-22).** In `games/nook/`: Canal corner, The harbour, Canal by night, The windmill, Harbour after dark and Canal in winter, each with 43 to 49 things to find. Boxes, doors and shutters open, some need a key; people miss something and thank you for it; Nook the gnome and Cranny the mouse hide everywhere. A finished place can be hidden again, with everything somewhere else, and there is a short round every day. All of it is made of about 230 objects rendered in Blender: **not as paintings, but as a kit** (see [The art](#the-art-a-kit-not-a-painting)). On the hub as New and Prototype. The next step is a playtest: [what to look at](#what-to-look-at-in-the-next-playtest).
 
 The genre is hidden-object games, like the store screenshots this idea came from (seen 2026-11-28), and a second one, a film studio seen from above (2026-12-22). They are a reference for the genre only. The name, scenes, items and look are all our own (see [ROADMAP.md](ROADMAP.md#game-ideas)).
 
 ## The pitch in one paragraph
 
-You open a scene that is bigger than your screen: a crowded market square on a canal, every crate and shelf full of things. The tray says: find 8 jester masks, 10 blue jugs, 4 bowls of oranges. You drag around, zoom in on a stall, and there, behind the rope, half under a rug: a mask. Tap it and it lifts out of the picture with a little sparkle and flies to the tray, and the counter drops to 7. When a kind is done its slot clears and the next kind slides in. 30 items later the scene is done, and the next one unlocks. It is a relaxing "look closer" game, the kind you play on the sofa for ten minutes.
+The map is a pencil drawing of a little Dutch neighbourhood. Tap the canal and you are in it: a square full of stalls, bicycles and cats, bigger than your screen. The tray says 7 ducks, 8 cats, 5 keys. You drag, zoom in on a stall, and there, between the yellow tulips: a duck. A barrel wobbles; tap it, there's a clog in it. The baker has no rolling pin and says so. A key opens the blue front door. When everything is found, the whole scene hops for joy, and on the map the canal has got its colours, with people walking about. Then the harbour opens. It's a relaxing "look closer" game, the kind you play on the sofa for ten minutes.
 
 ## Pillars
 
@@ -18,17 +18,23 @@ You open a scene that is bigger than your screen: a crowded market square on a c
 4. **Made for a phone.** Smooth pan and pinch zoom, items big enough to tap at a sensible zoom, one hand.
 5. **Honest.** No ads, no purchases, no energy (see [MISSION.md](../MISSION.md)).
 
-## How a scene plays
+## How it plays
 
 | Part | What happens |
 |---|---|
-| **Scene** | One picture, bigger than the screen, put together from the kit. Drag to pan, pinch or double-tap to zoom. Opens zoomed out, so you see it all once. |
-| **Tray** | Bottom of the screen: the kinds of items still to find, each with a picture and a count (for example 8, 10, 4, 2, 3). The cards shrink so that all kinds fit, also on a phone 320 pixels wide. Tapping a tray slot selects that kind (it's highlighted), but you may tap any listed item in the scene, selected or not. |
-| **Progress** | "12/30" above the tray: items found out of the total. About 30 items per scene, in 5–8 kinds. |
-| **Finding** | Tap an item: it glows, lifts out of the scene and flies to its tray slot; the count drops. A wrong tap does nothing (a soft shake of the spot, no penalty). |
-| **Hint** | The magnifier: circles one item of the selected kind, with a brief zoom towards it. In the test it costs a star and nothing else (never the last star). With coins later, it follows the help rules in [ECONOMY.md](ECONOMY.md): a *peek*, at that level's price. |
-| **Done** | When all items are found: a short celebration, the scene shown clean with every item ticked off, stars, and the next scene. |
-| **Collection** | A gallery of finished scenes ("Tons of pictures"), grouped into chapters or places on a map. A finished scene can be replayed. |
+| **The map** | The menu. A pencil sketch of the whole neighbourhood; each place gets its colours as you find things there, and its people when it's done. A pin per place: a lock, a play sign, how far you are, or your stars. The next place opens after 20 finds in the one before. |
+| **Scene** | One picture, bigger than the screen. Drag to pan, pinch or double-tap to zoom. Opens zoomed out, so you see it all once. |
+| **Tray** | A card per kind with how many are left, and one for what people here have lost. Tap a card to choose it for the hint; the last one brings you to the next person who misses something. |
+| **Finding** | Tap an item: it lifts out and flies to its card. A wrong tap costs nothing. |
+| **Opening** | Barrels, crates, cases, boxes, baskets, parasols, shutters and the van open with a tap, and shut again. If there is something in it, it wobbles now and then. |
+| **Keys** | Chests, front doors and the letterbox are locked. Every key you find opens one lock, whichever you like. There are always exactly as many keys as locks. |
+| **Wishes** | A speech bubble over someone's head shows what they've lost. Tap them to hear about it. Find it and it flies back to them; some give you a key. |
+| **Nook and Cranny** | A gnome and a mouse, once in every place. Extra: they don't count for being done, and the map remembers them. |
+| **Everything answers** | Trees rustle, gulls fly up, bells ring, cows moo, people say something. Just for fun. |
+| **Hint** | The magnifier rings one item of the chosen kind. If that is in something, it rings what to open; if that's locked and you have no key, it rings a key. Costs a star, never the last, and nothing else. |
+| **Done** | Everybody hops, stars, and the next place. |
+| **Hide again** | A finished place again, with everything somewhere else. Endless. |
+| **Today's round** | Twelve things in one of your open places, another one every day. No streak, nothing to lose by skipping a day. |
 
 ### Details that make it feel good
 
@@ -58,10 +64,11 @@ A scene is then:
 
 | Layer | What | Where |
 |---|---|---|
-| **Ground** | Streets, paving, grass, water, quay walls, the bridge: everything flat, one picture per scene | `art/ground.webp` |
+| **Ground** | Streets, paving, grass, water, quay walls, the bridge: everything flat, one picture for a kind of scene | `art/ground-*.webp` |
 | **Shadows** | Every object's shadow on the ground, painted first, so a shadow never falls *over* the thing behind it | `art/shadows.webp` |
-| **Objects** | Houses, trees, stalls, people, clutter, and the things to find | `art/atlas.webp`, with anchors and shapes in `art/atlas.js` |
-| **Placements** | Which object stands where; what is lower in the picture is drawn later, so in front | `src/scenes/canal.js` |
+| **Objects** | Houses, trees, stalls, people, clutter, and the things to find | `art/atlas.webp` (town) and `art/atlas2.webp` (harbour, mill, winter), with anchors and shapes in `art/atlas.js` |
+| **Masks** | Per pixel of an object: how much snow lies on it, and how much light it gives in the dark | `art/mask.webp`, `art/mask2.webp` |
+| **Placements** | Which object stands where; what is lower in the picture is drawn later, so in front | `src/scenes/` |
 
 ### The kit in Blender
 
@@ -72,19 +79,22 @@ All in [blender/nook/](../blender/nook/), made without a screen, in a cloud sess
 - **[objects.py](../blender/nook/objects.py)** has one function per object, built from simple parts (`box`, `cyl`, `tube`, `prism`, `leaves`) or sculpted (below). Most are 5–20 lines. With other colours one function gives several objects: four houses, seven people.
 - **Living things are sculpted, not stacked.** `sculpt()` takes egg shapes (`E`) and bendy limbs (`T`), melts them into one skin, cuts holes in it, and paints on it: feathers, stripes, buttons, a smile (`S` is a brush stroke on the front). Before this, a swan was a ball, a tube and a cone, each with its own outline, and it looked like exactly that.
 - **Something to see up close:** leaves are little folded blades (`leaves()`), wood has a grain (any `box` in a wood colour), walls have bricks, roofs have tiles. It looks richer, and it gives things a place to hide.
-- **[art.py](../blender/nook/art.py)** renders them next to each other, one per core, only what changed, and packs them.
+- **[more.py](../blender/nook/more.py)** and **[places.py](../blender/nook/places.py)**: what opens (each has an open picture of its own), what people lose, and everything for the harbour, the mill and winter.
+- **Snow and light are masks, not new objects.** Next to its picture every object gets one of where snow would lie (what faces up) and one of what glows (windows, lamps). So the canal by night and in winter cost almost nothing: the same corner, another look.
+- **[art.py](../blender/nook/art.py)** renders them next to each other, one per core, only what changed, and packs them. The grounds go one at a time, in strips: four at once ran out of memory.
 
 ```
-python3.13 -m venv .blender-venv && .blender-venv/bin/pip install bpy==5.3.0 pillow numpy   # once, about 400 MB
-npm run nook:art -- --draft     # half size: about 2 minutes, to judge shapes and the scene
-npm run nook:art                # for real: about 6 minutes on 4 cores; later only what changed
-npm run nook:seek               # how hard is each item to spot? a table, and a sheet with a cut-out of each
-npm run nook:cover              # the hub card and the menu's picture, a still from the scene
+python3.13 -m venv .blender-venv && .blender-venv/bin/pip install bpy==5.3.0 pillow numpy scikit-image   # once, about 400 MB
+npm run nook:art -- --draft     # half size: about 5 minutes for everything, to judge shapes and scenes
+npm run nook:art                # for real: about an hour for everything, on 4 cores; later only what changed
+npm run nook:hide               # look for good hiding places in every scene, after the art or a scene changes
+npm run nook:seek -- harbour    # how hard is each item to spot? a table, and a sheet with a cut-out of each
+npm run nook:cover              # the hub card: the same corner by day, by night and in winter
 ```
 
 A draft must not be committed: the tests check that the art is the full render.
 
-**A new object:** write a function in `objects.py`, add a line to `KIT` in `art.py`, run a draft, place it in the scene. If it is deep (a house, a stall), give it a number in [depth.js](../games/nook/src/depth.js): how far its front stands before its middle.
+**A new object:** write a function in `objects.py`, add a line to `KIT` (or `KIT2`, the second atlas) in `art.py`, run a draft, place it in the scene. If it is deep (a house, a stall), give it a number in [depth.js](../games/nook/src/depth.js): how far its front stands before its middle. If it opens, makes a sound or gives light, say so in [kit.js](../games/nook/src/kit.js).
 
 ### What we learned about the look
 
@@ -111,9 +121,11 @@ What makes a thing hard to spot, in the order that it helps:
 4. **Half behind something**, never less than a third showing.
 5. **Smaller**, but at least 30 pixels at the closest zoom.
 
-`npm run nook:seek` measures it: for each item how much shows, and how far its colours are from the nearest colours around it. Above 25 it calls out to you, under 10 it's well hidden. Keep a mix: a few easy ones to start with, most between 8 and 20. Its sheet (`test-results/nook-seek.png`) shows a cut-out of each, which tells more than the number.
+`npm run nook:seek` measures it: for each item how much shows, and how far its colours are from the nearest colours around it. Above 25 it calls out to you, under 10 it's well hidden. Keep a mix: a few easy ones to start with, most between 8 and 20. Its sheet (`test-results/nook-seek-<place>.png`) shows a cut-out of each, which tells more than the number.
 
 When the hiding places of a scene change, raise its `rev`: a half-played scene then starts again, and the stars stay.
+
+**`npm run nook:hide` finds the places.** Hiding things by hand works for one scene, not for six that you can play again and again. The tool draws a scene, tries thousands of spots (on the ground, and on every surface it knows: a bench, a roof, a crate of lemons), and keeps the ones where part of the item shows, the rest is behind something, and the colours around it are close to its own. About 250 per scene, in `scenes/<id>.hides.js`. A round draws from those, checks itself for fairness (enough shows, nothing too close together, with everything shut and with everything open), and draws again if it isn't fair. The first time in a scene is always the same; Canal corner's is hidden by hand.
 
 ### Quality checklist (per scene)
 
@@ -126,44 +138,57 @@ When the hiding places of a scene change, raise its `rev`: a half-played scene t
 
 ### Size
 
-- All the art of Canal corner is **about 890 KB**: the atlas 760 KB (3072 × 3175, every object at 160 pixels per unit), the ground 100 KB, the shadows 30 KB. A painting of the same sharpness would be 1.5–3 MB, for one scene only.
-- The next scene from the same kit costs its ground and its new objects: 100–400 KB. Twenty scenes would stay under 10 MB.
-- In memory the atlas is about 40 MB, plus a third for smaller copies, on the graphics chip. Keep both sides of an atlas under 4096 pixels (some phones can't go bigger): a second theme gets an atlas of its own.
+- All the art together is **2.5 MB**: two atlases (1.7 MB, every object at 160 pixels per unit), five grounds, the masks and shadows. Six paintings of the same sharpness would be 10 to 18 MB.
+- The next place costs its ground and its new objects: 100–400 KB. The same place in another light or season: nothing but its list of placements.
+- Both sides of an atlas stay under 4096 pixels (some phones can't go bigger).
 
 ## How it is built
 
-WebGL without a library, ES modules. Draws only when something changes.
+WebGL without a library, ES modules. While nothing happens it draws about 25 times a second, for the trees, the boats and the mill; after a minute and a half without a touch, or with *Living picture* off in the menu, only when something changes.
 
 When something covers part of a WebGL canvas (the tray), Chrome can cut that part off the wrong side: a strip at the top stays empty. So the canvas covers only the window on the scene (`place()` in `render.js`), and the browser test looks at real screenshots.
 
 | File | What |
 |---|---|
-| `games/nook/game.js` | The shell: drag, pinch, double tap, flick, picking up, the tray, the hint, the menu, saving (`nook.v1`), `window.Nook` for the tests |
-| `src/scenes/canal.js` | The scene: `put()` for what stands there, `hide()` for what to find, `scatter()` for grass and flowers |
-| `src/scene.js` | Drawing order, and **the map of what is visible where**: every object is stamped with its own shape, back to front, on a grid of 20 cells per unit. So the game knows what the finger really touched, and how much of an item shows |
-| `src/play.js` | The rules: found, left, hints, stars |
+| `games/nook/game.js` | The shell: the map, fingers, picking up, opening, wishes, the tray, the hint, saving (`nook.v1`), `window.Nook` for the tests |
+| `src/scenes/` | A file per place: `put()` for what stands there, `hide()` for what to find. `town.js` is the canal corner that three of them share, `port.js` the harbour of the other two; `<id>.hides.js` the hiding places |
+| `src/kit.js` | What the objects can do: open, need a key, sway, make a sound, give light |
+| `src/scene.js` | Drawing order, what is open, and **the map of what is visible where**: every object is stamped with its own shape, back to front, on a grid of 20 cells per unit. So the game knows what the finger really touched, and how much of an item shows |
+| `src/play.js` | The rules: found, opened, keys, wishes, hints, stars |
+| `src/hide.js` | A round: the first time, hidden again, today's; the fairness check; the pencil scenes are written with; the editor's lines |
+| `src/map.js` | The neighbourhood in the menu, and which part of it has its colours |
 | `src/view.js` | Zoom and pan maths: what the fingers hold stays under them, soft limits, gliding in a straight line |
-| `src/render.js` | Ground, shadows and objects as one list of corners on the graphics chip, which blends between sizes of the art by itself |
+| `src/render.js` | Everything as one list of corners on the graphics chip, which also does the swaying, the snow, the night with its lamps, and the pencil |
+| `src/audio.js` | Every sound and the background of each place, made on the spot |
+| `src/editor.js` | The editor |
 | `src/config.js` | Every number |
-| `tests/nook/rules.test.mjs` | **Fairness:** every item shows enough, is big enough at the closest zoom and lies apart from the others; no scenery looks like an item; tapping, hints, saving, zoom maths |
-| `tests/nook/e2e.mjs` | A phone browser with real fingers: pinch, drag, double tap, hint, reload, and the whole scene found |
+| `tests/nook/rules.test.mjs` | **Fairness,** for every place and nine rounds of each: every item shows enough, is big enough and lies apart; as many keys as locks; every round can be played to the end with taps alone |
+| `tests/nook/e2e.mjs` | A phone browser with real fingers, in three parts at once: a whole scene played, hidden again, today's round, every place, the editor, other sizes of phone |
 
-**`?dev`** after `index.html` adds *Show everything* to the menu: a ring round everything still hidden (red when less than 33% shows). Works on the phone.
+**`?dev`** after `index.html` opens every place and adds two things to the menu: *Show everything* (a ring round everything still hidden, red when less than 33% shows) and *Edit this place*. Works on the phone.
 
-### Fixed or random placement
+### The editor: changing a place on your phone
 
-| | **Fixed** (hand-placed) | **Random** (seeded per play) |
-|---|---|---|
-| Looks | Best: every item placed with care, behind the right rope | Risk of items looking pasted on or floating |
-| Replay | Same answers every time | A finished scene can be played again with items in new spots |
-| Work | Placing 30 items per scene in the editor | Marking *where items may go* once per scene: spots on surfaces, with a depth scale and an optional "behind" layer |
+Open `index.html?editor` (or `?editor&scene=mill`, or *Edit this place* with `?dev`).
 
-**The test** has fixed placements. **Suggested:** keep those for the first play of a scene, and later, if it works, a "replay" with random placements drawn from hand-marked spots (spots, not free placement, so items always stand on something).
+- **Drag** a thing to move it. Drag the ground to look around, pinch to zoom.
+- The buttons work on what you touched last: behind or in front, higher or lower, flip, double, remove. *Add* shows the whole kit. *Try it* plays the place as it is now.
+- Red rings: things to find that don't show enough.
+- Your changes stay on that phone. **Copy** puts them on the clipboard, a line each: paste them in a chat with Claude, who puts them in the scene.
 
-### Tools still to make
+```
+barrel 3.9 9.95 > 4.2 10.1        moved
+- gull 5.6 8.95                   taken away
++ pot-pink 4 5.2 lift 0.3         added
+```
 
-- **A placement editor that works on the phone** (`?editor`): drag objects around, send them behind each other, copy the result as text for the scene file. Now the coordinates are typed by hand and checked on a picture, which works for Claude but not for you. This is the tool that makes more scenes affordable.
-- **A clutter filler:** `scatter()` for more than grass: "fill this pavement with things from this list, don't overlap, keep a path free".
+In the code: `edits: \`…\`` in the scene's definition applies such lines as they are; or work them into its `put()` lines. Raise `rev`, run `npm run nook:hide` and the tests.
+
+### A new place
+
+1. New objects in `places.py`, in `KIT2` in `art.py`; a ground if it needs one. Draft.
+2. `scenes/<id>.js` with its things, its kinds and how many of each, where one can stand (`land`, `water`); a line in `scenes/index.js`, and a pin with a few buildings in `map.js`.
+3. `npm run nook:hide -- <id> --first`, look at `npm run nook:seek -- <id>`, texts in `strings.js` (a test says which are missing).
 
 ## How it fits the mission
 
@@ -182,16 +207,19 @@ Each milestone ends with something to play on the phone and a clear question.
 | # | Milestone | What gets built | Done when |
 |---|---|---|---|
 | **M0** | **The street corner test** ✅ built 2026-12-22 | the kit in Blender, one scene, pan, pinch, tap, tray, hint, stars, saving | you played it on a phone and said: the look is good enough, and finding things feels good |
-| **M1** | **Easier scenes** | the placement editor, the clutter filler; Canal corner twice as big and fuller, with 30–40 things to find | a scene takes an evening, not days |
-| **M2** | **A chapter** | 5 scenes from one kit (market, harbour, park, station, the same corner at night or in snow), a gallery, stars and maybe coins | testers finish all five and want more |
-| **M3** | **Polish and more** | a second theme with its own objects, 15–20 scenes, replay with items in other spots (if it works), small life in the scene (a flag, water, a swan that turns its head) | ready for a release with the other games |
+| **M1** | **Easier scenes** ✅ 2026-12-22 | the placement editor, the clutter filler, a tool that finds hiding places | a scene takes an evening, not days |
+| **M2** | **A chapter** ✅ built 2026-12-22 | six places, a map, things that open, keys, wishes, hidden again, a round a day, a living picture | testers finish all six and want more |
+| **M3** | **Polish and more** | what the playtest asks; a second map with its own objects; a name | ready for a release with the other games |
 
-### What to look at in the playtest
+### What to look at in the next playtest
 
-- Does the look hold up on a real screen, zoomed in and zoomed out? Which object looks wrong?
-- Are things still too easy to spot, or too hard now? Are the other colours (a grey cat, an iron key) fun, or a trick?
-- Is zooming smooth now, also when you let go one finger at a time? Do taps land?
-- Does it stay smooth while you drag, on an older phone too?
+- **Smooth?** It moves all the time now. On an older phone too? Does it eat the battery? (*Living picture* in the menu turns it off.)
+- **Is 45 things a nice round, or too long?** Do you play a place in one go?
+- **Do you get it without explaining:** that boxes open, what a wobble means, whose bubble it is, what the keys are for?
+- **Is the night too dark?** Outside, in daylight, with the screen dimmed.
+- **Which place is the nicest, which the dullest?** That decides what comes next.
+- Hidden again: as good as the first time, or do things lie in silly places? A screenshot helps.
+- The sounds: which one annoys?
 
 ### The first playtest
 
@@ -213,17 +241,15 @@ Each milestone ends with something to play on the phone and a clear question.
 | **Too much work per scene** | A kit is shared by many scenes; the editor and the filler (M1) before more scenes. |
 | **Scenes start to look alike** | Every chapter gets its own ground, light and 20–30 objects of its own; the same corner by night is cheap. |
 | **Hidden badly:** too easy, or unfair | The tests reject unfair ones; too easy is for the playtest. |
-| **Slow while dragging** | The graphics chip draws the whole scene in three calls, only while something moves. |
+| **Slow, or warm phones** | The graphics chip does the moving; about 25 pictures a second at rest, none after 90 seconds without a touch, and a switch to turn it off. To be measured on real phones. |
 | **Looks like a copy** of the game in the screenshots | Our own name, scenes, items and style; never use their pictures, not even as placeholders. |
 
 ## Open questions
 
-- **Is the look good enough?** The question of the test. If not: rougher lines first, an image generator for single objects second.
 - **The name.** "Nook & Cranny" is a working title; check it like any name ([NAMING.md](NAMING.md)) before a store release.
 - **Portrait only?** Portrait matches the screenshots and one-handed play. Landscape would show more scene per screen.
-- **How many items per scene,** and does the count change with difficulty (for example 20 / 30 / 45), or is difficulty only how well things are hidden?
+- **How many items per scene:** about 45 now. A choice of short and long?
 - **Coins and a shop?** Coins for hints only, or nothing to buy at all (free hints that cost a star, like Graphite)?
-- **A map** ("Explore the map") to tie scenes together, or a plain gallery?
 
 ## Decision log
 
@@ -234,3 +260,6 @@ Each milestone ends with something to play on the phone and a clear question.
 | 2026-12-22 | **Blender for the kit**, with ink lines added after the render: no image tool, no licence questions, one camera and light for everything. An image generator stays possible for single objects. |
 | 2026-12-22 | **After the first playtest:** sculpted animals and people, WebGL instead of a 2D canvas (for zooming without jumps), 30 items instead of 23, in several colours and poses, hidden among lookalikes. |
 | 2026-12-22 | M0 built with real art instead of placeholders: *Canal corner*, our own Dutch theme. Hints cost a star and no coins, for now. |
+| 2026-12-22 | **"Implement everything, go wild":** things that open, keys, wishes, two mascots, six places on a map that gets its colours, day, night and winter, hidden again, today's round, a living picture, sounds, an editor for the phone. |
+| 2026-12-22 | **Night and winter are looks, not new art:** masks for snow and light. Hiding places are found by a tool and checked by the game; only the first canal is done by hand. |
+| 2026-12-22 | **No streaks and no coins.** Today's round is there when you want it. Hints still cost a star and nothing else. |

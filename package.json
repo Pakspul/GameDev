@@ -31,6 +31,7 @@
     "block-party:cover": "node scripts/block-party-cover.mjs",
     "nook:art": ".blender-venv/bin/python blender/nook/art.py",
     "nook:cover": "node scripts/nook-cover.mjs",
+    "nook:hide": "node scripts/nook-hide.mjs",
     "nook:seek": "node scripts/nook-seek.mjs",
     "test:nook": "node scripts/run-tests.mjs tests/nook",
     "test:sortery": "node scripts/run-tests.mjs tests/sortery",
