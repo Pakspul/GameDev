@@ -30,7 +30,7 @@ const SURFACES = {
 };
 /** In leaves and on tops: only for what flies, hangs or shines. */
 const HIGH = { tree: [[-1, 1, 1.4], [-0.9, 0.9, 2.1], [-0.4, 0.4, 2.7]], tree2: [[-1, 1, 1.5], [-0.9, 0.9, 2.2], [-0.4, 0.4, 2.8]], appletree: [[-1, 1, 1.5], [-0.9, 0.9, 2.2]], cypress: [[-0.25, 0.25, 0.9], [-0.2, 0.2, 1.6]], xmastree: [[-0.6, 0.6, 0.5], [-0.4, 0.4, 1.2], [-0.25, 0.25, 1.7]], lamp: [[0, 0, 2.62]], sunflowers: [[-0.3, 0.3, 0.6]], signboard: [[0, 0, 0.72]] };
-const FLIES = ["owl", "robin", "bauble", "star", "kite", "bell"], FLOATS = ["duck", "bottle", "toyboat"];
+const FLIES = ["owl", "robin", "bauble", "star", "kite", "bell"], FLOATS = ["duck", "bottle", "toyboat", "fish"];
 
 const args = process.argv.slice(2), val = (n, d) => (args.includes(n) ? +args[args.indexOf(n) + 1] : d);
 const ids = args.filter((a, i) => !a.startsWith("--") && args[i - 1] !== "--seed");
@@ -60,6 +60,8 @@ async function look({ url, id, SURFACES, HIGH, FLIES, FLOATS, first, seed }) {
   const own = {};
   const colours = (o) => (own[o] ||= (() => { const m = maskOf(o), q = document.createElement("canvas"), h = q.getContext("2d"); q.width = m.w; q.height = m.h; h.imageSmoothingQuality = "high"; h.drawImage(sprite(o, Math.max(FRAMES[o].w, FRAMES[o].h) / PX * U, 1), 0, 0, m.w, m.h); return lab(h.getImageData(0, 0, m.w, m.h).data); })());
 
+  // of a carrot more must show: its leaves alone are just leaves
+  const kindShows = { carrot: 0.78 };
   /** How it would be there: { shows, out }, or null. */
   const judge = (o, x, y, key, lift, flip) => {
     const m = maskOf(o), fr = FRAMES[o], ax = fr.ax / PX, w = fr.w / PX, x0 = Math.round((x - (flip ? w - ax : ax)) * U), y0 = Math.round((y - lift - fr.ay / PX) * U);
@@ -78,7 +80,7 @@ async function look({ url, id, SURFACES, HIGH, FLIES, FLOATS, first, seed }) {
       if (n / m.n < least) least = n / m.n;
       seen = px; cx = sx / n; cy = sy / n;
     }
-    if (least < 0.4) return null;
+    if (least < (kindShows[o] || 0.4)) return null;
     const mine = colours(o), near = [];
     for (let a = 0; a < 90; a++) { const d = (0.25 + 0.6 * ((a * 0.618) % 1)) * U, X = Math.round(cx + Math.cos(a * 2.4) * d * 1.15), Y = Math.round(cy + Math.sin(a * 2.4) * d); if (X >= 0 && Y >= 0 && X < S.mapW && Y < S.mapH) near.push((Y * S.mapW + X) * 3); }
     let out = 0, k = 0;
@@ -112,9 +114,11 @@ async function look({ url, id, SURFACES, HIGH, FLIES, FLOATS, first, seed }) {
   };
   const lost = room.filter((t) => t.wants).map((t) => t.wants), byName = {}, spots = [];
   const names = [...def.kinds.flatMap((k) => VARIANTS[k].map((o) => [o, Math.ceil(26 / VARIANTS[k].length) + 3])), ...lost.map((o) => [o, 10]), ...SECRETS.map((o) => [o, 10])];
+  // colours are compared by daylight; after dark there is less difference left, so ask for more of it
+  const least = def.look === "night" ? 10 : 0;
   for (const [o, n] of names) {
     const got = byName[o] = [];
-    for (const q of candidates(o)) { if (got.length >= n) break; if (q.out < 34 && got.every((p) => Math.hypot(p.cx - q.cx, p.cy - q.cy) > 1.8)) got.push(q); }
+    for (const q of candidates(o)) { if (got.length >= n) break; if (q.out >= least && q.out < 34 && got.every((p) => Math.hypot(p.cx - q.cx, p.cy - q.cy) > 1.8)) got.push(q); }
     spots.push(...got.map((q) => q.s));
   }
   let FIRST = null;
@@ -171,7 +175,9 @@ if (args.includes("--surfaces")) {
     await writeFile(file, `// Hiding places, found by scripts/nook-hide.mjs (npm run nook:hide). FIRST: what lies where the first time, free to\n// change by hand: [what, x, y, drawing order, how high, flipped] or [what, "the id of what it is in"]. SPOTS: good places for every\n// time after that.\nexport const FIRST = ${s.counts ? lines(r.FIRST || was) : "[]"};\n\nexport const SPOTS = ${packed(r.spots)};\n`);
     console.log(`${s.id}: ${r.spots.length} places${r.FIRST ? `, first time ${r.FIRST.length} things` : ""}\n  ` + Object.entries(r.stats).map((e) => e.join(" ")).join(", "));
   };
-  await Promise.all(todo.map((s) => one(s).catch((e) => { console.error(`${s.id}: ${e.message}`); process.exitCode = 1; })));
+  // four at a time: each has the whole picture in memory a few times over
+  const work = async () => { for (let s; (s = todo.shift());) await one(s).catch((e) => { console.error(`${s.id}: ${e.message}`); process.exitCode = 1; }); };
+  await Promise.all([1, 2, 3, 4].map(work));
 }
 await browser.close();
 server.close();

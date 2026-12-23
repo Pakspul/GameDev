@@ -8,9 +8,10 @@ export const PLACES = [
   { id: "canal", x: 5.6, y: 16.2, spot: [5, 15.6, 7.6] },
   { id: "harbour", x: 6.2, y: 25.6, spot: [5.5, 27, 8.6] },
   { id: "night", x: 17.4, y: 16.2, spot: [18, 15.6, 7] },
-  { id: "mill", x: 8.8, y: 8.6, spot: [6.5, 5, 8.4] },
+  { id: "mill", x: 10.2, y: 8.2, spot: [10.2, 4.8, 7] },
   { id: "lights", x: 17.0, y: 30.6, spot: [17.6, 29.8, 7.4] },
   { id: "winter", x: 17, y: 6.4, spot: [18, 5, 6.4] },
+  { id: "millnight", x: 3.2, y: 8.6, spot: [2.6, 6.2, 7.2] },
 ];
 
 function draw(done) {
@@ -21,6 +22,7 @@ function draw(done) {
   put("millbody", 11.3, 7.0); put("sails", 11.3, 7.0, { lift: 2.85, key: 9.2 }); put("barn", 3.2, 10.4); put("haybale", 6.0, 10.9); put("haybale", 0.6, 11.3); put("fence", 9.0, 3.2); put("bush", 13.6, 8.0); put("sack", 9.2, 8.1);
   scatter(["tuft", "daisies", "poppies"], 14, 3.2, 3, 5, 7.5, 0.9); scatter(["tuft", "daisies"], 10, 8.6, 3.5, 13, 9.4, 0.9);
   when("mill", () => { put("cow", 9.8, 4.6); put("sheep", 4.4, 6.9); put("farmer", 6.4, 8.2, { flip: true }); put("goose", 7.9, 9.6); put("tractor", 7.3, 11.6); put("sheep", 12.6, 4.2, { flip: true }); });
+  when("millnight", () => { put("firepit", 5.4, 9.4); put("violinist", 6.6, 9.5); put("stargazer", 1.0, 8.9); put("nightgirl", 4.2, 9.2, { flip: true }); });
   // ---- The pond ----
   put("koekstall", 19.4, 3.7); put("xmastree", 14.6, 4.4); put("cypress", 21.2, 6.4); put("tree2", 21.2, 9.3); put("sled", 14.6, 7.5); put("bush2", 20.2, 8.4);
   when("winter", () => { put("snowman-nose", 20.3, 5.2); put("skater", 16.3, 5.5); put("skater-girl", 18.1, 6.2, { flip: true }); put("boy", 17.5, 4.9); put("cook", 17.2, 3.6); put("firepit", 15.4, 7.9); });

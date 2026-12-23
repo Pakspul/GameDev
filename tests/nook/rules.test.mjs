@@ -1,5 +1,5 @@
-// Nook & Cranny's scene and rules: every item can really be found (visible enough, big enough, not next to
-// another), the visible map, tapping, hints, stars and saving; and the view's zoom and pan maths.
+// Nook & Cranny's scene and rules: the visible map, tapping, hints, stars and saving, the puzzles and their texts; and
+// the view's zoom and pan maths. Whether every item can really be found: rounds.mjs.
 import test from "node:test";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
@@ -8,10 +8,10 @@ import { CONFIG, starsFor } from "../../games/nook/src/config.js";
 import { Scene } from "../../games/nook/src/scene.js";
 import { Play } from "../../games/nook/src/play.js";
 import { View } from "../../games/nook/src/view.js";
-import { roundOf, daily, applyEdits } from "../../games/nook/src/hide.js";
+import { daily, applyEdits } from "../../games/nook/src/hide.js";
 import { SECRETS, VARIANTS } from "../../games/nook/src/kit.js";
 import { MAP, mapOf, PLACES, spotsOf } from "../../games/nook/src/map.js";
-import { SCENES } from "../../games/nook/src/scenes/index.js";
+import { SCENES, puzzlesOf } from "../../games/nook/src/scenes/index.js";
 import { CANAL } from "../../games/nook/src/scenes/canal.js";
 import { FRAMES, PX } from "../../games/nook/art/atlas.js";
 
@@ -19,57 +19,10 @@ const phone = (dpr = 2.625, w = 412, h = 650) => { const v = new View(CANAL.w, C
 
 test("the art is the full render, not a draft", () => assert.equal(PX, 160));
 
-/** Every round worth checking: the first time in every scene, a handful of others, and rounds of the day. */
-const ROUNDS = SCENES.flatMap((def) => [0, 1, 2, 3, 4, 5, 6].map((seed) => [def, seed, 0]).concat([[def, 20800, 12], [def, 20801, 12]]));
-const named = (def, seed, few) => `${def.id}, ${few ? "today " : "round "}${seed}`;
-const sceneFor = (def, seed = 0, few = 0) => new Scene(def, roundOf(def, seed, few));
 
-test("in every round every item can be seen well enough, with things open and shut, inside the picture", () => {
-  for (const [def, seed, few] of ROUNDS) {
-    const s = sceneFor(def, seed, few), fair = (t) => {
-      const p = s.seen(t.item), what = `${named(def, seed, few)}: ${t.o} at ${t.x}, ${t.y}`;
-      assert.ok(p.part >= CONFIG.fair.visible, `${what}: only ${Math.round(p.part * 100)}% shows`);
-      assert.ok(p.x > 0.3 && p.y > 0.3 && p.x < def.w - 0.3 && p.y < def.h - 0.3, `${what}: on the edge`);
-    };
-    for (const t of s.items) if (!s.hiddenBy(t.item)) fair(t);
-    s.openAll();
-    for (const t of s.items) fair(t);
-  }
-});
 
-test("every item is big enough to tap at the closest zoom, on phones and tablets", () => {
-  for (const def of SCENES) { const s = sceneFor(def); for (const v of [phone(), phone(3, 360, 560), phone(2, 800, 1100)]) for (const t of s.items)
-    assert.ok(Math.max(...s.box(t).slice(2)) * v.max >= CONFIG.fair.size, `${t.o} is small at ${v.max.toFixed(0)} px per unit`); }
-});
 
-test("items lie apart, so a tap always means one of them", () => {
-  for (const [def, seed, few] of ROUNDS) {
-    const s = sceneFor(def, seed, few).openAll(), at = s.items.map((t) => s.seen(t.item));
-    for (let i = 0; i < at.length; i++) for (let j = 0; j < i; j++)
-      assert.ok(Math.hypot(at[i].x - at[j].x, at[i].y - at[j].y) >= CONFIG.fair.apart, `${named(def, seed, few)}: ${s.items[i].o} and ${s.items[j].o} are too close (${at[i].x.toFixed(1)}, ${at[i].y.toFixed(1)})`);
-  }
-});
 
-test("the tray's kinds are exactly the kinds in the scene, and none of them is scenery too", () => {
-  for (const [def, seed, few] of ROUNDS) {
-    const s = sceneFor(def, seed, few), kinds = new Set(s.items.filter((t) => !t.lost && !t.secret).map((t) => t.kind));
-    assert.deepEqual([...kinds].sort(), def.kinds.filter((k) => !few || k !== "key").sort(), named(def, seed, few));
-    for (const t of s.things) if (t.item < 0) assert.ok(!def.kinds.includes(t.kind) && !SECRETS.includes(t.kind), `${def.id}: ${t.o} is there but can't be found`);
-  }
-});
-
-test("a whole place has some forty things, with as many keys as locks; today's round has twelve and no locks to pick", () => {
-  for (const [def, seed, few] of ROUNDS) {
-    const s = sceneFor(def, seed, few), p = new Play(s), what = named(def, seed, few);
-    if (few) { assert.equal(p.total, 12, what); assert.equal(s.people.length, 0); continue; }
-    assert.ok(p.total >= 38 && p.total <= 52, `${what}: ${p.total}`);
-    assert.equal(p.count("key") + s.people.filter((t) => t.gift === "key").length, s.things.filter((t) => t.opens?.lock).length, `${what}: keys and locks`);
-    for (const k of SECRETS) assert.equal(s.items.filter((t) => t.kind === k).length, 1, `${what}: ${k}`);
-    assert.ok(s.people.length >= 3);
-    for (const who of s.people) assert.equal(s.items.filter((t) => t.o === who.wants).length, 1, `${what}: ${who.o} misses ${who.wants}`);
-    assert.ok(s.items.filter((t) => t.box_?.opens.lock).every((t) => t.kind !== "key" && !t.lost), `${what}: a key behind a lock`);
-  }
-});
 
 test("everything placed is drawn with art that exists, back to front, and what opens has its open picture", () => {
   for (const def of [...SCENES, mapOf(new Set()), MAP]) {
@@ -80,32 +33,6 @@ test("everything placed is drawn with art that exists, back to front, and what o
   for (const list of Object.values(VARIANTS)) for (const o of list) assert.ok(FRAMES[o], o);
 });
 
-/** Play a scene with nothing but taps: open what opens, take what shows, until nothing moves any more. */
-function playOut(p) {
-  const s = p.scene;
-  for (let go = true; go && !p.done;) {
-    go = false;
-    for (const t of s.things) if (t.opens && !t.open && !(t.opens.lock && p.keys < 1)) {
-      // a place where the thing itself shows, and no item
-      const [bx, by, bw, bh] = s.box(t); let r = null;
-      for (let y = by; y < by + bh && !r?.t; y += 0.05) for (let x = bx; x < bx + bw; x += 0.05) if (s.thingAt(x, y) === t && !(s.asks(t))) { r = p.tap(x, y, 0); break; }
-      assert.ok(r && ["open", "unlock"].includes(r.type) && r.t === t, `${s.id}: ${t.o} at ${t.x}, ${t.y} can't be tapped open`);
-      go = true;
-    }
-    for (const t of s.items) if (!p.found.has(t.item) && !(t.box_ && !t.box_.open)) {
-      const at = s.seen(t.item), r = p.tap(at.x, at.y, 0.3);
-      if (r?.type === "find") go = true;
-    }
-  }
-}
-test("every round can be played to the end with taps alone: no key is ever missing", () => {
-  for (const [def, seed, few] of ROUNDS) {
-    const p = new Play(sceneFor(def, seed, few));
-    playOut(p);
-    assert.ok(p.done, `${named(def, seed, few)}: ${p.got} of ${p.total}`);
-    assert.equal(p.keys, 0); assert.ok(p.scene.people.every((t) => t.helped)); assert.equal(p.stars, 3);
-  }
-});
 
 const box = (more = [], kinds = ["duck", "key"]) => ({ id: "t", rev: 1, w: 9, h: 6, kinds, things: [{ o: "chest", x: 2, y: 3, id: "a" }, { o: "barrel", x: 4, y: 3, id: "b" }, { o: "duck", in: "a", find: true }, { o: "duck", in: "b", find: true }, ...more] });
 test("what is in a box is only there when it's open; a lock needs a key, and each key opens one", () => {
@@ -163,12 +90,8 @@ test("saved with what is found and open; a scene that changed since starts again
   assert.equal(new Play(new Scene(CANAL), { rev: 2, found: [0, 1, 2], hints: 2 }).found.size, 0);
 });
 
-test("hidden again is somewhere else, and the same seed is the same round; today is the same all day", () => {
-  for (const def of SCENES) {
-    const key = (seed) => roundOf(def, seed).filter((t) => t.find).map((t) => `${t.o} ${t.in || t.x + "," + t.y}`);
-    assert.deepEqual(key(3), key(3));
-    const a = new Set(key(3)); assert.ok(key(4).filter((k) => a.has(k)).length < a.size / 2, def.id + ": too much in the same place");
-  }
+
+test("today is the same all day, and tomorrow is another place", () => {
   const ids = SCENES.map((s) => s.id), m = daily(new Date(2026, 11, 22, 0, 5), ids), e = daily(new Date(2026, 11, 22, 23, 55), ids), n = daily(new Date(2026, 11, 23, 0, 5), ids);
   assert.deepEqual(m, e); assert.notEqual(m.day, n.day); assert.notEqual(m.id, n.id);
 });
@@ -183,13 +106,30 @@ test("the editor's lines change a scene: move, take away, add; and a line that f
 
 test("every kind, wish, place and name has its text, in English and in Dutch", () => {
   const texts = {}; runInNewContext(readFileSync(new URL("../../games/nook/strings.js", import.meta.url), "utf8"), { I18n: { add: (t) => Object.assign(texts, t), apply() {} } });
-  const need = [...SCENES.flatMap((s) => ["scene." + s.id, "about." + s.id, ...s.kinds.map((k) => "it." + k), ...s.things.filter((t) => t.wants).map((t) => "wish." + t.wants)]), "it.lost", ...SECRETS, ...SECRETS.map((k) => k + "Is")];
+  const need = [...SCENES.flatMap((s) => ["scene." + s.place, "about." + s.id, ...s.kinds.map((k) => "it." + k), ]), "it.lost", ...SECRETS, ...SECRETS.map((k) => k + "Is")];
   for (const lang of ["en", "nl"]) for (const k of need) assert.ok(texts[lang][k], `${lang}: ${k}`);
+  for (const lang of ["en", "nl"]) for (const def of SCENES) for (const t of def.things) if (t.wants)
+    assert.ok(texts[lang][`wish.${t.wants}.${t.o.split("-")[0]}`] || texts[lang]["wish." + t.wants], `${lang}, ${def.id}: ${t.o} has no words for ${t.wants}`);
   assert.deepEqual(Object.keys(texts.en), Object.keys(texts.nl));
 });
-test("the map has a pin for every scene, and a place gets its colours as things are found", () => {
-  assert.deepEqual(PLACES.map((p) => p.id).sort(), SCENES.map((s) => s.id).sort());
-  assert.deepEqual(spotsOf((id) => ({ canal: 1, harbour: 0.5 })[id] || 0).map((s) => s[3]), [1, 0.45, 0, 0, 0, 0]);
+test("seven places with three puzzles each; no two in a place look for the same things or have the same people asking", () => {
+  assert.equal(SCENES.length, 21); assert.equal(new Set(SCENES.map((s) => s.id)).size, 21);
+  assert.deepEqual(SCENES.slice(0, 7).map((s) => s.no), [1, 1, 1, 1, 1, 1, 1]);
+  for (const { id } of SCENES.slice(0, 7)) {
+    const three = puzzlesOf(id); assert.deepEqual(three.map((s) => s.no), [1, 2, 3], id);
+    assert.deepEqual(three.map((s) => s.id), [id, id + "-2", id + "-3"]);
+    const kinds = three.flatMap((s) => s.kinds.filter((k) => k !== "key")), asks = three.flatMap((s) => s.things.filter((t) => t.wants).map((t) => `${t.o} ${t.wants}`));
+    assert.equal(new Set(kinds).size, kinds.length, `${id}: ${kinds}`); assert.equal(new Set(asks).size, asks.length, `${id}: ${asks}`);
+  }
+  // what someone misses is nowhere else in the picture: not among what's in the tray, and not as scenery
+  for (const def of SCENES) for (const t of def.things) if (t.wants) {
+    assert.ok(!def.kinds.includes(t.wants), `${def.id}: ${t.wants} is lost and in the tray`);
+    assert.equal(def.things.filter((q) => q.o === t.wants).length, 1, `${def.id}: ${t.wants}`);
+  }
+});
+test("the map has a pin for every place, and a place gets its colours as things are found", () => {
+  assert.deepEqual(PLACES.map((p) => p.id), SCENES.filter((s) => s.no === 1).map((s) => s.id));
+  assert.deepEqual(spotsOf((id) => ({ canal: 1, harbour: 0.5 })[id] || 0).map((s) => s[3]), [1, 0.45, 0, 0, 0, 0, 0]);
   assert.ok(MAP.things.length > mapOf().things.length + 20);
 });
 

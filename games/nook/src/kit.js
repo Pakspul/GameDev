@@ -66,6 +66,7 @@ export const VARIANTS = {
   starfish: ["starfish", "starfish-pink", "starfish-sand"], bottle: ["bottle", "bottle-blue"], crab: ["crab", "crab-blue"], anchor: ["anchor", "anchor-red"], star: ["star", "star-pink", "star-blue"], owl: ["owl", "owl-white"],
   candle: ["candle", "candle-red"], egg: ["egg", "egg-pink", "egg-yellow"], hen: ["hen", "hen-white", "hen-black"], mushroom: ["mushroom", "mushroom-brown"], bell: ["bell", "bell-silver"], mitten: ["mitten", "mitten-red"],
   ginger: ["ginger", "ginger-up"], bauble: ["bauble", "bauble-blue", "bauble-gold"], robin: ["robin", "robin-back"],
+  book: ["book"], mug: ["mug"], fish: ["fish"], carrot: ["carrot"], can: ["can"], football: ["football"],
 };
 /** The two who are in every scene, and not in the tray. */
 export const SECRETS = ["nook", "cranny"];

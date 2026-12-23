@@ -2,7 +2,7 @@
 
 *Working title: Nook & Cranny.* A calm hidden-object game for phones, played in portrait. Each level is one big, busy scene full of things: a harbour market, a fairy forest, a reading corner, a night bridge. A tray at the bottom shows what to find ("8 masks, 4 bowls of oranges, 2 strings of beads"). Pan and pinch around the scene, tap an item when you spot it, and it flies into the tray. No timer, no rush.
 
-**Status: six places on a map (2026-12-22).** In `games/nook/`: Canal corner, The harbour, Canal by night, The windmill, Harbour after dark and Canal in winter, each with 43 to 49 things to find. Boxes, doors and shutters open, some need a key; people miss something and thank you for it; Nook the gnome and Cranny the mouse hide everywhere. A finished place can be hidden again, with everything somewhere else, and there is a short round every day. All of it is made of about 230 objects rendered in Blender: **not as paintings, but as a kit** (see [The art](#the-art-a-kit-not-a-painting)). On the hub as New and Prototype. The next step is a playtest: [what to look at](#what-to-look-at-in-the-next-playtest).
+**Status: 21 puzzles in seven places (2026-12-23).** In `games/nook/`: Canal corner, The harbour, Canal by night, The windmill, Harbour after dark, Canal in winter and The windmill by night, each with three puzzles of 43 to 49 things to find. Boxes, doors and shutters open, some need a key; people miss something and thank you for it; Nook the gnome and Cranny the mouse hide everywhere. A finished place can be hidden again, with everything somewhere else, and there is a short round every day. All of it is made of about 230 objects rendered in Blender: **not as paintings, but as a kit** (see [The art](#the-art-a-kit-not-a-painting)). On the hub as New and Prototype. The next step is a playtest: [what to look at](#what-to-look-at-in-the-next-playtest).
 
 The genre is hidden-object games, like the store screenshots this idea came from (seen 2026-11-28), and a second one, a film studio seen from above (2026-12-22). They are a reference for the genre only. The name, scenes, items and look are all our own (see [ROADMAP.md](ROADMAP.md#game-ideas)).
 
@@ -22,19 +22,20 @@ The map is a pencil drawing of a little Dutch neighbourhood. Tap the canal and y
 
 | Part | What happens |
 |---|---|
-| **The map** | The menu. A pencil sketch of the whole neighbourhood; each place gets its colours as you find things there, and its people when it's done. A pin per place: a lock, a play sign, how far you are, or your stars. The next place opens after 20 finds in the one before. |
+| **The map** | The menu. A pencil sketch of the whole neighbourhood; each place gets its colours as you find things there, and its people when it's done. A pin per place: a lock, a play sign, how far you are, or your stars (of 9). The next place opens after 20 finds in the first puzzle of the one before. |
+| **Three puzzles** | Every place has three, each with its own things to find, its own people who miss something (they also stand somewhere else), its own stars and its own Nook and Cranny. Finishing one opens the next, right from the result card. |
 | **Scene** | One picture, bigger than the screen. Drag to pan, pinch or double-tap to zoom. Opens zoomed out, so you see it all once. |
 | **Tray** | A card per kind with how many are left, and one for what people here have lost. Tap a card to choose it for the hint; the last one brings you to the next person who misses something. |
 | **Finding** | Tap an item: it lifts out and flies to its card. A wrong tap costs nothing. |
 | **Opening** | Barrels, crates, cases, boxes, baskets, parasols, shutters and the van open with a tap, and shut again. If there is something in it, it wobbles now and then. |
 | **Keys** | Chests, front doors and the letterbox are locked. Every key you find opens one lock, whichever you like. There are always exactly as many keys as locks. |
 | **Wishes** | A speech bubble over someone's head shows what they've lost. Tap them to hear about it. Find it and it flies back to them; some give you a key. |
-| **Nook and Cranny** | A gnome and a mouse, once in every place. Extra: they don't count for being done, and the map remembers them. |
+| **Nook and Cranny** | A gnome and a mouse, once in every puzzle. Extra: they don't count for being done, and the map remembers them. |
 | **Everything answers** | Trees rustle, gulls fly up, bells ring, cows moo, people say something. Just for fun. |
 | **Hint** | The magnifier rings one item of the chosen kind. If that is in something, it rings what to open; if that's locked and you have no key, it rings a key. Costs a star, never the last, and nothing else. |
 | **Done** | Everybody hops, stars, and the next place. |
-| **Hide again** | A finished place again, with everything somewhere else. Endless. |
-| **Today's round** | Twelve things in one of your open places, another one every day. No streak, nothing to lose by skipping a day. |
+| **Hide again** | A finished puzzle again, with everything somewhere else. Endless. |
+| **Today's round** | Twelve things from one of your open puzzles, another one every day. No streak, nothing to lose by skipping a day. |
 
 ### Details that make it feel good
 
@@ -125,7 +126,7 @@ What makes a thing hard to spot, in the order that it helps:
 
 When the hiding places of a scene change, raise its `rev`: a half-played scene then starts again, and the stars stay.
 
-**`npm run nook:hide` finds the places.** Hiding things by hand works for one scene, not for six that you can play again and again. The tool draws a scene, tries thousands of spots (on the ground, and on every surface it knows: a bench, a roof, a crate of lemons), and keeps the ones where part of the item shows, the rest is behind something, and the colours around it are close to its own. About 250 per scene, in `scenes/<id>.hides.js`. A round draws from those, checks itself for fairness (enough shows, nothing too close together, with everything shut and with everything open), and draws again if it isn't fair. The first time in a scene is always the same; Canal corner's is hidden by hand.
+**`npm run nook:hide` finds the places.** Hiding things by hand works for one scene, not for six that you can play again and again. The tool draws a scene, tries thousands of spots (on the ground, and on every surface it knows: a bench, a roof, a crate of lemons), and keeps the ones where part of the item shows, the rest is behind something, and the colours around it are close to its own. (After dark it keeps more distance: colours that differ by day are nearly the same at night. Brown things, like robins, don't belong in dark tulips at all.) About 250 per scene, in `scenes/<id>.hides.js`. A round draws from those, checks itself for fairness (enough shows, nothing too close together, with everything shut and with everything open), and draws again if it isn't fair. The first time in a scene is always the same; Canal corner's is hidden by hand.
 
 ### Quality checklist (per scene)
 
@@ -151,7 +152,7 @@ When something covers part of a WebGL canvas (the tray), Chrome can cut that par
 | File | What |
 |---|---|
 | `games/nook/game.js` | The shell: the map, fingers, picking up, opening, wishes, the tray, the hint, saving (`nook.v1`), `window.Nook` for the tests |
-| `src/scenes/` | A file per place: `put()` for what stands there, `hide()` for what to find. `town.js` is the canal corner that three of them share, `port.js` the harbour of the other two; `<id>.hides.js` the hiding places |
+| `src/scenes/` | A file per place: `put()` for what stands there, `hide()` for what to find. `puzzles.js` has the second and third puzzle of every place in one table; `town.js` is the canal corner that three of them share, `port.js` the harbour of the other two; `<id>.hides.js` the hiding places |
 | `src/kit.js` | What the objects can do: open, need a key, sway, make a sound, give light |
 | `src/scene.js` | Drawing order, what is open, and **the map of what is visible where**: every object is stamped with its own shape, back to front, on a grid of 20 cells per unit. So the game knows what the finger really touched, and how much of an item shows |
 | `src/play.js` | The rules: found, opened, keys, wishes, hints, stars |
@@ -162,14 +163,15 @@ When something covers part of a WebGL canvas (the tray), Chrome can cut that par
 | `src/audio.js` | Every sound and the background of each place, made on the spot |
 | `src/editor.js` | The editor |
 | `src/config.js` | Every number |
-| `tests/nook/rules.test.mjs` | **Fairness,** for every place and nine rounds of each: every item shows enough, is big enough and lies apart; as many keys as locks; every round can be played to the end with taps alone |
-| `tests/nook/e2e.mjs` | A phone browser with real fingers, in three parts at once: a whole scene played, hidden again, today's round, every place, the editor, other sizes of phone |
+| `tests/nook/rounds.mjs` | **Fairness,** for every puzzle and nine rounds of each: every item shows enough, is big enough and lies apart; as many keys as locks; every round can be played to the end with taps alone. `rounds-1` to `rounds-4.test.mjs` each run a quarter, at the same time |
+| `tests/nook/rules.test.mjs` | Everything else without a browser: boxes, keys, wishes, hints, saving, the zoom; and that a place never repeats a thing to find or a wish in its three puzzles |
+| `tests/nook/e2e.mjs` | A phone browser with real fingers, in five parts at once: a whole scene played, the next puzzle, hidden again, today's round, every puzzle, the editor, other sizes of phone |
 
-**`?dev`** after `index.html` opens every place and adds two things to the menu: *Show everything* (a ring round everything still hidden, red when less than 33% shows) and *Edit this place*. Works on the phone.
+**`?dev`** after `index.html` opens every puzzle and adds two things to the menu: *Show everything* (a ring round everything still hidden, red when less than 33% shows) and *Edit this place*. Works on the phone.
 
 ### The editor: changing a place on your phone
 
-Open `index.html?editor` (or `?editor&scene=mill`, or *Edit this place* with `?dev`).
+Open `index.html?editor` (or `?editor&scene=mill-2`, or *Edit this place* with `?dev`).
 
 - **Drag** a thing to move it. Drag the ground to look around, pinch to zoom.
 - The buttons work on what you touched last: behind or in front, higher or lower, flip, double, remove. *Add* shows the whole kit. *Try it* plays the place as it is now.
@@ -184,10 +186,22 @@ barrel 3.9 9.95 > 4.2 10.1        moved
 
 In the code: `edits: \`…\`` in the scene's definition applies such lines as they are; or work them into its `put()` lines. Raise `rev`, run `npm run nook:hide` and the tests.
 
+### A new puzzle
+
+The cheapest way to more game: no art, about 8 KB. A line in `scenes/puzzles.js`:
+
+1. Five kinds to find and how many of each (some 38 together). Not one that is in another puzzle of that place, and nothing that already stands there. At most two that come in only one colour (book, mug, fish, carrot, can, football). A small story helps: a crate from the harbour fell open in town.
+2. Who misses what: three or four people, of whom one or two give a key.
+3. Some clutter that goes with it, and on which stretch of the ground.
+4. An empty `scenes/<id>.hides.js` (`export const FIRST = []; export const SPOTS = [];`), then `npm run nook:hide -- <id> --first`. If it says there is no place for something, try `--seed 2`.
+5. The texts: `about.<id>`, and `wish.<what>.<who>` when the general one doesn't fit.
+
+The menu has room for three in a place, and the tests expect three.
+
 ### A new place
 
 1. New objects in `places.py`, in `KIT2` in `art.py`; a ground if it needs one. Draft.
-2. `scenes/<id>.js` with its things, its kinds and how many of each, where one can stand (`land`, `water`); a line in `scenes/index.js`, and a pin with a few buildings in `map.js`.
+2. `scenes/<id>.js` with its things, its kinds and how many of each, where one can stand (`land`, `water`); a line in `scenes/index.js`, and a pin with a few buildings in `map.js`. Its second and third puzzle: above.
 3. `npm run nook:hide -- <id> --first`, look at `npm run nook:seek -- <id>`, texts in `strings.js` (a test says which are missing).
 
 ## How it fits the mission
@@ -209,12 +223,15 @@ Each milestone ends with something to play on the phone and a clear question.
 | **M0** | **The street corner test** ✅ built 2026-12-22 | the kit in Blender, one scene, pan, pinch, tap, tray, hint, stars, saving | you played it on a phone and said: the look is good enough, and finding things feels good |
 | **M1** | **Easier scenes** ✅ 2026-12-22 | the placement editor, the clutter filler, a tool that finds hiding places | a scene takes an evening, not days |
 | **M2** | **A chapter** ✅ built 2026-12-22 | six places, a map, things that open, keys, wishes, hidden again, a round a day, a living picture | testers finish all six and want more |
+| **M2½** | **More puzzles** ✅ built 2026-12-23 | 21 puzzles in seven places, without new art | the third puzzle in a place is still fun |
 | **M3** | **Polish and more** | what the playtest asks; a second map with its own objects; a name | ready for a release with the other games |
 
 ### What to look at in the next playtest
 
 - **Smooth?** It moves all the time now. On an older phone too? Does it eat the battery? (*Living picture* in the menu turns it off.)
-- **Is 45 things a nice round, or too long?** Do you play a place in one go?
+- **Is the third puzzle in the same street still fun,** or do you know the place by then? That decides between more puzzles and more places.
+- **Do you find the other two puzzles,** and is it right that you have to finish one to open the next?
+- **Is 45 things a nice round, or too long?** Do you play a puzzle in one go?
 - **Do you get it without explaining:** that boxes open, what a wobble means, whose bubble it is, what the keys are for?
 - **Is the night too dark?** Outside, in daylight, with the screen dimmed.
 - **Which place is the nicest, which the dullest?** That decides what comes next.
@@ -248,7 +265,7 @@ Each milestone ends with something to play on the phone and a clear question.
 
 - **The name.** "Nook & Cranny" is a working title; check it like any name ([NAMING.md](NAMING.md)) before a store release.
 - **Portrait only?** Portrait matches the screenshots and one-handed play. Landscape would show more scene per screen.
-- **How many items per scene:** about 45 now. A choice of short and long?
+- **How many items per puzzle:** about 45 now. A choice of short and long?
 - **Coins and a shop?** Coins for hints only, or nothing to buy at all (free hints that cost a star, like Graphite)?
 
 ## Decision log
@@ -263,3 +280,4 @@ Each milestone ends with something to play on the phone and a clear question.
 | 2026-12-22 | **"Implement everything, go wild":** things that open, keys, wishes, two mascots, six places on a map that gets its colours, day, night and winter, hidden again, today's round, a living picture, sounds, an editor for the phone. |
 | 2026-12-22 | **Night and winter are looks, not new art:** masks for snow and light. Hiding places are found by a tool and checked by the game; only the first canal is done by hand. |
 | 2026-12-22 | **No streaks and no coins.** Today's round is there when you want it. Hints still cost a star and nothing else. |
+| 2026-12-23 | **Three puzzles per place, and the windmill by night: 21 instead of 6.** A puzzle is a picture plus a list, and the list costs next to nothing. No new art. The first puzzles are as they were, so nobody loses stars; the places keep opening after 20 finds, the next puzzle in a place after finishing the one before. Really new places wait for the playtest. |
