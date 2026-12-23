@@ -5,7 +5,7 @@
 // where it shows; then the map, the other scenes, hidden again, today's round and the editor.
 // Serves dist/ (run `npm run build` first; `npm test` does it), or the source with --src.
 //
-// It runs in three parts at the same time, each with a browser of its own; one alone: --part play|again|sizes.
+// It runs in five parts at the same time, each with a browser of its own; one alone: --part play|again|sizes|puzzles1|puzzles2.
 //
 //   node tests/nook/e2e.mjs [--src] [--part play]
 import { createRequire } from "node:module";
@@ -22,7 +22,7 @@ if (!existsSync(join(DIR, "games/nook/index.html"))) { console.error(`No Nook & 
 mkdirSync(OUT, { recursive: true });
 const PART = process.argv.includes("--part") ? process.argv[process.argv.indexOf("--part") + 1] : "";
 if (!PART) {
-  const codes = await Promise.all(["play", "again", "sizes"].map((part) => new Promise((done) => {
+  const codes = await Promise.all(["play", "again", "sizes", "puzzles1", "puzzles2"].map((part) => new Promise((done) => {
     let out = ""; const p = spawn(process.execPath, [fileURLToPath(import.meta.url), ...process.argv.slice(2), "--part", part]);
     p.stdout.on("data", (d) => (out += d)); p.stderr.on("data", (d) => (out += d)); p.on("close", (code) => { console.log(out.trimEnd()); done(code); });
   })));
@@ -102,10 +102,13 @@ await check("the menu is the map, with a pin for every place and only the first 
   ok(await ev(() => Nook.ready), "the art didn't load");
   ok(await page.isVisible("#btnPlay"), "no play button");
   const pins = await ev(() => [...document.querySelectorAll("#pins button")].map((b) => b.className));
-  ok(pins.length === 6 && pins.filter((c) => /locked/.test(c)).length === 5, pins.join("|"));
+  ok(pins.length === 7 && pins.filter((c) => /locked/.test(c)).length === 6, pins.join("|"));
   await page.tap('[data-place="harbour"]'); await still();
   ok(await page.isDisabled("#btnPlay"), "a locked place can be played");
   await page.tap('[data-place="canal"]'); await still();
+  const three = await ev(() => [...document.querySelectorAll("#lobby .puzzles button")].map((b) => b.className));
+  ok(three.join() === "on,locked,locked", "the puzzles: " + three);
+  await page.tap('[data-puzzle="canal-2"]'); await still(); ok(await page.isDisabled("#btnPlay"), "a locked puzzle can be played"); await page.tap('[data-puzzle="canal"]'); await still();
   ok((await page.locator("#btnToday").count()) === 0, "today's round before the first find");
   await page.screenshot({ path: join(OUT, "nook-e2e-menu.png") });
 });
@@ -247,6 +250,7 @@ await check("everything can be found by zooming in and tapping it; then the star
   await page.waitForTimeout(800);
   ok((await page.locator("#resultStars .on").count()) === 2, "not two stars after one hint");
   await page.screenshot({ path: join(OUT, "nook-e2e-done.png") });
+  ok(await page.isVisible("#resultNext"), "the next puzzle isn't offered");
   await page.tap("#resultMain");
   ok(await ev(() => Nook.state === "menu" && Nook.save.scenes.canal.stars === 2), "stars not saved");
 });
@@ -254,13 +258,30 @@ await check("the next place is open, the place that's done has its colours, and 
   await still(); await page.waitForTimeout(300);
   await page.screenshot({ path: join(OUT, "nook-e2e-map.png") });
   const r = await ev(() => ({ locked: document.querySelectorAll("#pins .locked").length, spot: Nook.R.spots[0][3], pair: Nook.save.scenes.canal.pair, place: Nook.place, off: document.querySelectorAll("#lobby .pair .off").length }));
-  ok(r.locked === 4 && r.spot === 1 && r.pair.nook && r.pair.cranny && r.place === "harbour", JSON.stringify(r));
+  ok(r.locked === 5 && r.spot === 1 && r.pair.nook && r.pair.cranny && r.place === "harbour", JSON.stringify(r));
 });
 }
 if (PART === "again") {
 await open("", { scenes: { canal: { stars: 2, rounds: 1, best: 45 } }, tips: { start: 1 } });
-await check("hidden again: the same place, everything somewhere else", async () => {
+await check("a finished puzzle opens the next: its pin goes there, it plays, and it's kept apart from the first", async () => {
   await page.tap('[data-place="canal"]'); await still();
+  ok(await ev(() => Nook.place === "canal-2" && document.querySelectorAll("#lobby .puzzles .locked").length === 1), "not at the second: " + (await ev(() => Nook.place)));
+  await page.tap("#btnPlay"); await still();
+  const n = await ev(() => Nook.play.scene.items.find((t) => !Nook.play.scene.hiddenBy(t.item)).item);
+  await page.touchscreen.tap(...(await goTo(n))); await still(); await page.click(".gnav-back"); await still();
+  ok(await ev(() => Nook.place === "canal-2" && Nook.save.scenes["canal-2"].best === 1 && Nook.save.scenes.canal.stars === 2 && /^1.45/.test(document.querySelector('[data-puzzle="canal-2"] .foot').textContent)), "not kept: " + (await page.textContent("#lobby")));
+  ok(/3\/9|2\/9/.test(await page.textContent('[data-place="canal"]')), "the pin: " + (await page.textContent('[data-place="canal"]')));
+});
+await check("finishing the second goes straight on to the third", async () => {
+  await page.tap("#btnPlay"); await still();
+  await ev(() => { const P = Nook.play, last = P.scene.items.find((t) => !P.found.has(t.item) && !P.scene.hiddenBy(t.item) && !t.secret).item; for (const t of P.scene.items) if (t.item !== last) P.take(t.item); window.last = last; });
+  await page.touchscreen.tap(...(await goTo(await ev(() => window.last)))); await page.waitForFunction(() => Nook.state === "over"); await page.waitForTimeout(300);
+  await page.tap("#resultNext"); await still();
+  ok(await ev(() => Nook.state === "play" && Nook.play.scene.id === "canal-3" && Nook.play.found.size === 0), "not at the third");
+  await page.click(".gnav-back"); await still();
+});
+await check("hidden again: the same place, everything somewhere else", async () => {
+  await page.tap('[data-puzzle="canal"]'); await still();
   const where = () => ev(() => Nook.play.scene.items.map((t) => t.o + t.x.toFixed(2)));
   await page.tap("#btnPlay"); await still(); const a = new Set(await where());
   await ev(() => { for (const t of Nook.play.scene.items) Nook.play.take(t.item); }); await page.click(".gnav-back");
@@ -278,9 +299,11 @@ await check("today's round: twelve things, found, and done for today", async () 
   await page.tap("#resultMain");
   ok(/Done/.test(await page.textContent("#btnToday")) && (await ev(() => Nook.save.scenes.canal.stars === 3)), "not kept");
 });
-await check("every other place opens and draws, without a hitch", async () => {
+}
+if (PART.startsWith("puzzles")) {
+await check("every other puzzle opens and draws, without a hitch", async () => {
   await open("?dev", {}, true);
-  for (const id of await ev(() => Nook.SCENES.map((s) => s.id).slice(1))) {
+  for (const id of (await ev(() => Nook.SCENES.map((s) => s.id).slice(1))).filter((_, i) => i % 2 === +PART.at(-1) - 1)) {
     await ev((id) => { Nook.choose(id); }, id); await still(); await page.tap("#btnPlay"); await still(); await page.waitForTimeout(500);
     ok(await ev((id) => Nook.play.scene.id === id && Nook.loaded, id), id + " didn't start");
     await page.screenshot({ path: join(OUT, `nook-e2e-${id}.png`) });

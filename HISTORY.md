@@ -19,6 +19,17 @@ Template: copy this to the top for a new day
 -
 -->
 
+## 2026-12-23
+
+**Done**
+- **Nook & Cranny: from 6 to 21 puzzles, without new art.** Every place has three now, each with its own things to find, other people who miss something, and its own stars: hens and eggs all over the canal, a harbour crate that fell open in town, an anchor in the tulip field. Finishing one opens the next. New place: the windmill by night, with a fire and lamps. Stars from before stay. The hiding places come from the tool; tests check nine rounds of every puzzle, and that a place never repeats itself. Six more kinds of things to find: books, mugs, fish, carrots, watering cans and footballs.
+
+**Decided**
+- More puzzles before more places: a puzzle is a picture plus a list, and only the picture is expensive. Really new places wait for the playtest.
+
+**Next**
+- Playtest Nook & Cranny's 21 puzzles on a phone: is the third one in the same street still fun, or do you know the place by then?
+
 ## 2026-12-22
 
 **Done**

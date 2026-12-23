@@ -119,6 +119,18 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .pair span { display: grid; place-items: center; width: 40px; height: 44px; border-radius: 10px; background: var(--paper-2); }
 .pair span.off canvas { filter: brightness(0) opacity(.22); }
 .place-right .pair span { width: 28px; height: 30px; border-radius: 8px; }
+.puzzles { display: flex; gap: 8px; }
+.puzzles button {
+  flex: 1 1 0; min-width: 0; height: 58px; padding: 4px 4px 5px; border: 0; border-radius: 14px; background: var(--paper-2); display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+}
+.puzzles button.on { background: #ffe3a3; box-shadow: inset 0 0 0 3px var(--accent); }
+.puzzles .pics { display: flex; gap: 4px; width: 100%; height: 27px; align-items: center; justify-content: center; }
+.puzzles .pics canvas { max-width: 27%; height: auto !important; }
+.puzzles .foot { display: flex; align-items: center; height: 18px; font-size: 15px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.puzzles .foot svg { width: 17px; height: 17px; color: rgba(47, 37, 64, .2); }
+.puzzles .foot svg.on { color: var(--accent); }
+.puzzles .locked .pics { filter: brightness(0) opacity(.25); }
+.puzzles .locked .foot svg { color: #6b6070; }
 .bar { height: 8px; border-radius: 4px; background: var(--paper-2); overflow: hidden; }
 .bar i { display: block; height: 100%; border-radius: 4px; background: var(--accent); }
 .acts { display: flex; gap: 8px; }
@@ -142,6 +154,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .stars { display: flex; justify-content: center; gap: 6px; }
 .stars svg { width: 44px; height: 44px; color: rgba(47, 37, 64, .16); }
 .stars svg.on { color: var(--accent); }
+.primary[hidden] { display: none; }
 .primary, .secondary { min-height: 50px; border-radius: 15px; border: 0; font-weight: 700; font-size: 18px; padding: 8px 16px; }
 .primary { background: var(--accent); color: var(--accent-ink); box-shadow: inset 0 -4px 0 var(--accent-dark); }
 .primary:disabled { background: #d8d0d6; color: #6b6070; box-shadow: none; }

@@ -3,10 +3,11 @@
 // src/scene.js. The rules: src/play.js. Drawing: src/render.js. The scenes: src/scenes. The art comes from Blender
 // (blender/nook, docs/HIDDEN-OBJECTS.md).
 //
+// A scene is one puzzle; a place on the map has three of them ("canal", "canal-2", "canal-3").
 // Saves under "nook.v1": per scene the round being played, the best stars, the most ever found, how many rounds were
 // finished, and whether Nook and Cranny were found; the round of the day; the switches; tips seen.
 // `?dev` opens all scenes and adds switches in the menu: ring everything still hidden, and the editor.
-// `?editor` starts right in the editor (src/editor.js); `?scene=mill` picks the scene.
+// `?editor` starts right in the editor (src/editor.js); `?scene=mill-2` picks the scene.
 import { CONFIG } from "./src/config.js";
 import { View } from "./src/view.js";
 import { Scene } from "./src/scene.js";
@@ -14,7 +15,7 @@ import { Play } from "./src/play.js";
 import { roundOf, daily } from "./src/hide.js";
 import { Renderer, sprite } from "./src/render.js";
 import { Sound } from "./src/audio.js";
-import { SCENES, sceneOf } from "./src/scenes/index.js";
+import { SCENES, sceneOf, puzzlesOf } from "./src/scenes/index.js";
 import { mapOf, PLACES, spotsOf } from "./src/map.js";
 import { tapOf, isPerson, SECRETS } from "./src/kit.js";
 import { PX } from "./art/atlas.js";
@@ -45,12 +46,28 @@ function record(id) {
   return r;
 }
 
-// ---- Places: which are open ------------------------------------------------------------------------------------
+// ---- Puzzles: which are open -----------------------------------------------------------------------------------
+// The next place opens after some finds in the first puzzle of the one before; the next puzzle of a place when the
+// one before it is finished.
 const listed = (def) => def.things.filter((t) => t.find && !SECRETS.includes(t.o)).length;
 const STEP = 20;                          // this many finds in one place open the next
+const FIRSTS = SCENES.filter((s) => s.no === 1), placeOf = (id) => sceneOf(id).place;
+/** The puzzle that opens this one, or undefined. */
+const before = (def) => (def.no > 1 ? puzzlesOf(def.place)[def.no - 2] : FIRSTS[FIRSTS.indexOf(def) - 1]);
+const after = (id) => puzzlesOf(placeOf(id))[sceneOf(id).no];
 const finished = (id) => record(id).rounds > 0;
-const toOpen = (i) => (i === 0 || DEV || finished(SCENES[i - 1].id) ? 0 : Math.max(0, STEP - record(SCENES[i - 1].id).best));
-const isOpen = (id) => toOpen(SCENES.findIndex((s) => s.id === id)) === 0;
+/** How many finds are still needed before it opens; 0 when it is open. */
+function toOpen(id) {
+  const def = sceneOf(id), b = before(def);
+  if (!b || DEV || finished(b.id)) return 0;
+  return Math.max(def.no > 1 ? 1 : 0, (def.no > 1 ? listed(b) : STEP) - record(b.id).best);
+}
+const isOpen = (id) => toOpen(id) === 0;
+/** Which puzzle of a place to show: the one being played, else the first that isn't finished. */
+function pick(where) {
+  const open = puzzlesOf(where).filter((s) => isOpen(s.id));
+  return (open.find((s) => record(s.id).run?.got > 0 && !finished(s.id)) || open.find((s) => !finished(s.id)) || open[0] || sceneOf(where)).id;
+}
 const part = (id) => (finished(id) ? 1 : isOpen(id) ? Math.max(0.02, Math.min(0.95, record(id).best / listed(sceneOf(id)))) : 0);
 /** Today: which scene, and how far. */
 function today() {
@@ -61,7 +78,7 @@ function today() {
 
 // ---- State ----------------------------------------------------------------------------------------------------
 let state = "menu";                       // menu | play | pause | over | edit
-let place = null, round = "place";        // the scene chosen, and which round of it: place | today
+let place = null, round = "place";        // the puzzle chosen (a scene's id), and which round of it: place | today
 let play = null, map = null, editor = null;
 let kind = null;                          // the card chosen in the tray (for the hint)
 let raf = 0, tick = 0, toastTimer = 0, move = null; // move: a flick, or a glide to a place
@@ -244,11 +261,13 @@ function tap(px, py, at) {
   kick();
 }
 let said = 0;
-function wish(t) { sound.play("hello"); R.poke(t.i, "hop"); toast(_t("wish." + t.wants), 3200); kick(); }
+/** In their own words, if they have them. */
+const words = (t) => { const own = `wish.${t.wants}.${t.o.split("-")[0]}`; return _t(I18n.has(own) ? own : "wish." + t.wants); };
+function wish(t) { sound.play("hello"); R.poke(t.i, "hop"); toast(words(t), 3200); kick(); }
 /** A tap on the map picks the nearest place. */
 function tapMap(px, py) {
   const [x, y] = view.toScene(px, py), p = PLACES.map((q) => [Math.hypot(q.x - x, q.y - y), q.id]).sort((a, b) => a[0] - b[0])[0];
-  if (p[0] < 7) choose(p[1]);
+  if (p[0] < 7) choose(pick(p[1]));
 }
 
 // ---- A find -----------------------------------------------------------------------------------------------------
@@ -269,7 +288,7 @@ function found(got) {
     const [wx, wy] = view.toPage(who.x, who.y - who.lift - 0.8), inside = wx > view.left && wx < view.left + view.w && wy > view.top && wy < view.top + view.h;
     fly(t, px, py, size, inside ? [wx, wy] : cardOf(k), () => {
       R.poke(who.i, "hop"); sound.play("thanks"); if (inside) hearts(wx, wy);
-      toast(_t("thanks." + (who.wants === "carrot" ? "carrot" : 1 + (who.i % 4))) + (gift ? " " + _t("gift") : ""), 3400);
+      toast(_t("thanks." + (who.wants === "carrot" && who.kind === "snowman" ? "carrot" : 1 + (who.i % 4))) + (gift ? " " + _t("gift") : ""), 3400);
       if (gift) fly({ o: "key" }, inside ? wx : px, inside ? wy : py, 30, [38, innerHeight - $("dock").getBoundingClientRect().height - 36], () => { hud(true); tip("key"); });
       end();
     });
@@ -336,8 +355,10 @@ function drawTray() {
     return b;
   }));
 }
+/** "The harbour 2" */
+const nameOf = (id) => _t("scene." + placeOf(id)), titleOf = (id) => `${nameOf(id)} ${sceneOf(id).no}`;
 function hud(bump) {
-  $("hudScene").textContent = round === "today" ? _t("today") : _t("scene." + play.scene.id);
+  $("hudScene").textContent = round === "today" ? _t("today") : titleOf(play.scene.id);
   $("hudFound").textContent = _t("hud.found", { n: play.got, of: play.total });
   $("btnHint").hidden = play.done;
   const locks = play.scene.things.some((t) => t.opens?.lock && !t.open), n = play.keys;
@@ -358,8 +379,8 @@ function keep() {
     r.run = { ...play.toJSON(), got: play.got };
     if (play.got > r.best) r.best = play.got;
     if (play.done) { r.stars = Math.max(r.stars, play.stars); if (!r.counted) { r.rounds++; r.counted = true; } }
-    const i = SCENES.findIndex((s, k) => !was[k] && isOpen(s.id));
-    if (i > 0) { save.tips.fresh = SCENES[i].id; setTimeout(() => { sound.play("place"); toast(_t("opened", { name: _t("scene." + SCENES[i].id) }), 3600); }, 900); }
+    const fresh = SCENES.find((s, k) => !was[k] && s.no === 1 && isOpen(s.id));        // (a next puzzle says so itself: finish())
+    if (fresh) { save.tips.fresh = fresh.id; setTimeout(() => { sound.play("place"); toast(_t("opened", { name: nameOf(fresh.id) }), 3600); }, 900); }
   }
   writeSave();
 }
@@ -399,15 +420,16 @@ function finish() {
   if (round === "today") { save.today.done = true; save.tips.days = (save.tips.days || 0) + 1; }
   keep();
   R.hint = null; move = null; party = performance.now() + 5200;
-  const id = play.scene.id, h = play.hints;
+  const id = play.scene.id, h = play.hints, more = round === "today" ? null : after(id), all = round !== "today" && puzzlesOf(placeOf(id)).every((s) => finished(s.id));
   $("resultStars").innerHTML = starRow(play.stars);
-  $("resultTitle").textContent = _t(round === "today" ? "res.today" : "res.title");
+  $("resultTitle").textContent = _t(round === "today" ? "res.today" : all ? "res.place" : "res.title", { name: nameOf(id) });
+  $("resultNext").hidden = !more || finished(more.id); $("resultMain").className = $("resultNext").hidden ? "primary" : "secondary";
   $("resultText").textContent = _t("res.text." + Math.min(h, 2).toString().replace("2", "n"), { h });
   $("resultPair").replaceChildren(...(round === "today" ? [] : pair(id, 30)));
   glide(view.W / 2, view.H / 2, view.min, 700);
   sound.play("done"); haptic(40);
   setState("over");
-  $("resultMain").focus({ preventScroll: true, focusVisible: false });
+  ($("resultNext").hidden ? $("resultMain") : $("resultNext")).focus({ preventScroll: true, focusVisible: false });
 }
 function pair(id, size) {
   return SECRETS.map((k) => { const on = !!record(id).pair[k], s = el("span", on ? "" : "off"); s.setAttribute("role", "img"); s.setAttribute("aria-label", _t(on ? "seenHim" : "still", { name: _t(k + "Is") })); s.append(sprite(k, size)); return s; });
@@ -418,25 +440,27 @@ function toMenu() {
   setState("menu"); openMap();
 }
 $("resultMain").onclick = toMenu;
+$("resultNext").onclick = () => { if (state === "over") start("go", after(play.scene.id).id); };
 $("resultLook").onclick = () => setState("play");
 
 // ---- The map ----------------------------------------------------------------------------------------------------
 function openMap() {
   map = new Scene(mapOf(new Set(SCENES.filter((s) => finished(s.id)).map((s) => s.id))));
-  if (save.tips.fresh && isOpen(save.tips.fresh)) place = save.tips.fresh;
+  if (save.tips.fresh && isOpen(save.tips.fresh) && !(sceneOf(place).no > 1 && !finished(place))) place = save.tips.fresh;
   R.spots = spotsOf(part);
   view = new View(map.w, map.h);
   drawPins(); lobby(); layout();
-  const p = PLACES.find((q) => q.id === place); view.cx = p.x; view.cy = p.y; view.clamp();
+  const p = PLACES.find((q) => q.id === placeOf(place)); view.cx = p.x; view.cy = p.y; view.clamp();
   return show(map.def, () => { drawPins(); lobby(); layout(); });
 }
 function drawPins() {
   $("pins").replaceChildren(...PLACES.map((p) => {
-    const def = sceneOf(p.id), r = record(p.id), open = isOpen(p.id), of = listed(def), n = finished(p.id) ? of : r.best;
-    const b = button([p.id === place && "on", !open && "locked", finished(p.id) && "done", save.tips.fresh === p.id && "new"].filter(Boolean).join(" "), undefined, () => { sound.unlock(); choose(p.id); });
+    // while the first puzzle isn't done: how far it is; from then on the stars of all of them
+    const def = sceneOf(p.id), r = record(p.id), open = isOpen(p.id), of = listed(def), n = r.best, all = puzzlesOf(p.id), stars = all.reduce((k, s) => k + record(s.id).stars, 0);
+    const b = button([p.id === placeOf(place) && "on", !open && "locked", finished(p.id) && "done", save.tips.fresh === p.id && "new"].filter(Boolean).join(" "), undefined, () => { sound.unlock(); choose(pick(p.id)); });
     b.dataset.place = p.id;
-    b.innerHTML = !open ? LOCK : finished(p.id) ? STAR.replace("{c}", "") + r.stars : n ? `${n}/${of}` : svg('<path fill="currentColor" d="M7 4.5v15l12.5-7.5z"/>');
-    b.setAttribute("aria-label", _t(open ? "pin" : "lockedPin", { name: _t("scene." + p.id), n, of }));
+    b.innerHTML = !open ? LOCK : finished(p.id) ? `${STAR.replace("{c}", "")}${stars}/${all.length * 3}` : n ? `${n}/${of}` : svg('<path fill="currentColor" d="M7 4.5v15l12.5-7.5z"/>');
+    b.setAttribute("aria-label", _t(!open ? "lockedPin" : finished(p.id) ? "pinStars" : "pin", { name: _t("scene." + p.id), n: finished(p.id) ? stars : n, of: finished(p.id) ? all.length * 3 : of }));
     return b;
   }));
 }
@@ -448,26 +472,41 @@ function pins() {
   }
 }
 function choose(id) {
-  place = id; if (save.tips.fresh === id) { delete save.tips.fresh; writeSave(); }
+  place = id; if (save.tips.fresh === placeOf(id)) { delete save.tips.fresh; writeSave(); }
   sound.play("tap"); drawPins(); lobby();
-  const p = PLACES.find((q) => q.id === id); glide(p.x, p.y, view.s, 450);
+  const p = PLACES.find((q) => q.id === placeOf(id)); glide(p.x, p.y, view.s, 450);
+}
+/** The three puzzles of the chosen place: what there is to find, and how far you are. */
+function puzzles() {
+  const row = el("div", "puzzles"); row.setAttribute("role", "group"); row.setAttribute("aria-label", _t("puzzles"));
+  for (const s of puzzlesOf(placeOf(place))) {
+    const r = record(s.id), open = isOpen(s.id), of = listed(s), n = finished(s.id) ? r.stars : r.best;
+    const b = button([s.id === place && "on", !open && "locked"].filter(Boolean).join(" "), undefined, () => { choose(s.id); layout(); $("lobby").querySelector(`[data-puzzle="${s.id}"]`).focus({ preventScroll: true, focusVisible: false }); });
+    b.dataset.puzzle = s.id; b.setAttribute("aria-pressed", String(s.id === place));
+    b.setAttribute("aria-label", _t(!open ? "puzzleLocked" : finished(s.id) ? "puzzleStars" : "puzzle", { no: s.no, n, of }));
+    const pics = el("span", "pics"), foot = el("span", "foot"); pics.setAttribute("aria-hidden", "true");
+    if (loadedNow) pics.append(...s.kinds.filter((k) => k !== "key").slice(0, 3).map((k) => sprite(k, 25)));
+    foot.innerHTML = !open ? LOCK : finished(s.id) ? starRow(r.stars) : ""; if (open && !finished(s.id)) foot.textContent = n ? `${n}/${of}` : s.no;
+    b.append(pics, foot); row.append(b);
+  }
+  return row;
 }
 function lobby() {
-  const i = SCENES.findIndex((s) => s.id === place), def = SCENES[i], r = record(place), need = toOpen(i), run = r.run?.rev === def.rev ? r.run : null, d = today();
+  const def = sceneOf(place), r = record(place), need = toOpen(place), run = r.run?.rev === def.rev ? r.run : null, d = today();
   const got = run?.got || 0, of = listed(def), all = run && got >= of, busy = got > 0 && !all;
   const top = el("div", "place-top"), text = el("div"), right = el("div", "place-right"), acts = el("div", "acts");
-  text.append(el("h2", "", _t("scene." + place)), el("p", "", need ? _t("locked", { n: need, name: _t("scene." + SCENES[i - 1].id) }) : busy ? _t("play.going", { n: got, of }) : all ? _t("play.done") : _t("about." + place)));
+  text.append(el("h2", "", nameOf(place)), el("p", "", need ? def.no > 1 ? _t("lockedPuzzle", { n: def.no - 1 }) : _t("locked", { n: need, name: nameOf(before(def).id) }) : busy ? _t("play.going", { n: got, of }) : all ? _t("play.done") : _t("about." + place)));
   if (!need) { const s = el("div", "stars"); s.innerHTML = starRow(r.stars); right.append(s); if (loadedNow) { const q = el("div", "pair"); q.append(...pair(place, 22)); right.append(q); } }
   top.append(text, right);
   const main = button("primary", _t(busy ? "resume" : all ? "hideAgain" : "play"), () => start(all ? "hide" : "go")); main.id = "btnPlay"; main.disabled = need > 0;
   acts.append(main);
   if (all) acts.append(button("secondary", _t("res.look"), () => start()));
   else if (busy) acts.append(button("secondary", _t(finished(place) ? "hideAgain" : "again"), () => start(finished(place) ? "hide" : "fresh")));
-  const out = [top];
+  const out = [top, ...(isOpen(def.place) ? [puzzles()] : [])];
   if (busy) { const b = el("div", "bar"), q = el("i"); q.style.width = (got / of) * 100 + "%"; b.append(q); out.push(b); }
   out.push(acts);
   if (record("canal").best > 0 || DEV) {            // the round of the day: once you have been somewhere
-    const t = button("today", undefined, () => start("today")), s = el("span", "", _t("today")), name = _t("scene." + d.id), n = d.run?.found?.length || 0; t.id = "btnToday";
+    const t = button("today", undefined, () => start("today")), s = el("span", "", _t("today")), name = nameOf(d.id), n = d.run?.found?.length || 0; t.id = "btnToday";
     s.append(el("small", "", d.done ? _t("today.done") : n ? _t("today.going", { n, of: 12, name }) : _t("today.text", { n: 12, name })));
     t.innerHTML = SUN; t.append(s); if (d.done) t.append("✓"); out.push(t);
   }
@@ -478,7 +517,7 @@ function lobby() {
 async function edit(id = place) {
   const { Editor } = await import("./src/editor.js"), def = sceneOf(id);
   place = id; view = new View(def.w, def.h); play = new Play(new Scene(def)); round = "edit";
-  setState("edit"); $("hudScene").textContent = _t("scene." + id); $("hudFound").textContent = "";
+  setState("edit"); $("hudScene").textContent = titleOf(id); $("hudFound").textContent = "";
   R.marks = true;
   editor = new Editor({
     get view() { return view; }, R, toast, show: () => kick(),
@@ -526,7 +565,7 @@ setState("menu");
 const ready = openMap().then((yes) => { if (yes && Q.has("editor")) edit(); return yes; });
 
 window.Nook = {
-  ready, R, save, start, toMenu, edit, choose, SCENES,
+  ready, R, save, start, toMenu, edit, choose, SCENES, listed,
   get view() { return view; }, get state() { return state; }, get play() { return play; }, get place() { return place; }, get editor() { return editor; }, get map() { return map; },
   get loaded() { return loadedNow; }, get busy() { return !!(move || stale || !loadedNow || $("fx").children.length); },
 };
