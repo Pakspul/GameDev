@@ -7,9 +7,9 @@ const LEN = { car: 0.95, truck: 1.65 }, GAP = 0.42, ACC = 4.5, BRK = 7;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 export class Traffic {
-  constructor(net, rand) { this.net = net; this.rand = rand; this.list = []; this.tracks = new Map(); this.ways = new Map(); this.costs = new Map(); this.id = 1; this.time = 0; this.crossings = []; }
+  constructor(net, rand) { this.net = net; this.rand = rand; this.list = []; this.tracks = new Map(); this.ways = new Map(); this.costs = new Map(); this.id = 1; this.time = 0; this.crossings = []; this.live = new Set(); }
   /** Forget what was known of the roads: they changed. */
-  reset() { this.tracks.clear(); this.ways.clear(); this.costs.clear(); }
+  reset() { this.live.clear(); this.tracks.clear(); this.ways.clear(); this.costs.clear(); }
 
   // ---- Lanes, and the paths over a junction --------------------------------------------------------------------------
   /** A lane: edge e, dir 1 (a to b) or -1, counted from the outside. */
@@ -49,7 +49,7 @@ export class Traffic {
   // ---- Finding the way --------------------------------------------------------------------------------------------------------
   /** Seconds from a place to every directed edge (the start of it), as a map "id+" / "id-" → [time, the one before]. */
   spread(e, s) {
-    const key = e.id + ":" + Math.round(s / 6); let r = this.costs.get(key); if (r && this.time - r.at < 9) return r.m;
+    const key = e.id + ":" + Math.round(s / 9); let r = this.costs.get(key); if (r && this.time - r.at < 15) return r.m;
     const m = new Map(), done = new Set(), heap = [], push = (c, k, e2, dir, from) => { const o = m.get(k); if (o && o[0] <= c) return; m.set(k, [c, from, e2, dir]); let i = heap.length; heap.push([c, k, e2, dir]); while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
     const pop = () => { const t = heap[0], l = heap.pop(); if (heap.length) { heap[0] = l; let i = 0; for (;;) { let c = 2 * i + 1; if (c >= heap.length) break; if (c + 1 < heap.length && heap[c + 1][0] < heap[c][0]) c++; if (heap[i][0] <= heap[c][0]) break; [heap[c], heap[i]] = [heap[i], heap[c]]; i = c; } } return t; };
     push(-s / e.k.speed, e.id + "+", e, 1, null); if (!e.k.oneway) push(-(e.curve.len - s) / e.k.speed, e.id + "-", e, -1, null);
@@ -83,11 +83,11 @@ export class Traffic {
   goal(v) { const [e, dir] = v.route[v.route.length - 1]; return dir > 0 ? v.to.s - e.ta : e.curve.len - e.tb - v.to.s; }
   /** Room to come onto a lane at u, between those that are there. */
   gapAt(t, u, len) { for (const o of t.list) { if (o.s > u - len - 0.5 && o.s - o.len < u + 0.4) return false; if (o.s <= u - len && u - len - o.s < o.v * 0.9) return false; } return true; }
-  join(t, v, u) { v.t = t; v.s = u; let i = 0; while (i < t.list.length && t.list[i].s > u) i++; t.list.splice(i, 0, v); }
+  join(t, v, u) { v.t = t; v.s = u; let i = 0; while (i < t.list.length && t.list[i].s > u) i++; t.list.splice(i, 0, v); this.live.add(t); }
   quit(v) { if (v.t) { const l = v.t.list, i = l.indexOf(v); if (i >= 0) l.splice(i, 1); } if (v.link) v.link.held = Math.max(0, v.link.held - 1); v.link = null; v.t = null; }
 
   step(dt) {
-    this.time += dt; this.lights(dt); const P = this.o ||= {}; let gone = false;
+    this.time += dt; this.lights(dt); const P = this.o ||= {}; let gone = false; for (const v of this.list) { v.x0 = v.x; v.z0 = v.z; v.a0 = v.a; v.h0 = v.h; }     // where it was: the view draws what lies between
     for (const v of this.list) {
       if (v.state === "drive") continue;
       if (v.state === "enter" || v.state === "out") {                     // backing out of the yard, or coming in from outside the map
@@ -100,7 +100,7 @@ export class Traffic {
         v.k = Math.min(1, v.k + dt * 2.2 / v.arc.len * (1.15 - v.k)); v.arc.at(v.arc.len * (1 - v.k), P); v.x = P.x; v.z = P.z; v.a = Math.atan2(-P.tx, -P.tz); if (v.k >= 1) { v.state = "gone"; v.there = true; gone = true; }
       }
     }
-    for (const t of this.tracks.values()) if (t.list.length) this.drive(t, dt, P);
+    for (const t of [...this.live]) if (t.list.length) this.drive(t, dt, P); else this.live.delete(t);
     for (const v of this.list) if (v.state === "gone") gone = true;
     if (gone) { const out = this.list.filter((v) => v.state === "gone"); this.list = this.list.filter((v) => v.state !== "gone"); return out; } return [];
   }
@@ -131,7 +131,7 @@ export class Traffic {
       v.s += Math.min(v.v * dt, Math.max(0, free)); if (v.v < 0.25) v.wait += dt; else v.wait = Math.max(0, v.wait - dt * 2);
       if (v.wait > 75) { v.state = "gone"; v.lost = true; this.towed = (this.towed || 0) + 1; this.quit(v); i--; continue; }     // hopelessly stuck: towed away
       if (v.s >= t.len - 0.02 && (t.path || v.link)) {
-        const over = Math.max(0, v.s - t.len), to = t.path ? t.to : v.link; L.splice(i, 1); i--; if (t.path) { t.held = Math.max(0, t.held - 1); v.link = null; v.i++; } v.t = to; v.s = over; to.list.push(v); v.t = to; ahead = null; if (!t.path) v.link = to;
+        const over = Math.max(0, v.s - t.len), to = t.path ? t.to : v.link; L.splice(i, 1); i--; if (t.path) { t.held = Math.max(0, t.held - 1); v.link = null; v.i++; } v.t = to; v.s = over; to.list.push(v); this.live.add(to); v.t = to; ahead = null; if (!t.path) v.link = to;
         this.pose(to, v.s, P); v.x = P.x; v.z = P.z; v.h = P.h; v.a = Math.atan2(P.tx, P.tz); continue;
       }
       this.pose(t, v.s, P); v.x = P.x; v.z = P.z; v.h = P.h; v.a = Math.atan2(P.tx, P.tz); ahead = v;
@@ -161,13 +161,15 @@ export class Traffic {
   /** After the roads changed: whoever still has a road under them goes on, by a new way. `doors` gives a place's door anew. */
   rehome(doors) {
     const keep = []; for (const v of this.list) { if (v.state === "in") { keep.push(v); continue; } const to = doors(v.to); if (!to) { v.lost = true; keep.gone = (keep.gone || []).concat(v); continue; } v.to = to; v.pick = null; v.link = null; v.arc = null;
-      if (v.state !== "drive") { const f = doors(v.from), r = f && this.route(f.e, f.s, to.e, to.s); if (r) { v.from = f; v.route = r; v.i = 0; v.k = 0; keep.push(v); } else keep.gone = (keep.gone || []).concat(v); continue; }
+      if (v.state !== "drive") { const f = doors(v.from), r = f && ((v.route.length > 1 && v.route[0][0] === f.e && this.rest(v.route, 0, to)) || this.route(f.e, f.s, to.e, to.s)); if (r) { v.from = f; v.route = r; v.i = 0; v.k = 0; keep.push(v); } else keep.gone = (keep.gone || []).concat(v); continue; }
       let best = null; for (const e of this.net.edges.values()) { const c = e.curve; if (v.x < c.x0 - 3 || v.x > c.x1 + 3 || v.z < c.z0 - 3 || v.z > c.z1 + 3) continue; const q = c.near(v.x, v.z); if (q.d < 2.2 && Math.abs(this.net.h(e, q.s) - v.h) < 1.2 && (!best || q.d < best.d)) best = { e, ...q }; }
       const r = best && this.go(best.e, best.s, v, to); if (r) keep.push(v); else { v.lost = true; keep.gone = (keep.gone || []).concat(v); } }
     const gone = keep.gone || []; this.list = [...keep]; return gone;
   }
+  /** What's left of a route from its leg `i` on, when all of it is still there and still ends at `to`. */
+  rest(route, i, to) { if (i < 0 || route[route.length - 1][0] !== to.e) return null; for (let k = i; k < route.length; k++) if (this.net.edges.get(route[k][0].id) !== route[k][0]) return null; return i ? route.slice(i) : route; }
   go(e, s, v, to) {
-    const o = e.curve.at(s), dir = o.tx * Math.sin(v.a) + o.tz * Math.cos(v.a) >= 0 ? 1 : -1; let r = this.route(e, s, to.e, to.s); if (!r) return false; v.route = r; v.i = 0; const d = r[0][1]; if (d !== dir) v.v = 0;
+    const o = e.curve.at(s), dir = o.tx * Math.sin(v.a) + o.tz * Math.cos(v.a) >= 0 ? 1 : -1; let r = this.rest(v.route, v.route.findIndex((q, k) => k >= v.i && q[0] === e && q[1] === dir), to); if (!r || r.length === 1) r = this.route(e, s, to.e, to.s); if (!r) return false; v.route = r; v.i = 0; const d = r[0][1]; if (d !== dir) v.v = 0;
     const t = this.lane(e, d, Math.min(this.want(v, 0), e.k.off.length - 1)), u = clamp(d > 0 ? s - e.ta : e.curve.len - e.tb - s, 0, t.len - 0.05); if (r.length === 1 && !to.gate && this.goal(v) < u) return false; this.join(t, v, u); return true;
   }
 }

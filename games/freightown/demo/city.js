@@ -1,84 +1,136 @@
 // Freightown demo: the city you start with, always the same one. It's laid with the same calls your finger makes, so
 // everything in it can be built by hand. `lost` lists what didn't fit: a test keeps it empty.
-import { Town, LOTS, RECIPES } from "./town.js";
+//
+//   NW  airport            N  round suburbs            NE  farms, mines, a freight station
+//   W   the garden city    C  the centre in its ring   E   Eastbank, over the river
+//   SW  forest, quarry     S  station, motorway, city industry   SE  the Works: no road leads there, only rail
+//
+// The Works is the test of the railway: raw materials, products and everybody who works there come and go by train.
+import { Town, LOTS, RECIPES, ST } from "./town.js";
 import { Curve, HIGH } from "./net.js";
 
+const PI = Math.PI, TOP = 2 * HIGH;
+/** Where things are, for the tour and the tests. */
+export const PLACES = { centre: [0, -40], central: [0, 66], works: [286, 190], garden: [-290, -40] };
+
 export function demoCity() {
-  const t = new Town(7), lost = [];
-  t.river = { curve: new Curve([[128, -230], [96, -80], [132, 40], [92, 230]]), half: 8.5 };
-  const say = (what, why) => lost.push(what + ": " + why);
+  const t = new Town(7), lost = []; t.quiet = true;
+  t.river = { curve: new Curve([[236, -400], [70, -130], [232, 60], [150, 400]]), half: 10 };
+  const say = (what, why) => lost.push(what + ": " + why), unit = (v) => { const l = Math.hypot(...v); return [v[0] / l, v[1] / l]; };
   /** A way from a to b: straight, by a point (c), or by directions at both ends (d). h: heights at the ends. */
-  const way = (kind, a, b, { c = null, d = null, h = [0, 0] } = {}) => { if (kind === "street" && !h[0] && !h[1] && !(Math.abs(b[0] - 192) < 1 && Math.abs(b[1] - 6) < 1)) [a, b] = [a, b].map((q) => { const s = t.roads.snap(q[0], q[1], 5.5); return s.node || s.edge ? [s.x, s.z] : q; }); const curve = d ? Curve.join(a, unit(d[0]), b, unit(d[1])) : Curve.make(a, b, c), o = { curve, ends: h, r: 1.6 }; let p = t.plan(kind, [a, b], o); if (!p.ok) p = t.plan(kind, [a, b], { ...o, r: 4.5 }); if (!p.ok) return say(`${kind} ${a} → ${b}`, p.why); t.lay(p); };
-  const unit = (v) => { const l = Math.hypot(...v); return [v[0] / l, v[1] / l]; };
+  const way = (kind, a, b, { c = null, d = null, h = [0, 0], k = 0.42, more = {} } = {}) => {
+    if (kind === "street" && !h[0] && !h[1]) [a, b] = [a, b].map((q) => { const s = t.roads.snap(q[0], q[1], 4); return s.node || s.edge ? [s.x, s.z] : q; });
+    const curve = d ? Curve.join(a, unit(d[0]), b, unit(d[1]), k) : Curve.make(a, b, c), o = { curve, ends: h, r: kind === "rail" ? 0.6 : 1.6 }; let p = t.plan(kind, [a, b], o); if (!p.ok && kind !== "rail") p = t.plan(kind, [a, b], { ...o, r: 3.5 }); if (!p.ok) return say(`${kind} ${a.map(Math.round)} → ${b.map(Math.round)}`, p.why); for (const e of t.lay(p)) Object.assign(e, more);
+  };
+  const street = (...P) => { for (let i = 1; i < P.length; i++) way("street", P[i - 1], P[i]); }, avenue = (...P) => { for (let i = 1; i < P.length; i++) way("avenue", P[i - 1], P[i]); };
+  /** A quarter of a circle, or any bend between two directions. */
+  const bend = (kind, a, da, b, db) => way(kind, a, b, { d: [da, db], k: 0.39 });
   const put = (kind, x, z, more) => { const s = t.spot(kind, x, z); if (!s || !s.ok) return say(`${kind} ${x},${z}`, s ? "taken" : "no road"); return t.put(kind, s, more); };
-  /** Fills one side of a road with lots, from a to b, as you do by dragging along it. */
-  const row = (kinds, a, b, n = 60) => { const list = [].concat(kinds); let k = 0; for (let i = 0; i <= n; i++) { const s = t.spot(list[k % list.length], a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n); if (s && s.ok && Math.hypot(s.x - a[0] - (b[0] - a[0]) * i / n, s.z - a[1] - (b[1] - a[1]) * i / n) < 5) { t.put(list[k % list.length], s); k++; } } if (!k) say(`${kinds} ${a} → ${b}`, "nothing fits"); return k; };
-  const land = (type, a, b) => { const r = t.areaSpot(type, a, b); if (!r.ok) return say(`${type} ${a} ${b}`, "taken"); t.putArea(r); };
+  const land = (type, a, b) => { const r = t.areaSpot(type, a, b); if (!r.ok) return say(`${type} ${a} ${b}`, "taken"); return t.putArea(r); };
+  /** Lots along one side of a road (1 is right, from a to b), as close together as they go: `pick(s, x, z)` gives the kinds to try. */
+  const line = (e, side, pick) => {
+    if (!e.k.front) return; const c = e.curve; if (Math.abs(t.roads.h(e, c.len / 2)) > 0.1) return;
+    for (let s = e.ta + 1.5; s < c.len - e.tb - 1.2;) { const o = c.at(s), l = side * (e.k.half + 2.5), x = o.x - o.tz * l, z = o.z + o.tx * l; let step = 2.1; for (const kind of pick(s, x, z) || []) { const p = t.spot(kind, x, z, undefined, undefined, { e, s: s + LOTS[kind].w / 2 - 1.2, side }); if (p && p.ok) { t.put(kind, p); step = Math.max(1, p.s0 + p.w / 2 - s + 0.6); break; } } s += step; }
+  };
 
-  // ---- The motorway, and its exit to the main avenue
-  const gate = (net, x, z, kind) => t.gate(net, x, z, 0, 0, kind);
-  gate(t.roads, -236, 88, "west"); gate(t.roads, 236, 14, "east");
-  way("highway", [-236, 88], [-96, 62], { d: [[1, -0.05], [1, 0]] }); way("highway", [-96, 62], [60, 62]); way("highway", [60, 62], [236, 14], { d: [[1, 0], [1, -0.35]] });
-  way("avenue", [-20, 118], [-20, 92]); way("avenue", [-20, 92], [-20, 71], { h: [0, HIGH] }); way("avenue", [-20, 71], [-20, 53], { h: [HIGH, HIGH] }); way("avenue", [-20, 53], [-20, 32], { h: [HIGH, 0] });
-  way("ramp", [-72, 62], [-20, 92], { d: [[1, 0.06], [1, 0]] }); way("ramp", [-20, 92], [32, 62], { d: [[1, 0], [1, -0.06]] });
-  way("ramp", [32, 62], [-20, 32], { d: [[-1, -0.06], [-1, 0]] }); way("ramp", [-20, 32], [-72, 62], { d: [[-1, 0], [-1, 0.06]] });
+  // ---- The centre: an avenue all round, a cross of avenues in it, and blocks that are full --------------------------------------
+  const X = 92, N = -118, S = 38, M = -40, R = 28, ring = [["avenue", [-X + R, S], [X - R, S]], ["avenue", [X - R, S], [X, S - R], [1, 0], [0, -1]], ["avenue", [X, S - R], [X, N + R]], ["avenue", [X, N + R], [X - R, N], [0, -1], [-1, 0]], ["avenue", [X - R, N], [-X + R, N]], ["avenue", [-X + R, N], [-X, N + R], [-1, 0], [0, 1]], ["avenue", [-X, N + R], [-X, S - R]], ["avenue", [-X, S - R], [-X + R, S], [0, 1], [1, 0]]];
+  for (const [k, a, b, da, db] of ring) if (da) bend(k, a, da, b, db); else way(k, a, b);
+  // The metro follows the avenue under it. The first line goes round; the second climbs over it, twice.
+  const metro = (a, b, h) => { const p = t.plan("metro", [a, b], { r: 1.2, ends: h || [HIGH, HIGH] }); if (!p.ok) return say(`metro ${a} → ${b}`, p.why); t.lay(p); };
+  for (const [, a, b] of ring) metro(a, b);
+  avenue([-392, M], [-184.5, M], [-X, M], [X, M], [330, M]); let last = [-352, HIGH]; for (const [x, h] of [[-142, HIGH], [-114, TOP], [-70, TOP], [-44, HIGH], [44, HIGH], [70, TOP], [114, TOP], [142, HIGH], [306, HIGH]]) { metro([last[0], M], [x, M], [last[1], h]); last = [x, h]; }
+  avenue([0, S], [0, M], [0, N], [0, -232], [0, -288]);
+  const EW = [M - 58.7, M - 41.4, M - 21.2, M + 21.2, M + 41.4, M + 58.7], NS = [-60, -30.5, 30.5, 60]; for (const x of NS) street([x, S], [x, N]); for (const z of EW) street([-X, z], [X, z]);
 
-  // ---- Avenues and the centre
-  way("avenue", [-20, 32], [-20, -20]); way("avenue", [-20, -20], [-12, -100], { d: [[0, -1], [0.35, -1]] });
-  way("avenue", [-20, -20], [-150, -52], { d: [[-1, 0], [-1, -0.5]] }); way("avenue", [-20, -20], [66, -20]); way("avenue", [66, -20], [186, -52], { d: [[1, 0], [1, -0.1]] });
-  way("avenue", [-12, -100], [44, -88], { d: [[1, -0.1], [1, 0.3]] });
-  way("street", [10, -20], [16, -99], { d: [[0, -1], [0.2, -1]] }); way("street", [38, -20], [44, -88], { d: [[0, -1], [0.2, -1]] }); way("street", [66, -20], [70, -80], { d: [[0, -1], [0.1, -1]] });
-  way("street", [-20, -48], [68, -48]); way("street", [-17, -74], [70, -72], { c: [30, -80] });
-  way("street", [44, -88], [70, -80], { d: [[1, 0.3], [1, 0.3]] });
-  way("street", [10, -20], [10, 26]); way("street", [38, -20], [38, 22]); way("street", [-20, 6], [66, 6]); way("street", [66, 6], [66, -20]); 
-  way("street", [10, 26], [38, 22], { c: [26, 34] });
+  // ---- South: the station, the motorway with two exits, industry along one avenue ---------------------------------------------
+  const Q = 54.3, HW = 104, IND = 150, W1 = -184.5;
+  way("street", [-64, S], [-64, Q]); street([-64, Q], [110.3, Q]); way("street", [0, S], [0, Q]);
+  t.gate(t.roads, -406, 126, 0, 0, "west"); t.gate(t.roads, 406, HW, 0, 0, "east"); way("highway", [-406, 126], [-262, HW], { d: [[1, 0], [1, 0]] }); way("highway", [-262, HW], [-60, HW]); way("highway", [-60, HW], [150, HW]); way("highway", [150, HW], [340, HW]); way("highway", [340, HW], [406, HW]);
+  const exit = (x, ...top) => {
+    avenue(...top.map((z) => [x, z]), [x, 76]); way("avenue", [x, 76], [x, 94], { h: [0, HIGH] }); way("avenue", [x, 94], [x, 114], { h: [HIGH, HIGH] }); way("avenue", [x, 114], [x, 132], { h: [HIGH, 0] }); avenue([x, 132], [x, IND]);
+    way("ramp", [x - 52, HW], [x, 132], { d: [[1, 0.06], [1, 0]] }); way("ramp", [x, 132], [x + 52, HW], { d: [[1, 0], [1, -0.06]] }); way("ramp", [x + 52, HW], [x, 76], { d: [[-1, -0.06], [-1, 0]] }); way("ramp", [x, 76], [x - 52, HW], { d: [[-1, 0], [-1, 0.06]] });
+  };
+  exit(46, S); exit(W1, -110, M); avenue([-250, IND], [W1, IND], [46, IND], [128, IND]);
 
-  // ---- The suburb: streets that bend round each other
-  way("street", [-60, -23], [-62, 26], { d: [[0, 1], [-0.3, 1]] }); way("street", [-62, 26], [-122, -2], { d: [[-1, 0.5], [-0.2, -1]] }); way("street", [-122, -2], [-112, -39], { d: [[0, -1], [0.5, -1]] });
-  way("street", [-62, 2], [-120, -8], { c: [-92, 6] }); way("street", [-90, -31], [-90, 1], { d: [[0.1, 1], [-0.1, 1]] });
-  way("street", [-62, -23], [-60, -78], { d: [[-0.1, -1], [0.3, -1]] }); way("street", [-60, -78], [-14, -90], { d: [[0.4, -1], [1, 0.1]] }); way("street", [-60, -78], [-104, -74], { d: [[-0.6, -1], [-0.3, 1]] }); way("street", [-104, -74], [-104, -36], { d: [[-0.1, 1], [0, 1]] });
-  way("street", [-61, -52], [-20, -46], { d: [[1, 0.2], [1, 0]] });
+  // ---- Round the ring: streets of flats and shops ----------------------------------------------------------------------------------
+  const west = [-110.3, -124.7, -139.1, -153.5, -167.9]; street([W1, -96], [-X, -88]); street([W1, 20], [-X, 6]); for (const x of west) street([x, x < -160 ? -97 : -91], [x, x < -160 ? 20 : 15]);
+  for (const z of [-136.3, -150.7, -165.1]) street([-86, z], [86, z]); for (const x of [-86, -44, 44, 86]) street([x, -165.1], [x, -150.7], [x, -136.3]); street([-44, -136.3], [-44, N]); street([44, -136.3], [44, N]);
+  for (const x of [110.3, 124.7]) street([x, x > 120 ? -78 : -84], [x, 36]); street([X, -84], [124.7, -78]); street([X, -8], [124.7, -8]); street([110.3, 36], [124.7, 36]); street([110.3, Q], [110.3, 36]);
 
-  // ---- South: industry along one road, the tracks behind it
-  way("street", [-150, 112], [-20, 118], { d: [[1, 0.1], [1, 0]] }); way("street", [-20, 118], [84, 118]); way("street", [-84, 117], [-84, 158]); way("street", [-150, 112], [-196, 150], { d: [[-1, -0.1], [-0.3, 1]] });
-  // ---- East of the river: farms and mines, on a road that goes over the motorway
-  way("street", [186, -52], [192, 6], { d: [[0.2, 1], [0, 1]] }); way("street", [192, 6], [192, 20], { h: [0, HIGH] }); way("street", [192, 20], [192, 34], { h: [HIGH, HIGH] }); way("street", [192, 34], [192, 48], { h: [HIGH, 0] }); way("street", [192, 48], [192, 88]);
-  way("street", [192, 88], [140, 88]); way("street", [192, 88], [212, 150], { d: [[0, 1], [0.2, 1]] }); way("street", [186, -52], [206, -130], { d: [[0.1, -1], [0.2, -1]] }); way("street", [150, -47], [148, -130], { d: [[0, -1], [0, -1]] });
-  way("street", [-150, -52], [-186, -110], { d: [[-1, -0.5], [-0.2, -1]] }); way("street", [-150, -52], [-190, -20], { d: [[-1, 0.4], [-0.4, 1]] });
+  // ---- Suburbs: streets in rings round a green, with gardens back to back --------------------------------------------------------------
+  /** Rings of street round (x, z) that end on the road through the middle: `flat` when that runs west to east. */
+  const rings = (x, z, radii, flat, sides = [1, -1]) => { for (const m of sides) { for (const r of radii) { const P = (u, v) => (flat ? [x + u, z + v * m] : [x + v * m, z + u]), D = (u, v) => (flat ? [u, v * m] : [v * m, u]); bend("street", P(-r, 0), D(0, 1), P(0, r), D(1, 0)); bend("street", P(0, r), D(1, 0), P(r, 0), D(0, -1)); } const a = radii[0], b = radii[radii.length - 1]; street(flat ? [x, z + a * m] : [x + a * m, z], flat ? [x, z + b * m] : [x + b * m, z]); } };
+  rings(-290, M, [20, 35, 50, 65, 80], true); street([-340, Q], [W1, Q]); street([-290, 40], [-290, Q]); rings(0, -232, [20, 35, 50], false);
+  street([-50, -232], [-176, -232]); rings(-112, -232, [20, 35, 50], true); way("street", [-176, -232], [-340, -214], { d: [[-1, 0], [-1, 0.2]] }); way("street", [-340, -214], [-376, M], { d: [[-1, 0.2], [0.05, 1]] }); street([W1, -110], [W1, -232]);
 
-  // ---- Rail
-  const station = (x, z, n, yards, name) => { const s = t.stationSpot(x, z, n); if (!s || !s.ok) { say("station " + name, "taken"); return null; } return t.putStation(s, { yards, name }); };
-  const A = station(38, 124, 3, 3, "city"), B = station(166, 94, 2, 3, "east"), ends = (s) => [t.rails.nodes.get(s.in), t.rails.nodes.get(s.out)].sort((p, q) => p.x - q.x).map((n) => [n.x, n.z]);
-  const W = t.putStation({ x: -272, z: 137, a: Math.PI, w: 42.9, d: 14, n: 3, len: 20.9 }, { world: true, yards: 0, name: "world" });
-  if (A && B) { const [aw, ae] = ends(A), [bw] = ends(B), [, we] = ends(W); way("rail", ae, bw, { d: [[1, 0], [1, 0]] }); const m = [-60, aw[1] + 4]; way("rail", aw, m, { d: [[-1, 0], [-1, 0]] }); way("rail", m, we, { d: [[-1, 0], [-1, 0]] }); }
+  // ---- Eastbank, over the river, and the country behind it -----------------------------------------------------------------------------------
+  const EB = [214, 244.5, 275, 305.5]; for (const x of EB) street([x, M - 41.4], [x, M + 41.4]); for (const z of [M - 41.4, M - 21.2, M + 21.2, M + 41.4]) street(...EB.map((x) => [x, z])); street([124.7, -78], [EB[0], M - 41.4]);
+  way("street", [330, M], [370, M]); way("street", [370, M], [370, 56]); way("street", [370, M], [370, -230]); way("street", [370, -230], [330, -270], { d: [[0, -1], [-1, 0]] }); way("street", [330, -270], [244.5, -190], { d: [[-1, 0], [0, 1]] }); way("street", [244.5, -190], [244.5, M - 41.4]); street([244.5, -170], [370, -160]);
 
-  // ---- The metro: over the main avenue, then round the centre
-  const ave = (x0, z0, x1, z1) => { const p = t.plan("metro", [[x0, z0], [x1, z1]], { r: 1.6 }); if (!p.ok) return say(`metro ${x0},${z0}`, p.why); t.lay(p); };
-  ave(-20, 28, -20, -20); ave(-20, -20, -12, -100); ave(-12, -100, 44, -88);
-  for (const [x, z] of [[-20, 22], [-20, -12], [-18, -58], [-9, -100], [38, -90]]) { const s = t.stopSpot(x, z); if (s && s.ok) t.putStop(s); else say(`stop ${x},${z}`, "taken"); }
+  // ---- South-west and south: forest, quarry, farms ---------------------------------------------------------------------------------------------------
+  const FOR = 206; way("street", [-222, IND], [-222, FOR]); street([-222, FOR], [-384, FOR]); way("street", [-222, FOR], [-222, 284]); street([-222, 250], [-384, 250]); street([-350, FOR], [-350, 250]);
+  way("street", [-120, IND], [-120, 280]); street([-222, 236], [-120, 236]); way("street", [-120, 236], [84, 236]); way("street", [84, 236], [84, IND]); way("street", [-10, 236], [-10, 284]);
 
-  // ---- What stands there
-  for (const [k, x, z] of [["sky", -10, -36], ["office4", 2, -36], ["sky", 4, -62], ["office4", 20, -56], ["mall", 20, -28], ["tower", 30, -62], ["office3", 30, -28], ["tower", -30, -34], ["tower", -32, -64], ["office3", -4, -10], ["mall", -28, -8], ["office3", 2, -86], ["tower", 50, -60], ["tower", 58, -40]]) put(k, x, z);
-  put("school", 48, -12); put("clinic", 20, 14); put("school", -70, 6); for (const [x, z] of [[0, 10], [46, 12], [-56, -14], [-82, -20], [-104, 12], [-54, -62], [56, -28], [-98, -60], [-26, 12]]) put("park", x, z);
-  row(["shop", "shop", "office"], [-17, 28], [-17, 10]); row(["office", "shop"], [-24, 28], [-24, -2]); row(["shop"], [14, -16], [62, -16]); row(["shop", "office"], [42, -24], [62, -24]);
-  row(["flats"], [14, 2], [62, 2]); row(["flats"], [14, 10], [62, 10]); row(["flats", "flats", "shop"], [-16, 2], [6, 2]); row(["flats"], [6, 20], [6, 12]); row(["flats"], [34, 18], [34, 10]); row(["flats"], [42, -44], [64, -44]); row(["flats", "shop"], [42, -52], [64, -52]); row(["flats"], [48, -76], [66, -74]); row(["flats"], [40, -68], [40, -52]); row(["home", "flats"], [74, -26], [76, -76]); row(["flats"], [62, -26], [66, -68]);
-  row(["shop", "shop", "flats"], [-30, -24], [-84, -36]); row(["flats", "shop"], [-34, -14], [-54, -16]); row(["home"], [-66, -18], [-106, -32]);
-  for (const [a, b] of [[[-56, -10], [-56, 24]], [[-66, 8], [-68, 24]], [[-70, 32], [-118, 8]], [[-126, -4], [-120, -36]], [[-66, 6], [-116, -2]], [[-70, -2], [-114, -10]], [[-94, -26], [-94, -4]], [[-86, -26], [-86, -4]], [[-66, -28], [-66, -72]], [[-56, -30], [-54, -76]], [[-52, -84], [-20, -94]], [[-50, -76], [-22, -84]], [[-66, -84], [-100, -88]], [[-70, -76], [-98, -74]], [[-108, -72], [-108, -44]], [[-100, -70], [-100, -42]], [[-54, -56], [-26, -52]], [[-54, -46], [-26, -42]]]) row(["home"], a, b);
-  // Raw materials and factories, each with its own land.
-  for (const [g, x, z] of [["planks", -112, 122], ["furniture", -98, 122], ["steel", -64, 124], ["steel", -50, 124], ["plastic", -36, 124], ["food", -40, 112], ["food", -54, 112], ["electronics", -68, 111], ["concrete", -98, 108], ["glass", -112, 107], ["cars", -128, 106], ["planks", -126, 120]]) put("factory", x, z, { make: g });
-  row(["office", "shop"], [2, 112], [30, 112]);
-  for (const [x, z] of [[-92, 142], [-76, 146]]) put("lumber", x, z); land("wood", [-128, 138], [-100, 160]); land("wood", [-68, 141], [-42, 162]); put("lumber", -194, 128); land("wood", [-180, 140], [-160, 160]);
-  for (const [k, x, z] of [["farm", 184, 56], ["farm", 200, 62], ["farm", 178, 82], ["farm", 152, 82], ["mine", 204, 106], ["mine", 196, 122], ["well", 212, 122], ["quarry", 202, 140], ["farm", 182, -20], ["farm", 198, -8], ["farm", 142, -66], ["farm", 156, -84], ["mine", 142, -112], ["well", 156, -112], ["sandpit", 196, -80], ["quarry", 208, -96]]) put(k, x, z);
-  for (const [a, b] of [[[160, 62], [178, 74]], [[140, 64], [158, 77]], [[206, 54], [226, 74]], [[160, -32], [176, -10]], [[205, -26], [226, 4]], [[162, -96], [184, -66]], [[164, 4], [180, -8]]]) land("field", a, b);
-  // The rest of the city: along every road, high in the middle, lower further out, houses at the edge.
-  const far = (x, z) => Math.hypot((x - 18) * 0.9, z + 46), near = [["shop", "office", "flats", "tower", "office"], ["flats", "shop", "office", "flats"], ["flats", "home", "flats", "shop"]]; let turn = 0;
-  for (const e of [...t.roads.edges.values()]) if (e.k.front && Math.abs(t.roads.h(e, e.curve.len / 2)) < 0.1) for (const m of [-1, 1]) for (let s = e.ta + 1; s < e.curve.len - e.tb - 1; s += 1.3) {
-    const o = e.curve.at(s), l = m * (e.k.half + 2.6), x = o.x - o.tz * l, z = o.z + o.tx * l; if (z > 40 || x > 96 || x < -146) continue; const d = far(x, z), list = d < 42 ? near[0] : d < 62 ? near[1] : d < 84 ? near[2] : ["home"], kind = list[turn % list.length], p = t.spot(kind, x, z);
-    if (p && p.ok && Math.hypot(p.x - x, p.z - z) < LOTS[kind].d / 2 + 3) { t.put(kind, p); turn++; } else if (kind === "tower") turn++;
+  // ---- The Works: streets of its own. Nothing leads to them but rail
+  const WX = [217, 262.5, 308, 353.5], WZ = [168, 188.2, 208.4]; for (const z of WZ) street(...WX.map((x) => [x, z])); for (const x of WX) street(...WZ.map((z) => [x, z]));
+
+  // ---- Rail ---------------------------------------------------------------------------------------------------------------------------------------------
+  const cars = (n) => n * ST.slot + 0.3, station = (name, x, z, n, slots, more = {}) => { const s = t.stationSpot(x, z, n, slots ? cars(slots) : undefined, !!more.pax); if (!s || !s.ok) { say("station " + name, "taken"); return null; } return t.putStation(s, { yards: slots, name, ...more }); };
+  const node = (i) => { const n = t.rails.nodes.get(i); return [n.x, n.z]; }, ends = (s, k = 0) => [node(s.in), node(s.out)].sort((p, q) => p[k] - q[k]);
+  /** One track, and two side by side. Points are [x, z, direction x, direction z, height, true where both tracks meet]. The second
+   *  track lies to the right (or, with -1.9 there, to the left), for trains that go from the first point to the last. */
+  const rail = (a, b) => way("rail", [a[0], a[1]], [b[0], b[1]], { d: [[a[2], a[3]], [b[2], b[3]]], h: [a[4] || 0, b[4] || 0], k: 0.4 });
+  const tracks = (...P) => { for (const m of [-1, 1]) for (let i = 1; i < P.length; i++) { const f = (p, j) => { const u = unit([p[2], p[3]]), w = m < 0 || p[5] === true || j === 0 || j === P.length - 1 ? 0 : p[5] || 1.9; return [p[0] - u[1] * w, p[1] + u[0] * w]; }, a = P[i - 1], b = P[i]; way("rail", f(a, i - 1), f(b, i), { d: [[a[2], a[3]], [b[2], b[3]]], h: [a[4] || 0, b[4] || 0], k: 0.4, more: { pref: m } }); } };
+  // Passengers: the garden city, the centre, the Works.
+  const PW = station("Garden City", -260, 62, 2, 0, { pax: true }), PC = station("Central", -6, 62, 4, 0, { pax: true }), PF = station("The Works", 286, 160, 2, 0, { pax: true });
+  if (PW && PC && PF) { const [, a] = ends(PW), [b, c] = ends(PC), [d] = ends(PF); tracks([...a, 1, 0], [a[0] + 20, a[1], 1, 0], [b[0] - 20, b[1], 1, 0], [...b, 1, 0]); tracks([...c, 1, 0], [c[0] + 16, c[1], 1, 0], [176, c[1], 1, 0], [212, 84, 0.8, 1, HIGH, 2.6], [234, 122, 0.55, 1, HIGH, 2.6], [d[0] - 14, d[1], 1, 0], [...d, 1, 0]); }
+  // Freight: one line of two tracks through the south, with every station beside it, so that nobody has to wait for a stop.
+  const L = 180, LW = 236, world = t.putStation({ x: -442, z: L - 1.3, a: PI, w: 42.9, d: 14, n: 3, len: 20.9 }, { world: true, yards: 0, name: "world" }); t.outRail = L;
+  const FF = station("Forest", -290, FOR - 5, 2, 5), FC = station("City", -12, IND + 5, 4, 7), FO = station("Works: out", WX[0] - 5, 187, 3, 7, { mode: "out" }), FI = station("Works: in", 286, WZ[2] + 5, 4, 9, { mode: "in" }), FL = station("Country", 375, -72, 4, 7);
+  if (FF && FC && FO && FI && FL) {
+    const j = (x, z) => [x, z, 1, 0, 0, true], J = { f1: j(-352, L), f2: j(-240, L), c1: j(-84, L), c2: j(60, L), o: j(166, LW), i1: j(228, LW), i2: j(354, LW) }, on = ([x, z], u, w) => [x + u, z, 1, 0, 0, w], [f1, f2] = ends(FF), [c1, c2] = ends(FC), [i1, i2] = ends(FI), [, o] = ends(FO, 1), [, l] = ends(FL, 1), [, w] = ends(world);
+    tracks([...w, 1, 0], on(w, 14), on(J.f1, -14), J.f1, on(J.f1, 14, -1.9), on(J.f2, -14, -1.9), J.f2, on(J.f2, 14), on(J.c1, -14), J.c1, on(J.c1, 14), on(J.c2, -14), J.c2, on(J.c2, 14), on(J.c2, 34), [122, 208, 1, 1], on(J.o, -14), J.o, on(J.o, 14), on(J.i1, -14), J.i1, on(J.i1, 14), on(J.i2, -14), J.i2,
+      [375.2, 227.2, 1, -1], [384, 206, 0, -1], [384, 150, 0, -1], [384, 122, 0, -1, HIGH], [384, 88, 0, -1, HIGH], [384, 58, 0, -1], [l[0] + 1, l[1] + 16, 0, -1], [...l, 0, -1]);
+    rail(J.f1, [...f1, 1, 0]); rail([...f2, 1, 0], J.f2); rail(J.c1, [...c1, 1, 0]); rail([...c2, 1, 0], J.c2); rail(J.o, [...o, 0, -1]); rail([...o, 0, 1], J.i1); rail(J.i1, [...i1, 1, 0]); rail([...i2, 1, 0], J.i2);
   }
-  put("airport", -200, -84); for (const [x, z] of [[-176, -60], [-182, -40]]) put("park", x, z); row(["office"], [-164, -52], [-182, -78]);
-  for (const l of t.lots.values()) { l.built = 1; l.age = 0; if (l.make || t.makes(l)) l.out = 2 + (l.v % 5); if (l.kind === "factory") l.stock = Object.fromEntries(Object.keys(RECIPES[l.make].in).map((g) => [g, 4])); }
+
+  // ---- Metro stops ----------------------------------------------------------------------------------------------------------------------------------------------
+  for (const [x, z] of [[14, S], [-44, S], [X, 0], [X, -72], [46, N], [-46, N], [-X, -72], [-X, 0], [-318, M], [-262, M], [-200, M], [-150, M], [-16, M], [16, M], [144.5, M], [229, M], [290, M]]) { const s = t.stopSpot(x, z); if (s && s.ok) t.putStop(s); else say(`stop ${x},${z}`, "taken"); }
+
+  // ---- What stands there: first what has its own place ----------------------------------------------------------------------------------------------------------------
+  const few = (list) => { let k = 0; return () => list[k++ % list.length]; };
+  for (const x of [-26, -21, -16, -11, -6]) for (const z of [M + 21.2 + 3, M + 41.4 - 3]) put("park", x, z); land("wood", [-27, M + 27.2], [-3.5, M + 35.4]);
+  put("school", 20, M - 41.4 + 6); put("clinic", 74, M + 21.2 + 6); put("school", -146, 20); put("clinic", -146, -96); put("school", -290, -33); put("clinic", -290, -47); put("school", 8, -238); put("school", 236, M + 21.2 + 6); put("clinic", 262, M - 21.2 - 6); for (const [x, z] of [[-298, -26], [-298, -54], [-282, -54], [-8, -238], [-8, -226], [-104, -226], [-120, -238], [-120, -226], [-104, -238]]) put("park", x, z);
+  put("airport", -262, -240); for (const [x, z] of [[-215, -236], [-300, -230], [-232, -236]]) put("office3", x, z);
+  // Raw materials, each with its land.
+  const raw = [["lumber", -262, 212], ["lumber", -300, 212], ["lumber", -336, 212], ["lumber", -262, 244], ["lumber", -310, 244], ["lumber", -372, 212], ["quarry", -240, 256], ["quarry", -270, 256], ["sandpit", -300, 256], ["sandpit", -330, 256], ["quarry", -372, 256],
+    ["farm", -60, 230], ["farm", -30, 242], ["farm", 24, 230], ["farm", 56, 242], ["farm", -126, 200], ["farm", -150, 242], ["farm", -190, 230], ["farm", 78, 206],
+    ["farm", 364, -12], ["well", 364, 2], ["farm", 364, 14], ["well", 364, 30], ["farm", 364, 44], ["farm", 364, -80], ["farm", 364, -110], ["farm", 250, -120], ["farm", 238, -150], ["farm", 290, -172], ["mine", 376, -112], ["mine", 376, -124], ["mine", 376, -136], ["mine", 376, -150], ["well", 364, -190], ["mine", 376, -190], ["mine", 376, -204], ["quarry", 330, -276], ["sandpit", 300, -262], ["well", 238, -200]]; for (const [k, x, z] of raw) put(k, x, z);
+  for (const [a, b] of [[[-288, 216], [-268, 236]], [[-326, 216], [-306, 236]], [[-346, 222], [-332, 244]], [[-252, 216], [-230, 246]], [[-388, 263], [-345, 292]], [[-341, 263], [-292, 292]], [[-288, 263], [-232, 292]], [[-388, 216], [-356, 246]]]) land("wood", a, b);
+  for (const [a, b] of [[[-108, 190], [-74, 224]], [[-70, 190], [-36, 224]], [[-32, 190], [8, 224]], [[12, 190], [50, 224]], [[54, 190], [74, 224]], [[-112, 250], [-70, 290]], [[-66, 250], [-18, 290]], [[0, 250], [44, 290]], [[48, 250], [100, 290]], [[-170, 190], [-136, 228]], [[-212, 194], [-178, 224]], [[-212, 248], [-170, 288]], [[-166, 248], [-130, 288]],
+    [[320, -22], [356, 0]], [[322, 6], [356, 26]], [[316, 32], [356, 56]], [[320, -72], [356, -50]], [[318, -100], [356, -78]], [[314, -128], [356, -106]], [[312, -152], [356, -134]], [[258, -112], [304, -90]], [[258, -160], [304, -134]], [[262, -200], [304, -180]], [[310, -198], [352, -176]], [[200, -140], [230, -100]]]) land("field", a, b);
+  // The Works: two rows of factories a street, storage between them, offices near the passengers' station.
+  const make = few(["planks", "steel", "food", "plastic", "glass", "furniture", "electronics", "steel", "cars", "food", "planks", "concrete", "electronics", "plastic", "furniture", "cars"]); let slot = 0;
+  for (const e of [...t.roads.edges.values()]) { const o = e.curve.at(e.curve.len / 2); if (o.x < 210 || o.z < 160 || Math.abs(o.tz) > 0.5) continue; for (const m of [1, -1]) line(e, m, (s, x, z) => (z < WZ[0] ? ["office", "park"] : z > WZ[2] ? ["park"] : [slot++ % 2 ? "depot" : "factory", "office", "park"])); }
+  for (const l of t.lots.values()) if (l.kind === "factory" && l.x > 200) t.setMake(l, make());
+  // The city's own industry, along the avenue south of the motorway.
+  for (const [g, x, z] of [["food", -40, IND - 6], ["food", -56, IND + 6], ["planks", -100, IND + 6], ["furniture", -84, IND + 6], ["concrete", 104, IND + 6], ["steel", 92, IND - 6], ["food", 68, IND - 6], ["plastic", -146, IND + 6], ["glass", -160, IND - 6]]) put("factory", x, z, { make: g });
+
+  // ---- Then every road in the city, both sides, high in the middle and lower further out
+  const some = (list) => list[Math.floor(t.rand() * list.length)], SMALL = ["flats", "office", "shop", "flats", "park"], sizes = (big, small) => [some(big), some(small), "shop", "park"], round = (x, z, cx, cz) => Math.hypot(x - cx, z - cz);
+  const zone = (x, z) => {
+    if (x > 196 && z > 140) return null; if (z > 140) return z < 162 && x > -215 && x < 126 ? [some(["depot", "depot", "office3"]), "office", "shop"] : z > 225 && z < 247 && x > -108 && x < 80 ? ["home"] : null; if (z > 74 || x > 318) return null;
+    if (Math.abs(x) < X && z < S && z > N) { const d = round(x * 0.9, z, 0, M); return d < 40 ? sizes(["sky", "office4", "tower", "office4", "office3", "mall"], ["office", "shop"]) : d < 66 ? sizes(["tower", "office3", "tower", "tower", "office3", "mall"], ["office", "shop", "flats"]) : sizes(["tower", "office3", "flats", "flats"], SMALL); }
+    if (x > 196) return z > M + 60 || z < M - 60 ? (z < -100 ? null : ["flats", "home"]) : round(x, z, 260, M) < 34 ? sizes(["office4", "tower", "office3", "sky", "tower"], ["office", "shop"]) : sizes(["tower", "office3", "flats", "flats"], SMALL);
+    if (z > S) return x > -100 ? sizes(["office3", "flats", "flats", "flats"], ["shop", "flats", "office", "flats"]) : Math.abs(z - Q) < 9 ? sizes(["flats", "shop"], ["flats", "home"]) : ["home"];
+    if (x > W1 - 9 && x < 140 && z > -174) return Math.abs(x) < 104 && z > N - 12 ? sizes(["tower", "office3", "flats"], SMALL) : Math.abs(z - M) < 9 ? sizes(["office3", "shop", "tower"], ["shop", "flats"]) : [some(["flats", "flats", "home", "shop", "flats", "office"]), "home", "shop", "park"];
+    if (Math.abs(z - M) < 9) return x < -375 ? null : [some(["shop", "flats", "flats", "home"]), "shop"]; if (Math.abs(x) < 9 && z < -170) return [some(["shop", "flats", "home"]), "home"]; if (x < -168 && z < -130) return x < W1 + 9 && x > W1 - 9 ? ["home"] : null; return ["home", "park"];
+  };
+  for (const pass of [2.4, 0]) for (const e of [...t.roads.edges.values()]) if (pass ? e.k.half >= 2.4 : true) for (const m of [1, -1]) line(e, m, (s, x, z) => zone(x, z));
+  for (const l of t.lots.values()) { l.built = 1; l.age = 0; l.kept = 1; if (l.make || t.makes(l)) l.out = 2 + (l.v % 5); if (l.kind === "factory") l.stock = Object.fromEntries(Object.keys(RECIPES[l.make].in).map((g) => [g, 4])); }
+  t.quiet = false; t.works(); t.changed(); t.reach(); for (const l of t.lots.values()) if (l.far) l.crew = Math.floor(LOTS[l.kind].jobs * 0.7);
   // What lies in the yards when you come in (called once the city has run for a while).
-  const stock = () => { const fill = (s, list) => { if (s) list.forEach(([g, n], k) => { if (s.slots[k]) Object.assign(s.slots[k], { g, n }); }); }; fill(A, [["electronics", 15], ["wood", 14], ["ore", 13], ["grain", 12]]); fill(B, [["grain", 17], ["oil", 14], ["stone", 12]]); };
-  stock(); t.changed(); return { town: t, lost, stock };
+  const stock = () => { const fill = (s, list) => { if (s) list.forEach(([g, n], k) => { if (s.slots[k]) Object.assign(s.slots[k], { g, n }); }); }; fill(FC, [["food", 15], ["electronics", 14], ["grain", 13], ["furniture", 12]]); fill(FL, [["grain", 17], ["oil", 14], ["ore", 18]]); fill(FF, [["wood", 20], ["stone", 14], ["sand", 12]]); fill(FO, [["cars", 9], ["furniture", 12], ["steel", 10]]); fill(FI, [["ore", 20], ["wood", 16], ["oil", 12], ["sand", 10], ["grain", 15]]); };
+  stock(); return { town: t, lost, stock };
 }

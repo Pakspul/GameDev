@@ -9,6 +9,7 @@ import { City, GATE, LEVEL } from "./src/sim.js";
 import { View } from "./src/render.js";
 import { wx } from "./src/kit.js";
 import { Sound } from "./src/audio.js";
+import { Perf } from "./src/perf.js";
 
 const _t = I18n.t, $ = (id) => document.getElementById(id), DEV = /[?&]dev(?!=0)/.test(location.search), KEY = "freightown.v1";
 const fmt = (n) => { const a = Math.abs(n), s = n < 0 ? "-" : ""; return s + (a >= 1e6 ? (a / 1e6).toFixed(a >= 1e7 ? 1 : 2) + "M" : a >= 1e5 ? Math.round(a / 1e3) + "k" : String(Math.round(a)).replace(/\B(?=(\d{3})+$)/g, I18n.lang === "nl" ? "." : ",")); };
@@ -17,7 +18,7 @@ const cash = (n) => (n < 0 ? "-$" : "$") + fmt(Math.abs(n));
 const good = (g) => _t("good." + g), crate = (g) => `<i class="crate" style="--c:${C.goods[g].color}"></i>`;
 
 // ---- Saving ---------------------------------------------------------------------------------------------------
-const save = Object.assign({ city: null, sound: true, haptics: true, seen: {} }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })());
+const save = Object.assign({ city: null, sound: true, haptics: true, fps: false, seen: {} }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })());
 const newSeed = () => 1 + Math.floor(Math.random() * 1e6);
 let city = null, frozen = false;
 try { city = City.load(save.city); } catch (e) { console.warn("Freightown: the save couldn't be read", e); }
@@ -306,11 +307,12 @@ function events() {
 }
 
 // ---- The frame loop ---------------------------------------------------------------------------------------------------------------
+const perf = new Perf(_t, () => [[_t("perf.vehicles"), city.veh.length]]); if (save.fps || /[?&]fps/.test(location.search)) perf.show(true);
 let state = "menu", raf = 0, last = 0, saveT = 0, slowT = 0, slower = 0;
 function frame(now) {
   raf = requestAnimationFrame(frame);
   if (state === "menu" && last && now - last < 32) return;                  // the menu needs no 60 frames a second
-  const real = last ? (now - last) / 1000 : 1 / 60, dt = Math.min(0.1, real); last = now;
+  const real = last ? (now - last) / 1000 : 1 / 60, dt = Math.min(0.1, real), t0 = performance.now(); last = now;
   if (state === "play") {
     readKeys(dt); let left = dt * speed; while (left > 0.0001) { const s = Math.min(0.05, left); city.step(s); left -= s; }
     events(); hud(dt); if ((slowT -= dt) <= 0) { slowT = 0.3; hudSlow(); findNeeds(); if (sel) renderPanel(); else if (lot4sale) renderOffer(); if (!$("cargo").hidden) renderCargo(); }
@@ -318,7 +320,8 @@ function frame(now) {
     // A phone that can't keep up gets fewer pixels rather than fewer frames.
     slower = slower * 0.97 + (real > 0.036 ? 0.03 : 0); if (slower > 0.8 && view.quality > 0.5 && ready) { view.quality -= 0.2; slower = 0; resize(); }
   } else view.az += Math.cos(now / 9000) * dt * 0.012;
-  if (ready) view.draw(dt, state === "play" ? speed : 0.0001); if (state === "play") labels(dt);
+  const t1 = performance.now(); if (ready) view.draw(dt, state === "play" ? speed : 0.0001); if (state === "play") labels(dt);
+  if (ready) perf.frame(now, real * 1000, t1 - t0, performance.now() - t1, view.r, view.quality);
 }
 document.addEventListener("visibilitychange", () => { if (document.hidden) { if (state === "play") writeSave(); cancelAnimationFrame(raf); raf = 0; } else if (!raf) { last = 0; raf = requestAnimationFrame(frame); } });
 addEventListener("pagehide", () => { if (state === "play") writeSave(); });
@@ -343,6 +346,7 @@ const nav = GameNav.create({
   items: () => [
     { icon: "sound", label: _t("sound"), checked: save.sound, onToggle(on) { save.sound = sound.on = on; writeSave(); } },
     { icon: "tap", label: _t("haptics"), checked: save.haptics, onToggle(on) { save.haptics = on; writeSave(); } },
+    { icon: "timer", label: _t("perf"), checked: perf.on, onToggle(on) { save.fps = on; perf.show(on); writeSave(); } },
     { icon: "help", label: _t("how"), html: `<ul class="howto">${howTo}</ul>` },
     state === "menu" && GameNav.language(),
     { icon: "restart", label: _t("newMap"), onSelect() { if (confirm(_t("newMap.ask"))) { newCity(newSeed()); writeSave(); setState("play"); } } },

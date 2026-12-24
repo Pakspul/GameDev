@@ -3,7 +3,7 @@
 // pillars, and a slope on a bank of earth. All flat colours in the corners of triangles.
 import { THREE, lin, Sheet } from "../src/kit.js";
 import { noise2 } from "../src/map.js";
-import { SIZE, ST } from "./town.js";
+import { SIZE, ST, trackAt } from "./town.js";
 import { Curve, turnOf } from "./net.js";
 
 const C = Object.fromEntries(Object.entries({ asphalt: "#666b72", dark: "#575c64", fast: "#50555d", walk: "#d3cdbf", kerb: "#bdb7a9", verge: "#7fb159", line: "#f1eee3", yellow: "#e9bb4e", bay: "#777c82", deck: "#c0bcb1", side: "#9d998f", bank: "#8aa767", ballast: "#b0a593", tie: "#84654a", rail: "#aeb7be", planks: "#77716a", concrete: "#c9c6bb", yard: "#a9a8a0", plat: "#d8d3c5", metro: "#d6d4cb", under: "#a5a39b", slab: "#8f8f8b", track: "#6f7a84", soil: "#a88653", soil2: "#97764a", wheat: "#e2bd55", wheat2: "#d2a945", green: "#8db24b", green2: "#7aa342", tilled: "#8f6c45", path: "#cdb98c", gravel: "#b3ab9b", wood: "#6f9d50", lawn: "#8fbf62", lavender: "#a58cc4" }).map(([k, v]) => [k, lin(v)]));
@@ -33,27 +33,53 @@ function carry(s, town, net, e, s0, s1, half) {
 /** Is there a road or track right here, below? No place for a pillar. */
 function under(town, net, e, x, z, h) { for (const o of [town.roads, town.rails]) for (const f of o.edges.values()) { if (f === e || x < f.curve.x0 - 3 || x > f.curve.x1 + 3 || z < f.curve.z0 - 3 || z > f.curve.z1 + 3) continue; const q = f.curve.near(x, z); if (q.d < f.k.half + 0.35 && o.h(f, q.s) < h - 1) return true; } return false; }
 
+/** Geometry kept per road, junction or track, so that laying one makes only that one anew. `f(sheet, out)` draws a part. */
+class Parts {
+  constructor(old, out) { this.old = old; this.kept = new Map(); this.out = out; }
+  add(key, x, z, f) { let q = this.old && this.old.get(key); if (!q) { const s = new Sheet(), out = Object.fromEntries(Object.keys(this.out).map((k) => [k, []])); f(s, out); q = { x, z, position: Float32Array.from(s.p), normal: Float32Array.from(s.n), color: Float32Array.from(s.c), out }; } this.kept.set(key, q); for (const k in q.out) for (const v of q.out[k]) this.out[k].push(v); }
+  /** Joined into one geometry per square of land. */
+  squares(size = 110) {
+    const of = new Map(); for (const q of this.kept.values()) { if (!q.position.length) continue; const k = Math.floor(q.x / size) * 64 + Math.floor(q.z / size), l = of.get(k); if (l) l.push(q); else of.set(k, [q]); }
+    return [...of.values()].map((l) => { const g = new THREE.BufferGeometry(), n = l.reduce((a, q) => a + q.position.length, 0); for (const k of ["position", "normal", "color"]) { const a = new Float32Array(n); let i = 0; for (const q of l) { a.set(q[k], i); i += q[k].length; } g.setAttribute(k, new THREE.BufferAttribute(a, 3)); } return g; });
+  }
+}
+/** What a way looks like depends on this: the same text, the same geometry. */
+const looks = (e, A, B) => { const c = e.curve, f = (v) => v.toFixed(2), o = [0, 0.5, 1].map((u) => { const q = c.at(c.len * u, {}); return f(q.x) + " " + f(q.z); }); return [e.id, e.kind, f(c.len), o, f(e.ta), f(e.tb), A.h, B.h, A.edges.length, B.edges.length, A.main ? 1 : 0, B.main ? 1 : 0].join(); };
+
 /** All roads. Also gives where trees, lamps and parked cars go: { trees, lamps, cars } as [x, z, turn, height]. */
 export function roadGeometry(town) {
-  const s = new Sheet(), net = town.roads, out = { trees: [], lamps: [], cars: [], signs: [], lights: [] }, p = {};
+  const net = town.roads, out = { trees: [], lamps: [], cars: [] }, lights = [], p = {}, parts = new Parts(town.roadParts, out); town.roadParts = parts.kept;
   for (const e of net.edges.values()) {
+    const A = net.nodes.get(e.a), B = net.nodes.get(e.b), c = e.curve, L = c.len, mid = c.at(L / 2, {}), city = town.paved ? town.paved(mid.x, mid.z) > 0.5 : false, cars = !(town.noCars && town.noCars(mid.x, mid.z)), homes = []; if (e.kind === "street" && cars && !city && town.near) for (let u = e.ta + 1.4 + (A.edges.length > 2 && !A.main ? 0.75 : 0); u < L - e.tb - 1; u += 2.15) { c.at(u, p); homes.push(town.near(p.x, p.z) ? 1 : 0); }
+    parts.add([looks(e, A, B), city, cars, homes, town.crossings.filter((q) => q.road === e).map((q) => q.s.toFixed(1)), e.kind === "avenue" ? town.metro.ver + "/" + [...town.stops.keys()] : "", A.h + B.h > 0 || e.kind === "highway" ? net.ver + "/" + town.rails.ver : ""].join("|"), mid.x, mid.z, (s, out) => road(s, out, town, net, e, city, cars));
+  }
+  for (const n of net.nodes.values()) if (n.arms && n.arms.length) parts.add(["n", n.id, n.x.toFixed(2), n.z.toFixed(2), n.h, n.smooth, !!n.main, ...n.arms.map((r) => r.e.id + r.e.kind + r.trim.toFixed(2) + r.a.toFixed(2))].join(), n.x, n.z, (s) => node(s, town, net, n));
+  // Beyond the edge of the map the motorway goes on, for the eye only.
+  for (const g of town.gates) { const n = g.node, r = n.arms && n.arms[0]; if (!r || !r.e.k.fast) continue; parts.add("gate" + n.id + r.e.id, n.x, n.z, (s) => { const w = r.e.k.asph, q = Curve.make([n.x, n.z], [n.x - r.d[0] * 100, n.z - r.d[1] * 100]), z = () => 0; strip(s, q, z, 0, q.len, -w, w, Y.road, C.fast); strip(s, q, z, 0, q.len, -0.16, 0.16, 0.28, C.deck); for (const m of [-1, 1]) { wall(s, q, z, 0, q.len, m * 0.16, 0, 0.28, C.side, 20); dash(s, q, z, 0, q.len, m * 0.96, 0.06, 1.4, 2, C.line); strip(s, q, z, 0, q.len, m * 1.66, m * 1.72, Y.mark, C.line); strip(s, q, z, 0, q.len, m * w, m * r.e.k.half, 0.03, C.verge); } }); }
+  for (const n of net.nodes.values()) if (n.light) for (const r of n.arms) if (r.e.k.front) { const c = r.e.curve, o = c.at(r.out ? r.trim : c.len - r.trim), t = r.out ? 1 : -1, w = r.e.k.asph + 0.22; lights.push([o.x + o.tz * t * w + o.tx * t * 0.35, o.z - o.tx * t * w + o.tz * t * 0.35, Math.atan2(o.tx * t, o.tz * t), n.h + 0.1, n, r.e.id]); }
+  return { pieces: parts.squares(), ...out, lights };
+}
+/** One road: asphalt, lines, kerbs and pavements, and what stands along it. */
+function road(s, out, town, net, e, city, cars) {
+  const p = {};
+  {
     const c = e.curve, L = c.len, hf = (u) => net.h(e, u), a = e.ta, b = L - e.tb, A = net.nodes.get(e.a), B = net.nodes.get(e.b), K = e.kind, col = K === "street" ? C.asphalt : K === "avenue" ? C.dark : C.fast, w = e.k.asph, k = e.k.half;
     const isMain = (n) => n.main && K === "highway", s0 = isMain(A) || (A.main && K === "ramp") ? 0 : a, s1 = isMain(B) || (B.main && K === "ramp") ? L : b, y = K === "ramp" ? Y.road - 0.012 : Y.road;
     strip(s, c, hf, s0, s1, -w, w, y, col); carry(s, town, net, e, s0, s1, k);
     const many = (n) => n.arms.length > 2 && !n.main, za = many(A) ? 0.75 : 0, zb = many(B) ? 0.75 : 0;
     if (e.k.front) {
-      const v = K === "street" ? 0.42 : 0.4;                          // the green strip between the asphalt and the pavement
-      for (const m of [-1, 1]) { strip(s, c, hf, a, b, m * w, m * (w + 0.07), Y.walk, C.kerb); strip(s, c, hf, a, b, m * (w + 0.07), m * (w + v), Y.walk - 0.01, C.verge); strip(s, c, hf, a, b, m * (w + v), m * k, Y.walk, C.walk); }
+      const v = K === "street" ? 0.42 : 0.4, V = city ? C.kerb : C.verge;                          // the green strip between the asphalt and the pavement
+      for (const m of [-1, 1]) { strip(s, c, hf, a, b, m * w, m * (w + 0.07), Y.walk, C.kerb); strip(s, c, hf, a, b, m * (w + 0.07), m * (w + v), Y.walk - 0.01, V); strip(s, c, hf, a, b, m * (w + v), m * k, Y.walk, C.walk); }
       // Zebra crossings where three roads or more meet.
       for (const [n, u0, dir] of [[A, a, 1], [B, b, -1]]) if (many(n) && b - a > 2.4) for (let l = -w + 0.16; l < w - 0.05; l += 0.27) { const u = u0 + dir * 0.12, q = u0 + dir * 0.58; strip(s, c, hf, Math.min(u, q), Math.max(u, q), l, l + 0.14, Y.mark, C.line, { step: 9 }); }
       const from = a + za, to = b - zb;
       if (K === "street") dash(s, c, hf, from, to, 0, 0.05, 0.7, 0.9, C.line);
-      else { strip(s, c, hf, from, to, -0.25, 0.25, Y.walk, C.verge); for (const m of [-1, 1]) { strip(s, c, hf, from, to, m * 0.25, m * 0.31, Y.walk + 0.004, C.kerb); dash(s, c, hf, from, to, m * 0.93, 0.05, 0.7, 1.1, C.line); } }
+      else { strip(s, c, hf, from, to, -0.25, 0.25, Y.walk, V); for (const m of [-1, 1]) { strip(s, c, hf, from, to, m * 0.25, m * 0.31, Y.walk + 0.004, C.kerb); dash(s, c, hf, from, to, m * 0.93, 0.05, 0.7, 1.1, C.line); } }
       // Trees, lamps and parked cars, in turn, along both sides.
       let i = 0; const flat = Math.abs(A.h) + Math.abs(B.h) < 0.1; for (let u = from + 1.4; u < to - 1; u += 2.15, i++) for (const m of [-1, 1]) {
         c.at(u, p); const wet = town.wet(p.x, p.z) > -2, at = (l) => [p.x - p.tz * l * m, p.z + p.tx * l * m], turn = Math.atan2(p.tx, p.tz), j = (i * 7 + (m > 0 ? 3 : 0) + e.id * 5) % 12; if (town.crossings.some((q) => q.road === e && Math.abs(q.s - u) < 2.6)) continue;
         if (i % 6 === (m > 0 ? 0 : 3)) out.lamps.push([...at(w + v - 0.05), turn + (m > 0 ? -Math.PI / 2 : Math.PI / 2), hf(u) + 0.1]);
-        else if (flat && !wet) { if (K === "avenue" ? i % 2 === 0 : j < 4) out.trees.push([...at(w + 0.24), (i * 1.7) % 6, 0.1, K === "avenue" ? 0.62 : 0.5]); else if (K === "street" && j > 6 && town.near && town.near(p.x, p.z)) { out.cars.push([...at(w + 0.21), turn + (m > 0 ? 0 : Math.PI), 0.05, (i * 5 + e.id) % 8]); strip(s, c, hf, u - 0.72, u + 0.72, m * (w - 0.01), m * (w + v), Y.walk + 0.006, C.bay, { step: 3 }); } }
+        else if (flat && !wet) { if (K === "avenue" ? i % 2 === 0 : j < 4) out.trees.push([...at(w + 0.24), (i * 1.7) % 6, 0.1, K === "avenue" ? 0.62 : 0.5]); else if (cars && K === "street" && j > (city ? 4 : 6) && (city || (town.near && town.near(p.x, p.z)))) { out.cars.push([...at(w + 0.21), turn + (m > 0 ? 0 : Math.PI), 0.05, (i * 5 + e.id) % 8]); strip(s, c, hf, u - 0.72, u + 0.72, m * (w - 0.01), m * (w + v), Y.walk + 0.006, C.bay, { step: 3 }); } }
         if (K === "avenue" && flat && !wet && m > 0 && i % 2 === 1 && !(town.over && town.over(p.x, p.z))) out.trees.push([p.x, p.z, i % 6, 0.1, 0.5]);
       }
     } else {
@@ -66,11 +92,6 @@ export function roadGeometry(town) {
       } else { for (const m of [-1, 1]) { strip(s, c, hf, A.main ? a - 1 : a, B.main ? b + 1 : b, m * (w - 0.1), m * (w - 0.04), Y.mark - 0.01, C.under); } }
     }
   }
-  for (const n of net.nodes.values()) node(s, town, net, n);
-  // Beyond the edge of the map the motorway goes on, for the eye only.
-  for (const g of town.gates) { const n = g.node, r = n.arms && n.arms[0]; if (!r || !r.e.k.fast) continue; const w = r.e.k.asph, q = Curve.make([n.x, n.z], [n.x - r.d[0] * 100, n.z - r.d[1] * 100]), z = () => 0; strip(s, q, z, 0, q.len, -w, w, Y.road, C.fast); strip(s, q, z, 0, q.len, -0.16, 0.16, 0.28, C.deck); for (const m of [-1, 1]) { wall(s, q, z, 0, q.len, m * 0.16, 0, 0.28, C.side, 20); dash(s, q, z, 0, q.len, m * 0.96, 0.06, 1.4, 2, C.line); strip(s, q, z, 0, q.len, m * 1.66, m * 1.72, Y.mark, C.line); strip(s, q, z, 0, q.len, m * w, m * r.e.k.half, 0.03, C.verge); } }
-  for (const n of net.nodes.values()) if (n.light) for (const r of n.arms) if (r.e.k.front) { const c = r.e.curve, o = c.at(r.out ? r.trim : c.len - r.trim), t = r.out ? 1 : -1, w = r.e.k.asph + 0.22; out.lights.push([o.x + o.tz * t * w + o.tx * t * 0.35, o.z - o.tx * t * w + o.tz * t * 0.35, Math.atan2(o.tx * t, o.tz * t), n.h + 0.1, n, r.e.id]); }
-  return { geometry: s.geometry(), ...out };
 }
 /** On which side of edge e (seen from a to b) arm r leaves node n. */
 function side(net, n, e, r) { const d = net.leave(e, n, 6), g = net.leave(r.e, n, 6), k = (-d[1] * g[0] + d[0] * g[1]) * (e.a === n.id ? 1 : -1); return k > 0 ? 1 : -1; }
@@ -93,36 +114,59 @@ function node(s, town, net, n) {
   }
 }
 
+/** The platforms of a passenger station, as [from, to] behind its front: before the first track, between each two pairs, and
+ *  behind the last track when that one has none yet. */
+export function platforms(st) { const E = 0.92, out = [[trackAt(1, 0) - E - 1.7, trackAt(1, 0) - E]]; for (let k = 1; k + 1 < st.n; k += 2) out.push([trackAt(1, k) + E, trackAt(1, k + 1) - E]); if (st.n % 2 === 0) out.push([trackAt(1, st.n - 1) + E, trackAt(1, st.n - 1) + E + 1.3]); return out; }
+
+/** One piece of track. */
+function track(s, town, net, e, cr) {
+  const p = {}, c = e.curve, L = c.len, hf = (u) => net.h(e, u), at = (u) => cr.some((q) => Math.abs(q.t - u) < 1.8);
+  strip(s, c, hf, 0, L, -0.66, 0.66, 0.035, C.ballast); carry(s, town, net, e, 0, L, 0.8);
+  const n = Math.floor(L / 0.52); for (let k = 0; k < n; k++) { const u = (k + 0.5) * L / n; if (at(u)) continue; c.at(u, p); const h = hf(u) + 0.075, w = 0.1, l = 0.52, P = (a, b) => [p.x + p.tx * a - p.tz * b, h, p.z + p.tz * a + p.tx * b]; s.face(P(-w, -l), P(w, -l), P(w, l), P(-w, l), C.tie, UP); }
+  for (const l of [-0.31, 0.31]) { strip(s, c, hf, 0, L, l - 0.045, l + 0.045, 0.14, C.rail); wall(s, c, hf, 0, L, l + 0.045 * Math.sign(l), 0.05, 0.14, C.slab); }
+}
+
 /** All rails with their ballast and sleepers, the crossings with the road, and the yards of the stations. */
 export function railGeometry(town) {
-  const s = new Sheet(), net = town.rails, p = {}, out = { gates: [], buffers: [] };
-  for (const e of net.edges.values()) {
-    const c = e.curve, L = c.len, hf = (u) => net.h(e, u), cr = town.crossings.filter((q) => q.rail === e), st = e.own && town.stations.get(e.own), at = (u) => cr.some((q) => Math.abs(q.t - u) < 1.8);
-    strip(s, c, hf, 0, L, -0.66, 0.66, 0.035, C.ballast); carry(s, town, net, e, 0, L, 0.8);
-    const n = Math.floor(L / 0.52); for (let k = 0; k < n; k++) { const u = (k + 0.5) * L / n; if (at(u)) continue; c.at(u, p); const h = hf(u) + 0.075, w = 0.1, l = 0.52, P = (a, b) => [p.x + p.tx * a - p.tz * b, h, p.z + p.tz * a + p.tx * b]; s.face(P(-w, -l), P(w, -l), P(w, l), P(-w, l), C.tie, UP); }
-    for (const l of [-0.31, 0.31]) { strip(s, c, hf, 0, L, l - 0.045, l + 0.045, 0.14, C.rail); wall(s, c, hf, 0, L, l + 0.045 * Math.sign(l), 0.05, 0.14, C.slab); }
-    void st;
-  }
+  const s = new Sheet(), net = town.rails, out = { gates: [], buffers: [] }, parts = new Parts(town.railParts, {}); town.railParts = parts.kept;
+  for (const e of net.edges.values()) { const A = net.nodes.get(e.a), B = net.nodes.get(e.b), cr = town.crossings.filter((q) => q.rail === e), o = e.curve.at(e.curve.len / 2); parts.add([looks(e, A, B), ...cr.map((q) => q.t.toFixed(1)), A.h + B.h > 0 ? town.roads.ver + "/" + net.ver : ""].join("|"), o.x, o.z, (s) => track(s, town, net, e, cr)); }
   for (const q of town.crossings) { const c = q.road.curve, o = c.at(q.s), hf = () => 0; strip(s, c, hf, q.s - 0.62, q.s + 0.62, -q.road.k.asph, q.road.k.asph, 0.12, C.planks, { step: 9 }); for (const m of [-1, 1]) { strip(s, c, hf, q.s + m * 1.35 - 0.06, q.s + m * 1.35 + 0.06, m < 0 ? 0.04 : -q.road.k.asph, m < 0 ? q.road.k.asph : -0.04, Y.mark, C.line, { step: 9 }); const w = q.road.k.asph + 0.3; out.gates.push([o.x + o.tx * -m * 1.25 - o.tz * m * w, o.z + o.tz * -m * 1.25 + o.tx * m * w, Math.atan2(o.tx * m, o.tz * m), q]); } }
   for (const n of net.nodes.values()) if (n.edges.length === 1 || (n.edges.length && n.edges.every((i) => net.edges.get(i).own))) { const e = net.edges.get(n.edges[0]), d = net.leave(e, n); if (!(e.own && town.stations.get(e.own).world)) out.buffers.push([n.x + d[0] * 0.3, n.z + d[1] * 0.3, Math.atan2(d[0], d[1])]); }
   // Stations: the road for trucks at the front, the storage, the platform.
   for (const st of town.stations.values()) if (!st.world) {
     const r = st.rect, f = r.d / 2, L = st.len / 2, P = (u, v, y) => { const q = town.world(r, u, v); return [q[0], y, q[1]]; }, slab = (u0, v0, u1, v1, y, col) => s.face(P(u0, v0, y), P(u1, v0, y), P(u1, v1, y), P(u0, v1, y), col, UP), W = r.w / 2 - ST.fan + 1.5;
+    if (st.pax) { hall(s, st, P, slab, W, f, L); continue; }
     slab(-W, f, W, f - ST.yard - ST.store, 0.05, C.yard); for (let k = 0; k < town.most(st); k++) { const u = -L + ST.slot * (k + 0.5) + (st.len - town.most(st) * ST.slot) / 2, v = f - ST.yard - ST.store / 2; if (k < st.slots.length) slab(u - 1.98, v - 1.62, u + 1.98, v + 1.62, 0.075, C.concrete); else for (const [a, b, c, d] of [[-1.9, -1.55, 1.9, -1.47], [-1.9, 1.47, 1.9, 1.55], [-1.9, -1.55, -1.82, 1.55], [1.82, -1.55, 1.9, 1.55]]) slab(u + a, v + b, u + c, v + d, 0.07, C.line); }
     const v0 = f - ST.yard - ST.store, v1 = v0 - ST.plat, h = 0.32; slab(-L, v0, L, v1, h, C.plat); slab(-L, v1 + 0.1, L, v1 + 0.02, h + 0.006, C.yellow); const z = [Math.sin(r.a), Math.cos(r.a)]; s.face(P(-L, v1, 0), P(L, v1, 0), P(L, v1, h), P(-L, v1, h), C.side, [-z[0], 0, -z[1]]); s.face(P(-L, v0, 0), P(L, v0, 0), P(L, v0, h), P(-L, v0, h), C.side, [z[0], 0, z[1]]); for (const u of [-L, L]) s.face(P(u, v0, 0), P(u, v1, 0), P(u, v1, h), P(u, v0, h), C.side, [Math.cos(r.a) * Math.sign(u), 0, -Math.sin(r.a) * Math.sign(u)]);
     slab(-L - ST.fan * 0.6, f - ST.first + 0.9, L + ST.fan * 0.6, -r.d / 2, 0.02, C.gravel);
   }
-  return { geometry: s.geometry(), ...out };
+  return { geometry: s.geometry(), pieces: parts.squares(), ...out };
+}
+
+/** Under a passenger station: the square at the road, the platforms, and a bridge from the hall over all the tracks. */
+function hall(s, st, P, slab, W, f, L) {
+  const r = st.rect, H = 0.32, z = [Math.sin(r.a), 0, Math.cos(r.a)], x = [Math.cos(r.a), 0, -Math.sin(r.a)], flip = (n, k) => n.map((q) => q * k), Q = platforms(st);
+  /** A box at the angle of the station. v counts from the front to the back; y0 may slope: [at v0, at v1]. */
+  const box = (u0, v0, u1, v1, y0, y1, col, dark = C.side) => { const a = f - v0, b = f - v1, [p0, q0] = Array.isArray(y0) ? y0 : [y0, y0], [p1, q1] = Array.isArray(y1) ? y1 : [y1, y1]; s.face(P(u0, a, p1), P(u1, a, p1), P(u1, b, q1), P(u0, b, q1), col, UP); s.face(P(u0, a, p0), P(u1, a, p0), P(u1, a, p1), P(u0, a, p1), dark, z); s.face(P(u0, b, q0), P(u1, b, q0), P(u1, b, q1), P(u0, b, q1), dark, flip(z, -1)); s.face(P(u1, a, p0), P(u1, b, q0), P(u1, b, q1), P(u1, a, p1), dark, x); s.face(P(u0, a, p0), P(u0, b, q0), P(u0, b, q1), P(u0, a, p1), dark, flip(x, -1)); };
+  slab(-W, f, W, f - Q[0][0], 0.05, C.walk); for (let u = -W + 2; u < W - 1; u += 2.4) slab(u, f - 0.1, u + 0.05, f - Q[0][0], 0.056, C.kerb); slab(-L - ST.fan * 0.6, f - ST.first + 0.9, L + ST.fan * 0.6, -r.d / 2, 0.02, C.gravel);
+  Q.forEach(([a, b], k) => { box(-L, a, L, b, 0, H, C.plat); if (k) slab(-L, f - a - 0.02, L, f - a - 0.1, H + 0.006, C.yellow); if (k < Q.length - 1 || st.n % 2) slab(-L, f - b + 0.1, L, f - b + 0.02, H + 0.006, C.yellow); });
+  // The bridge: a deck with sides and a roof, a stairway down to every platform.
+  const end = Q[Q.length - 1], B = 0.62, Y = 2.45, v0 = 4.4, v1 = (end[0] + end[1]) / 2 + 0.45; box(-B, v0, B, v1, Y - 0.16, Y, C.plat); for (const m of [-1, 1]) box(m * B - 0.05, v0, m * B + 0.05, v1, Y, Y + 0.5, C.deck, C.metro); box(-B - 0.1, v0, B + 0.1, v1, Y + 1.02, Y + 1.12, C.slab, C.under); for (let v = v0 + 0.1; v <= v1; v += (v1 - v0 - 0.2) / Q.length) for (const m of [-1, 1]) box(m * B - 0.04, v - 0.04, m * B + 0.04, v + 0.04, Y + 0.5, Y + 1.02, C.slab);
+  for (const [a, b] of Q) { const m = (a + b) / 2, w = Math.min(0.42, (b - a) / 2 - 0.12); for (const d of [-1, 1]) { const n = 9; for (let k = 0; k < n; k++) { const u = d * (B + k * 0.3), y = Y - (k + 1) * (Y - H) / (n + 1), c = [Math.min(u, u + d * 0.3), Math.max(u, u + d * 0.3)]; box(c[0], m - w, c[1], m + w, Math.max(H, y - 0.3), y, C.plat, C.deck); } } box(-0.12, m - 0.12, 0.12, m + 0.12, H, Y - 0.16, C.deck); }
 }
 
 /** The metro on its pillars. `colors[i]` is the colour of line i. */
 export function metroGeometry(town, colors) {
   const s = new Sheet(), net = town.metro, p = {}, of = new Map(); for (const l of town.lines) for (const [e] of l.legs) of.set(e, colors[l.color % colors.length]);
   for (const e of net.edges.values()) {
-    const c = e.curve, L = c.len, hf = (u) => net.h(e, u), col = of.get(e) || C.side; strip(s, c, hf, 0, L, -0.93, 0.93, 0, C.metro); strip(s, c, hf, 0, L, -0.93, 0.93, -0.34, C.under, { n: [0, -1, 0] });
-    for (const m of [-1, 1]) { wall(s, c, hf, 0, L, m * 0.95, -0.34, 0.24, C.under); wall(s, c, hf, 0, L, m * 0.965, -0.02, 0.12, col); strip(s, c, hf, 0, L, m * 0.86, m * 0.95, 0.24, C.metro); strip(s, c, hf, 0, L, m * 0.46 - 0.3, m * 0.46 + 0.3, 0.02, C.slab); for (const l of [-0.17, 0.17]) strip(s, c, hf, 0, L, m * 0.46 + l - 0.03, m * 0.46 + l + 0.03, 0.07, C.track); }
+    const c = e.curve, L = c.len, hf = (u) => net.h(e, u), col = of.get(e) || C.side, o = { step: c.radius < 400 ? 1 : 6 }; strip(s, c, hf, 0, L, -0.93, 0.93, 0, C.metro, o); strip(s, c, hf, 0, L, -0.93, 0.93, -0.34, C.under, { n: [0, -1, 0], ...o }); for (const m of [-1, 1]) { strip(s, c, hf, 0, L, m * 0.46 - 0.3, m * 0.46 + 0.3, 0.02, C.slab, o); for (const l of [-0.17, 0.17]) strip(s, c, hf, 0, L, m * 0.46 + l - 0.03, m * 0.46 + l + 0.03, 0.07, C.track, o); }
+    // The walls along the edge stop where another track joins.
+    const near = [...net.edges.values()].filter((f) => f !== e && c.touches(f.curve, 1)), W = Math.max(1, Math.ceil(L)), gap = (u, l) => { c.at(u, p); const x = p.x - p.tz * l, z = p.z + p.tx * l, h = hf(u); return near.some((f) => { if (x < f.curve.x0 - 1 || x > f.curve.x1 + 1 || z < f.curve.z0 - 1 || z > f.curve.z1 + 1) return false; const q = f.curve.near(x, z); return q.d < 0.88 && q.s > 0.02 && q.s < f.curve.len - 0.02 && Math.abs(net.h(f, q.s) - h) < 1; }); };
+    for (const m of [-1, 1]) for (let k = 0, from = 0; k <= W; k++) { const cutHere = k < W && near.length && gap((k + 0.5) * L / W, m * 0.95); if (k < W && !cutHere) continue; const a = from * L / W, b = k * L / W; from = k + 1; if (b - a < 0.01) continue; const t = o.step === 1 ? 1 : 6; wall(s, c, hf, a, b, m * 0.95, -0.34, 0.24, C.under, t); wall(s, c, hf, a, b, m * 0.965, -0.02, 0.12, col, t); wall(s, c, hf, a, b, m * 0.86, 0, 0.24, C.under, t); strip(s, c, hf, a, b, m * 0.86, m * 0.95, 0.24, C.metro, o); }
     const n = Math.max(1, Math.round(L / 6.5)); for (let k = 0; k <= n; k++) { const u = L * k / n; c.at(u, p); if (town.wet(p.x, p.z) > -99) { if ([...town.stops.values()].some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 2.4)) continue; const j = town.roads.snap(p.x, p.z, 1), mid = j.edge && j.edge.kind === "avenue" && j.edge.curve.near(p.x, p.z).d < 0.35, node = j.node && j.node.arms.length > 1; if (node && !j.node.smooth) continue; if (!mid && !(j.node && j.node.smooth) && town.roads.front(p.x, p.z, 3) && town.roads.front(p.x, p.z, 3).d < 2) continue; const h = hf(u); s.box(p.x - 0.22, town.wet(p.x, p.z) > 0 ? -2.4 : 0, p.z - 0.22, p.x + 0.22, h - 0.5, p.z + 0.22, C.metro, C.under); s.box(p.x - 0.5, h - 0.6, p.z - 0.5, p.x + 0.5, h - 0.34, p.z + 0.5, C.metro, C.under); } }
   }
+  // Where a line ends, trains change to the other track over a crossing just past the stop.
+  for (const l of town.lines) if (!l.loop) for (const [dir, d0, w] of [[1, l.first + 3, l.cross[0]], [-1, l.last - 3, l.cross[1]]]) { const n = 12, A = {}, B = {}; for (let k = 0; k < n; k++) { const u = d0 + dir * w * k / n, v = d0 + dir * w * (k + 1) / n; town.along(l, u, A); town.along(l, v, B); const a = 0.46 * town.side(l, u, dir), b = 0.46 * town.side(l, v, dir), P = (o, q, y) => [o.x - o.tz * q, o.h + y, o.z + o.tx * q]; s.face(P(A, a - 0.3, 0.021), P(B, b - 0.3, 0.021), P(B, b + 0.3, 0.021), P(A, a + 0.3, 0.021), C.slab, UP); for (const m of [-0.17, 0.17]) s.face(P(A, a + m - 0.03, 0.072), P(B, b + m - 0.03, 0.072), P(B, b + m + 0.03, 0.072), P(A, a + m + 0.03, 0.072), C.track, UP); } }
   return s.geometry();
 }
 
@@ -142,11 +186,14 @@ export function areaGeometry(town) {
 
 /** The land: grass in two tones, the river with its banks, hills beyond the edge. */
 export function landGeometry(town) {
-  const st = 3, OUT = 90, X = SIZE.x + OUT, Z = SIZE.z + OUT, nx = Math.round(2 * X / st), nz = Math.round(2 * Z / st), pos = new Float32Array((nx + 1) * (nz + 1) * 3), col = new Float32Array(pos.length), idx = [], n = noise2(5), n2 = noise2(9), c = new THREE.Color();
-  const G = ["#93bd6b", "#83b05f", "#a5c37a", "#d8cb98", "#b9a978", "#7fa565", "#6f9760"].map(lin), cl = (v, a, b) => (v < a ? a : v > b ? b : v), H = (x, z) => { const w = cl((town.wet(x, z) + 1.5) / 3.4, 0, 1), out = Math.max(Math.abs(x) - SIZE.x, Math.abs(z) - SIZE.z, 0); let h = -1.8 * w * w * (3 - 2 * w); if (out > 4) { let free = 1; for (const g of town.gates) free = Math.min(free, cl((Math.abs(z - g.node.z) - 6) / 16, 0, 1) + (Math.sign(x) === Math.sign(g.node.x) && Math.abs(x) > SIZE.x ? 0 : 1)); free = Math.min(free, cl((Math.abs(z - 138) - 10) / 16, 0, 1) + (x < -SIZE.x ? 0 : 1)); h += cl((out - 4) / 40, 0, 1) * (5 + 9 * (n(x * 0.022, z * 0.022) + 0.5)) * Math.min(1, free) * (1 - w) * cl(-(town.wet(x, z) + 6) / 14, 0, 1); } return h; };
+  const st = 4, OUT = 90, X = SIZE.x + OUT, Z = SIZE.z + OUT, nx = Math.round(2 * X / st), nz = Math.round(2 * Z / st), pos = new Float32Array((nx + 1) * (nz + 1) * 3), col = new Float32Array(pos.length), idx = [], n = noise2(5), n2 = noise2(9), c = new THREE.Color();
+  const G = ["#93bd6b", "#83b05f", "#a5c37a", "#d8cb98", "#b9a978", "#7fa565", "#6f9760"].map(lin), cl = (v, a, b) => (v < a ? a : v > b ? b : v), H = (x, z) => { const w = cl((town.wet(x, z) + 1.5) / 3.4, 0, 1), out = Math.max(Math.abs(x) - SIZE.x, Math.abs(z) - SIZE.z, 0); let h = -1.8 * w * w * (3 - 2 * w); if (out > 4) { let free = 1; for (const g of town.gates) free = Math.min(free, cl((Math.abs(z - g.node.z) - 6) / 16, 0, 1) + (Math.sign(x) === Math.sign(g.node.x) && Math.abs(x) > SIZE.x ? 0 : 1)); free = Math.min(free, cl((Math.abs(z - (town.outRail ?? 1e4)) - 10) / 16, 0, 1) + (x < -SIZE.x ? 0 : 1)); h += cl((out - 4) / 40, 0, 1) * (5 + 9 * (n(x * 0.022, z * 0.022) + 0.5)) * Math.min(1, free) * (1 - w) * cl(-(town.wet(x, z) + 6) / 14, 0, 1); } return h; };
   for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const x = -X + i * st, z = -Z + j * st, k = (j * (nx + 1) + i) * 3, h = H(x, z), w = town.wet(x, z); pos[k] = x; pos[k + 1] = h; pos[k + 2] = z; c.copy(G[0]).lerp(G[1], cl(0.5 + n(x * 0.035, z * 0.035) * 0.9, 0, 1)).lerp(G[2], cl(n2(x * 0.11, z * 0.11) * 0.7, 0, 0.6)); if (w > -2.2) c.lerp(G[3], cl((w + 2.2) / 1.6, 0, 1)); if (w > 0.6) c.lerp(G[4], cl(w - 0.6, 0, 1)); if (h > 1) c.lerp(G[5], cl(h / 4, 0, 1)).lerp(G[6], cl(h / 12, 0, 1)); col[k] = c.r; col[k + 1] = c.g; col[k + 2] = c.b; }
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i, b = a + 1, d = a + nx + 1; idx.push(a, d, b, b, d, d + 1); }
-  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); return { geometry: g, height: H };
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); const nor = g.attributes.normal.array, Q = 28, out = [];
+  // In squares, each with corners of its own: only those in sight are drawn.
+  for (let J = 0; J < nz; J += Q) for (let I = 0; I < nx; I += Q) { const w = Math.min(Q, nx - I), h = Math.min(Q, nz - J), q = new THREE.BufferGeometry(), A = [pos, nor, col].map((a) => { const o = new Float32Array((w + 1) * (h + 1) * 3); for (let j = 0; j <= h; j++) o.set(a.subarray(((J + j) * (nx + 1) + I) * 3, ((J + j) * (nx + 1) + I + w + 1) * 3), j * (w + 1) * 3); return o; }), k = []; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const a = j * (w + 1) + i, d = a + w + 1; k.push(a, d, a + 1, a + 1, d, d + 1); } ["position", "normal", "color"].forEach((n, i) => q.setAttribute(n, new THREE.BufferAttribute(A[i], 3))); q.setIndex(k); out.push(q); }
+  return { pieces: out, height: H };
 }
 
 /** The plan under your finger: its width in one colour, a little above the ground. */
