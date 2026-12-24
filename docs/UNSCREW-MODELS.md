@@ -25,17 +25,18 @@ Since 24 December 2026 the models of the 3D view are being made again in Blender
 How one moves:
 
 1. **Make it again** in Blender, as something better and not a copy: same subject, real details, more to find inside. The steps are in [UNSCREW-BLENDER.md](UNSCREW-BLENDER.md#adding-a-realism-model) and [UNSCREW-MODEL-QUALITY.md](UNSCREW-MODEL-QUALITY.md). It keeps the old one's name (`room`, `arcade`), so its label is there already.
-2. **Both stay for a while.** The old one still plays in the 3D view, so you can compare them.
+2. **Both stay for a while.** The old one still plays in the 3D view, so you can compare them. (The rocket and the harbour crane went at once, because that was asked for.)
 3. **Approved on the phone?** Then the old one goes: its generator, its name in `MODEL_ORDER`, its place in the fixed list in `tests/unscrew.mjs`, and helpers in `kit.js` that nothing uses any more. Taking a name out changes which model each 3D level shows, so take out several at once.
-4. **When none are left,** the 3D button goes, with `models/`, and realism takes its place. Before that: enough models that levels don't repeat (now 6, against 24 in 3D), a good frame rate on a slow phone, and an answer for the download size (`npm run build` prints it; about 4 MB per model).
+4. **When none are left,** the 3D button goes, with `models/`, and realism takes its place. Before that: enough models that levels don't repeat (now 8, against 22 in 3D), a good frame rate on a slow phone, and an answer for the download size (`npm run build` prints it; about 4 MB per model).
 
 | | Model | State |
 |---|---|---|
 | Remade | Bedroom, arcade cabinet | in realism since 24 December 2026, to be approved on the phone |
+| Remade, and gone from 3D | Rocket (now a space shuttle), harbour crane | in realism since 24 December 2026, to be looked at on the phone |
 | Next, because rooms and machines gain most | Kitchen, camper van, robot, steam train | |
 | Then | Cottage, villa, canal house, castle, windmill, lighthouse, pagoda | the medieval house has the timber, brick and tile work they need |
 | Then | Giraffe, turtle, robot dog, cake, burger | the owl and the bedroom have the soft shapes |
-| Then | Rocket, rover, water tower, wind turbine, harbour crane, fire engine | |
+| Then | Rover, water tower, wind turbine, fire engine | the shuttle and the crane have the metalwork |
 
 The order is a proposal; any model can go first.
 
@@ -105,7 +106,7 @@ The order is a proposal; any model can go first.
 |---|---|---|
 | Water tower | ✅ | Four legs with beams that cover their screws, cross braces, a ladder, a railed platform, a tank of staves with a cone roof, a pump house |
 | Factory | | Sheds with saw-tooth roofs, chimneys, pipes, a loading dock |
-| Harbour crane with containers | ✅ | A two-by-two block of container stacks (screws only on the top and the outer faces, ribbed plates and door plates over the outer ones) and a portal crane around it: feet, legs whose only screws hide under plates and beams, two beams, a girder with stoppers and a trolley, and a spreader sitting on the tallest stack |
+| Harbour crane with containers | realism | [The harbour crane](UNSCREW-BLENDER.md#the-harbour-crane): a container crane unloading a small ship, with winches, a captain, a full hold and a lorry with a surprise. Not in the 3D view any more |
 | Wind turbine | ✅ | A tower of narrowing clad segments, a nacelle with a hatch plate carrying an anemometer, a hub that hides every blade's root screw, blades with stripe plates, a transformer hut |
 | Oil rig | | A platform on legs in the sea, a derrick, a helipad |
 
@@ -125,7 +126,7 @@ The order is a proposal; any model can go first.
 
 | Model | Status | Idea / what to unscrew |
 |---|---|---|
-| Rocket | ✅ | Clad stages, fins, boosters, a launch tower |
+| Space shuttle | realism | [The space shuttle](UNSCREW-BLENDER.md#the-space-shuttle), on its tank and boosters, with astronauts, a telescope and an engine room inside. It took the place of the rocket |
 | Space station | | Modules (cylinders), solar panel wings, a docking port |
 | Lunar lander | | Legs with pads, a gold-foil body, an antenna |
 | Mars rover | ✅ | Six wheels capped over their screws, a chassis only the wheels and the body leave free, a body with a deck plate, a camera mast and head, a dish, a science box, solar plates with plates on them, an RTG and an arm with a drill |
@@ -138,7 +139,6 @@ The order is a proposal; any model can go first.
 | Layer cake | ✅ | Two to four tiers of clad cylinders on a board (the board's screws all sit under the first tier), fondant squares, rings of icing dollops that each hide a screw, a top plate with candles and a cherry, berries |
 | Burger | 15-57, 100% | 45-66, 100% | 69-75, 100% | 72-78, 100% |
 | Pagoda | 66-126, 98% | 120-138, 100% | 189, 100% | 219-240, 100% |
-| Harbour crane | 51-78, 99% | 96-138, 100% | 132-156, 100% | 147-189, 100% |
 | Fire engine | 60-78, 100% | 87-99, 100% | 108-114, 98% | 111-117, 100% |
 | Robot dog | 30-60, 100% | 54-66, 100% | 66-69, 100% | 66-72, 100% |
 | Kitchen | 78-81, 95% | 123-138, 96% | 159-162, 97% | 144-168, 97% |
@@ -217,7 +217,7 @@ A model is a puzzle when the order in which you take it apart is not obvious. Th
 - **Layers that sit on each other's screws.** The cake board's screws all lie under the first tier, the tier's top screws under the next tier, the top tier's under a cap, the cap's under the candles: a long chain with one possible order. The rover's chassis lies under the body, which lies under the deck plate, which lies under the mast plate, the mast and the camera head.
 - **Parts that block a neighbour's screws.** The steam train's wheels in front of the frames, the rover's wheels in front of the chassis, the tender in front of the cab's rear wall: a part has to come off before the one behind it, without the two ever pointing at each other.
 - **One cover for many screws.** The wind turbine's hub hides the root screw of all three blades; the arcade's screen hides all six screws of its bezel; the rover's body hides nine chassis screws. Taking the cover off frees a whole group at once.
-- **A part whose only screws are hidden.** Make a part with `faces:[]` and give it slots yourself (`faceSlot`) under the part that sits on it, or let `onFace` add the anchors: the harbour crane's legs, beams and girder, the pagoda's roof slabs and the robot dog's leg segments can only come off after what stands on them. This is what turns a pile into a chain.
+- **A part whose only screws are hidden.** Make a part with `faces:[]` and give it slots yourself (`faceSlot`) under the part that sits on it, or let `onFace` add the anchors: the pagoda's roof slabs and the robot dog's leg segments can only come off after what stands on them. This is what turns a pile into a chain.
 - **Rows that come off from the top.** The container stacks have screws only on their top and their outer faces, and plates over the outer ones, so every stack comes apart top-down, and which stack to start with is the choice. A cap, a plate or a seed over each screw (the burger's sesame seeds and onion dots, the pagoda's tile plates and lanterns, the kitchen's pan and its lid) adds one more layer on top of such a chain.
 - **Things on a wall line up with its panels.** The kitchen's units are as wide as two wall panels and start on a panel edge, so each one covers whole panels' screws and never half of one.
 - **Hidden screws are what the solver prefers on harder levels** (`hidPref` in `cfgFor`), so every slot you hide under a cover makes the harder levels deeper.
@@ -279,7 +279,6 @@ Output of `npm run unscrew:models` on 6 November 2026, after the lighthouse, Mar
 | Bedroom | 75–78, 81% | 114–126, 70% | 129–147, 74% | 126–150, 71% |
 | Windmill | 72–78, 89% | 120–126, 95% | 141–144, 95% | 150–159, 96% |
 | Castle | 60–141, 73% | 111–126, 67% | 126–141, 55% | 165–183, 59% |
-| Rocket | 51–75, 77% | 63–120, 80% | 111–141, 80% | 129–150, 81% |
 | Robot | 60–69, 69% | 69–78, 68% | 87, 69% | 84–96, 69% |
 | Villa | 78–84, 94% | 129–138, 94% | 156–180, 89% | 162–180, 92% |
 | Giraffe | 33–63, 100% | 48–66, 100% | 63–72, 100% | 66–72, 100% |

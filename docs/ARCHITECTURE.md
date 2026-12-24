@@ -62,6 +62,7 @@ How the repository is organised, why, and how to improve it step by step without
 │   ├── build.mjs            npm run build: assembles dist/
 │   ├── vendor-fonts.mjs     npm run fonts: downloads a game's Google Fonts into its fonts/ folder
 │   ├── unscrew-models.mjs   npm run unscrew:models: screws and kept parts per Unscrew 3D model, plus screenshots
+│   ├── unscrew-why.mjs      npm run unscrew:why: why a realism model loses screws or parts (docs/UNSCREW-BLENDER.md)
 │   ├── unscrew-shot.mjs     npm run unscrew:shot: screenshots of an Unscrew model as the game draws it (docs/UNSCREW-MODEL-QUALITY.md)
 │   ├── ironwing-cover.mjs   npm run ironwing:cover: Ironwing's hub card, a still from a staged scene in the game (docs/IRONWING.md)
 │   ├── tenfold-cover.mjs    npm run tenfold:cover: Tenfold's hub card, a still of a staged honeycomb (docs/TENFOLD.md)

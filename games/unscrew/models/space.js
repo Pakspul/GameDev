@@ -2,29 +2,6 @@
 // Each generator builds one model from the building blocks in kit.js and registers it with model().
 // Catalogue, rules and recipe: docs/UNSCREW-MODELS.md. A new model also goes at the end of models/order.js.
 
-function genRocket(R,cfg){
-  const cx=cfg.cx,pal=R.pick(PALS),acc=R.pick(PALS.filter(p=>p!==pal)),y0=pad(R,3.8,'#dfe3ea'),r=R.f(1.0,1.15),ph=Math.PI/2;
-  cyl(r*0.62,0.5,'#a3adbb',V(0,y0+0.25,0),Q(),{top:false,sideN:4});
-  let y=y0+0.5;const hs=[R.f(1.6,2.0),R.f(1.8,2.3),R.f(1.2,1.5)];if(cx>0.9)hs.splice(2,0,R.f(1.2,1.5));
-  const cols=[[pal.light,pal.main],[acc.main,acc.light],[pal.light,'#ffffff'],[acc.light,acc.main]],segs=[];
-  hs.forEach((h,i)=>{const c=cyl(r,h,'#7c8695',V(0,y+h/2,0),Q(),{top:false,sideN:8,phase:ph});segs.push(cladCyl(c,8,{cols:cols[i%cols.length],phase:ph}));y+=h});
-  for(let k=0;k<4;k++){const an=ph+Math.PI/4+k*Math.PI/2,rf=r+PT+0.58;box(0.24,1.7,1.16,acc.dark,V(Math.cos(an)*rf,y0+1.25,Math.sin(an)*rf),eul(0,Math.PI/2-an,0),{faces:['+x','-x']})}
-  win(segs[1][0],'+z',0,0.25,0.66,0.66,0,{accent:'#f4f6fa'});if(cx>0.5)win(segs[1][4],'+z',0,0.25,0.66,0.66,0,{accent:'#f4f6fa'});
-  if(cx>0.7)win(segs[0][2],'+z',0,0,0.66,0.66,0,{accent:'#f4f6fa'});
-  const ch=R.f(1.5,1.9);const cn=cone(r+PT,ch,acc.dark,V(0,y+ch/2,0),Q(),{n:5});
-  const tp=new THREE.Mesh(new THREE.SphereGeometry(0.12,16,12),partMat('#ff6b6b'));tp.position.y=ch/2;decor(cn,tp);
-  if(cx>0.3)for(const an of[ph+Math.PI/2,ph+3*Math.PI/2]){const rb=r+PT+0.44,bc=cyl(0.42,2.4,'#7c8695',V(Math.cos(an)*rb,y0+1.7,Math.sin(an)*rb),Q(),{top:false,sideN:6,phase:an});
-    if(cx>0.65)cladCyl(bc,6,{cols:[acc.light,'#ffffff'],phase:an});cone(0.42+(cx>0.65?PT:0),0.6,acc.main,V(Math.cos(an)*rb,y0+1.7+1.5,Math.sin(an)*rb),Q(),{n:3})}
-  if(cx>0.45){const tz=-(r+PT+2.05),TH=Math.min(y-y0-0.4,6.5),nb=Math.floor(TH/1.1);
-    for(const[px,pz]of[[0.65,0.65],[-0.65,0.65],[0.65,-0.65],[-0.65,-0.65]])box(0.34,TH,0.34,'#d64545',V(px,y0+TH/2,tz+pz),Q(),{faces:['+x','-x','+z','-z']});
-    for(let j=0;j<nb;j++){const yy=y0+0.6+j*1.1;
-      if(j%2===0)for(const s of[1,-1])box(1.64,0.34,0.16,'#e8e8e8',V(0,yy,tz+s*0.9),Q(),{faces:[s>0?'+z':'-z']});
-      else for(const s of[1,-1])box(0.16,0.34,1.64,'#e8e8e8',V(s*0.9,yy,tz),Q(),{faces:[s>0?'+x':'-x']})}
-    box(1.9,0.2,1.9,'#5b6270',V(0,y0+TH+0.1,tz),Q(),{faces:['+y']});
-    const al=-tz-0.95-(r+PT)-0.05;box(0.34,0.34,al,'#d64545',V(0,y0+TH-0.6,tz+0.95+al/2),Q(),{faces:['+y','+x','-x']})}
-}
-model('rocket','space',genRocket);
-
 function genRover(R,cfg){
   const cx=cfg.cx,y0=pad(R,3.7,'#c98d63'),foil=R.pick(['#e7c76a','#e9d08a','#dfe3ea']),acc=R.pick(['#e8283a','#1f7bff','#ff7a12']),DK='#3d4450',MT='#9aa6b5';
   const W=2.2,L=3.2,ay=y0+0.55,wr=0.58,ww=0.42;

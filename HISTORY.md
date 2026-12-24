@@ -22,6 +22,7 @@ Template: copy this to the top for a new day
 ## 2026-12-24
 
 **Done**
+- **Unscrew: a space shuttle and a harbour crane for realism mode**, in place of the 3D view's rocket and harbour crane. The shuttle flies on its tank and boosters over the earth, with astronauts, a telescope, a robot arm and an engine room inside. The crane unloads a small ship; under its lids are winches, a captain, a full hold and rubber ducks. Both have screws all the way round and underneath: quay, water and sea bed come apart too. Every part keeps its screws at every level. New tool: `npm run unscrew:why`. ([docs/UNSCREW-BLENDER.md](docs/UNSCREW-BLENDER.md#the-space-shuttle))
 - **Unscrew: the bedroom and the arcade cabinet are made again for realism mode**, the first two of the 24 code-built 3D models. The bedroom has a quilted bed with a teddy bear, a computer with bunny ears, a cat in its basket and a wardrobe with clothes behind its doors; the arcade cabinet runs its own game, Nova Run, and has a picture tube, a circuit board and a box of coins inside, in a dim games hall. Each comes in four colour schemes. A realism model now loads when a level needs it instead of all at once. ([docs/UNSCREW-BLENDER.md](docs/UNSCREW-BLENDER.md#the-bedroom))
 - **Lie Low is another game now**, with the mechanic of the board game *Letters from Whitechapel*: four nights, four break-ins, one hideout. You slip from street to street, officers walk over the corners and ask whether you were there. An eye shows what they think, at any moment. The first officers played far too well (they won everything), and running straight home beat being clever; now being sly wins 42% on Normal and running home 11%, on 600 unseen towns. ([docs/LIE-LOW.md](docs/LIE-LOW.md))
 - **Freightown is one game now: the demo's building is the real thing.** Free roads, levels, tunnels, stations, subway and metro in the road carry the money game: prices while you draw, land for sale, ground that decides where a farm or mine goes, plots that wait for people, towers that take their neighbours' place, builders, goals and saving. The grid version and `demo.html` are gone; the demo city stays in the menu as **The finished city**, where everything is free. What stands on the map is worth what you paid, so clearing and undo always give every dollar back. Along the way: avenues had turned black, two kinds of gridlock are gone, and all texts have a test. ([docs/FREIGHTOWN.md](docs/FREIGHTOWN.md))
@@ -31,6 +32,7 @@ Template: copy this to the top for a new day
 - **Freightown's demo city: change what's there.** Tap a road, rail or metro and choose its level, kind and direction, for a piece, the whole road or anything between; slopes come by themselves, and what doesn't fit changes nothing and says where. New: one-way roads and rail, and metro in the road, sharing the lanes or on its own strip in the middle. The city shows both, and a pair of one-way streets. ([docs/FREIGHTOWN.md](docs/FREIGHTOWN.md#changing-whats-there))
 
 **Decided**
+- The rocket and the harbour crane left the 3D view at once, without waiting for approval on the phone, because their replacements were asked for that way. The bedroom and the arcade cabinet stay there until they're approved.
 - Unscrew's 3D view goes in the end: its models move to realism one by one, and an old one is removed only after its new version is approved on the phone. New models are made for realism only. ([docs/UNSCREW-MODELS.md](docs/UNSCREW-MODELS.md#moving-to-realism))
 - The first Lie Low is shelved, not thrown away: its design is in the docs and its code in git. Lie Low plays the fugitive first, as a burglar; no murders, and nothing of the board game but the mechanic.
 - The officers hear at dawn that you got home, not when. The exact move gave your hideout away by night 3 whatever you did.
@@ -42,6 +44,7 @@ Template: copy this to the top for a new day
 - On a one-way road the metro still runs both ways, so a line never needs a loop.
 
 **Next**
+- Unscrew on a phone, realism, free play: do the space shuttle and the harbour crane run smoothly, and is there enough to unscrew on every side?
 - Unscrew on a phone, realism, free play: are the bedroom and the arcade cabinet good enough to drop the old ones, and does the bedroom run smoothly?
 - Play Lie Low on a phone: is a detour fun, do you use the eye, is the officers' turn too slow?
 - Play Freightown from empty land on a phone: are the prices clear while you draw, and the first goals (woodland beside a camp)?
