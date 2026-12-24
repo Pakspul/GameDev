@@ -11,7 +11,7 @@ import { Curve, HIGH } from "./net.js";
 
 const PI = Math.PI, TOP = 2 * HIGH;
 /** Where things are, for the tour and the tests. */
-export const PLACES = { centre: [0, -40], central: [0, 66], works: [286, 190], garden: [-290, -40] };
+export const PLACES = { centre: [0, -40], central: [0, 66], works: [286, 190], garden: [-290, -40], river: [166, 16] };
 
 export function demoCity() {
   const t = new Town(7), lost = []; t.quiet = true;
@@ -19,7 +19,7 @@ export function demoCity() {
   const say = (what, why) => lost.push(what + ": " + why), unit = (v) => { const l = Math.hypot(...v); return [v[0] / l, v[1] / l]; };
   /** A way from a to b: straight, by a point (c), or by directions at both ends (d). h: heights at the ends. */
   const way = (kind, a, b, { c = null, d = null, h = [0, 0], k = 0.42, more = {} } = {}) => {
-    if (kind === "street" && !h[0] && !h[1]) [a, b] = [a, b].map((q) => { const s = t.roads.snap(q[0], q[1], 4); return s.node || s.edge ? [s.x, s.z] : q; });
+    if (kind === "street" && !h[0] && !h[1]) [a, b] = [a, b].map((q) => { const s = t.roads.snap(q[0], q[1], 4, { lo: -0.3 }); return s.node || s.edge ? [s.x, s.z] : q; });
     const curve = d ? Curve.join(a, unit(d[0]), b, unit(d[1]), k) : Curve.make(a, b, c), o = { curve, ends: h, r: kind === "rail" ? 0.6 : 1.6 }; let p = t.plan(kind, [a, b], o); if (!p.ok && kind !== "rail") p = t.plan(kind, [a, b], { ...o, r: 3.5 }); if (!p.ok) return say(`${kind} ${a.map(Math.round)} → ${b.map(Math.round)}`, p.why); for (const e of t.lay(p)) Object.assign(e, more);
   };
   const street = (...P) => { for (let i = 1; i < P.length; i++) way("street", P[i - 1], P[i]); }, avenue = (...P) => { for (let i = 1; i < P.length; i++) way("avenue", P[i - 1], P[i]); };
@@ -91,9 +91,16 @@ export function demoCity() {
   if (FF && FC && FO && FI && FL) {
     const j = (x, z) => [x, z, 1, 0, 0, true], J = { f1: j(-352, L), f2: j(-240, L), c1: j(-84, L), c2: j(60, L), o: j(166, LW), i1: j(228, LW), i2: j(354, LW) }, on = ([x, z], u, w) => [x + u, z, 1, 0, 0, w], [f1, f2] = ends(FF), [c1, c2] = ends(FC), [i1, i2] = ends(FI), [, o] = ends(FO, 1), [, l] = ends(FL, 1), [, w] = ends(world);
     tracks([...w, 1, 0], on(w, 14), on(J.f1, -14), J.f1, on(J.f1, 14, -1.9), on(J.f2, -14, -1.9), J.f2, on(J.f2, 14), on(J.c1, -14), J.c1, on(J.c1, 14), on(J.c2, -14), J.c2, on(J.c2, 14), on(J.c2, 34), [122, 208, 1, 1], on(J.o, -14), J.o, on(J.o, 14), on(J.i1, -14), J.i1, on(J.i1, 14), on(J.i2, -14), J.i2,
-      [375.2, 227.2, 1, -1], [384, 206, 0, -1], [384, 150, 0, -1], [384, 122, 0, -1, HIGH], [384, 88, 0, -1, HIGH], [384, 58, 0, -1], [l[0] + 1, l[1] + 16, 0, -1], [...l, 0, -1]);
+      [375.2, 227.2, 1, -1], [384, 206, 0, -1], [384, 150, 0, -1], [384, 122, 0, -1, -HIGH], [384, 88, 0, -1, -HIGH], [384, 58, 0, -1], [l[0] + 1, l[1] + 16, 0, -1], [...l, 0, -1]);
     rail(J.f1, [...f1, 1, 0]); rail([...f2, 1, 0], J.f2); rail(J.c1, [...c1, 1, 0]); rail([...c2, 1, 0], J.c2); rail(J.o, [...o, 0, -1]); rail([...o, 0, 1], J.i1); rail(J.i1, [...i1, 1, 0]); rail([...i2, 1, 0], J.i2);
   }
+
+  // ---- Under the ground: a street below the river, and two subway lines, one a level below the other ------------------------
+  const E2 = [EB[0], M + 41.4]; way("street", [124.7, 20], [146, 20], { h: [0, -HIGH] }); way("street", [146, 20], [190, 12], { d: [[1, 0], [1, -0.25]], h: [-HIGH, -HIGH] }); way("street", [190, 12], E2, { d: [[1, -0.25], [1, -0.5]], h: [-HIGH, 0] });
+  const D3 = -3 * HIGH, D4 = -4 * HIGH, sub = (h, ...P) => { for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i]; way("subway", [a[0], a[1]], [b[0], b[1]], { d: [[a[2], a[3]], [b[2], b[3]]], h: [h, h] }); } };
+  sub(D3, [-14, -262, 0, 1], [-14, -200, 0, 1], [15, -140, 0, 1], [15, 20, 0, 1], [24, 80, 0, 1], [24, 166, 0, 1]);
+  sub(D4, [-352, 46, 1, 0], [-200, 46, 1, 0], [-120, 10, 1, -0.2], [-40, -2, 1, 0], [100, -2, 1, 0], [200, -30, 1, 0], [324, -30, 1, 0]);
+  for (const [x, z, l] of [[-14, -246, -3], [-14, -206, -3], [15, -128, -3], [15, -70, -3], [15, -14, -3], [22, 48, -3], [24, 146, -3], [-330, 46, -4], [-270, 46, -4], [-208, 46, -4], [-104, 6, -4], [-20, -2, -4], [60, -2, -4], [228, -30, -4], [300, -30, -4]]) { const s = t.stopSpot(x, z, l); if (s && s.ok) t.putStop(s); else say(`subway stop ${x},${z}`, s ? s.why : "no track"); }
 
   // ---- Metro stops ----------------------------------------------------------------------------------------------------------------------------------------------
   for (const [x, z] of [[14, S], [-44, S], [X, 0], [X, -72], [46, N], [-46, N], [-X, -72], [-X, 0], [-318, M], [-262, M], [-200, M], [-150, M], [-16, M], [16, M], [144.5, M], [229, M], [290, M]]) { const s = t.stopSpot(x, z); if (s && s.ok) t.putStop(s); else say(`stop ${x},${z}`, "taken"); }

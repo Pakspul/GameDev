@@ -19,6 +19,19 @@ Template: copy this to the top for a new day
 -
 -->
 
+## 2026-12-24
+
+**Done**
+- **Freightown's demo city goes under the ground.** Roads and rails go down to level −2, and a new tool, the subway, has −3 to −5 to itself. Arrows choose the level you look at and build on; your own level is solid, the ones above and below it are glass, so you see where a ramp can start. Way in: an open cutting and a tunnel mouth. The city got two subway lines with 15 stops, a street under the river and a freight line that dives under the motorway.
+- **More control over what you draw**: length, slope and bend in numbers, a mark where a plan goes wrong, **Straight** for neat angles, and **Fine-tune** to move the ends, the middle and the levels before you build. This replaces the **Raised** button. ([docs/FREIGHTOWN.md](docs/FREIGHTOWN.md#levels))
+
+**Decided**
+- Subways never cross, join or branch on one level; they pass a level deeper. So they run at full speed between stops, and no strange junctions can happen.
+- You build on the level you look at: one control for both.
+
+**Next**
+- Play it on a phone: is it clear where a ramp can start, are the arrows in the right place for a thumb, is Fine-tune worth the extra step?
+
 ## 2026-12-23
 
 **Done**

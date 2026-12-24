@@ -16,7 +16,7 @@ const place = (t, kind, x, z, more) => { const s = t.spot(kind, x, z); assert.ok
 test("the demo city: everything fits, every time the same", () => {
   const a = demoCity(), b = demoCity(), sum = (c) => [...c.town.lots.values()].map((l) => `${l.kind}${l.x.toFixed(2)},${l.z.toFixed(2)}`).join();
   assert.deepEqual(a.lost, []); assert.equal(sum(a), sum(b)); const t = a.town; for (const l of t.lots.values()) assert.ok(l.e, `${l.kind} has a road`);
-  const S = [...t.stations.values()]; assert.equal(S.filter((q) => q.pax).length, 3); assert.equal(S.filter((q) => !q.pax && !q.world).length, 5); assert.ok(t.trains.list.length >= 14, `${t.trains.list.length} trains`); assert.equal(t.lines.length, 2); assert.deepEqual(t.lines.map((l) => l.loop).sort(), [false, true]);
+  const S = [...t.stations.values()]; assert.equal(S.filter((q) => q.pax).length, 3); assert.equal(S.filter((q) => !q.pax && !q.world).length, 5); assert.ok(t.trains.list.length >= 14, `${t.trains.list.length} trains`); assert.equal(t.lines.length, 4); assert.equal(t.lines.filter((l) => l.loop).length, 1);
   // Everything has to hang together by rail, freight and passengers apart.
   for (const a of S) for (const b of S) if (a !== b && a.world !== true) assert.ok(!a.pax !== !b.pax ? !t.joined(a, b) : a.pax ? t.hop(a, b) : t.joined(a, b), `${a.name} to ${b.name}`);
   const kinds = new Set([...t.roads.edges.values()].map((e) => e.kind)); assert.deepEqual([...kinds].sort(), ["avenue", "highway", "ramp", "street"]); assert.ok(t.lots.size > 2500); assert.ok(t.pop > 25000);
@@ -83,7 +83,7 @@ test("clearing and undo give the same town back", () => {
 
 test("roads and rails drawn from what was kept are the same as drawn anew", () => {
   const { town: t } = demoCity(), sum = (g) => { let n = 0, h = 0; for (const p of g.pieces) for (const k of ["position", "normal", "color"]) { const a = p.attributes[k].array; n += a.length; for (let i = 0; i < a.length; i++) h += a[i] * (1 + i % 3); } return [n, Math.round(h * 10), ...["trees", "lamps", "cars", "lights"].map((k) => (g[k] || []).reduce((q, v) => q + v[0] + 3 * v[1], 0).toFixed(1))].join(); };
-  t.near = (x, z) => [...t.lots.values()].some((l) => Math.abs(l.x - x) < 6 && Math.abs(l.z - z) < 6); t.over = (x, z) => { const q = t.metro.snap(x, z, 1.3); return !!(q.node || q.edge); }; t.paved = (x, z) => Math.hypot(x, z) < 110 ? 1 : 0;
+  t.near = (x, z) => [...t.lots.values()].some((l) => Math.abs(l.x - x) < 6 && Math.abs(l.z - z) < 6); t.over = (x, z) => { const q = t.metro.snap(x, z, 1.3, { lo: 0 }); return !!(q.node || q.edge); }; t.paved = (x, z) => Math.hypot(x, z) < 110 ? 1 : 0;
   const same = (what) => { const a = sum(roadGeometry(t)), b = sum(railGeometry(t)); t.roadParts = t.railParts = null; assert.equal(a, sum(roadGeometry(t)), `roads after ${what}`); assert.equal(b, sum(railGeometry(t)), `rails after ${what}`); }; same("the start");
   const o = t.snapshot(); lay(t, "street", [[-283, -170], [-260, -162], [-238, -172]]); same("a street"); lay(t, "street", [[-260, -204], [-260, -186]]); lay(t, "street", [[-260, -186, HIGH], [-260, -152, HIGH]]); same("a flyover");
   const e = [...t.roads.edges.values()].find((q) => q.kind === "street" && q.curve.len > 20 && Math.abs(q.curve.at(q.curve.len / 2).x) < 100); t.convert(e, "avenue"); t.changed(); same("a wider street"); const far = [...t.roads.edges.values()].find((q) => q.kind === "street" && q.curve.at(1).x < -150), c = far.curve.at(far.curve.len / 2); assert.ok(t.clear(c.x, c.z)); same("clearing"); t.undo(o); same("undo");

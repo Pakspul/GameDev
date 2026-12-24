@@ -21,12 +21,17 @@
 </header>
 <div id="side" class="hud">
   <button type="button" id="speed" class="round" data-i18n-attr="aria-label:demo.speed">▶</button>
-  <button type="button" id="layers" class="round" data-i18n-attr="aria-label:demo.traffic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5zM3 12.5l9 5 9-5M3 17l9 5 9-5"/></svg></button>
+  <button type="button" id="layers" class="round" aria-expanded="false" data-i18n-attr="aria-label:demo.layers"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5zM3 12.5l9 5 9-5M3 17l9 5 9-5"/></svg></button>
   <button type="button" id="tour" class="round" data-i18n-attr="aria-label:demo.tour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5zM9 4v13.500M15 6.500v13.500"/></svg></button>
 </div>
+<div id="lays" class="hud" hidden><button type="button" data-lay="levels" aria-pressed="false" data-i18n="demo.levels"></button><button type="button" data-lay="traffic" aria-pressed="false" data-i18n="demo.traffic"></button></div>
+<!-- Which level you look at and build on -->
+<div id="lev" class="hud" hidden><button type="button" id="levUp" data-i18n-attr="aria-label:demo.lev.up">▲</button><div role="status"><b id="levNo">0</b><small id="levName"></small></div><button type="button" id="levDown" data-i18n-attr="aria-label:demo.lev.down">▼</button></div>
+<!-- What you hold while you fine-tune: both ends, and the middle -->
+<div id="grips" hidden><button type="button" class="grip" data-grip="A"><i></i></button><button type="button" class="grip" data-grip="M"><i></i></button><button type="button" class="grip" data-grip="B"><i></i></button></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <section id="panel" class="sheet" hidden aria-live="polite"></section>
-<section id="hand" hidden><div class="what"><b id="handName"></b><span id="handInfo"></span><small id="handTip"></small></div><button type="button" id="high" aria-pressed="false" hidden data-i18n="demo.high"></button><button type="button" id="undo" disabled data-i18n="demo.undo"></button><button type="button" id="handDone" data-i18n="demo.done"></button></section>
+<section id="hand" hidden><div class="what"><b id="handName"></b><span id="handInfo"></span><small id="handTip"></small></div><div id="ends" hidden><div data-end="A"><span data-i18n="demo.start"></span><button type="button" data-by="-1" data-i18n-attr="aria-label:demo.lev.down">▼</button><b></b><button type="button" data-by="1" data-i18n-attr="aria-label:demo.lev.up">▲</button></div><div data-end="B"><span data-i18n="demo.end"></span><button type="button" data-by="-1" data-i18n-attr="aria-label:demo.lev.down">▼</button><b></b><button type="button" data-by="1" data-i18n-attr="aria-label:demo.lev.up">▲</button></div></div><button type="button" id="straight" aria-pressed="false" hidden data-i18n="demo.straight"></button><button type="button" id="fine" aria-pressed="false" hidden data-i18n="demo.fine"></button><button type="button" id="cancel" hidden data-i18n="demo.cancel"></button><button type="button" id="build" hidden data-i18n="demo.build"></button><button type="button" id="undo" disabled data-i18n="demo.undo"></button><button type="button" id="handDone" data-i18n="demo.done"></button></section>
 <div id="tray" hidden></div>
 <nav id="bar" class="hud"></nav>
 <div id="loading" data-i18n="demo.loading"></div>
