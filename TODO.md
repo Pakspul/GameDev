@@ -22,6 +22,7 @@ The concrete next steps, roughly in order. Tick a box when it's done (`- [x]`), 
 - [x] "Back to arcade" button in four games: see **Release issues**, item 1 (now in every game: back top left, menu top right, issue H-1)
 - [x] Language work for Unscrew, per the decision above
 - [ ] Freightown demo city: try the levels, the subway and Fine-tune on a phone (is it clear where a ramp can start?)
+- [ ] Freightown demo city: tap roads and rails on a phone and change them (level, one way, metro in the road): is the panel easy with a thumb, do you see enough of the road?
 - [ ] Freightown: playtest on a phone (is the logistics fun, is the metro worth building, do you find out what a skyscraper needs, drawing with one finger, the pace, frame rate in a big city; questions in [docs/FREIGHTOWN.md](docs/FREIGHTOWN.md))
 - [ ] Nook & Cranny: playtest the 21 puzzles on a phone (is the third one in a place still fun, smooth and not too warm, is 45 things right, is opening and the keys clear, is the night too dark; questions in [docs/HIDDEN-OBJECTS.md](docs/HIDDEN-OBJECTS.md#what-to-look-at-in-the-next-playtest))
 - [ ] Goldseam: playtest on a phone (dragging, how forgiving a drop is, turned shards from pot 13, frame rate; see [docs/GOLDSEAM.md](docs/GOLDSEAM.md))

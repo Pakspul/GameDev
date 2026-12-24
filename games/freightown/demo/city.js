@@ -102,8 +102,18 @@ export function demoCity() {
   sub(D4, [-352, 46, 1, 0], [-200, 46, 1, 0], [-120, 10, 1, -0.2], [-40, -2, 1, 0], [100, -2, 1, 0], [200, -30, 1, 0], [324, -30, 1, 0]);
   for (const [x, z, l] of [[-14, -246, -3], [-14, -206, -3], [15, -128, -3], [15, -70, -3], [15, -14, -3], [22, 48, -3], [24, 146, -3], [-330, 46, -4], [-270, 46, -4], [-208, 46, -4], [-104, 6, -4], [-20, -2, -4], [60, -2, -4], [228, -30, -4], [300, -30, -4]]) { const s = t.stopSpot(x, z, l); if (s && s.ok) t.putStop(s); else say(`subway stop ${x},${z}`, s ? s.why : "no track"); }
 
+  // ---- What a road can be besides: metro down the middle of the avenue north and in the lanes of the street along the station,
+  //      and two streets north of the centre that are one way, one there and one back ---------------------------------------------------
+  const along = (x0, z0, x1, z1) => {
+    const o = {}, l = Math.hypot(x1 - x0, z1 - z0), u = [(x1 - x0) / l, (z1 - z0) / l], on = (e) => { e.curve.at(e.curve.len / 2, o); const a = (o.x - x0) * u[0] + (o.z - z0) * u[1]; return a > 0 && a < l && Math.abs((o.x - x0) * u[1] - (o.z - z0) * u[0]) < 1 && Math.abs(o.tx * u[0] + o.tz * u[1]) > 0.9; };
+    const e = [...t.roads.edges.values()].find(on), list = e ? t.roads.run(e, true).filter(([f]) => on(f)) : []; if (!e) return list; const a = t.roads.line(list).at(0); return a.tx * u[0] + a.tz * u[1] > 0 ? list : list.reverse().map(([f, d]) => [f, -d]);
+  };
+  const alter = (list, want) => { const r = list.length ? t.rebuild(t.roads, list, want) : { why: "no road" }; if (!r.ok) say("change " + Object.keys(want), r.why); };
+  alter(along(0, N, 0, -288), { tram: "mid" }); alter(along(-64, Q, 110.3, Q), { tram: "lane" }); alter(along(-86, -136.3, 86, -136.3), { one: 1 }); alter(along(86, -150.7, -86, -150.7), { one: 1 }); t.trams();
+  for (const [x, z] of [[0, -127], [0, -190], [0, -222], [0, -276], [-54, Q], [-6, Q], [34, Q], [100, Q]]) { const s = t.stopSpot(x, z, 0); if (s && s.ok) t.putStop(s); else say(`road stop ${x},${z}`, s ? s.why : "no track"); }
+
   // ---- Metro stops ----------------------------------------------------------------------------------------------------------------------------------------------
-  for (const [x, z] of [[14, S], [-44, S], [X, 0], [X, -72], [46, N], [-46, N], [-X, -72], [-X, 0], [-318, M], [-262, M], [-200, M], [-150, M], [-16, M], [16, M], [144.5, M], [229, M], [290, M]]) { const s = t.stopSpot(x, z); if (s && s.ok) t.putStop(s); else say(`stop ${x},${z}`, "taken"); }
+  for (const [x, z] of [[14, S], [-44, S], [X, 0], [X, -72], [46, N], [-46, N], [-X, -72], [-X, 0], [-318, M], [-262, M], [-200, M], [-150, M], [-16, M], [16, M], [144.5, M], [229, M], [290, M]]) { const s = t.stopSpot(x, z, null); if (s && s.ok) t.putStop(s); else say(`stop ${x},${z}`, "taken"); }
 
   // ---- What stands there: first what has its own place ----------------------------------------------------------------------------------------------------------------
   const few = (list) => { let k = 0; return () => list[k++ % list.length]; };
