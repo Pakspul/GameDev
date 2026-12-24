@@ -129,3 +129,7 @@ button:focus-visible, summary:focus-visible { outline: 3px solid var(--yellow); 
 /* The way into the demo city, below the city of your own. */
 a.demo { display: grid; gap: 3px; margin-top: 12px; padding: 13px 16px; border-radius: 12px; background: var(--yellow); color: var(--yellow-ink); text-decoration: none; }
 a.demo b { font-size: 1.15rem; } a.demo span { font-size: .95rem; line-height: 1.35; } a.demo:active { transform: translateY(1px); }
+/* How fast it runs (src/perf.js). */
+#perf { position: fixed; left: calc(8px + env(safe-area-inset-left)); top: calc(118px + env(safe-area-inset-top)); z-index: 4; width: 152px; padding: 6px; border-radius: 9px; background: rgba(12, 26, 22, .82); color: #fff; font-size: .72rem; line-height: 1.25; font-weight: 600; pointer-events: none; font-variant-numeric: tabular-nums; }
+#perf[hidden] { display: none; } #perf .top { display: flex; align-items: baseline; gap: 5px; } #perf b { font-size: 1.7rem; line-height: 1; font-weight: 800; } #perf.good b { color: #5fe08a; } #perf.fair b { color: #ffd23a; } #perf.poor b { color: #ff7a6a; }
+#perf canvas { display: block; width: 140px; height: 32px; margin: 4px 0; } #perf .lines { display: grid; grid-template-columns: 1fr auto; gap: 0 6px; } #perf .lines span { opacity: .75; white-space: nowrap; } #perf .lines i { font-style: normal; text-align: right; }

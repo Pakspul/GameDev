@@ -24,17 +24,35 @@ What was wrong, measured in the old game, and what the demo does:
 | Rail | Has to touch a station's edge | Runs *through* the station: an end on both sides, a track per train |
 | Station storage | A number, at most 24 crates drawn | Containers, logs, heaps, tanks and silos, each as full as what's stored |
 | Trains | Drive through each other | Reserve the track ahead, wait for each other, an engine at both ends |
+| Metro | Square corners, cars that snap round them | Every corner becomes a bend; each car stands on two points of the track |
+
+**The city** (24 December 2026: bigger, to push the limits). 800 × 600 units, about 2,900 buildings and 33,000 residents, with roughly 630 vehicles, 19 trains and 16 metro trains on the move:
+
+| Where | What | How it's connected |
+|---|---|---|
+| Centre | Towers inside a ring of avenues, paved from wall to wall | A metro ring, and a second line that climbs over it twice; Central station |
+| West | The garden city: homes along streets in rings | Metro, motorway exit, its own passenger station |
+| North, east | More suburbs, and Eastbank over the river | Avenues, metro |
+| South | City industry and warehouses along one avenue | Motorway exit, a freight station with four tracks |
+| South-east | **The Works**: 24 factories with warehouses | **Rail only.** No road leads there |
+| South-west, far east | Forest and quarries; farms, mines and oil | A freight station each |
+
+**The Works** is the test of the railway. Raw goods come in at one freight station ("Works: in"), products leave from another ("Works: out"), and the 1,376 people who work there come by passenger train. With nobody there a factory runs at a quarter of its speed, so cut that line and output falls. After seven minutes about 60 to 70% of the jobs are taken.
 
 **How it works for the player**
 
 - *Roads*: draw with one finger, the road follows the bow. Start on a road to branch off, end on one to join. Tap a street with the avenue tool to widen it, and the other way round. **Raised** puts the far end up high. Junctions with an avenue get traffic lights, with a green of its own for every side.
 - *Zones* line up along a road when you drag beside it. *Farms* and *lumber camps* stand at a road; the fields and woods you drag next to them set how much they make.
 - *Stations*: a tap opens the panel with what's stored, **+ Track** (more trains at once) and **+ Storage**. Raw goods go by train to the station nearest the factories, products go to the world over the line in the west.
-- The map button walks past six sights; the layers button shows the traffic.
+- *Passenger stations* are a tool of their own (Rail). Put one near homes and one near work, join them with rail, and people travel: they walk to the platform, wait, ride, walk to work, and go home after their shift, changing trains where they have to. Only passenger trains (yellow and blue) go there. A tap shows who waits and where they're going. Places a road reaches get only some of their people by train; places no road reaches get all of them that way.
+- *Freight stations* can be set to bring and collect, only bring, or only collect.
+- *Metro*: draw it as you like. Corners become bends as wide as the buildings and stops allow, and a line that closes becomes a ring. At the ends trains change track past the last stop.
+- The map button walks past nine sights; the layers button shows the traffic.
+- **Show frame rate** in the menu puts a meter on the screen (see [below](#frame-rate)).
 
 **Where it is**: `games/freightown/demo/`. `net.js` (curves, junctions, what may join what), `traffic.js` (lanes, paths over junctions, lights, routes), `trains.js` (track reservations), `town.js` (lots, land, stations, storage, metro, cargo; the sizes and rates are at the top), `city.js` (the fixed city, laid with the same calls as your finger; `lost` lists what didn't fit and has to stay empty), `draw.js` (roads, rails, fields and land as geometry), `props.js` (simple models in code), `view.js` (the 3D view), `app.js` (touches and panels), `strings.js`. None of the rules need a browser.
 
-**Tests**: `demo.test.mjs` in `npm test`, and `demo-e2e.mjs` with real touches on a phone-sized screen.
+**Tests**: `demo.test.mjs` in `npm test` (the city fits and hangs together, the Works gets its people and sends out its products, metro trains never jump or touch), and `demo-e2e.mjs` with real touches on a phone-sized screen.
 
 **Not in the demo**: money, happiness, unlocks, buying land, metro tunnels, a cargo sheet, saving. Buildings don't take cargo to be built.
 
@@ -126,6 +144,14 @@ Happiness of a home starts at 52. Parks (up to +22), food (+16), furniture (+10)
 **Models**: one tile is 4 units and a building's front is Blender's −Y. A material called `paint` takes a colour per copy, `window` mirrors the sky by day and glows at night, `lamp` and `fire` glow. What's collected in a model's `fine` part (window frames, flower boxes, things on roofs) isn't drawn from far away.
 
 The hub's card is a still from the game: `npm run freightown:cover`.
+
+## Frame rate
+
+**Show frame rate** in the menu, in the game and in the demo city, or `?fps` in the address. The game remembers the switch; the demo doesn't. It shows frames per second, a bar for every frame (green is 50 a second or better, yellow 28 or better), the average and the slowest frames, how much time the rules and the drawing took, triangles, draw calls, pixels, and how much is on the move. A percentage behind the pixels means the phone couldn't keep up and the game lowered the resolution by itself. The code is `src/perf.js`.
+
+"Rules" and "Drawing" are the time JavaScript takes. When both are low and the frame is still slow, the graphics chip is the limit: look at triangles and pixels.
+
+What keeps the demo city affordable: what stands still is kept per square of 32 units and only squares in sight are sent; land, roads and rails are cut into pieces for the same reason; buildings lose their small parts from about 140 units, and become a few coloured blocks when you zoom out past 380 (made in code from the model, `blocks()` in `view.js`). The rules run 20 times a second and the view draws between two steps, so movement stays smooth at any frame rate. Roads and rails keep their geometry per piece, so that laying one makes only that one anew (`Parts` in `draw.js`); a new thing that changes how a road looks has to be in its key there.
 
 ## Developer switch on the phone
 

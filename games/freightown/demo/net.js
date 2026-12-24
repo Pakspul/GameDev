@@ -86,8 +86,8 @@ export class Net {
   node(x, z, h = 0, more = {}) { const n = { id: this.next++, x, z, h, edges: [], ...more }; this.nodes.set(n.id, n); return n; }
   edge(kind, a, b, curve, more = {}) { const e = { id: this.next++, kind, k: KINDS[kind], a: a.id, b: b.id, curve, ta: 0, tb: 0, ...more }; this.edges.set(e.id, e); a.edges.push(e.id); b.edges.push(e.id); this.ver++; return e; }
   drop(e) { for (const n of [this.nodes.get(e.a), this.nodes.get(e.b)]) if (n) { n.edges = n.edges.filter((i) => i !== e.id); if (!n.edges.length && !n.gate) this.nodes.delete(n.id); } this.edges.delete(e.id); this.ver++; }
-  /** The height at a place on an edge: level at both ends (that's where it joins others), an even slope between. */
-  h(e, s) { const a = this.nodes.get(e.a).h, b = this.nodes.get(e.b).h; if (a === b) return a; const l = e.curve.len; return a + (b - a) * clamp((s - e.ta) / Math.max(0.5, l - e.ta - e.tb), 0, 1); }
+  /** The height at a place on an edge: level at both ends (that's where it joins others), an even slope between. Track eases into its slope. */
+  h(e, s) { const a = this.nodes.get(e.a).h, b = this.nodes.get(e.b).h; if (a === b) return a; const l = e.curve.len, t = clamp((s - e.ta) / Math.max(0.5, l - e.ta - e.tb), 0, 1); return a + (b - a) * (this.name === "road" ? t : t * t * (3 - 2 * t)); }
   cut(e, s) {
     const o = e.curve.at(s), n = this.node(o.x, o.z, this.h(e, s)), a = this.nodes.get(e.a), b = this.nodes.get(e.b), { id, kind, k, a: _a, b: _b, curve, ta, tb, ...more } = e;
     this.edge(kind, a, n, curve.sub(0, s), more); this.edge(kind, n, b, curve.sub(s, curve.len), more); this.drop(e); return n;
@@ -214,6 +214,33 @@ export class Net {
     const A = this.nodes.get(e.a === n.id ? e.b : e.a), B = this.nodes.get(f.a === n.id ? f.b : f.a); if (A === B || Math.abs(n.h - (A.h + B.h) / 2) > 0.3 || (A.h !== B.h)) return;
     const d = this.leave(e, A), g = this.leave(f, B), c = Curve.join([A.x, A.z], d, [B.x, B.z], [-g[0], -g[1]], 0.35); if (c.near(n.x, n.z).d > 0.25) return;
     const kind = e.kind; this.drop(e); this.drop(f); this.nodes.set(A.id, A); this.nodes.set(B.id, B); this.edge(kind, A, B, c);
+  }
+  // ---- Bends --------------------------------------------------------------------------------------------------------------------
+  /** Do two edges run on into one another at n, near enough for a train? */
+  runs(n, e, f, far = 0.6) { if (e === f) return false; const a = this.leave(e, n, far), b = this.leave(f, n, far); return a[0] * b[0] + a[1] * b[1] < -0.94; }
+  /** Makes bends of the corners in metro track: a train can't turn on the spot. Where two pieces meet the corner goes; where
+   *  a third runs on, it stays and a curve is added. `fits(curve, h)` says whether a bend has room, `keep(e)` gives places [s, …]
+   *  on an edge that have to stay straight (stops). */
+  bend(fits = () => true, keep = () => []) {
+    for (const n of [...this.nodes.values()]) {
+      if (!this.nodes.has(n.id) || n.edges.length < 2) continue; const arms = n.edges.map((i) => this.edges.get(i)), pairs = [];
+      if (arms.length === 2) { if (!this.runs(n, ...arms, 0.4)) pairs.push(arms); } else for (const e of arms) if (!arms.some((f) => this.runs(n, e, f))) for (const f of arms) if (f !== e && !pairs.some((p) => p.includes(e) && p.includes(f))) pairs.push([e, f]);
+      for (const [e0, f0] of pairs) {
+        // An earlier cut may have given these arms new pieces: find them again by their direction.
+        const now = (e) => { if (this.edges.has(e.id)) return e; const d = e.dirAt; return n.edges.map((i) => this.edges.get(i)).find((q) => { const l = this.leave(q, n, 0.4); return l[0] * d[0] + l[1] * d[1] > 0.99; }); };
+        for (const e of [e0, f0]) if (this.edges.has(e.id)) e.dirAt = this.leave(e, n, 0.4);
+        const e = now(e0), f = now(f0); if (!e || !f) continue; const p = this.leave(e, n, 0.4), q = this.leave(f, n, 0.4), dot = clamp(p[0] * q[0] + p[1] * q[1], -1, 1), turn = Math.PI - Math.acos(dot); if (turn > 2.5) continue;
+        const other = (g) => (g.a === n.id ? g.b : g.a); if (arms.length > 2 && this.nodes.get(other(e)).edges.some((i) => { const g = this.edges.get(i); return g !== e && (g.a === other(f) || g.b === other(f)); })) continue;
+        const joint = (g) => arms.length > 2 && g.curve.len < 20 && this.nodes.get(other(g)).edges.length > 2, je = joint(e), jf = joint(f), room = (g) => { let r = g.curve.len - 2; for (const s of keep(g)) r = Math.min(r, (g.a === n.id ? s : g.curve.len - s) - 2.6); return r; }, top = Math.min(room(e), room(f)), k = 4 / 3 * Math.tan(turn / 4) / (2 * Math.sin(turn / 2)); let best = null;
+        for (const d of [18, 15, 12.5, 10.5, 8.5, 7, 5.5, 4.5, 3.5]) {
+          if (d > Math.max(3.5, top) && !(je || jf)) continue; const at = (g, m) => { const w0 = (g === e ? je : jf) ? g.curve.len : Math.min(je ? e.curve.len : jf ? f.curve.len : d, g.curve.len - 2), s = g.a === n.id ? w0 : g.curve.len - w0, o = g.curve.at(s), w = (g.a === n.id ? -1 : 1) * m; return { s, p: [o.x, o.z], d: [o.tx * w, o.tz * w], h: this.h(g, s) }; }, a = at(e, 1), b = at(f, -1), c = Curve.join(a.p, a.d, b.p, b.d, k); best = { a, b, c };
+          if (c.radius > 4 && fits(c, (a.h + b.h) / 2)) break;
+        }
+        if (!best || (!je && e.curve.len < 5.6) || (!jf && f.curve.len < 5.6)) continue; const A = this.cutNear(e, best.a.s), B = this.cutNear(f, best.b.s), kind = e.kind; if (A === n || B === n) continue;
+        if (arms.length === 2) { for (const i of [...n.edges]) this.drop(this.edges.get(i)); this.nodes.set(A.id, A); this.nodes.set(B.id, B); } this.edge(kind, A, B, best.c.pinned([A.x, A.z], [B.x, B.z]));
+      }
+    }
+    this.refresh();
   }
   // ---- Undo keeps whole networks -------------------------------------------------------------------------------------------------
   keepAll() { return { next: this.next, nodes: [...this.nodes.values()].map((n) => ({ ...n, edges: [...n.edges], arms: null, main: null })), edges: [...this.edges.values()].map((e) => ({ ...e })) }; }
