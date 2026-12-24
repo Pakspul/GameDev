@@ -8,7 +8,7 @@
 //   - material names are palette keys, so a level can recolour them
 // A model still changes from level to level: finalize() picks the screws and their colours and proves the level
 // solvable as for any 3D model, minCx adds detail as the difficulty goes up, and palettes recolour it.
-// The files load on first use (REAL.load()), so 2D and 3D players never download them.
+// A model's file loads the first time that model is shown (REAL.load(name)), so nobody downloads a model they don't see.
 
 // Append new models at the end and never reorder: the position decides which model each level shows.
 // palettes: one is picked per level; null keeps the colours from Blender.
@@ -40,16 +40,27 @@ const REAL_MODELS=[
     {hull:'#2f6b55',hull_light:'#4c9677',hull_dark:'#1c3d31',trim:'#cfd86a',frame:'#24372f',deck:'#3a5047',deck_dark:'#25332d',glow:'#c8ff4d',light:'#fff07a',plasma:'#d6ff6b',reactor:'#eaffb0',
       fighter:'#3f8566',fighter_b:'#cfd86a',skimmer:'#2f6b55',skimmer_b:'#8fc7a8',dropship:'#356f59',dropship_b:'#6fae8e'},
     {hull:'#7d2a36',hull_light:'#a8465a',hull_dark:'#41161d',trim:'#e0c3a8',frame:'#3b2226',deck:'#553338',deck_dark:'#341f22',glow:'#4fe3ff',light:'#a6f4ff',plasma:'#6ff0ff',reactor:'#c8f8ff',
-      fighter:'#8f3341',fighter_b:'#e0c3a8',skimmer:'#6e2430',skimmer_b:'#d18a8a',dropship:'#7d2a36',dropship_b:'#b8606c'}]}];
+      fighter:'#8f3341',fighter_b:'#e0c3a8',skimmer:'#6e2430',skimmer_b:'#d18a8a',dropship:'#7d2a36',dropship_b:'#b8606c'}]},
+  // The bedroom of the 3D view, remade: an open corner of a furnished room, finished on the outside too
+  {name:'room',cat:'rooms',file:'real/room.glb',screws:[120,150,180,210],palettes:[null,
+    {base:'#b5cbb8',wall:'#e3ecd9',stripe:'#d2dfc6',siding:'#8fb09a',duvet:'#7fa98d',headboard:'#4f7f6b',curtain:'#8db59b',cushion:'#e9a37c',throw:'#e8c57f',rug_a:'#a9c7a8',plastic:'#e4ecd9',petal:'#ef9f7b',hatbox:'#e6b98a',pig:'#f3b79c'},
+    {base:'#a9bfd8',wall:'#d6e6f2',stripe:'#c2d8ea',siding:'#7f9fc4',duvet:'#5f86bd',headboard:'#3f5f94',curtain:'#5f86bd',cushion:'#f0b352',throw:'#ef7f5f',rug_a:'#86abd3',plastic:'#dfe9f2',petal:'#f28f78',hatbox:'#f0c874',pig:'#9fc6e8',oak:'#c79a6b'},
+    {base:'#d9c3a5',wall:'#fbeccb',stripe:'#f6dfb0',siding:'#e3b364',duvet:'#fff1dc',headboard:'#d98a5b',curtain:'#e9a867',cushion:'#d96f5a',throw:'#7fb0a6',rug_a:'#e8a27a',plastic:'#fbead0',petal:'#e8735c',hatbox:'#a9c7a0',oak:'#b9835a',wood:'#a3683f'}]},
+  // The arcade cabinet of the 3D view, remade: its own game on the screen and real electronics inside
+  {name:'arcade',cat:'machines',file:'real/arcade.glb',screws:[63,81,99,105],view:{az:0.55,pol:1.15},look:'arcade',palettes:[null,
+    {side:'#c9333f',molding:'#fff1d6',art_a:'#ffb03c',art_c:'#27357d',art_d:'#4a1330',marquee:'#2f55d8',vinyl:'#2f7fd8',carpet:'#1b2747'},
+    {side:'#12958a',molding:'#ff8d4c',art_a:'#ffd15a',art_b:'#fff1c4',art_c:'#ff7a59',art_d:'#0b4750',marquee:'#8a3fd0',vinyl:'#ff8d4c',carpet:'#2e2050'},
+    {side:'#7c3cc4',molding:'#56e0cf',art_a:'#ff6fb0',art_b:'#ffd15a',art_c:'#36b8e0',art_d:'#33145e',marquee:'#e2378f',vinyl:'#37b9dc',carpet:'#14264a'}]}];
 
-const REAL={ready:false,parts:{},promise:null,
-  load(){
-    if(this.promise)return this.promise;
-    const loader=new THREE.GLTFLoader();
-    const one=m=>new Promise((res,rej)=>loader.load(m.file,g=>{try{this.parts[m.name]=prepReal(g.scene,m.file);res()}catch(e){rej(e)}},undefined,
+const REAL={parts:{},loads:{},has(name){return!!this.parts[name]},
+  // One model, or every model without a name (the inspector and the scripts)
+  load(name){
+    if(!name)return Promise.all(REAL_MODELS.map(m=>this.load(m.name)));
+    if(this.loads[name])return this.loads[name];
+    const m=REAL_MODELS.find(m=>m.name===name);if(!m)return Promise.reject(new Error(`Unscrew: no realism model "${name}"`));
+    const p=this.loads[name]=new Promise((res,rej)=>new THREE.GLTFLoader().load(m.file,g=>{try{this.parts[name]=prepReal(g.scene,m.file);res()}catch(e){rej(e)}},undefined,
       e=>rej(new Error(`Unscrew: couldn't load ${m.file} (${e&&e.message||e})`))));
-    const p=this.promise=Promise.all(REAL_MODELS.map(one)).then(()=>{this.ready=true});
-    p.catch(e=>{console.error(e);if(this.promise===p)this.promise=null}); // a later call tries again
+    p.catch(e=>{console.error(e);if(this.loads[name]===p)delete this.loads[name]}); // a later call tries again
     return p}};
 
 // The loaded scene as templates: geometry stays shared between levels (disposeTree() leaves it alone),
@@ -73,7 +84,7 @@ function paintMat(m,pal){const c=m.clone();if(pal&&pal[m.name]){c.color.copy(srg
 
 // The generator for a realism model, called like any 3D generator: gen(R, cfg) fills BLD
 function realGen(m){return(R,cfg)=>{
-  const parts=REAL.parts[m.name];if(!parts)throw new Error(`Unscrew: ${m.file} isn't loaded yet (REAL.load())`);
+  const parts=REAL.parts[m.name];if(!parts)throw new Error(`Unscrew: ${m.file} isn't loaded yet (REAL.load('${m.name}'))`);
   const pal=m.palettes?R.pick(m.palettes):null,keep=o=>!(+o.userData.minCx>cfg.cx);BLD.cap=m.screws||null;BLD.view=m.view||null;BLD.look=m.look||null;
   for(const t of parts){if(t.minCx>cfg.cx)continue;
     const mesh=new THREE.Mesh(t.geo,paintMat(t.mat,pal));mesh.position.copy(t.pos);mesh.quaternion.copy(t.quat);mesh.scale.copy(t.scale);mesh.name=t.name;

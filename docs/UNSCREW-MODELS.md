@@ -16,7 +16,28 @@ games/unscrew/models/
 
 **Free play.** Next to the run, the menu has *Free play*: pick any 3D or realism model and a difficulty, and play just that model, as often as you like. It shows the whole model (complexity at its top, `freeCfg()` in `game.js`) with the boxes, holes and colours of that difficulty's first level, and a fresh layout of screws every time. There are no lives, and nothing is saved: no stars, no coins, no run (tools still cost coins). A new model shows up there by itself, under its `obj.<name>` label.
 
-✅ = in the game. "realism" = in the game as a Blender model in realism mode only. The other entries are ideas: pick one, build it, tick it here.
+✅ = in the game. "realism" = in the game as a Blender model in realism mode only; "✅ + realism" = in both, until the old one goes (see [Moving to realism](#moving-to-realism)). The other entries are ideas: pick one, build it, tick it here.
+
+### Moving to realism
+
+Since 24 December 2026 the models of the 3D view are being made again in Blender for realism mode, one or two at a time, so that the 3D view with its code-built models can go in the end. New models are made for realism only.
+
+How one moves:
+
+1. **Make it again** in Blender, as something better and not a copy: same subject, real details, more to find inside. The steps are in [UNSCREW-BLENDER.md](UNSCREW-BLENDER.md#adding-a-realism-model) and [UNSCREW-MODEL-QUALITY.md](UNSCREW-MODEL-QUALITY.md). It keeps the old one's name (`room`, `arcade`), so its label is there already.
+2. **Both stay for a while.** The old one still plays in the 3D view, so you can compare them.
+3. **Approved on the phone?** Then the old one goes: its generator, its name in `MODEL_ORDER`, its place in the fixed list in `tests/unscrew.mjs`, and helpers in `kit.js` that nothing uses any more. Taking a name out changes which model each 3D level shows, so take out several at once.
+4. **When none are left,** the 3D button goes, with `models/`, and realism takes its place. Before that: enough models that levels don't repeat (now 6, against 24 in 3D), a good frame rate on a slow phone, and an answer for the download size (`npm run build` prints it; about 4 MB per model).
+
+| | Model | State |
+|---|---|---|
+| Remade | Bedroom, arcade cabinet | in realism since 24 December 2026, to be approved on the phone |
+| Next, because rooms and machines gain most | Kitchen, camper van, robot, steam train | |
+| Then | Cottage, villa, canal house, castle, windmill, lighthouse, pagoda | the medieval house has the timber, brick and tile work they need |
+| Then | Giraffe, turtle, robot dog, cake, burger | the owl and the bedroom have the soft shapes |
+| Then | Rocket, rover, water tower, wind turbine, harbour crane, fire engine | |
+
+The order is a proposal; any model can go first.
 
 ### 1. Houses (`houses.js`)
 
@@ -36,7 +57,7 @@ games/unscrew/models/
 
 | Model | Status | Idea / what to unscrew |
 |---|---|---|
-| Bedroom | ✅ | A pastel room whose props snap to the wall panels: lockers with pearls, a window between pleated curtains, a desk with a bunny-eared computer and a stack of books, a bed with a quilted duvet, gingham pillow and heart cushion, a nightstand with a lamp, a low dresser under a poster, an open bookcase with a piggy bank, a cat asleep in its basket on a round rug, a suitcase, a plant and a pipe outside |
+| Bedroom | ✅ + realism | Realism: [the bedroom](UNSCREW-BLENDER.md#the-bedroom). 3D: a pastel room whose props snap to the wall panels: lockers with pearls, a window between pleated curtains, a desk with a bunny-eared computer and a stack of books, a bed with a quilted duvet, gingham pillow and heart cushion, a nightstand with a lamp, a low dresser under a poster, an open bookcase with a piggy bank, a cat asleep in its basket on a round rug, a suitcase, a plant and a pipe outside |
 | Kitchen | ✅ | A run of units along the back wall, each as wide as two wall panels: base cabinets (two doors with knob plates, a counter, a cutting board and a bowl on it), a stove (an oven door with a window plate, a hob over one burner, a pan and a lid), upper units with handle plates, a hood and a fridge; a table with a runner and a centrepiece, chairs, a rug and a pan rail |
 | Living room | | Sofa (cushions as cover plates), TV cabinet, bookcase, lamp, plant |
 | Workshop | | Workbench, a tool wall with screwed-on tools, shelves with boxes |
@@ -74,7 +95,7 @@ games/unscrew/models/
 |---|---|---|
 | Robot | ✅ | Box body with cladding, arms, head with antenna |
 | Robot dog | ✅ | Four legs that are stacks (paw, shin, thigh, body) with hip caps and plates over the side screws, a body with panels and vent plates, a plate that carries a battery, a chest plate with a badge, a neck under a head with a snout and a nose plate, ear panels, a visor and a sensor module, a tail with a tip, a bone and a bowl |
-| Arcade cabinet | ✅ | Bands of covers up the front: a coin door with two coin plates, a bezel under a screen, a tilted control deck whose buttons and joystick each stand on a screw, a speaker plate, a marquee with a sign and stars; art plates on the sides; a stool |
+| Arcade cabinet | ✅ + realism | Realism: [the arcade cabinet](UNSCREW-BLENDER.md#the-arcade-cabinet). 3D: bands of covers up the front: a coin door with two coin plates, a bezel under a screen, a tilted control deck whose buttons and joystick each stand on a screw, a speaker plate, a marquee with a sign and stars; art plates on the sides; a stool |
 | Jukebox or retro radio | | Rounded top, grille, buttons |
 | Excavator | | Tracks, a cab, an arm and a bucket |
 

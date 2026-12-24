@@ -22,6 +22,7 @@ Template: copy this to the top for a new day
 ## 2026-12-24
 
 **Done**
+- **Unscrew: the bedroom and the arcade cabinet are made again for realism mode**, the first two of the 24 code-built 3D models. The bedroom has a quilted bed with a teddy bear, a computer with bunny ears, a cat in its basket and a wardrobe with clothes behind its doors; the arcade cabinet runs its own game, Nova Run, and has a picture tube, a circuit board and a box of coins inside, in a dim games hall. Each comes in four colour schemes. A realism model now loads when a level needs it instead of all at once. ([docs/UNSCREW-BLENDER.md](docs/UNSCREW-BLENDER.md#the-bedroom))
 - **Freightown is one game now: the demo's building is the real thing.** Free roads, levels, tunnels, stations, subway and metro in the road carry the money game: prices while you draw, land for sale, ground that decides where a farm or mine goes, plots that wait for people, towers that take their neighbours' place, builders, goals and saving. The grid version and `demo.html` are gone; the demo city stays in the menu as **The finished city**, where everything is free. What stands on the map is worth what you paid, so clearing and undo always give every dollar back. Along the way: avenues had turned black, two kinds of gridlock are gone, and all texts have a test. ([docs/FREIGHTOWN.md](docs/FREIGHTOWN.md))
 - **New prototype: Lie Low** (working title), after the question whether a game like a TV manhunt could be fun. Eight days on the run over a map; the phone plays hunters who only know the traces you leave. Lay false trails, get off the train early, reach the boat, then watch the hunt back from their side. Three levels and a daily, no art yet. In the first version lying to the hunters made no difference in the simulator; now it's worth 6 to 9 points on unseen countries. ([docs/LIE-LOW.md](docs/LIE-LOW.md))
 - **Freightown's demo city goes under the ground.** Roads and rails go down to level −2, and a new tool, the subway, has −3 to −5 to itself. Arrows choose the level you look at and build on; your own level is solid, the ones above and below it are glass, so you see where a ramp can start. Way in: an open cutting and a tunnel mouth. The city got two subway lines with 15 stops, a street under the river and a freight line that dives under the motorway.
@@ -29,6 +30,7 @@ Template: copy this to the top for a new day
 - **Freightown's demo city: change what's there.** Tap a road, rail or metro and choose its level, kind and direction, for a piece, the whole road or anything between; slopes come by themselves, and what doesn't fit changes nothing and says where. New: one-way roads and rail, and metro in the road, sharing the lanes or on its own strip in the middle. The city shows both, and a pair of one-way streets. ([docs/FREIGHTOWN.md](docs/FREIGHTOWN.md#changing-whats-there))
 
 **Decided**
+- Unscrew's 3D view goes in the end: its models move to realism one by one, and an old one is removed only after its new version is approved on the phone. New models are made for realism only. ([docs/UNSCREW-MODELS.md](docs/UNSCREW-MODELS.md#moving-to-realism))
 - Freightown has one version. The finished city and your own city share all rules for building; only money, land and people are extra in yours. Cities from the grid can't come along, and the menu says so.
 - Lie Low is single player and offline: no live multiplayer, no GPS, as the mission asks. The hunters never cheat, and they're readable rather than perfect, or you can't fool them.
 - Subways never cross, join or branch on one level; they pass a level deeper. So they run at full speed between stops, and no strange junctions can happen.
@@ -37,6 +39,7 @@ Template: copy this to the top for a new day
 - On a one-way road the metro still runs both ways, so a line never needs a loop.
 
 **Next**
+- Unscrew on a phone, realism, free play: are the bedroom and the arcade cabinet good enough to drop the old ones, and does the bedroom run smoothly?
 - Play Freightown from empty land on a phone: are the prices clear while you draw, and the first goals (woodland beside a camp)?
 - Play Lie Low on a phone: is fooling them fun, and do you see that it works? Only then add more tricks.
 - Play it on a phone: is it clear where a ramp can start, are the arrows in the right place for a thumb, is Fine-tune worth the extra step?
