@@ -22,12 +22,15 @@ Template: copy this to the top for a new day
 ## 2026-12-24
 
 **Done**
-- **New prototype: Lie Low** (working title), after the question whether a game like a TV manhunt could be fun. Eight days on the run over a map; the phone plays hunters who only know the traces you leave. Lay false trails, get off the train early, reach the boat, then watch the hunt back from their side. Three levels and a daily, no art yet. In the first version lying to the hunters made no difference in the simulator; now it's worth 6 to 9 points on unseen countries. ([docs/LIE-LOW.md](docs/LIE-LOW.md))
+- **Lie Low is another game now**, with the mechanic of the board game *Letters from Whitechapel*: four nights, four break-ins, one hideout. You slip from street to street, officers walk over the corners and ask whether you were there. An eye shows what they think, at any moment. The first officers played far too well (they won everything), and running straight home beat being clever; now being sly wins 42% on Normal and running home 11%, on 600 unseen towns. ([docs/LIE-LOW.md](docs/LIE-LOW.md))
+- **New prototype: Lie Low** (working title), after the question whether a game like a TV manhunt could be fun. Eight days on the run over a map; the phone plays hunters who only know the traces you leave. Lay false trails, get off the train early, reach the boat, then watch the hunt back from their side. Three levels and a daily, no art yet. In the first version lying to the hunters made no difference in the simulator; now it's worth 6 to 9 points on unseen countries. Shelved the same day, see above. ([docs/LIE-LOW-MANHUNT.md](docs/LIE-LOW-MANHUNT.md))
 - **Freightown's demo city goes under the ground.** Roads and rails go down to level −2, and a new tool, the subway, has −3 to −5 to itself. Arrows choose the level you look at and build on; your own level is solid, the ones above and below it are glass, so you see where a ramp can start. Way in: an open cutting and a tunnel mouth. The city got two subway lines with 15 stops, a street under the river and a freight line that dives under the motorway.
 - **More control over what you draw**: length, slope and bend in numbers, a mark where a plan goes wrong, **Straight** for neat angles, and **Fine-tune** to move the ends, the middle and the levels before you build. This replaces the **Raised** button. ([docs/FREIGHTOWN.md](docs/FREIGHTOWN.md#levels))
 - **Freightown's demo city: change what's there.** Tap a road, rail or metro and choose its level, kind and direction, for a piece, the whole road or anything between; slopes come by themselves, and what doesn't fit changes nothing and says where. New: one-way roads and rail, and metro in the road, sharing the lanes or on its own strip in the middle. The city shows both, and a pair of one-way streets. ([docs/FREIGHTOWN.md](docs/FREIGHTOWN.md#changing-whats-there))
 
 **Decided**
+- The first Lie Low is shelved, not thrown away: its design is in the docs and its code in git. Lie Low plays the fugitive first, as a burglar; no murders, and nothing of the board game but the mechanic.
+- The officers hear at dawn that you got home, not when. The exact move gave your hideout away by night 3 whatever you did.
 - Lie Low is single player and offline: no live multiplayer, no GPS, as the mission asks. The hunters never cheat, and they're readable rather than perfect, or you can't fool them.
 - Subways never cross, join or branch on one level; they pass a level deeper. So they run at full speed between stops, and no strange junctions can happen.
 - You build on the level you look at: one control for both.
@@ -35,7 +38,7 @@ Template: copy this to the top for a new day
 - On a one-way road the metro still runs both ways, so a line never needs a loop.
 
 **Next**
-- Play Lie Low on a phone: is fooling them fun, and do you see that it works? Only then add more tricks.
+- Play Lie Low on a phone: is a detour fun, do you use the eye, is the officers' turn too slow?
 - Play it on a phone: is it clear where a ramp can start, are the arrows in the right place for a thumb, is Fine-tune worth the extra step?
 - Tap roads and change them on a phone: is the panel clear, and is metro in the lanes useful next to the strip in the middle?
 

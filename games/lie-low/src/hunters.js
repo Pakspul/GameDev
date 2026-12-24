@@ -1,88 +1,205 @@
-// The hunters' heads: what they believe, and where they drive. They never cheat: these functions only get
-// the clues that have reached the hunters, never the game, so a bluff works on them as it would on a person.
+// The officers' heads: what they believe, where they walk, and what they do there. They never cheat: these
+// functions only get what everybody in the town could know (`facts`), never the game, so a detour that fools
+// them really fools them.
 //
-// They keep a chance for every town. Each slot that chance spreads over the roads (you may have moved),
-// and each clue sharpens it. Clues arrive late, so the whole story is thought through again from the
-// start every slot, with each clue at the moment it was about.
+// facts: one entry per night: { job, kinds, posts, asks, fails, home }
+//   job    the street of the break-in; that is where you started
+//   kinds  how you moved, per move: walk | cab | yard. They see that, not where you went
+//   posts  the corners the officers stood on, per move (you can't walk past them)
+//   asks   { s, t, yes }  "has he been in street s tonight?", asked after move t
+//   fails  { s, t }       an arrest in street s after move t, and you weren't there
+//   home   the move you got home on, or null while the night goes on. They only use that you did, never when
 //
-// A clue: { kind, town, t }. `t` is the slot after which you were in that town (−1: before the first slot).
-//   card    your card was used there. Could be a trick: weighed against whether you can have been there.
-//   camera  you boarded a train there; `stops` are the stations up to the one on your ticket.
-//   friend  a watched friend had a visitor      tip   somebody thinks they saw you
-//   fled    you got out of the back door there  empty a team searched the town and found nobody
-import { CONFIG, partOf, NIGHT, PER_DAY } from "./config.js";
-import { drive } from "./map.js";
+// They count every route through the town that fits all of that. Where those routes are now is where you
+// could be; where the routes of earlier nights ended is where you could live.
+import { CONFIG } from "./config.js";
+import { jobsFor } from "./map.js";
 
-const B = CONFIG.belief;
-const norm = (b) => { let s = 0; for (const v of b) s += v; if (!(s > 0)) return b.fill(1 / b.length); for (let i = 0; i < b.length; i++) b[i] /= s; return b; };
+const C = CONFIG, M = C.mind;
+const powers = (b, n = 40) => { const p = [1]; for (let i = 1; i < n; i++) p.push(p[i - 1] * b); return p; };
+let NEAR, HOME;
+/** The tables behind the two "a little less per step" numbers. Again after changing CONFIG (the simulator does). */
+export function tables() { NEAR = powers(M.near); HOME = powers(M.home); }
+tables();
 
-/** Where they think you can be after slot t, from where you were before it. */
-function spread(map, b, t) {
-  const stay = partOf(t) === NIGHT ? B.stayNight : B.stay;
-  const toCoast = t >= (CONFIG.days - 1) * PER_DAY - B.coastFrom;
-  const out = new Array(b.length).fill(0);
-  for (let i = 0; i < b.length; i++) {
-    if (!b[i]) continue;
-    const here = map.sea[i], next = map.next[i], w = (n) => (!toCoast ? 1 : map.sea[n] < here ? B.coast : here === 0 ? 0.3 : 1);
-    let sum = 0;
-    for (const n of next) sum += w(n);
-    out[i] += b[i] * stay;
-    for (const n of next) out[n] += b[i] * (1 - stay) * (w(n) / sum);
+/** Where you can go from each street, by the way you moved, past the officers standing there. */
+function goer(map, kind, posts) {
+  if (kind === "cab") return (s) => map.cab[s];
+  if (kind === "yard") return (s) => map.yard[s];
+  const shut = new Array(map.corners.length).fill(false);
+  for (const p of posts) shut[p] = true;
+  return (s) => walkable(map, s, shut);
+}
+const walkable = (map, s, shut) => {
+  const { a, b } = map.streets[s], out = [];
+  for (const c of [a, b]) if (!shut[c]) for (const n of map.corners[c].streets) if (n !== s && !out.includes(n)) out.push(n);
+  return out;
+};
+
+/** Every route of a night that fits the facts. Returns the layers: F[t][mask][street], the weight of the routes
+ *  that are in `street` after move t and have been in the streets of `mask` (the traces found) by then. */
+function routes(map, night, last = night.kinds.length) {
+  const n = map.streets.length;
+  const clues = night.asks.filter((q) => q.yes && q.s !== night.job), full = (1 << clues.length) - 1;
+  const bit = new Array(n).fill(-1);
+  clues.forEach((c, i) => { bit[c.s] = i; });
+  const not = night.asks.filter((q) => !q.yes);
+  const can = (s, t) => !not.some((q) => q.s === s && t <= q.t) && !night.fails.some((f) => f.s === s && f.t === t);
+  const ways = [], ok = [], F = [];
+  for (let t = 0; t <= last; t++) { ok.push(map.streets.map((_, s) => can(s, t))); F.push(new Map()); }
+  const first = new Float64Array(n); first[night.job] = 1; F[0].set(0, first);
+  for (let t = 1; t <= last; t++) {
+    const go = goer(map, night.kinds[t - 1], night.posts[t - 1]), list = map.streets.map((_, s) => go(s));
+    ways.push(list);
+    // A trace has to be made before the question was asked; masks that can't be completed any more are dropped.
+    let must = 0;
+    clues.forEach((c, i) => { if (c.t <= t) must |= 1 << i; });
+    for (const [mask, row] of F[t - 1]) for (let s = 0; s < n; s++) {
+      const v = row[s];
+      if (!v) continue;
+      const to = list[s], w = v / to.length;
+      for (const d of to) {
+        if (!ok[t][d]) continue;
+        const m = bit[d] >= 0 && t <= clues[bit[d]].t ? mask | (1 << bit[d]) : mask;
+        if ((m & must) !== must) continue;
+        let r = F[t].get(m);
+        if (!r) F[t].set(m, (r = new Float64Array(n)));
+        r[d] += w;
+      }
+    }
+  }
+  return { F, ways, ok, bit, clues, full, last };
+}
+
+/** How likely each street is your hideout after a finished night, on its own. They hear at dawn that you got away,
+ *  not when you got home: it may have been any move, also one after their last question. Most people go home the
+ *  short way, so every move more than that makes a street less likely. Kept: a finished night doesn't change. */
+const done = new WeakMap();
+function lived(map, night) {
+  if (done.has(night)) return done.get(night);
+  const R = routes(map, night), n = map.streets.length, l = new Array(n).fill(0), go = goer(map, "walk", []);
+  const count = (row, t) => { for (let h = 0; h < n; h++) if (row[h] && couldLive(map, night, h)) l[h] += Math.sqrt(row[h]) * HOME[Math.max(0, t - map.steps[night.job][h])]; };
+  for (let t = 1; t <= R.last; t++) if (R.F[t].has(R.full)) count(R.F[t].get(R.full), t);
+  let row = R.F[R.last].get(R.full);
+  for (let t = R.last + 1; row && t <= C.moves; t++) {
+    const on = new Float64Array(n);
+    for (let s = 0; s < n; s++) if (row[s]) { const to = go(s); for (const d of to) on[d] += row[s] / to.length; }
+    count((row = on), t);
+  }
+  done.set(night, l);
+  return l;
+}
+/** You don't break in close to home, and a street with a trace isn't home either: the night ends when you get there. */
+const couldLive = (map, night, h) => jobsFor(map, map.nights.find((n) => n.includes(night.job)) || [night.job], h).includes(night.job) && !night.asks.some((q) => q.yes && q.s === h);
+
+const norm = (a) => { let s = 0; for (const v of a) s += v; if (s > 0) for (let i = 0; i < a.length; i++) a[i] /= s; return a; };
+
+/** What they believe: { at: chance per street that you're there now, seen: chance that you've been there tonight,
+ *  hide: chance per street that you live there }. Between two nights `at` and `seen` are empty.
+ *  doubt: how little they trust the sums of earlier nights (0: completely, so 0 in `hide` is proof). */
+export function think(map, facts, doubt = 0) {
+  const n = map.streets.length;
+  let hide = new Array(n).fill(1);
+  for (const f of facts) {
+    const l = f.home !== null ? lived(map, f) : null, most = l ? Math.max(...l) : 0;
+    hide = hide.map((v, h) => (!couldLive(map, f, h) ? 0 : l ? v * ((l[h] / most) * (1 - doubt) + doubt * 0.5) : v));
+  }
+  norm(hide);
+  const now = facts[facts.length - 1], at = new Array(n).fill(0), seen = new Array(n).fill(0);
+  if (!now || now.home !== null) return { at, seen, hide };
+  const R = routes(map, now), T = R.last, left = C.moves - T, end = R.F[T].get(R.full) || new Float64Array(n);
+  // You're going home, more or less: count a hideout more when you've come closer to it. That is a guess, and
+  // the one thing you can lie about.
+  const heads = new Array(n).fill(0), joint = new Array(n).fill(0);
+  for (let s = 0; s < n; s++) if (end[s]) for (let h = 0; h < n; h++) if (hide[h] && h !== s) {
+    const d = map.steps[s][h], w = hide[h] * HOME[d] / HOME[map.steps[now.job][h]] * (d > left ? M.late : 1);
+    heads[s] += w; joint[h] += w * end[s];
+  }
+  for (let s = 0; s < n; s++) at[s] = end[s] * heads[s];
+  norm(at); norm(joint);
+  // Back through the night, for where you've been.
+  let B = new Map([[R.full, Float64Array.from(heads)]]);
+  const add = (t) => { for (const [m, row] of R.F[t]) { const b = B.get(m); if (b) for (let s = 0; s < n; s++) seen[s] += row[s] * b[s]; } };
+  let total = 0;
+  for (let s = 0; s < n; s++) total += end[s] * heads[s];
+  add(T);
+  for (let t = T; t > 0; t--) {
+    const P = new Map(), list = R.ways[t - 1];
+    for (const [mask, row] of R.F[t - 1]) {
+      const back = new Float64Array(n);
+      for (let s = 0; s < n; s++) if (row[s] && list[s].length) {
+        let v = 0;
+        for (const d of list[s]) if (R.ok[t][d]) {
+          const m = R.bit[d] >= 0 && t <= R.clues[R.bit[d]].t ? mask | (1 << R.bit[d]) : mask, b = B.get(m);
+          if (b) v += b[d];
+        }
+        back[s] = v / list[s].length;
+      }
+      P.set(mask, back);
+    }
+    B = P;
+    add(t - 1);
+  }
+  for (let s = 0; s < n; s++) seen[s] = total > 0 ? Math.min(1, seen[s] / total) : 0;
+  return { at, seen, hide: joint.some((v) => v) ? joint : hide };
+}
+
+/** The streets that could still be your hideout, as far as anybody can prove. */
+export const homes = (map, facts) => think(map, facts).hide.reduce((k, v) => k + (v > 0 ? 1 : 0), 0);
+
+/** Which streets have been asked about in vain, or have a trace already: nothing new to ask there. */
+const known = (night, s) => s === night.job || night.asks.some((q) => q.s === s && q.yes);
+
+/** Pick corners one officer at a time; what one covers counts less for the next. `extra(corner, officer)` is what he can do there. */
+function share(map, officers, options, mass, extra, blur, R) {
+  const cover = mass.map(() => 1), taken = new Set(), out = [];
+  for (let i = 0; i < officers; i++) {
+    let best = -1, bv = -1;
+    for (const c of options(i)) {
+      if (taken.has(c)) continue;
+      let v = extra ? extra(c, i) : 0;
+      for (let s = 0; s < mass.length; s++) if (mass[s]) v += mass[s] * cover[s] * NEAR[map.to[c][s]];
+      v *= 1 + (R.float() - 0.5) * blur;
+      if (v > bv) { bv = v; best = c; }
+    }
+    taken.add(best); out.push(best);
+    for (let s = 0; s < mass.length; s++) cover[s] *= 1 - M.cover * NEAR[map.to[best][s]];
   }
   return out;
 }
 
-/** What they believe about where you are after slot `upto`, given the clues they have.
- *  Returns { b: chance per town, seen: [cards they saw through] }. */
-export function believe(map, clues, upto) {
-  let b = new Array(map.towns.length).fill(0);
-  b[map.start] = 1; // everybody knows where you started
-  const seen = [], open = [];
-  const weigh = (town, k) => { b[town] *= k; norm(b); };
-  const sure = (c) => {
-    if (b[c.town] < 0.01) for (const o of open) seen.push(o); // so those cards can't have been you
-    open.length = 0;
-    b = b.map((v, i) => (i === c.town ? 1 : v / B.k.sure)); norm(b);
-  };
-  for (let t = -1; t <= upto; t++) {
-    const now = clues.filter((c) => c.t === t), ride = clues.find((c) => c.kind === "camera" && c.t === t - 1);
-    if (t >= 0) {
-      if (ride) { // they saw you get on: you got off at one of the stops
-        const stops = ride.stops, last = stops[stops.length - 1];
-        const out = new Array(b.length).fill(0), away = spread(map, b.map((v, i) => (i === ride.town ? 0 : v)), t);
-        for (const s of stops) out[s] += b[ride.town] * (stops.length === 1 ? 1 : s === last ? B.ticket : (1 - B.ticket) / (stops.length - 1));
-        b = out.map((v, i) => v + away[i]);
-      } else b = spread(map, b, t);
-    }
-    for (const c of now) if (c.kind === "fled") { sure(c); b = b.map((_, i) => (map.next[c.town].includes(i) ? 1 : 0.001)); norm(b); }
-    for (const c of now) if (c.kind === "empty") { b[c.town] *= B.empty; norm(b); }
-    for (const c of now) if (c.kind === "tip") weigh(c.town, B.k.tip);
-    for (const c of now) if (c.kind === "card") {
-      if (b[c.town] < B.seenThrough) { seen.push(c); continue; }
-      weigh(c.town, B.k.card[Math.min(seen.length, B.k.card.length - 1)]);
-      open.push(c);
-    }
-    for (const c of now) if (c.kind === "friend" || c.kind === "camera") sure(c);
-  }
-  return { b, seen };
+/** Where they stand when a night begins: partly near where they think you live, partly all over the town. */
+export function posts(map, facts, level, R) {
+  const L = C.levels[level], { hide } = think(map, facts, L.doubt), k = facts.length ? M.post : 0, n = hide.length;
+  const all = map.corners.map((_, i) => i);
+  return share(map, L.officers, () => all, hide.map((v) => v * k + (1 - k) / n), null, L.blur, R);
 }
 
-/** Every team picks a town and drives: [{ target, path, lead, cold }]. Later teams leave the first one's target
- *  alone. With a lead (`lead`: sure enough of a town) a team commits: it drives on until it gets there, unless
- *  something new comes in (`fresh`). That makes them readable, and possible to fool. */
-export function plan(map, b, teams, reach, fresh) {
-  const w = b.slice();
-  return teams.map((tm) => {
-    if (tm.busy) return { target: tm.at, path: [tm.at], lead: false, cold: false };
-    if (tm.order != null && !fresh) { w[tm.order] *= B.spread; return { target: tm.order, path: drive(map, tm.at, tm.order, reach), lead: true, cold: false }; }
-    let best = tm.at, bv = -1;
-    for (let i = 0; i < w.length; i++) {
-      const slots = Math.max(1, Math.ceil(map.steps[tm.at][i] / reach));
-      const v = w[i] * Math.pow(B.patience, slots - 1);
-      if (v > bv + 1e-12) { bv = v; best = i; }
-    }
-    const cold = b[best] < B.cold;
-    w[best] *= B.spread;
-    return { target: best, cold, lead: !cold, path: drive(map, tm.at, best, cold ? 1 : reach) };
-  });
+/** Where every officer walks this turn: a corner at most two streets away each. */
+export function walkTo(map, facts, officers, level, R) {
+  const L = C.levels[level], now = facts[facts.length - 1], b = think(map, facts, L.doubt), t = now.kinds.length / C.moves;
+  const g = M.guard[0] + (M.guard[1] - M.guard[0]) * t;
+  const mass = b.at.map((v, s) => v * (1 - g) + b.hide[s] * g);
+  // Something to do there: a street where the answer is anybody's guess, or where you may be right now.
+  const extra = (c, i) => {
+    if (map.walk[officers[i]][c] >= C.busy) return 0; // no time left to do anything there
+    let ask = 0, grab = 0;
+    for (const s of map.corners[c].streets) { if (!known(now, s)) ask = Math.max(ask, 4 * b.seen[s] * (1 - b.seen[s])); grab = Math.max(grab, b.at[s]); }
+    return M.ask * ask * 0.5 + grab;
+  };
+  const options = (i) => map.corners.map((_, c) => c).filter((c) => map.walk[officers[i]][c] <= C.walk);
+  return share(map, officers.length, options, mass, extra, L.blur, R);
 }
+
+/** What an officer does on his corner: { arrest: street }, or { ask: [streets, in this order, until there's a trace] }. */
+export function deed(map, facts, corner, level) {
+  const L = C.levels[level], now = facts[facts.length - 1], b = think(map, facts, L.doubt), here = map.corners[corner].streets;
+  const top = here.reduce((x, s) => (b.at[s] > b.at[x] ? s : x), here[0]);
+  if (b.at[top] >= L.arrest) return { arrest: top };
+  const ask = here.filter((s) => !known(now, s) && b.seen[s] > 0).sort((x, y) => b.seen[y] - b.seen[x] || x - y);
+  if (ask.length) return { ask };
+  return b.at[top] > 0.05 ? { arrest: top } : { ask: [] };
+}
+
+/** Streets you can walk to, for the game and the autoplayer: the same rule the officers count with. */
+export const walks = (map, s, officers) => goer(map, "walk", officers)(s);

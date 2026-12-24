@@ -29,7 +29,7 @@ The concrete, tickable list lives in **[TODO.md](../TODO.md)**, and what has bee
 
 The ideas below are sorted into a pick-list of ten puzzle games plus a chaotic single-player action game in **[BACKLOG.md](BACKLOG.md)**.
 
-**New: Lie Low** (working title), a manhunt on a map: eight days on the run while the phone plays the hunters. Cash machines, trains and friends give you away, so you lay false trails with a spare card and get off the train before your ticket ends. The hunters only know the traces you leave, and afterwards you watch the hunt back from their side. Playable prototype; next is a playtest: is fooling them fun? See [LIE-LOW.md](LIE-LOW.md).
+**New: Lie Low** (working title), hidden movement against the police, with the mechanic of the board game *Letters from Whitechapel*. Four nights: break in, then get back to your hideout past officers who ask in every street whether you were there. They only know where you've been, so your route is your lie, and an eye shows what they think. It replaced a first version, a manhunt across a country, that is [shelved](LIE-LOW-MANHUNT.md). Playable prototype; next is a playtest. See [LIE-LOW.md](LIE-LOW.md).
 
 **New: Freightown** (working title), a city builder that runs on freight: zone the land, lay roads, rails and an airport, and the city grows by itself. Raw materials are made, driven, worked in factories and used up in shops, by builders and in export, and each load that's used up pays. Trucks find their own way and jam for real. First playable; next is a playtest: is the logistics fun? See [FREIGHTOWN.md](FREIGHTOWN.md).
 

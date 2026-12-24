@@ -40,7 +40,6 @@ CI ([ci.yml](../.github/workflows/ci.yml)) runs `npm test` on every push and att
 | Unscrew | `?models` | The model inspector (left out of release builds). |
 | Freightown | `?dev` after `index.html` | Buttons in play: +$50k, unlock every tool, ×12 speed, bot +5 min (the autoplayer builds on), +¼ day, all land. See [FREIGHTOWN.md](FREIGHTOWN.md#developer-switch-on-the-phone). |
 | Freightown | `?fps` after `index.html` or `demo.html`, or **Show frame rate** in the menu | Frames per second and what they cost. See [FREIGHTOWN.md](FREIGHTOWN.md#frame-rate). |
-| Lie Low | `?dev` after `index.html` | What the hunters believe (red) and every car, while you play. See [LIE-LOW.md](LIE-LOW.md#code). |
 | Idle Miner | `?dev` after `index.html`; `?dev=0` switches it off | Four buttons in play: +$ (at least $1,000, or double your cash), ×1 / ×5 / ×20 speed, +1h of time away, +20 m (a site 20 m deeper at once). See [IDLE-MINER.md](IDLE-MINER.md#developer-switch-on-the-phone). |
 | Nook & Cranny | `?dev` after `index.html` | Every place open, and in the menu *Show everything* (a ring round every item still hidden, red when too little of it shows) and *Edit this place*. See [HIDDEN-OBJECTS.md](HIDDEN-OBJECTS.md). |
 | Nook & Cranny | `?editor`, or `?editor&scene=mill` | Move, add and remove things with your finger; *Copy* gives lines to paste to Claude. See [HIDDEN-OBJECTS.md](HIDDEN-OBJECTS.md#the-editor-changing-a-place-on-your-phone). |
