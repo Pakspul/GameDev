@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Freightown's card in the hub: a still from the game itself, with the Blender models, of a city the autoplayer built
-// in 34 minutes: skyscrapers, towers, shops, the metro over the main street and trucks on the avenues.
+// Freightown's card in the hub: a still from the game itself, with the Blender models: the centre of the finished
+// city in the menu, with its towers, the metro over the streets and the traffic on the avenues.
 // Rerun it when the look changes (docs/FREIGHTOWN.md, "The hub's card").
 //
 //   npm run freightown:cover      writes games/freightown/cover.webp (1080 × 540)
@@ -26,12 +26,10 @@ await page.addInitScript(() => localStorage.clear());
 await page.goto(`http://127.0.0.1:${server.address().port}/games/freightown/index.html`);
 await page.waitForFunction(() => window.Freightown && Freightown.ready);
 await page.evaluate(async () => {
-  const { Bot } = await import("./src/bot.js");
-  Freightown.freeze(); new Bot(Freightown.city).run(34 * 60); Freightown.setState("play");
+  Freightown.noSave(); await Freightown.visit(); Freightown.freeze();
   document.querySelectorAll(".hud, #labels, .gnav-bar, #toast").forEach((el) => (el.style.display = "none"));
-  // Frame a skyscraper, a little to the right: the card's text stands on the left.
-  const l = [...Freightown.city.lots.values()].find((l) => l.lv === 3 && l.k), v = Freightown.view;
-  v.dist = 112; v.az = 0.5; v.clock = 0.93; v.target.set((l.x - 47.5) * 4 - 16, 0, (l.y - 47.5) * 4 - 4);
+  // The towers a little to the right: the card's text stands on the left.
+  const v = Freightown.view; v.goal = null; v.dist = 150; v.az = 0.5; v.clock = 0.93; v.target.set(-26, 0, 6);
 });
 await page.waitForTimeout(4000);
 const png = await page.screenshot({ type: "png" });

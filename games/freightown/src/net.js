@@ -1,4 +1,4 @@
-// Freightown demo: free roads and rails. A network is nodes joined by edges; an edge is a curve at any angle, with its own
+// Freightown: free roads and rails. A network is nodes joined by edges; an edge is a curve at any angle, with its own
 // width, and a height at both ends (so it can climb over another one). No browser and no three.js: tests run it in Node.
 //
 // x is east, z is south, y is up; lengths are in the models' units (a car is 0.95 long, a house stands on 3.8 × 3.8).
@@ -42,7 +42,7 @@ export function kindOf(kind, { one = false, tram = null } = {}) {
   if (!v) VARIANT.set(key, (v = { ...K, off: tram ? L[tram + (one ? "1" : "")] : L.one, oneway: !!one, ...(tram ? { tram, toff: L.toff[tram], tlane: tram === "lane" ? L.tlane : -1 } : {}) })); return v;
 }
 /** What an edge has besides its kind, for a new edge in its place. */
-export const extras = (e) => { const o = {}; for (const k of ["one", "tram", "pref"]) if (e[k]) o[k] = e[k]; return o; };
+export const extras = (e) => { const o = {}; for (const k of ["one", "tram", "pref", "fixed"]) if (e[k]) o[k] = e[k]; return o; };
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const mix = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
 export const turnOf = (a, b) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; };
@@ -254,7 +254,7 @@ export class Net {
   cutNear(e, s) { const l = e.curve.len; return s < 1.8 ? this.nodes.get(e.a) : l - s < 1.8 ? this.nodes.get(e.b) : this.cut(e, s); }
   /** Two edges of one kind that meet at a node with nothing else become one again, after something was cleared there. */
   mend(n) {
-    if (!n || !this.nodes.has(n.id) || n.edges.length !== 2 || n.gate) return; let [e, f] = n.edges.map((i) => this.edges.get(i)); if (e.kind !== f.kind || e.k !== f.k || e.own || f.own || e.kind === "ramp") return;
+    if (!n || !this.nodes.has(n.id) || n.edges.length !== 2 || n.gate) return; let [e, f] = n.edges.map((i) => this.edges.get(i)); if (e.kind !== f.kind || e.k !== f.k || e.own || f.own || !e.fixed !== !f.fixed || e.kind === "ramp") return;
     if (e.one || e.pref) { if (e.b !== n.id) [e, f] = [f, e]; if (e.b !== n.id || f.a !== n.id || e.pref !== f.pref || e.one !== f.one) return; }
     const p = this.leave(e, n), q = this.leave(f, n); if (p[0] * q[0] + p[1] * q[1] > -0.995) return;
     const A = this.nodes.get(e.a === n.id ? e.b : e.a), B = this.nodes.get(f.a === n.id ? f.b : f.a); if (A === B || Math.abs(n.h - (A.h + B.h) / 2) > 0.3 || (A.h !== B.h)) return;

@@ -1,18 +1,18 @@
-// Freightown demo: the 3D view (three.js r186). Reads the town every frame and draws it; it decides nothing. The models
+// Freightown: the 3D view (three.js r186). Reads the town every frame and draws it; it decides nothing. The models
 // are those of the game (town.glb) plus the simple pieces of props.js. What stands still is kept in lists and only what's
 // in sight is sent to the screen, without its small parts from far away; roads, rails, fields and land are made in draw.js.
 //
 // Below the ground (`level` under 0) it draws one level: what lies on it solid, the levels right above and below it as
 // glass, and on the floor a map of the city. In the view from above the ground is open where a cutting goes down (a
 // stencil), and `peek` shows the tunnels through the ground while you hold a tool that needs them.
-import { THREE, lin, parseTown, townMaterial, picture } from "../src/kit.js";
-import { CONFIG, GOODS } from "../src/config.js";
-import { rng, noise2 } from "../src/map.js";
+import { THREE, lin, parseTown, townMaterial, picture } from "./kit.js";
+import { CONFIG, GOODS, LEVELS } from "./config.js";
+import { rng, noise2 } from "./map.js";
 import { LOTS, ST, STORE, HEAP, SIZE, trackAt } from "./town.js";
 import { TRAIN, LOCO, WAGON, WAGONS, LOAD } from "./trains.js";
 import { HIGH, COVER, levelOf } from "./net.js";
 import { props } from "./props.js";
-import { roadGeometry, railGeometry, metroGeometry, areaGeometry, landGeometry, planGeometry, holeGeometry, darkGeometry, floorGeometry, stretchGeometry, platforms } from "./draw.js";
+import { roadGeometry, railGeometry, metroGeometry, areaGeometry, landGeometry, planGeometry, holeGeometry, darkGeometry, floorGeometry, stretchGeometry, borderGeometry, platforms } from "./draw.js";
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), lerp = (a, b, t) => a + (b - a) * t, wrap = (d) => Math.atan2(Math.sin(d), Math.cos(d));
 const DAY = 300, FAR = 140, CELL = 32;                // seconds a day; from this far, things lose their small parts; what stands still is kept in squares this size
@@ -25,6 +25,8 @@ const PAINT = {
 };
 PAINT.office3 = PAINT.office4 = PAINT.office;
 const GOOD = Object.fromEntries(GOODS.map((g) => [g, lin(CONFIG.goods[g].color)])), LINE = CONFIG.metro.colors.map(lin), WHITE = lin("#ffffff"), LEAF = ["#6dae52", "#7fb858", "#5c9c50", "#93bb5c"].map(lin), PINE = ["#46805a", "#3f7553", "#558d5c"].map(lin), STREET = ["#7db45c", "#8dbb62", "#6fa656"].map(lin);
+const LAWN = lin("#cfe0ac"), PLOT = { home: lin("#4fae45"), shop: lin("#3a8fd6"), office: lin("#16a0a0") }, ROCK = { ore: ["#a85c42", "#8f4c38", "#b9705a"].map(lin), stone: ["#b4b4ae", "#9c9c97", "#c6c5bd"].map(lin) };   // land that waits for a building; what lies on the ground where there's something in it
+const SOIL = { forest: "#1f9e3a", fertile: "#ffd21f", ore: "#ff3d25", oil: "#7d35d8", stone: "#ffffff", sand: "#ff9d1f" };   // in the ground layer
 const GO = lin("#3dff7a"), STOP = lin("#ff3b2f"), SMOKE = { steelworks: [[3.1, 6.3, 0.5, 1, 0.45], [2.1, 5.5, 0.6, 1, 0.45]], chemworks: [[-0.9, 4.9, -0.9, 0.7, 0.8]], foodworks: [[3.0, 4.3, 0.9, 0.6, 0.95]], furnifab: [[2.9, 4.7, -3.05, 0.6, 0.85]], cementworks: [[3.3, 6.7, -3.2, 0.9, 0.85]], glassworks: [[2.6, 5.6, -1.9, 0.6, 0.7]] };
 const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _e = new THREE.Euler(), _c = new THREE.Color(), _o = {}, _o2 = {}, _f = new THREE.Frustum(), _b = new THREE.Sphere();
 const compose = (x, y, z, turn, sx, sy, sz, tilt = 0) => _m.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(tilt, turn, 0, "YXZ")), _s.set(sx, sy, sz));
@@ -78,7 +80,9 @@ export class View {
     this.inst = {}; this.cells = new Map(); this.meshes = {}; this.box = new THREE.Group(); this.scene.add(this.box); this.time = 0; this.clock = 0.06; this.seenAt = ""; this.puffs = []; this.walk = []; this.quality = 1; this.lay = null; this.geoVer = -1; this.ver = -1; this.level = 0; this.peek = 0; this.lu = { uY: { value: 0 }, uLo: { value: -99 } }; this.lm = { solid: levelMaterial("solid", this.lu), glass: levelMaterial("glass", this.lu), peek: levelMaterial("peek", this.lu) }; this.marks();
   }
   async load(url) { const r = await fetch(url); if (!r.ok) throw new Error("no models: " + r.status); const m = this.models = Object.assign(parseTown(await r.arrayBuffer()), props()); for (const n of Object.keys(m)) { const g = m[n], lo = m[n + "_lo"] || g; if (!n.endsWith("_lo") && (lo.index ? lo.index.count : lo.attributes.position.count) > 1200 && !/^(car|person|loco|wagon|m?car|plane|crane|truck)/.test(n)) m[n + "_far"] = blocks(lo); } }
-  resize(w, h) { this.w = w; this.h = h; this.r.setPixelRatio(Math.min(devicePixelRatio || 1, 2) * this.quality); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.seenAt = ""; }
+  resize(w, h) { this.w = w; this.h = h; this.r.setPixelRatio(Math.min(devicePixelRatio || 1, 2) * this.quality); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.seenAt = ""; this.lift(this.lifted || 0); }
+  /** Moves what you look at up by this part of the screen, to make room for the menu below it. */
+  lift(part) { this.lifted = part; if (part) this.cam.setViewOffset(this.w, this.h, 0, part * this.h, this.w, this.h); else this.cam.clearViewOffset(); this.seenAt = ""; }
 
   /** A material of the ground: not drawn where a cutting goes down into it. */
   opened(m) { m.stencilWrite = true; m.stencilRef = 1; m.stencilFunc = THREE.NotEqualStencilFunc; return m; }
@@ -105,7 +109,7 @@ export class View {
   }
   /** Shows what belongs to the level you look at, and hides the rest. */
   levels() {
-    const U = this.under, Y = this.lu.uY.value = this.level * HIGH; this.twins(); if (U) this.floor(); if (this.ground3) this.ground3.visible = this.map3.visible = U; for (const o of [this.land, this.roads, this.rails, this.deck, this.fields, this.water, this.outer, this.holes, this.dark]) if (o) o.visible = !U; if (U) { for (const n in this.meshes) this.meshes[n].visible = false; this.glow.visible = this.beams.visible = false; } if (this.puff) this.puff.visible = !U;
+    const U = this.under, Y = this.lu.uY.value = this.level * HIGH; this.twins(); if (U) this.floor(); if (this.ground3) this.ground3.visible = this.map3.visible = U; for (const o of [this.land, this.roads, this.rails, this.deck, this.fields, this.water, this.outer, this.holes, this.dark, this.edge]) if (o) o.visible = !U; if (U) { for (const n in this.meshes) this.meshes[n].visible = false; this.glow.visible = this.beams.visible = false; } if (this.puff) this.puff.visible = !U;
     this.twin.solid.visible = this.twin.glass.visible = U; this.twin.peek.visible = !U && !!this.peek; this.lu.uLo.value = this.peek; if (U) for (const g of [this.twin.solid, this.twin.glass]) for (const m of g.children) { const b = m.geometry.boundingBox; m.visible = b.max.y > Y - 4.3 && b.min.y < Y + 4.8; }
   }
   /** Is something at this height on the level you look at? From above: is it out of a tunnel? */
@@ -144,7 +148,7 @@ export class View {
     const old = this[key]; if (old) { this.scene.remove(old); for (const m of old.children) m.geometry.dispose(); } const box = this[key] = new THREE.Group(), list = Array.isArray(g) ? g : pieces(g, 110); for (const q of list) { q.computeBoundingSphere(); const m = new THREE.Mesh(q, mat); m.receiveShadow = mat === this.flat || mat === this.landM; m.castShadow = cast; box.add(m); } this.scene.add(box); return box;
   }
   build(town) {
-    this.town = town; this.ver = this.geoVer = -1; const l = landGeometry(town); this.height = l.height; this.sheet("land", l.pieces, this.landM); this.wild = null; if (this.water) return;
+    this.town = town; this.ver = this.geoVer = -1; this.walk = []; this.walkVer = -1; this.puffs = []; this.mapVer = this.seenAt = ""; this.border = null; this.heatT = 0; this.goal = null; this.sheetOf = undefined; const l = landGeometry(town); this.height = l.height; this.sheet("land", l.pieces, this.landM); this.wild = null; if (this.water) return;
     const g = new THREE.PlaneGeometry(2 * SIZE.x + 180, 2 * SIZE.z + 180).rotateX(-Math.PI / 2), far = this.outer = new THREE.Mesh(new THREE.PlaneGeometry(4400, 4400).rotateX(-Math.PI / 2), this.opened(new THREE.MeshLambertMaterial({ color: "#86ad66" }))); far.position.y = -2.6; this.scene.add(far);
     this.wu = { uTime: { value: 0 }, uLight: { value: 1 }, uSky: { value: new THREE.Color() }, fogColor: { value: this.scene.fog.color }, fogNear: { value: 0 }, fogFar: { value: 1 } };
     this.water = new THREE.Mesh(g, this.opened(new THREE.ShaderMaterial({ transparent: true, uniforms: this.wu, vertexShader: "varying vec3 vP; varying float vD; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vec4 v = viewMatrix * w; vD = -v.z; gl_Position = projectionMatrix * v; }",
@@ -174,7 +178,7 @@ export class View {
       this.holes = new THREE.Mesh(holeGeometry(r.holes.concat(q.holes)), this.holeM); this.holes.renderOrder = -10; this.dark = new THREE.Mesh(darkGeometry(r.dark.concat(q.dark)), this.darkM); for (const m of [this.holes, this.dark]) { m.frustumCulled = false; this.scene.add(m); }
     }
     const s = this.street; for (const [x, z, a, y, k] of s.trees) this.stand("tree_a", x, y, z, a, STREET[Math.floor(Math.abs(x + z)) % 3], k * 0.9, k * 1.15, true); for (const [x, z, a, y] of s.lamps) this.stand("lamp_post", x, y, z, a, null, 1, 1, true); for (const [x, z, a, y, c] of s.cars) this.stand(c % 3 ? "car_a" : "car_b", x, y, z, a, PAINT.car[c], 0.92, 0.92, true);
-    for (const [x, z, a, y] of s.lights) this.stand("light", x, y, z, a, null, 1, 1, true); this.pools(s.lamps); this.tint(D);
+    for (const [x, z, a, y] of s.lights) this.stand("light", x, y, z, a, null, 1, 1, true); this.pools(s.lamps); this.tint(D); this.fence();
     for (const [x, z, a, h] of this.track.buffers) this.stand("buffer", x, 0.1 + h, z, a);
     for (const l of t.lots.values()) this.lot(l);
     for (const a of t.areas.values()) if (a.type === "wood") { const r = rng(a.id * 31), n = Math.floor(a.w * a.d / 5.2); for (let k = 0; k < n; k++) { const [x, z] = t.world(a, (r() - 0.5) * (a.w - 1), (r() - 0.5) * (a.d - 1)), y = 0.75 + r() * 0.5; this.stand("tree_b", x, 0, z, r() * 6, PINE[k % 3], y, y, k % 3 === 2); } }
@@ -197,11 +201,16 @@ export class View {
     const at = (a) => (x, z) => { const u = (x + SIZE.x) / S, v = (z + SIZE.z) / S, i = Math.floor(u), j = Math.floor(v); if (i < 0 || j < 0 || i >= W - 1 || j >= H - 1) return 0; const s = u - i, t = v - j, k = j * W + i; return (a[k] * (1 - s) + a[k + 1] * s) * (1 - t) + (a[k + W] * (1 - s) + a[k + W + 1] * s) * t; }, c = at(city), h = at(home);
     return { big, homes: h, paved: (x, z) => clamp((c(x, z) - h(x, z) * 0.8 - 0.32) * 4, 0, 1) };
   }
+  /** A dashed line round the land that's yours. */
+  fence() {
+    const t = this.town, key = t.free ? "" : t.land.join(""); if (key === this.border) return; this.border = key; if (this.edge) { this.scene.remove(this.edge); this.edge.geometry.dispose(); this.edge = null; } if (!key) return;
+    this.edgeM ||= new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.85, depthWrite: false }); this.edge = new THREE.Mesh(borderGeometry(t), this.edgeM); this.edge.frustumCulled = false; this.edge.renderOrder = 2; this.scene.add(this.edge);
+  }
   /** The colour of the ground: paving in the city, mown lawn round the houses, grass elsewhere. */
   tint(D) {
-    const P = this.tones ||= [lin("#c9c4b7"), lin("#b9b4a8"), lin("#8cc061")]; for (const m of this.land.children) {
+    const T = this.town, all = T.free, P = this.tones ||= [lin("#c9c4b7"), lin("#b9b4a8"), lin("#8cc061"), lin("#a9b5a4")]; for (const m of this.land.children) {
       const g = m.geometry, p = g.attributes.position.array, c = g.attributes.color, b = g.userData.base ||= c.array.slice(); let same = true;
-      for (let k = 0; k < b.length; k += 3) { const x = p[k], z = p[k + 2], q = D.paved(x, z) * 0.97, r = clamp(D.homes(x, z) * 1.2, 0, 0.6) * (1 - q), u = q ? 0.5 + 0.5 * Math.sin(x * 0.21) * Math.cos(z * 0.17) : 0; for (let i = 0; i < 3; i++) { const o = i === 0 ? "r" : i === 1 ? "g" : "b", v = b[k + i] * (1 - q - r) + (P[0][o] * (1 - u) + P[1][o] * u) * q + P[2][o] * r; if (Math.abs(v - c.array[k + i]) > 1e-4) { c.array[k + i] = v; same = false; } } } if (!same) c.needsUpdate = true;
+      for (let k = 0; k < b.length; k += 3) { const x = p[k], z = p[k + 2], f = all || T.owned(x, z) ? 0 : 0.42, q = D.paved(x, z) * 0.97, r = clamp(D.homes(x, z) * 1.2, 0, 0.6) * (1 - q), u = q ? 0.5 + 0.5 * Math.sin(x * 0.21) * Math.cos(z * 0.17) : 0; for (let i = 0; i < 3; i++) { const o = i === 0 ? "r" : i === 1 ? "g" : "b", v = b[k + i] * (1 - q - r) + (P[0][o] * (1 - u) + P[1][o] * u) * q + P[2][o] * r + (P[3][o] - b[k + i]) * f; if (Math.abs(v - c.array[k + i]) > 1e-4) { c.array[k + i] = v; same = false; } } } if (!same) c.needsUpdate = true;
     }
   }
   /** What fills the open places between the buildings of the city: parked cars, planters, benches, stalls and trees. */
@@ -214,7 +223,9 @@ export class View {
   /** Where trees could grow, in clumps and some alone: worked out once, because only what's built changes. */
   seedTrees() {
     const t = this.town, out = [], n = noise2(21), r = rng(5), add = (o, name, x, y, z, turn, c, sx, sy, near = false) => { compose(x, y, z, turn, sx, sy, sx); out.push({ ...o, name, x, z, mat: Float32Array.from(_m.elements), c, near }); };
-    for (let k = 0; k < 17000; k++) { const x = (r() - 0.5) * 2 * SIZE.x, z = (r() - 0.5) * 2 * SIZE.z, u = r(), v = r(), m = n(x * 0.03, z * 0.03); if ((m < -0.22 && u > 0.07) || t.wet(x, z) > -2) continue; const y = 0.75 + v * 0.55, o = { m, u, in: true }; if (n(x * 0.02 + 9, z * 0.02) > 0.05) add(o, "tree_b", x, 0, z, u * 60, PINE[k % 3], y, y, k % 3 === 0); else add(o, k % 7 ? "tree_a" : "tree_c", x, 0, z, u * 60, LEAF[k % 4], y, y, k % 3 === 0); }
+    for (let k = 0; k < 17000; k++) { const x = (r() - 0.5) * 2 * SIZE.x, z = (r() - 0.5) * 2 * SIZE.z, u = r(), v = r(), m = n(x * 0.03, z * 0.03); if ((m < -0.22 && u > 0.07) || t.wet(x, z) > -2 || (t.soil && t.soil(x, z))) continue; const y = 0.75 + v * 0.55, o = { m, u, in: true }; if (n(x * 0.02 + 9, z * 0.02) > 0.05) add(o, "tree_b", x, 0, z, u * 60, PINE[k % 3], y, y, k % 3 === 0); else add(o, k % 7 ? "tree_a" : "tree_c", x, 0, z, u * 60, LEAF[k % 4], y, y, k % 3 === 0); }
+    // What's in the ground shows: a dense wood on forest, rocks where there's ore or stone.
+    for (const q of t.ground?.spots || []) { const n = q.type === "forest" ? q.r * q.r / 3.2 : ROCK[q.type] ? q.r * 1.5 : 0; for (let k = 0; k < n; k++) { const a = r() * 6.283, d = Math.sqrt(r()) * q.r * 1.2, x = q.x + Math.cos(a) * d, z = q.z + Math.sin(a) * d, v = r(); if (t.soil(x, z) !== q.type) continue; const o = { m: 1, u: 0, in: true }, y = 0.8 + v * 0.5; if (q.type === "forest") add(o, k % 4 ? "tree_b" : "tree_a", x, 0, z, v * 60, k % 4 ? PINE[k % 3] : LEAF[k % 4], y, y, k % 3 === 0); else add(o, "rock", x, 0, z, v * 60, ROCK[q.type][k % 3], 0.6 + v * 1.1, 0.6 + v * 0.8, true); } }
     for (let k = 0; k < 2600; k++) { const x = (r() - 0.5) * 2 * (SIZE.x + 86), z = (r() - 0.5) * 2 * (SIZE.z + 86); if (Math.abs(x) < SIZE.x + 2 && Math.abs(z) < SIZE.z + 2) continue; const h = this.height(x, z); if (h < 0.4 || n(x * 0.03, z * 0.03) < -0.2) continue; const y = 0.9 + r() * 0.7; add({}, k % 3 ? "tree_b" : "tree_a", x, h - 0.15, z, k, k % 3 ? PINE[k % 3] : LEAF[k % 4], y, y); }
     return out;
   }
@@ -276,10 +287,11 @@ export class View {
     for (const r of t.trains.list) this.train(r, k); for (const l of t.lines) for (const m of l.trains) this.metro(l, m, k); if (this.under) { this.flush(this.inst); return; }
     for (const [x, z, a, c] of this.track.gates) { if (!this.seen(x, z)) continue; c.open = lerp(c.open ?? 1, c.shut ? 0 : 1, Math.min(1, dt * 2)); this.put("crossing", x, 0.05, z, a, null, 1); }
     if (near) { for (const st of t.stations.values()) if (st.pax) this.crowd(st); else if (!st.world) this.store(st); for (const l of t.lots.values()) { const g = t.makes(l); if (!g || l.out < 1 || l.built < 1 || !this.seen(l.x, l.z, 6)) continue; const [x, z] = t.world(l, -l.w / 2 + 0.8, l.d / 2 - 0.5); this.crates(g, Math.floor(l.out), x, z, l.a); } }
-    for (const l of this.busy) if (this.seen(l.x, l.z, 8)) { const b = l.built, [x, z] = l.at, h = this.models[l.model].boundingBox.max.y; this.put(l.model, x, 0, z, l.a, this.color(l), 1, clamp(b * 1.15, 0.03, 1)); if (h > 1.2 && b < 0.93) { const w = l.w > 6; this.put("scaffold", x, 0, z, l.a, null, w ? 2.1 : 1.05, clamp(h * 0.38, 0.6, 4) * clamp(b * 1.6 + 0.25, 0, 1)); if (w) this.put("crane", x + 3, 0, z - 3, this.time * 0.3 + l.id, null, 1, clamp(h / 6 + 0.5, 1.1, 5)); } }
+    for (const l of this.busy) if (this.seen(l.x, l.z, 8)) { if (!t.free && LEVELS[l.kind] && !l.go) { const f = LEVELS[l.kind][0]; this.put("plot", l.x, 0.02, l.z, l.a, PLOT[f], l.w - 0.25, 1, 0, l.d - 0.25); this.put("plot", l.x, 0.05, l.z, l.a, LAWN, l.w - 0.75, 1, 0, l.d - 0.75); this.put("post", ...this.corner(l), l.a, PLOT[f]); continue; } const b = l.built, [x, z] = l.at, h = this.models[l.model].boundingBox.max.y; this.put(l.model, x, 0, z, l.a, this.color(l), 1, clamp(b * 1.15, 0.03, 1)); if (h > 1.2 && b < 0.93) { const w = l.w > 6; this.put("scaffold", x, 0, z, l.a, null, w ? 2.1 : 1.05, clamp(h * 0.38, 0.6, 4) * clamp(b * 1.6 + 0.25, 0, 1)); if (w) this.put("crane", x + 3, 0, z - 3, this.time * 0.3 + l.id, null, 1, clamp(h / 6 + 0.5, 1.1, 5)); } }
     for (const l of this.wells) { if (!this.seen(l.x, l.z, 6)) continue; l.nod = (l.nod || 0) + (l.run ? dt * 1.7 : 0); const [x, z] = t.world({ x: l.at[0], z: l.at[1], a: l.a }, -0.2, -1.1); this.put("well_arm", x, 2.5, z, l.a, PAINT.well[0]); const m = this.inst.well_arm; _m.makeRotationY(l.a).multiply(new THREE.Matrix4().makeRotationZ(Math.sin(l.nod) * 0.24)); _m.setPosition(x, 2.5, z); m.setMatrixAt(m.count - 1, _m); }
     for (const l of this.planes) this.plane(l); this.walkers(dt); this.commuters(k); this.flush(this.inst);
   }
+  corner(l) { const [x, z] = this.town.world(l, 0, l.d / 2 - 0.8); return [x, 0, z]; }
   train(r, k = 1) {
     const T = this.town.trains, head = lerp(r.head0 ?? r.head, r.head, k), end = T.end(r), place = (name, d, color, load, back) => { if (d > end + 0.1) return; T.pos(r, d + 0.9, _o); T.pos(r, d - 0.9, _o2); const x = (_o.x + _o2.x) / 2, z = (_o.z + _o2.z) / 2; if (!this.seen(x, z) || !this.onLevel(_o.h)) return; const w = Math.hypot(_o.x - _o2.x, _o.z - _o2.z), a = Math.atan2(_o.x - _o2.x, _o.z - _o2.z) + (back ? Math.PI : 0), y = (_o.h + _o2.h) / 2 + 0.13, tilt = (back ? 1 : -1) * Math.atan2(_o.h - _o2.h, w); this.put(name, x, y, z, a, color, 0.88, 0.88, tilt); if (load) this.put("wagon_load", x, y + 0.02, z, a, load[0], 0.86, 0.86 * (0.35 + 0.65 * load[1]), tilt); };
     if (r.pax) { place("cab", head - LOCO / 2); for (let i = 0; i < WAGONS; i++) place("coach", head - LOCO - WAGON * (i + 0.5)); place("cab", head - TRAIN + LOCO / 2, null, null, true); return; }
@@ -320,6 +332,7 @@ export class View {
   marks() {
     const tex = picture(128, 128, (c) => { c.fillStyle = "rgba(255,255,255,.4)"; c.fillRect(0, 0, 128, 128); c.strokeStyle = "#fff"; c.lineWidth = 7; c.strokeRect(4, 4, 120, 120); }), geo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), M = (map) => new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, fog: false });
     this.ghosts = Array.from({ length: 3 }, () => { const m = new THREE.Mesh(geo, M(tex)); m.visible = false; m.renderOrder = 20; this.scene.add(m); return m; }); this.flaw = new THREE.Mesh(geo, M(picture(128, 128, (c) => { c.strokeStyle = "#fff"; c.lineWidth = 16; c.beginPath(); c.arc(64, 64, 52, 0, 7); c.moveTo(42, 42); c.lineTo(86, 86); c.moveTo(86, 42); c.lineTo(42, 86); c.stroke(); }))); this.flaw.material.color.set("#ff2a1c"); this.flaw.material.depthTest = false; this.flaw.visible = false; this.flaw.renderOrder = 22; this.scene.add(this.flaw); this.pick = new THREE.Mesh(geo, M(picture(128, 128, (c) => { c.strokeStyle = "#fff"; c.lineWidth = 8; c.strokeRect(5, 5, 118, 118); }))); this.pick.visible = false; this.pick.renderOrder = 21; this.scene.add(this.pick);
+    this.arrow = new THREE.Mesh(new THREE.ConeGeometry(1.5, 3.4, 4), new THREE.MeshLambertMaterial({ color: "#ffd23a", emissive: "#8a6200" })); this.arrow.rotation.x = Math.PI; this.arrow.visible = false; this.scene.add(this.arrow);
     this.planM = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.72, depthWrite: false, fog: false, side: THREE.DoubleSide }); this.heatM = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.7, depthWrite: false });
   }
   plan(p, half, one = false) { if (this.planned) { this.scene.remove(this.planned); this.planned.geometry.dispose(); this.planned = null; } this.flaw.visible = !!p && !p.ok && p.flaw !== null && p.flaw !== undefined; if (this.flaw.visible) { const o = p.curve.at(p.flaw), k = clamp(this.dist * 0.03, 2.4, 9); this.flaw.position.set(o.x, p.a.h + (p.b.h - p.a.h) * p.flaw / p.curve.len + 0.4, o.z); this.flaw.scale.set(k, 1, k); } if (!p) return; this.planM.depthTest = !(this.under || p.a.h < -0.5 || p.b.h < -0.5); const m = this.planned = new THREE.Mesh(planGeometry(p.curve, half, p.a.h, p.b.h, p.ok, one), this.planM); m.renderOrder = 20; m.frustumCulled = false; this.scene.add(m); }
@@ -352,11 +365,22 @@ export class View {
   }
   draw(dt, speed = 1, k = 1) {
     const t = this.town; if (!t || !this.models) return; this.time += dt; if (this.goal) { const g = this.goal, k = Math.min(1, dt * 5); this.target.x += (g.x - this.target.x) * k; this.target.z += (g.z - this.target.z) * k; this.dist += ((g.dist || this.dist) - this.dist) * k; if (g.az !== undefined) this.az += wrap(g.az - this.az) * k; if (Math.hypot(g.x - this.target.x, g.z - this.target.z) < 0.3 && Math.abs((g.dist || this.dist) - this.dist) < 1) this.goal = null; }
-    const deep = Math.min(0, this.level) * HIGH, dy = deep - this.target.y; this.target.y = Math.abs(dy) < 0.02 ? deep : this.target.y + dy * Math.min(1, dt * 9); this.light(dt * Math.min(speed, 2)); this.place(); if (this.ver !== t.ver && (this.ver < 0 || this.time - this.madeAt > 0.25)) { this.ver = t.ver; this.madeAt = this.time; this.town3(); } this.levels(); if (!this.under) this.show(); this.moving(dt * speed, k); this.smoke(dt * Math.min(speed, 2)); this.heat(dt);
+    const deep = Math.min(0, this.level) * HIGH, dy = deep - this.target.y; this.target.y = Math.abs(dy) < 0.02 ? deep : this.target.y + dy * Math.min(1, dt * 9); this.light(dt * Math.min(speed, 2)); this.place(); if (this.ver !== t.ver && (this.ver < 0 || this.time - this.madeAt > 0.25)) { this.ver = t.ver; this.madeAt = this.time; this.town3(); } this.levels(); if (!this.under) this.show(); this.moving(dt * speed, k); this.smoke(dt * Math.min(speed, 2)); this.heat(dt); if (this.arrow.visible) { const k = clamp(this.dist / 150, 0.6, 2); this.arrow.position.y = (4.6 + Math.sin(this.time * 4) * 0.7) * k; this.arrow.rotation.y = this.time * 1.5; this.arrow.scale.setScalar(k); }
     this.r.shadowMap.autoUpdate = false; this.odd = !this.odd; if (this.odd) this.r.shadowMap.needsUpdate = true; this.r.render(this.scene, this.cam);
   }
-  /** The traffic layer: green flows, red is stuck. */
+  /** Squares on the ground in a colour: how happy people are and where the smoke hangs, or what's in the ground. */
+  spots() {
+    const t = this.town, P = [], C = [], quad = (r, y, c, a) => { const v = t.corners(r).map(([x, z]) => [x, y, z]); for (const k of [0, 2, 1, 0, 3, 2]) { P.push(...v[k]); C.push(c.r, c.g, c.b, a); } };
+    if (this.lay === "ground") { this.soilC ||= Object.fromEntries(Object.entries(SOIL).map(([k, v]) => [k, lin(v)])); const S = 4; for (const q of t.ground?.spots || []) for (let x = Math.floor((q.x - q.r * 1.25) / S) * S; x < q.x + q.r * 1.25; x += S) for (let z = Math.floor((q.z - q.r * 1.25) / S) * S; z < q.z + q.r * 1.25; z += S) if (t.soil(x + S / 2, z + S / 2) === q.type) quad({ x: x + S / 2, z: z + S / 2, a: 0, w: S - 0.5, d: S - 0.5 }, 0.14, this.soilC[q.type], 0.62); }
+    else {
+      const lo = _c.set("#ff3b30").clone(), mid = lin("#ffd23a"), hi = lin("#2fbf55"), dirt = lin("#7a2fb8"), S = 8; if (t.smoke) for (let x = -SIZE.x + S / 2; x < SIZE.x; x += S) for (let z = -SIZE.z + S / 2; z < SIZE.z; z += S) { const v = t.look(t.smoke, x, z); if (v > 2) quad({ x, z, a: 0, w: S, d: S }, 0.13, dirt, clamp(v / 34, 0.08, 0.6)); }
+      for (const l of t.lots.values()) { const f = LEVELS[l.kind]; if (!f || f[0] !== "home" || !l.go || l.happy === undefined) continue; const h = clamp((l.happy - 25) / 45, 0, 1), c = h < 0.5 ? lo.clone().lerp(mid, h * 2) : mid.clone().lerp(hi, h * 2 - 1); quad({ x: l.x, z: l.z, a: l.a, w: l.w + 0.2, d: l.d + 0.6 }, 0.2, c, 0.95); }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(C, 4)); return g;
+  }
+  /** The layers: how busy the roads are (green flows, red is stuck), how people like it, what's in the ground. */
   heat(dt) {
+    const kind = this.lay === "ground" || this.lay === "happy" ? this.lay : null; if (this.sheetOf !== kind || (kind === "happy" && (this.sheetT = (this.sheetT || 0) - dt) < 0)) { this.sheetOf = kind; this.sheetT = 1.5; if (this.spotMesh) { this.scene.remove(this.spotMesh); this.spotMesh.geometry.dispose(); this.spotMesh = null; } if (kind) { this.spotM ||= new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }); this.spotMesh = new THREE.Mesh(this.spots(), this.spotM); this.spotMesh.frustumCulled = false; this.spotMesh.renderOrder = 4; this.scene.add(this.spotMesh); } } if (this.spotMesh) this.spotMesh.visible = !this.under;
     if (this.lay !== "traffic") { if (this.jam) { this.scene.remove(this.jam); this.jam.geometry.dispose(); this.jam = null; } return; } if ((this.heatT = (this.heatT || 0) - dt) > 0 && this.jam) return; this.heatT = 0.8; const t = this.town, P = [], C = []; const col = (v) => _c.set("#3fbf4a").lerp(new THREE.Color("#ffd23a"), clamp(v * 2, 0, 1)).lerp(new THREE.Color("#ff3b30"), clamp(v * 2 - 1, 0, 1)).clone();
     for (const e of t.roads.edges.values()) { const c = e.curve, two = !e.k.oneway; for (const d of two ? [1, -1] : [1]) { const q = col(clamp(t.traffic.jam(e, d) / 2.2, 0, 1)), l0 = two ? 0.06 * d : -e.k.asph, l1 = two ? e.k.asph * d : e.k.asph; for (let i = 0; i < c.n; i++) { if (this.under && !this.onLevel(t.roads.h(e, i * c.ds))) continue; const V = (k, l) => [c.x[k] - c.tz[k] * l, t.roads.h(e, k * c.ds) + 0.2, c.z[k] + c.tx[k] * l], a = V(i, l0), b = V(i + 1, l0), g = V(i + 1, l1), h = V(i, l1); for (const v of d > 0 ? [a, b, g, a, g, h] : [a, g, b, a, h, g]) { P.push(...v); C.push(q.r, q.g, q.b); } } } }
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(C, 3)); if (this.jam) { this.scene.remove(this.jam); this.jam.geometry.dispose(); } this.heatM.side = THREE.DoubleSide; this.jam = new THREE.Mesh(g, this.heatM); this.jam.frustumCulled = false; this.jam.renderOrder = 5; this.scene.add(this.jam);

@@ -1,11 +1,11 @@
-// Changing what lies there in the demo city: a stretch of road, rail or metro to another kind, another level or one way; and
+// Changing what lies there in the finished city: a stretch of road, rail or metro to another kind, another level or one way; and
 // metro track in the road, shared with the cars or on a strip of its own.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { demoCity } from "../../games/freightown/demo/city.js";
-import { Town } from "../../games/freightown/demo/town.js";
-import { roadGeometry, railGeometry, metroGeometry } from "../../games/freightown/demo/draw.js";
-import { HIGH } from "../../games/freightown/demo/net.js";
+import { bigCity } from "../../games/freightown/src/bigcity.js";
+import { Town } from "../../games/freightown/src/town.js";
+import { roadGeometry, railGeometry, metroGeometry } from "../../games/freightown/src/draw.js";
+import { HIGH } from "../../games/freightown/src/net.js";
 
 const run = (t, s, each) => { for (let k = 0; k < s * 20; k++) { t.step(0.05); t.events.length = 0; if (each) each(); } };
 const bare = () => { const t = new Town(3); t.river = null; return t; };
@@ -30,7 +30,7 @@ test("a street under its own cross streets: the slopes stay in the stretch, and 
 });
 
 test("a change that can't be made changes nothing, and says where", () => {
-  const { town: t } = demoCity(), R = t.roads, e = [...R.edges.values()].find((q) => q.kind === "street" && Math.abs(q.curve.at(q.curve.len / 2).x) < 70 && Math.abs(q.curve.at(q.curve.len / 2).z + 40) < 50), was = sum(R), objects = [...R.edges.values()], r = t.relevel(R, R.run(e), -1); assert.equal(r.ok, false); assert.equal(r.why, "ramps2"); assert.ok(r.need > r.have); assert.equal(sum(R), was); assert.ok([...R.edges.values()].every((q, i) => q === objects[i]), "the very same roads");
+  const { town: t } = bigCity(), R = t.roads, e = [...R.edges.values()].find((q) => q.kind === "street" && Math.abs(q.curve.at(q.curve.len / 2).x) < 70 && Math.abs(q.curve.at(q.curve.len / 2).z + 40) < 50), was = sum(R), objects = [...R.edges.values()], r = t.relevel(R, R.run(e), -1); assert.equal(r.ok, false); assert.equal(r.why, "ramps2"); assert.ok(r.need > r.have); assert.equal(sum(R), was); assert.ok([...R.edges.values()].every((q, i) => q === objects[i]), "the very same roads");
   const h = t.rebuild(R, R.run(e, true), { kind: "highway" }); assert.equal(h.why, "fast"); assert.ok(Number.isFinite(h.x + h.z)); assert.equal(sum(R), was); const trains = t.trains.list.length; assert.equal(trains, t.trains.list.length); run(t, 10);
 });
 
@@ -86,12 +86,14 @@ test("drawn from what was kept the same as anew, after every kind of change", ()
 });
 
 test("the metro in the road doesn't jam the city: nobody stops on its crossings", () => {
-  const { town: t } = demoCity(), T = t.traffic; let held = 0; run(t, 330, () => { for (const l of t.lines) if (l.tram) for (const m of l.trains) held = Math.max(held, m.held || 0); });
-  assert.ok((T.towed || 0) < 4, `${T.towed} towed`); assert.ok(held < 20, `a train waited ${held.toFixed(0)} s, longer than behind cars at a red light`); const stuck = T.list.filter((v) => v.wait > 30 && Math.abs(v.x) < 12 && v.z < -110); assert.ok(stuck.length < 8, `${stuck.length} cars stuck on the avenue`);
+  const { town: t } = bigCity(), T = t.traffic; let held = 0; run(t, 330, () => { for (const l of t.lines) if (l.tram) for (const m of l.trains) held = Math.max(held, m.held || 0); });
+  assert.ok((T.towed || 0) < 4, `${T.towed} towed`); assert.ok(held < 30, `a train waited ${held.toFixed(0)} s, longer than behind cars at a red light (a full round of four greens is some 25 s)`); const stuck = T.list.filter((v) => v.wait > 30 && Math.abs(v.x) < 12 && v.z < -110); assert.ok(stuck.length < 8, `${stuck.length} cars stuck on the avenue`);
 });
 
 test("who drives along beside a train goes on, who crosses its rails waits", () => {
-  const { town: t } = demoCity(), T = t.traffic, l = t.lines.find((q) => q.tram && t.roads.edges.get(q.legs.find(([e]) => e.road)[0].road).tram === "mid"); run(t, 60); let along = 0, across = 0;
+  const { town: t } = bigCity(), T = t.traffic, l = t.lines.find((q) => q.tram && t.roads.edges.get(q.legs.find(([e]) => e.road)[0].road).tram === "mid"); run(t, 60); let along = 0, across = 0;
+  // Every way over the junctions, also those nobody happened to drive yet.
+  for (const z of l.zones) { const n = t.roads.nodes.get(z.id), E = n.edges.map((i) => t.roads.edges.get(i)); for (const e of E) for (const f of E) if (e !== f && T.may(n, e, f)) e.k.off.forEach((_, i) => f.k.off.forEach((_, j) => T.link(n, T.lane(e, e.b === n.id ? 1 : -1, i), T.lane(f, f.a === n.id ? 1 : -1, j)))); }
   for (const z of l.zones) for (const q of t.roads.nodes.get(z.id).links || []) { const a = t.roads.edges.get(q.from.e.id), b = t.roads.edges.get(q.to.e.id), cut = T.meets(q, l); if (a.tram && b.tram && a !== b) { assert.ok(!cut, "straight on along the avenue"); along++; } else if (!a.tram && !b.tram && a !== b) { assert.ok(cut, "straight across"); across++; } }
   assert.ok(along > 3 && across > 3, `${along} along, ${across} across`);
 });

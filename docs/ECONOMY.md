@@ -186,7 +186,7 @@ Idle Miner (dollars) is an idle game: no levels, stars or help to buy, so it kee
 
 ## Freightown: its own economy
 
-Freightown (dollars) is a city builder: money is what cargo pays when it's used up, plus taxes. Its numbers are in `games/freightown/src/config.js`, paced by an autoplayer in `tests/freightown/rules.test.mjs`. Rule 9 holds: dollars are only earned, never bought. See [FREIGHTOWN.md](FREIGHTOWN.md).
+Freightown (dollars) is a city builder: money is what cargo pays when it's used up, plus taxes. Its numbers are in `games/freightown/src/config.js`, paced by an autoplayer in `tests/freightown/pace-*.test.mjs`. Rule 9 holds: dollars are only earned, never bought. See [FREIGHTOWN.md](FREIGHTOWN.md).
 
 ## Adding a currency to a game, or a new item
 
