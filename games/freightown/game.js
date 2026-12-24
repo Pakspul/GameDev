@@ -9,6 +9,7 @@
 import { CONFIG as C, GOODS, LEVELS } from "./src/config.js";
 import { City, DIGS } from "./src/city.js";
 import { LOTS, RECIPES, HEAP, SIZE } from "./src/town.js";
+import { SHIP } from "./src/ships.js";
 import { KINDS, TRAMS, HIGH, levelOf, slopeOf } from "./src/net.js";
 import { View } from "./src/view.js";
 import { Sound } from "./src/audio.js";
@@ -43,14 +44,15 @@ const I = {
 I.halt = '<path d="M6.500 17V6.500C6.500 4.500 8 3.500 12 3.500s5.500 1 5.500 3V17c0 1-1 1.500-2 1.500h-7c-1 0-2-.500-2-1.500zM6.500 11.500h11M12 6v5.500M9 21l1.500-2.500M15 21l-1.500-2.500M9.300 15h.4M14.300 15h.4"/>';
 I.subway = '<path d="M3 20V11a9 7.500 0 0 1 18 0v9zM8 18V9.500C8 8.500 9 8 10 8h4c1 0 2 .500 2 1.500V18M8 12.500h8M9 20l1-2M15 20l-1-2"/>';
 I.streetm = '<path d="M5 3v18M19 3v18M9.500 3v18M14.500 3v18M9.500 6h5M9.500 10h5M9.500 14h5M9.500 18h5"/>'; I.avenuem = '<path d="M3 3v18M21 3v18M6 5v3M6 13v3M18 5v3M18 13v3M9.500 21V10c0-1.500.700-2 2.500-2s2.500.500 2.500 2v11M9.500 14h5M12 8V4M9 4h6"/>';
+I.depot = '<path d="M3 20V9.500L12 4l9 5.500V20M3 20h18M7 20v-7h10v7M7 16.500h10M12 13v7"/>'; I.port = '<circle cx="12" cy="5" r="2"/><path d="M12 7v14M8 10.500h8M4 13.500c0 4.500 3.500 7.500 8 7.500s8-3 8-7.500M2.500 15.500L4 13l2.500 1.500M21.500 15.500L20 13l-2.500 1.500"/>';
 I.road = I.street; I.land = I.farm; I.sandpit = I.quarry; I.office3 = I.office;
 I.cargo = '<path d="M3.500 7.500L12 3l8.500 4.500v9L12 21l-8.500-4.500zM3.500 7.500L12 12l8.500-4.500M12 12v9"/>';
-const ALL = { road: ["street", "avenue", "highway", "ramp", "streetm", "avenuem"], zone: ["home", "flats", "tower", "sky", "shop", "mall", "office", "office4", "factory"], land: ["farm", "field", "lumber", "wood", "mine", "well", "quarry", "sandpit"], rail: ["rail", "station", "halt", "metro", "subway", "stop"], civic: ["park", "school", "clinic", "airport"], clear: null };
+const ALL = { road: ["street", "avenue", "highway", "ramp", "streetm", "avenuem"], zone: ["home", "flats", "tower", "sky", "shop", "mall", "office", "office4", "factory", "depot"], land: ["farm", "field", "lumber", "wood", "mine", "well", "quarry", "sandpit"], rail: ["rail", "station", "halt", "metro", "subway", "stop"], civic: ["park", "school", "clinic", "airport", "port"], clear: null };
 // In your own city the big buildings grow by themselves, and there's a sheet about the cargo.
-const OWN = { ...ALL, zone: ["home", "shop", "office", "factory"], cargo: null }, groups = () => (town.free ? ALL : OWN);
+const OWN = { ...ALL, zone: ["home", "shop", "office", "factory", "depot"], cargo: null }, groups = () => (town.free ? ALL : OWN);
 // Tools that lay a kind of road with something in it, and what can be one way.
 const WITH = { streetm: ["street", "lane"], avenuem: ["avenue", "mid"] }, ONE = new Set(["street", "avenue", "highway", "rail", "streetm", "avenuem"]), base = (t) => (WITH[t] ? WITH[t][0] : t), extra = () => ({ ...(oneway && ONE.has(tool) ? { one: true } : {}), ...(WITH[tool] ? { tram: WITH[tool][1] } : {}) });
-const TIPS = new Set(["streetm", "avenuem", "station", "halt", "stop", "field", "wood", "clear"]), MINE = new Set(["home", "shop", "office", "factory", "farm", "lumber", "park", "school", "clinic", "airport"]), TINT = { road: "#5d626b", zone: "#3fa336", land: "#a5672f", rail: "#c9503f", civic: "#1d64b0", clear: "#d63a2f" }, ROW = new Set(["home", "flats", "shop", "office", "park", "tower", "sky", "office4", "mall", "factory"]), svg = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
+const TIPS = new Set(["depot", "port", "streetm", "avenuem", "station", "halt", "stop", "field", "wood", "clear"]), MINE = new Set(["home", "shop", "office", "factory", "farm", "lumber", "park", "school", "clinic", "airport"]), TINT = { road: "#5d626b", zone: "#3fa336", land: "#a5672f", rail: "#c9503f", civic: "#1d64b0", clear: "#d63a2f" }, ROW = new Set(["home", "flats", "shop", "office", "park", "tower", "sky", "office4", "mall", "factory", "depot"]), svg = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
 const SOILS = { farm: 1, field: 1, lumber: 1, wood: 1, ...DIGS };                                  // with one of these in hand you see what's in the ground
 const groupOf = (t) => Object.keys(ALL).find((g) => (ALL[g] ? ALL[g].includes(t) : g === t)), news = {};
 /** What a tool costs, in words: a building, or so much a length or an area. */
@@ -170,7 +172,7 @@ function turnInto({ edge: e, net }) {
   const x = extra(), want = {}; if (e.kind !== base(tool)) want.kind = base(tool); if (x.tram && e.tram !== x.tram) want.tram = x.tram; if (oneway) want.one = e.one ? -1 : 1; if (!Object.keys(want).length) return;
   remember(); const r = town.buy(() => town.rebuild(net, [[e, 1]], want)); if (r.ok) { built("road"); cutOff(r.left); } else { forget(); refuse(r); }
 }
-function preview(p) { const s = tool === "station" ? town.stationSpot(p[0], p[1]) : tool === "halt" ? town.stationSpot(p[0], p[1], 2, undefined, true) : tool === "stop" ? town.stopSpot(p[0], p[1], level || null) : town.spot(tool, p[0], p[1]); act.spot = s; view.ghost(s ? (s.ent && level >= 0 ? [{ ...s.ent, ok: s.ok }, s] : [s]) : null); info(s ? (s.ok ? null : s.why || "room") : tool === "stop" ? "track" : "road", null, town.free || !s ? null : tool === "stop" ? town.stopPrice(s) : C.build[tool].cost); }
+function preview(p) { const s = tool === "station" ? town.stationSpot(p[0], p[1]) : tool === "halt" ? town.stationSpot(p[0], p[1], 2, undefined, true) : tool === "stop" ? town.stopSpot(p[0], p[1], level || null) : town.spot(tool, p[0], p[1]); act.spot = s; view.ghost(s ? (s.ent && level >= 0 ? [{ ...s.ent, ok: s.ok }, s] : s.berth ? [s, { ...s.berth, ok: s.ok }] : [s]) : null); info(s ? (s.ok ? null : s.why || "room") : tool === "stop" ? "track" : "road", null, town.free || !s ? null : tool === "stop" ? town.stopPrice(s) : C.build[tool].cost); }
 function row(p, first) {
   if (act.miss === "money") return; const s = town.spot(tool, p[0], p[1]); if (!s || !s.ok || Math.hypot(s.x - p[0], s.z - p[1]) > Math.max(s.d, 6)) { if (first) act.miss = s ? s.why || "room" : "road"; return; }
   const r = town.buy(() => town.put(tool, s), town.free ? null : C.build[tool].cost); if (r.ok === false) { act.miss = r.why; no(r.why, r); return; } act.n++; act.miss = null; built("zone", 8); if (!town.free) $("handInfo").textContent = "-" + cash(act.cash - purse());
@@ -281,10 +283,15 @@ function select(o) { sel = o; sale = -1; $("panel").hidden = !o; $("panel").inne
 /** The frame round what you tapped; a home that grew into a tower is a bigger one. */
 function mark() { const o = sel; view.select(o.lot || (o.station ? o.station.rect : o.stop.deep && level >= 0 ? o.stop.ent : o.stop)); }
 const row2 = (a, b, x = "") => `<div>${x}<span>${a}</span><b>${b}</b></div>`, stock = (g, n, cap, word) => `<div>${crate(g)}<span>${good(g)}</span><i class="fill" style="--c:${C.goods[g].color};--p:${Math.min(100, n / cap * 100)}%"></i><b>${Math.floor(n)}</b> ${word}</div>`;
+/** What the ship of a terminal is doing. */
+const harbour = (l) => { const q = town.ships.at(l), n = q ? q.cargo.length : 0, k = !q || q.phase === "away" ? "away" : q.phase === "in" || q.phase === "moor" ? "in" : q.phase === "unload" ? "unload" : q.phase === "load" ? (n - q.keep < SHIP.least && !q.go ? "wait" : "load") : "out"; return [_t("ship." + k, { n, m: SHIP.hold }), false]; };
+/** The pieces of storage of a station, a terminal or a warehouse. */
+const slotsOf = (S) => `<div class="slots">${S.map((q) => `<div style="--c:${q.g ? C.goods[q.g].color : "transparent"};--p:${Math.round(q.n / HEAP * 100)}%"><span>${q.g ? good(q.g) + " " + Math.round(q.n) : _t("empty")}</span></div>`).join("")}</div>`;
 /** One line on how a place is doing: [text, is it a problem]. */
 function status(l) {
   const K = LOTS[l.kind], [fam] = LEVELS[l.kind] || [], own = !town.free; if (!l.e) return [_t("noRoad"), true]; if (own && l.want) return [_t("st.builders", { g: listGoods(l.want) }), false]; if (own && fam && !l.go) return [_t("st.wait." + fam), false];
-  if (l.built < 1) return [_t("st.building"), false]; if (K.area && !l.land) return [_t("noLand." + K.area), true]; if (l.far && town.pace(l) < 0.6) return [_t("noCrew"), true]; if (!own) return ["", false];
+  if (l.built < 1) return [_t("st.building"), false]; if (l.kind === "port" && !town.ships.reached(l)) return [_t("no.bridge"), true]; if (K.area && !l.land) return [_t("noLand." + K.area), true]; if (l.far && town.pace(l) < 0.6) return [_t("noCrew"), true]; if (!own && !l.slots) return ["", false];
+  if (l.kind === "port") return harbour(l); if (l.kind === "depot") return [_t(l.slots.some((q) => q.n >= 1) ? "st.depot" : "st.depot0"), false];
   if (K.makes || l.make) return l.full ? [_t("st.full"), true] : l.short ? [_t("st.short", { g: good(l.short).toLowerCase() }), true] : town.staff < 0.9 ? [_t("st.slow", { n: Math.round(town.staff * 100) }), true] : [_t("st.work"), false];
   if (fam === "office") { const g = Object.keys(K.uses).filter((g) => !(l.stock[g] >= 1)); return l.sup > 0.6 || !g.length ? [_t("st.work"), false] : [_t("st.bare", { g: g.map((q) => good(q).toLowerCase()).join(" + ") }), true]; }
   if (fam === "shop") return Object.values(l.stock).some((n) => n >= 1) ? [_t("st.shop"), false] : [_t("st.empty"), true]; if (l.kind === "airport") return [_t(l.fly > 0 ? "st.plane" : "st.noPlane"), false];
@@ -303,14 +310,14 @@ function lotPanel(l) {
     const T = town.why; let w = ""; for (const [k, v] of [["base", C.happy.base], ["parks", l.why.parks], ["food", T.food], ["furniture", T.furniture], ["electronics", T.electronics], ["cars", T.cars], ["metro", l.why.metro], ["school", l.why.school], ["clinic", l.why.clinic], ["pollution", l.why.pollution], ["jam", l.why.jam], ["noWork", T.noWork], ["noShops", T.noShops], ["big", T.big]]) if (Math.abs(v) >= 0.5) w += `<div><span>${_t("why." + k)}</span><b class="${v < 0 ? "dn" : "up"}">${v > 0 ? "+" : ""}${Math.round(v)}</b></div>`; if (w) r += `<section class="why">${w}</section>`;
   }
   if (own && fam === "office" && l.go) r += row2(_t("row.jobs"), K.jobs); if (going) for (const i of l.make ? Object.keys(RECIPES[l.make].in) : Object.keys(K.uses || {})) r += stock(i, l.stock[i] || 0, K.cap || 8, _t(fam === "shop" ? "row.shelf" : l.kind === "airport" ? "row.board" : "row.in")); if (g) r += stock(g, l.out, 12, _t("row.ready"));
-  if (l.px || l.far) r += row2(_t("row.crew"), `${Math.floor(l.crew || 0)} / ${town.seats(l)}`); if (K.trucks) r += row2(_t("row.trucks"), l.busy + " / " + K.trucks); if (own && l.made && (g || fam === "shop")) r += row2(_t(g ? "row.made" : "row.sold"), fmt(l.made)); if (own && fam) { const n = next(l); if (n) r += `<div><span>${n}</span></div>`; }
-  return `<h2>${name}</h2><p class="st${warn ? " warn" : ""}">${text}</p><div class="rows">${r}</div>` + (l.kind === "factory" ? `<b>${_t("row.makes")}</b><div class="chips">${Object.keys(RECIPES).filter((q) => town.unlocked(q)).map((q) => `<button type="button" data-make="${q}" aria-pressed="${q === l.make}">${crate(q)} ${good(q)}</button>`).join("")}</div>` : "") + `<button type="button" class="act" data-act="clear">${clearing(l.paid || 0)}</button>`;
+  if (l.kind === "port") r += row2(_t("row.ships"), fmt(l.ships || 0)) + row2(_t("row.quay"), fmt(l.moved || 0)); if (l.px || l.far) r += row2(_t("row.crew"), `${Math.floor(l.crew || 0)} / ${town.seats(l)}`); if (K.trucks && (l.kind !== "port" || town.brings.length)) r += row2(_t("row.trucks"), l.busy + " / " + K.trucks); if (own && l.made && (g || fam === "shop")) r += row2(_t(g ? "row.made" : "row.sold"), fmt(l.made)); if (own && fam) { const n = next(l); if (n) r += `<div><span>${n}</span></div>`; }
+  return `<h2>${name}</h2><p class="st${warn ? " warn" : ""}">${text}</p>${l.slots ? `<b>${_t("stored")}</b>${slotsOf(l.slots)}` : ""}<div class="rows">${r}</div>` + (l.kind === "depot" ? `<b>${_t("row.only")}</b><div class="chips"><button type="button" data-only="" aria-pressed="${!l.only}">${_t("any")}</button>${GOODS.filter((q) => q === l.only || town.unlocked(q)).map((q) => `<button type="button" data-only="${q}" aria-pressed="${q === l.only}">${crate(q)} ${good(q)}</button>`).join("")}</div>` : "") + (l.kind === "factory" ? `<b>${_t("row.makes")}</b><div class="chips">${Object.keys(RECIPES).filter((q) => town.unlocked(q)).map((q) => `<button type="button" data-make="${q}" aria-pressed="${q === l.make}">${crate(q)} ${good(q)}</button>`).join("")}</div>` : "") + `<button type="button" class="act" data-act="clear">${clearing(l.paid || 0)}</button>`;
 }
 function stationPanel(s) {
   const near = [...town.stations.values()].filter((o) => town.joined(s, o)), trains = town.trains.list.filter((t) => t.at === s.id || near.some((o) => o.id === t.at)).length, B = C.build, dear = (n) => (town.free ? "" : ` (${cash(n)})`), end = `<button type="button" class="act" data-act="clear">${clearing(town.free ? 0 : town.stationPrice(s))}</button></div>`;
   const line = `<p class="st ${near.length ? "" : "warn"}">${near.length ? _t("st.station", { t: s.n, r: trains }) : _t("st.alone")}</p>`, more = `<button type="button" class="act buy" data-act="track" ${s.n >= 8 ? "disabled" : ""}>${_t("addTrack")}${dear(B.track.cost)}</button>`;
   if (s.pax) { const to = {}; for (const g of s.q) { const o = town.stations.get(g.to), k = o ? o.name || _t("t.halt") : ""; to[k] = (to[k] || 0) + g.n; } return `<h2>${s.name || _t("t.halt")}</h2>${line}<div class="rows">${row2(_t("row.waits"), town.waiting(s)) + Object.entries(to).map(([k, n]) => row2("→ " + k, n)).join("") + row2(_t("row.arrived"), fmt(s.moved)) + row2(_t("row.near"), `${(s.homes || []).length} / ${(s.works || []).length}`)}</div><div class="acts">${more}${end}`; }
-  return `<h2>${_t("t.station")}${s.name ? ": " + s.name : ""}</h2>${line}<b>${_t("stored")}</b><div class="slots">${s.slots.map((q) => `<div style="--c:${q.g ? C.goods[q.g].color : "transparent"};--p:${Math.round(q.n / HEAP * 100)}%"><span>${q.g ? good(q.g) + " " + Math.round(q.n) : _t("empty")}</span></div>`).join("")}</div><div class="rows">${row2(_t("moved"), fmt(s.moved)) + row2(_t("row.trucks"), s.busy)}</div><b>${_t("mode")}</b><div class="chips">${["both", "in", "out"].map((q) => `<button type="button" data-mode="${q}" aria-pressed="${q === s.mode}">${_t("mode." + q)}</button>`).join("")}</div><div class="acts">${more}<button type="button" class="act buy" data-act="yard" ${s.slots.length >= town.most(s) ? "disabled" : ""}>${_t("addYard")}${dear(B.yard.cost)}</button>${end}`;
+  return `<h2>${_t("t.station")}${s.name ? ": " + s.name : ""}</h2>${line}<b>${_t("stored")}</b>${slotsOf(s.slots)}<div class="rows">${row2(_t("moved"), fmt(s.moved)) + row2(_t("row.trucks"), s.busy)}</div><b>${_t("mode")}</b><div class="chips">${["both", "in", "out"].map((q) => `<button type="button" data-mode="${q}" aria-pressed="${q === s.mode}">${_t("mode." + q)}</button>`).join("")}</div><div class="acts">${more}<button type="button" class="act buy" data-act="yard" ${s.slots.length >= town.most(s) ? "disabled" : ""}>${_t("addYard")}${dear(B.yard.cost)}</button>${end}`;
 }
 function panel() {
   if (sale >= 0) return renderOffer(); if (!sel) return; const { lot: l, station: s, stop: m } = sel; if ((l && town.lots.get(l.id) !== l) || (s && town.stations.get(s.id) !== s) || (m && town.stops.get(m.id) !== m)) return select(null); let h = "";
@@ -322,7 +329,7 @@ $("panel").addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b) return; const d = b.dataset; if (sale >= 0) { if (d.act === "buy" && town.buyLand(sale)) { sound.play("goal"); haptic(40); toast(_t("land.bought"), false, true); select(null); } else if (d.act === "close") select(null); return; }
   if (!sel) return; if (d.act === "close") return select(null); if (sel.way) { wayClick(d); return panel(); } const { lot: l, station: s, stop: m } = sel;
   if (d.act === "clear") { remember(); town.buy(() => (l ? town.clear(l.x, l.z) : s ? town.clear(s.rect.x, s.rect.z) : town.clear(m.x, m.z, levelOf(m.h)))); sound.play("clear"); return select(null); }
-  if (d.make) { town.setMake(l, d.make); sound.play("zone"); } if (d.mode) { s.mode = d.mode; sound.play("tick"); }
+  if (d.make) { town.setMake(l, d.make); sound.play("zone"); } if (d.only !== undefined) { l.only = d.only || null; sound.play("tick"); } if (d.mode) { s.mode = d.mode; sound.play("tick"); }
   if (d.act === "track" || d.act === "yard") { remember(); const r = town.buy(() => (d.act === "track" ? town.addTrack(s) : town.addYard(s)), town.free ? null : C.build[d.act].cost); if (r === true) { built(d.act === "track" ? "road" : "zone"); mark(); } else { forget(); no(r ? r.why : "room", r || null); } } panel();
 });
 
@@ -361,7 +368,7 @@ function hudSlow() {
 $("goal").addEventListener("click", () => { $("goal").classList.toggle("open"); sound.play("tick"); });
 // A walk past the sights of the big city: where to look, from how far and from which side.
 let sight = -1;
-const SIGHTS = [[0, -46, 128, 0.5], [82, -106, 64, 2.4], [0, 62, 84, 0.35], [-290, 8, 150, 0.3], [286, 178, 112, 0.3], [209, 175, 74, 1.85], [-300, 226, 130, 0.3], [345, -90, 140, -0.5], [139, 14, 72, 2.2], [4, 4, 150, 0.35, -3], [-4, -146, 74, 0.6], [-18, 0, 440, 0]]; const go = (k) => { const [x, z, dist, az, l = 0] = SIGHTS[k], f = innerWidth < innerHeight ? 1.35 : 1; view.goal = { x, z, dist: dist * f, az }; if (!tool) setLevel(l); };
+const SIGHTS = [[0, -46, 128, 0.5], [82, -106, 64, 2.4], [0, 62, 84, 0.35], [-290, 8, 150, 0.3], [286, 178, 112, 0.3], [209, 175, 74, 1.85], [-300, 226, 130, 0.3], [345, -90, 140, -0.5], [139, 14, 72, 2.2], [4, 4, 150, 0.35, -3], [-4, -146, 74, 0.6], [153, 266, 78, 0.95], [-18, 0, 440, 0]]; const go = (k) => { const [x, z, dist, az, l = 0] = SIGHTS[k], f = innerWidth < innerHeight ? 1.35 : 1; view.goal = { x, z, dist: dist * f, az }; if (!tool) setLevel(l); };
 $("tour").addEventListener("click", () => { sight = (sight + 1) % SIGHTS.length; go(sight); toast(_t("s." + sight), false, true); });
 
 // ---- Labels on the map: money where cargo is used up, what a place is short of, land for sale ----------------------------------------------
@@ -378,7 +385,7 @@ function labels(dt) {
 function findNeeds() {
   const want = new Map(), add = (id, k, x, z, h) => want.set(id, { k, x, z, h, d: Math.hypot(x - view.target.x, z - view.target.z) }); if (!town.free && state === "play") {
     if (view.dist < 170) {
-      for (const l of town.lots.values()) { let k = null; const K = LOTS[l.kind]; if (!l.short) l.dry = 0; if (!l.e) k = "road"; else if (l.want) k = "want:" + Object.keys(l.want).find((g) => l.want[g] > 0); else if (l.built >= 1 && K.area && !l.land) k = K.area; else if (l.kind === "factory" && l.short && (l.dry = (l.dry || 0) + 1) > 24) k = "short:" + l.short; else if (l.full) k = "full"; if (k) { const m = view.models && view.models[l.model]; add(l.id, k, l.x, l.z, l.built > 0.5 && m ? m.boundingBox.max.y * 0.8 : 1); } }
+      for (const l of town.lots.values()) { let k = null; const K = LOTS[l.kind]; if (!l.short) l.dry = 0; if (!l.e) k = "road"; else if (l.want) k = "want:" + Object.keys(l.want).find((g) => l.want[g] > 0); else if (l.built >= 1 && K.area && !l.land) k = K.area; else if (l.kind === "factory" && l.short && (l.dry = (l.dry || 0) + 1) > 24) k = "short:" + l.short; else if (l.kind === "port" && l.built >= 1 && !town.ships.reached(l)) k = "port"; else if (l.full) k = "full"; if (k) { const m = view.models && view.models[l.model]; add(l.id, k, l.x, l.z, l.built > 0.5 && m ? m.boundingBox.max.y * 0.8 : 1); } }
       for (const s of town.stations.values()) if (!s.world && ![...town.stations.values()].some((o) => town.joined(s, o))) add(s.id, "rail", s.rect.x, s.rect.z, 3); for (const s of town.stops.values()) if (!town.lines.some((l) => l.stops.some((o) => o.s === s))) add(s.id, "metro", (s.ent || s).x, (s.ent || s).z, 2);
     }
     if (!tool && sale < 0 && view.dist > 70) for (let k = 0; k < town.land.length; k++) if (town.forSale(k)) { const [x, z] = town.middle(k); add("sale" + k, "sale:" + town.landPrice(), x, z, 1); }
@@ -388,7 +395,7 @@ function findNeeds() {
 }
 const wipeLabels = () => { for (const n of needs.values()) n.el.remove(); needs.clear(); for (const p of pops) p.el.remove(); pops.length = 0; };
 // What a bigger town opens: its name in the message, and the button it's under.
-const OPENS = { park: "civic", mine: "land", avenue: "road", furniture: "zone", rail: "rail", school: "civic", well: "land", electronics: "zone", quarry: "land", highway: "road", office: "zone", airport: "civic", streetm: "road", halt: "rail", clinic: "civic", sandpit: "land", metro: "rail", subway: "rail", cars: "zone", land: "" };
+const OPENS = { park: "civic", depot: "zone", port: "civic", mine: "land", avenue: "road", furniture: "zone", rail: "rail", school: "civic", well: "land", electronics: "zone", quarry: "land", highway: "road", office: "zone", airport: "civic", streetm: "road", halt: "rail", clinic: "civic", sandpit: "land", metro: "rail", subway: "rail", cars: "zone", land: "" };
 function events() {
   for (const e of town.events) {
     if (e.type === "sale") { pop(e); sound.play(e.by === "air" ? "plane" : "coin"); }
@@ -436,7 +443,7 @@ function lobby() {
   const started = city.lots.size > 0 || city.s.time > 30, f = [...city.lots.values()].filter((l) => l.kind === "factory").length, t = city.traffic.list.filter((v) => v.kind === "truck").length;
   $("lobby").replaceChildren(GameLobby.play({ eyebrow: _t("lobby.eyebrow"), title: started ? _t("title." + city.s.title) : _t("lobby.new"), text: started ? _t("lobby.text", { n: fmt(city.pop), f, t }) : _t(told ? "lobby.old" : "lobby.first"), action: { label: _t(started ? "resume" : "play"), onClick: () => { sound.unlock(); told = false; setState("play"); } }, stats: started ? [[cash(city.s.cash), _t("lobby.cash")], [fmt(city.pop), _t("lobby.pop")]] : [] }), bigCard());
 }
-const howTo = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].map((n) => `<li>${_t("how." + n)}</li>`).join(""); $("howList").innerHTML = howTo;
+const howTo = [1, 2, 3, 4, 14, 5, 6, 7, 8, 9, 10, 11, 12, 13].map((n) => `<li>${_t("how." + n)}</li>`).join(""); $("howList").innerHTML = howTo;
 function newCity(seed) { city = City.start(seed); setTown(city); }
 const nav = GameNav.create({
   title: "Freightown",

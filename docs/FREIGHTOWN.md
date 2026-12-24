@@ -26,7 +26,7 @@ What was decided for the look, on 23 December 2026: free roads at any angle with
 2. **Zone.** Drag beside a road for homes, shops, offices or factories. What you draw is a plot with a sign; something is built when the town wants it (the bars H, S and W at the top left).
 3. **Work the land.** A farm or lumber camp stands at a road, and the fields or woodland you drag near it set how much it makes. Mines, wells, quarries and sand pits stand on their own kind of ground. With such a tool in hand you see what's in the ground.
 4. **Cargo drives itself.** Nobody draws routes. You build the network.
-5. **Every load that's used up pays**: in shops (1.4 × the base price), by builders (1.35 ×), by offices (1.45 ×), to the world by road (the export price), by train (1.25 × export), by plane (1.5 to 2.1 ×).
+5. **Every load that's used up pays**: in shops (1.4 × the base price), by builders (1.35 ×), by offices (1.45 ×), to the world by road (the export price), by train (1.25 × export), by ship (1.5 × export), by plane (1.5 to 2.1 ×).
 6. **The town grows**: happy homes and busy shops ask the builders for planks, then planks and steel, then concrete, steel and glass. New tools open with the number of residents.
 7. **The city gets big**: buy land, build a metro so people leave the roads to your trucks, and watch the skyline rise around its stops.
 
@@ -41,6 +41,7 @@ What you've paid is the worth of what stands there: `worth()` adds up everything
 | Metro in a road, on top of the road | $14 in the lanes, $20 in the middle |
 | A bridge, a tunnel | 1.5 and 2.5 × more per level |
 | Plot for a home, shop, office, factory | $80, $160, $320, $1,200 |
+| Storage, container terminal | $600, $24,000 |
 | Farm or lumber camp, mine and the like | $450, $700; fields and woodland $30 per 10 × 10 |
 
 The hand at the bottom shows the price while you draw, red when you can't pay it. Roads, stations, trains, factories and services cost upkeep each minute; the Cargo sheet shows the sum. Every number is in `config.js`.
@@ -121,8 +122,28 @@ A factory picks a recipe itself, from what's made nearby; tap it to choose anoth
 - Each building with a load ready and a truck at home picks the best buyer: how much it wants the load, what it pays, and how long the drive is *in the traffic of now*. Routes avoid jams, so a second road really helps.
 - Traffic queues for real: vehicles keep their distance, junctions let through who can drive off again, a level crossing closes for a train.
 - **Rail**: when a line makes the trip quicker, cargo goes by itself to the station, by train, and the other station's trucks bring it to the door. A line to the track that comes in from the west exports for more.
+- **Ships** sell for more than trains: see [the harbour](#storage-and-the-harbour).
 - **The airport** flies out electronics, furniture and food, and brings visitors to the shops.
 - People walk 30 units to a metro stop. Whoever takes the metro pays a ticket and **isn't a car on the road**.
+
+## Storage and the harbour
+
+Asked for on 24 December 2026: a good-looking port made of different buildings, with storage as a zone, so that you can make a buffer. The container terminal is one building where ships dock; storage and industry you zone around it yourself.
+
+**Storage** (Zones → Storage, from 75 residents) goes along a road like a factory. It has two bays of 24 loads in front, and what you see there is what's stored: containers, logs, a heap, a tank or a silo.
+
+- A good fills **up to half** of its bay before anything goes to the world outside, so there's always something for factories, shops and builders. The other half takes what trains and ships can't.
+- It hands goods out by itself when somebody nearby wants them. A terminal gets only what's above half.
+- It works for its surroundings: 32 seconds of driving, both ways. Without that limit a load of food crossed the whole city and the number of trucks doubled.
+- One good takes one bay. Tap the storage to choose a single good, and it takes both.
+
+**The container terminal** (City → Container terminal, from 700 residents) stands between a road and the river: 30 wide, and as deep as it takes to reach the water, 22 to 33. The bank may bend no more than 7.5 over that width. It has ten places of 24 loads, at most four for one good.
+
+- One ship at a time. It holds 72 loads, and every load is a container you can see. It leaves when it's full, or after 100 seconds with 12 or more; with less it waits.
+- A ship pays 1.5 × the export price, once, when it leaves, and presses the price only half as much as a truck or a train.
+- **Bridges**: a ship needs a way to the edge of the map, north or south. A bridge on the ground stops it, one a level higher doesn't (no pillars in the middle of the river). Is the other side shut? Then it backs away from the quay, turns round with the tug, and goes back the way it came.
+- Trains bring goods to a freight station near a terminal by themselves.
+- In your own city ships only take goods away. In the finished city they also bring cars and electronics, as trains do from the world.
 
 ## Growing
 
@@ -145,7 +166,7 @@ The map is 800 × 600 units. The 300 × 200 in the west is yours, inside the das
 
 ## The finished city
 
-A place to see where it can go, to try every tool, and to test the limits: 800 × 600 units, about 2,900 buildings and 29,000 residents, with hundreds of vehicles, 19 trains and six metro and subway lines. The map button walks past twelve sights.
+A place to see where it can go, to try every tool, and to test the limits: 800 × 600 units, about 2,900 buildings and 29,000 residents, with hundreds of vehicles, 19 trains and six metro and subway lines. The map button walks past thirteen sights.
 
 | Where | What | How it's connected |
 |---|---|---|
@@ -153,6 +174,7 @@ A place to see where it can go, to try every tool, and to test the limits: 800 �
 | West | The garden city: homes along streets in rings | Metro, motorway exit, its own passenger station |
 | North, east | More suburbs, and Eastbank over the river | Avenues, metro; north of the centre a metro in the middle of the avenue, and two one-way streets across it |
 | South | City industry and warehouses along one avenue | Motorway exit, a freight station with four tracks |
+| South, on the river | **The harbour**: a container terminal with a ship at its quay, storage along the two streets beside it, factories behind them | A street to the farms and the city; ships from the south only, the railway bridge is too low to go on |
 | South-east | **The Works**: 24 factories with warehouses | **Rail only.** No road leads there |
 | South-west, far east | Forest and quarries; farms, mines and oil | A freight station each |
 | Under the ground | Two subway lines with 15 stops, north to south on level −3 and west to east on −4; a street below the river; the freight line below the motorway in the east | |
@@ -163,7 +185,7 @@ A place to see where it can go, to try every tool, and to test the limits: 800 �
 
 - Clearing gives back every dollar, so trying a layout costs nothing and you can't get stuck.
 - No timers to wait for, no currency to buy. The city stands still while the game is closed: nothing goes wrong, nothing is missed.
-- One goal at a time (25 of them), with how to do it. They can be ignored.
+- One goal at a time (26 of them), with how to do it. They can be ignored.
 
 ## Where things are
 
@@ -176,11 +198,12 @@ Everything is in `games/freightown/`. The rules run in Node without a browser.
 | `src/town.js` | The town on those ways: lots (`LOTS`), fields, stations, storage, metro, who sends what where. Everything free and allowed |
 | `src/city.js` | The money game on top: prices, land, what's in the ground, people, happiness, growth, builders, export, goals, saving (`v: 3`) |
 | `src/traffic.js`, `src/trains.js` | Lanes, paths over junctions, lights, routes, who waits for a metro in the road; track that trains reserve ahead |
+| `src/ships.js` | The river as a road: where a terminal can stand, which bridges are too low, how ships sail, load and turn |
 | `src/map.js`, `src/bigcity.js` | The land from a seed; the finished city, laid with the same calls as your finger (`lost` lists what didn't fit and has to stay empty) |
 | `src/bot.js` | The autoplayer: builds a whole city with the player's own calls, and pays for it |
 | `src/view.js`, `src/draw.js`, `src/props.js`, `src/kit.js` | The 3D view; roads, rails, tunnels, fields and land as geometry; simple models in code; reading the Blender models |
 | `game.js`, `strings.js`, `style.css` | Touches, toolbar, panels, menu; texts; the road-sign look |
-| `blender/freightown/` (in the root) | All 84 models → `models/town.glb` (`npm run freightown:models`): `shapes.py`, `town.py`, `industry.py`, `transport.py`, and `pack.py`, which stores coordinates as whole numbers so the file is 2.9 MB instead of 6.7 |
+| `blender/freightown/` (in the root) | All 99 models → `models/town.glb` (`npm run freightown:models`): `shapes.py`, `town.py`, `industry.py`, `transport.py`, `harbour.py`, and `pack.py`, which stores coordinates as whole numbers so the file stays at 3.3 MB |
 
 **Town and City.** `Town` has hooks that do nothing or allow everything (`free`, `unlocked`, `owned`, `buy`, `priceOf`, `used`, `fare`, `takes`, …); `City` fills them in. A change in how you build goes in `town.js` and works in both cities. A change in money or people goes in `city.js`. `game.js` asks `town.free` where the two differ.
 
@@ -192,7 +215,7 @@ Everything is in `games/freightown/`. The rules run in Node without a browser.
 
 The hub's card is a still of the finished city: `npm run freightown:cover`.
 
-**Tests**, all in `npm test`: `rules.test.mjs` (money, land, ground, growth, saving), `pace-*.test.mjs` (the autoplayer), `town.test.mjs` (the finished city fits and hangs together, the Works gets its people), `levels.test.mjs`, `control.test.mjs` (changing stretches, refusals that change nothing, no jams), `texts.test.mjs`; with real touches on a phone-sized screen `e2e.mjs` (the money game), `big-e2e.mjs`, `levels-e2e.mjs` and `control-e2e.mjs`.
+**Tests**, all in `npm test`: `rules.test.mjs` (money, land, ground, growth, saving), `pace-*.test.mjs` (the autoplayer), `town.test.mjs` (the finished city fits and hangs together, the Works gets its people), `levels.test.mjs`, `control.test.mjs` (changing stretches, refusals that change nothing, no jams), `harbour.test.mjs` (ships stay in the water, storage loses nothing, bridges, prices, saving), `texts.test.mjs`; with real touches on a phone-sized screen `e2e.mjs` (the money game), `big-e2e.mjs`, `levels-e2e.mjs`, `control-e2e.mjs` and `harbour-e2e.mjs`.
 
 ## Frame rate
 
@@ -215,7 +238,7 @@ Add `?dev` after `index.html`. Buttons at the left: **+$50k**, **unlock** (every
 | Band in the tests | 60–260 | 250–1,000 | 900–5,000 | over 2,500 (map 3) |
 | Maps 1, 2 and 3 | 142, 144, 178 | 361, 430, 503 | 1,216, 2,141, 2,158 | 5,069, 3,444, 4,065 |
 
-It buys its first land after 18 to 30 minutes, has a railway and a metro line on every map, and gets a skyscraper on map 3. It isn't a clever mayor: within the hour it does 14 or 15 of the 25 goals. The frame rate on a real phone is **not measured yet**.
+It buys its first land after 18 to 30 minutes, has a railway and a metro line on every map, and gets a skyscraper on map 3. It isn't a clever mayor: within the hour it does 14 or 15 of the 26 goals. It builds no storage and no harbour. The frame rate on a real phone is **not measured yet**.
 
 ## Known limits
 
@@ -233,12 +256,13 @@ It buys its first land after 18 to 30 minutes, has a railway and a metro line on
 5. The pace: does it unfold too fast, or drag before the railway?
 6. Is the metro worth building for what it does to the roads, or only for the goal?
 7. Do you find out by yourself what a skyscraper needs? And that land is for sale?
-8. The name.
+8. Does storage make a difference you notice, and is it clear that it keeps half? Is a terminal worth buying land up to the river for, and is it easy to find a place for one?
+9. The name.
 
 ## Ideas for next steps
 
 - Orders: a ship, a festival or a neighbouring town asks for 40 furniture in 10 minutes.
 - More kinds of buildings and yards for farms and factories; fill the insides of the blocks.
 - Landmarks as something big to spend money and cargo on: a stadium, a television tower, a central station.
-- Warehouses as a buffer and a hub, and a harbour on the river.
+- Order what a ship brings back, for goods your ground doesn't have. A freight station inside the harbour. A dry dock that builds ships from steel, as a big project.
 - Power: burning wood or oil, later wind, as another way to use up cargo.

@@ -10,23 +10,25 @@ import { CONFIG, GOODS, LEVELS } from "./config.js";
 import { rng, noise2 } from "./map.js";
 import { LOTS, ST, STORE, HEAP, SIZE, trackAt } from "./town.js";
 import { TRAIN, LOCO, WAGON, WAGONS, LOAD } from "./trains.js";
+import { SHIP, stowage } from "./ships.js";
 import { HIGH, COVER, levelOf } from "./net.js";
 import { props } from "./props.js";
 import { roadGeometry, railGeometry, metroGeometry, areaGeometry, landGeometry, planGeometry, holeGeometry, darkGeometry, floorGeometry, stretchGeometry, borderGeometry, platforms } from "./draw.js";
 
-const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), lerp = (a, b, t) => a + (b - a) * t, wrap = (d) => Math.atan2(Math.sin(d), Math.cos(d));
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), lerp = (a, b, t) => a + (b - a) * t, wrap = (d) => Math.atan2(Math.sin(d), Math.cos(d)), soft = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 const DAY = 300, FAR = 140, CELL = 32;                // seconds a day; from this far, things lose their small parts; what stands still is kept in squares this size
 // The game's colours, a touch calmer.
 const hues = (...a) => a.map((h) => { const c = lin(h), o = {}; c.getHSL(o); return c.setHSL(o.h, o.s * 0.82, o.l); });
 const PAINT = {
   home: hues("#d9694a", "#c94f45", "#6b7fa8", "#8a6a55", "#4f8f86", "#d98f3e", "#9a5a78"), wall: hues("#f0c987", "#e8a08a", "#a9cfd6", "#c9d8a4", "#f3ead6", "#d9b3cf"), flats: hues("#e8c08a", "#dd8f78", "#9fc4cf", "#c8d3a0", "#e7dccb", "#e3a96b"), tower: hues("#f1ece0", "#dfae8e", "#b9ccd6", "#dfd3a6", "#d3b0a8", "#a9c3b4"), sky: hues("#f2f3f1", "#e8d8c0", "#d2dde4", "#e3c7b4"),
   office: hues("#f0f1ee", "#d9c7ae", "#a8bccb", "#c98b6b", "#dfe3e6"), shop: hues("#d5483f", "#2f8fbf", "#2f9c82", "#8a57b0", "#e08a2e", "#c94f86"), mall: hues("#eadbc3", "#e2b9a0", "#c3d3da", "#efd9a0"), car: hues("#d5483f", "#f2efe6", "#3f7fc4", "#f0b93a", "#4c9a55", "#2c3036", "#9fb4c4", "#e08a2e"), person: hues("#d5483f", "#2f7fc4", "#f0b93a", "#f2efe6", "#4c9a55", "#8a57b0", "#e08a2e", "#2c3036"),
-  school: hues("#c9563f"), clinic: hues("#2f9cae"), lumber: hues("#7a5433"), farmyard: hues("#b8453a", "#a9583a", "#7f4a3a"), mine: hues("#e0a13a"), well: hues("#d5483f"), quarry: hues("#e0a13a"), sandpit: hues("#e08a2e"), airport: hues("#2f7fc4"), sawmill: hues("#d8a45a"), foodworks: hues("#e07b3a"), steelworks: hues("#c9503f"), depot: hues("#c9503f", "#2f7fc4", "#e08a2e", "#2f9c82", "#8a6cb7"), chemworks: hues("#d98aa8"), furnifab: hues("#8a6cb7"), elecfab: hues("#2fa79c"), cementworks: hues("#4f86b8"), glassworks: hues("#2f9cae"), carworks: hues("#d5483f"),
+  school: hues("#c9563f"), clinic: hues("#2f9cae"), lumber: hues("#7a5433"), farmyard: hues("#b8453a", "#a9583a", "#7f4a3a"), mine: hues("#e0a13a"), well: hues("#d5483f"), quarry: hues("#e0a13a"), sandpit: hues("#e08a2e"), airport: hues("#2f7fc4"), port: hues("#2f7fc4", "#d5483f", "#2f9c82"), hull: hues("#2f5f9c", "#a83a34", "#2c6b5c", "#2c3642", "#c07a2c"), sawmill: hues("#d8a45a"), foodworks: hues("#e07b3a"), steelworks: hues("#c9503f"), depot: hues("#c9503f", "#2f7fc4", "#e08a2e", "#2f9c82", "#8a6cb7"), chemworks: hues("#d98aa8"), furnifab: hues("#8a6cb7"), elecfab: hues("#2fa79c"), cementworks: hues("#4f86b8"), glassworks: hues("#2f9cae"), carworks: hues("#d5483f"),
 };
 PAINT.office3 = PAINT.office4 = PAINT.office;
 const GOOD = Object.fromEntries(GOODS.map((g) => [g, lin(CONFIG.goods[g].color)])), LINE = CONFIG.metro.colors.map(lin), WHITE = lin("#ffffff"), LEAF = ["#6dae52", "#7fb858", "#5c9c50", "#93bb5c"].map(lin), PINE = ["#46805a", "#3f7553", "#558d5c"].map(lin), STREET = ["#7db45c", "#8dbb62", "#6fa656"].map(lin);
 const LAWN = lin("#cfe0ac"), PLOT = { home: lin("#4fae45"), shop: lin("#3a8fd6"), office: lin("#16a0a0") }, ROCK = { ore: ["#a85c42", "#8f4c38", "#b9705a"].map(lin), stone: ["#b4b4ae", "#9c9c97", "#c6c5bd"].map(lin) };   // land that waits for a building; what lies on the ground where there's something in it
 const SOIL = { forest: "#1f9e3a", fertile: "#ffd21f", ore: "#ff3d25", oil: "#7d35d8", stone: "#ffffff", sand: "#ff9d1f" };   // in the ground layer
+const QUAY = { wall: lin("#a9a79e"), yard: lin("#777b80"), apron: lin("#b7b5ac"), edge: lin("#efb62f"), rail: lin("#4a4f55"), line: lin("#f1efe6") }, EMPTY = ["#c9503f", "#2f7fc4", "#e0a13a", "#efe9db", "#4c9a55"].map(lin), ROPE = lin("#30363c"), FOAM = lin("#d5eef2");   // the harbour
 const GO = lin("#3dff7a"), STOP = lin("#ff3b2f"), SMOKE = { steelworks: [[3.1, 6.3, 0.5, 1, 0.45], [2.1, 5.5, 0.6, 1, 0.45]], chemworks: [[-0.9, 4.9, -0.9, 0.7, 0.8]], foodworks: [[3.0, 4.3, 0.9, 0.6, 0.95]], furnifab: [[2.9, 4.7, -3.05, 0.6, 0.85]], cementworks: [[3.3, 6.7, -3.2, 0.9, 0.85]], glassworks: [[2.6, 5.6, -1.9, 0.6, 0.7]] };
 const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _e = new THREE.Euler(), _c = new THREE.Color(), _o = {}, _o2 = {}, _f = new THREE.Frustum(), _b = new THREE.Sphere();
 const compose = (x, y, z, turn, sx, sy, sz, tilt = 0) => _m.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(tilt, turn, 0, "YXZ")), _s.set(sx, sy, sz));
@@ -169,7 +171,7 @@ export class View {
   }
   /** Everything that stands still, again. */
   town3() {
-    const t = this.town, G = this.ground(), D = this.density(), paved = this.paved = D.paved, cut = t.carless(); t.noCars = (x, z) => cut.some((e) => x > e.curve.x0 - 14 && x < e.curve.x1 + 14 && z > e.curve.z0 - 14 && z < e.curve.z1 + 14); this.cells = new Map(); this.dirty = 1; this.busy = []; this.smokers = []; this.wells = []; this.planes = [];
+    const t = this.town, G = this.ground(), D = this.density(), paved = this.paved = D.paved, cut = t.carless(); t.noCars = (x, z) => cut.some((e) => x > e.curve.x0 - 14 && x < e.curve.x1 + 14 && z > e.curve.z0 - 14 && z < e.curve.z1 + 14); this.cells = new Map(); this.dirty = 1; this.busy = []; this.smokers = []; this.wells = []; this.planes = []; this.docks = [];
     const key = [t.roads.ver, t.rails.ver, t.metro.ver, t.stops.size, [...t.stops.keys()].join(), [...t.areas.keys()].join(), [...t.stations.values()].map((q) => q.id + "/" + q.slots.length + "/" + q.n).join(), D.big >> 3].join("|"); if (this.geoVer !== key) {
       this.geoVer = key; t.near = G.homes; t.paved = paved; t.over = (x, z) => { const q = t.metro.snap(x, z, 1.3, { lo: 0 }); return !!(q.node || q.edge) || [...t.stops.values()].some((s) => !s.deep && Math.hypot(s.x - x, s.z - z) < 3); };
       const r = roadGeometry(t); this.sheet("roads", r.pieces, this.flat, true); this.street = r; const q = railGeometry(t); this.sheet("rails", q.pieces.concat(pieces(q.geometry, 110)), this.flat); this.track = q; this.sheet("deck", metroGeometry(t, LINE), this.flat, true); this.sheet("fields", areaGeometry(t), this.flat);
@@ -178,9 +180,9 @@ export class View {
       this.holes = new THREE.Mesh(holeGeometry(r.holes.concat(q.holes)), this.holeM); this.holes.renderOrder = -10; this.dark = new THREE.Mesh(darkGeometry(r.dark.concat(q.dark)), this.darkM); for (const m of [this.holes, this.dark]) { m.frustumCulled = false; this.scene.add(m); }
     }
     const s = this.street; for (const [x, z, a, y, k] of s.trees) this.stand("tree_a", x, y, z, a, STREET[Math.floor(Math.abs(x + z)) % 3], k * 0.9, k * 1.15, true); for (const [x, z, a, y] of s.lamps) this.stand("lamp_post", x, y, z, a, null, 1, 1, true); for (const [x, z, a, y, c] of s.cars) this.stand(c % 3 ? "car_a" : "car_b", x, y, z, a, PAINT.car[c], 0.92, 0.92, true);
-    for (const [x, z, a, y] of s.lights) this.stand("light", x, y, z, a, null, 1, 1, true); this.pools(s.lamps); this.tint(D); this.fence();
+    for (const [x, z, a, y] of s.lights) this.stand("light", x, y, z, a, null, 1, 1, true); this.tint(D); this.fence();
     for (const [x, z, a, h] of this.track.buffers) this.stand("buffer", x, 0.1 + h, z, a);
-    for (const l of t.lots.values()) this.lot(l);
+    for (const l of t.lots.values()) this.lot(l); this.pools(s.lamps.concat(this.docks.flatMap((d) => d.lights)));
     for (const a of t.areas.values()) if (a.type === "wood") { const r = rng(a.id * 31), n = Math.floor(a.w * a.d / 5.2); for (let k = 0; k < n; k++) { const [x, z] = t.world(a, (r() - 0.5) * (a.w - 1), (r() - 0.5) * (a.d - 1)), y = 0.75 + r() * 0.5; this.stand("tree_b", x, 0, z, r() * 6, PINE[k % 3], y, y, k % 3 === 2); } }
     for (const st of t.stations.values()) if (!st.world) this.station(st);
     for (const q of t.stops.values()) { const l = t.lines.find((n) => n.stops.some((o) => o.s === q)); if (q.deep) { this.stand("subway_in", q.ent.x, q.ent.plaza ? 0.02 : 0.1, q.ent.z, q.ent.a, l ? LINE[l.color % 8] : LINE[1]); continue; } if (q.tram) { const e = q.on && t.roads.edges.get(q.on.e.road), w = e ? e.k.asph + 0.42 : 1.1; for (const m of [-1, 1]) this.stand("tram_stop", q.x - Math.cos(q.a) * m * w, 0.11, q.z + Math.sin(q.a) * m * w, m > 0 ? q.a : q.a + Math.PI, l ? LINE[l.color % 8] : LINE[1]); continue; } const up = Math.max(0, q.h - HIGH); if (up > 0.5) this.stand("metro_leg", q.x, 0, q.z, q.a, null, 1, up); else if (q.plaza) this.stand("metro_plaza", q.x, 0, q.z, q.a, l ? LINE[l.color % 8] : null); this.stand("metro_up", q.x, up, q.z, q.a, l ? LINE[l.color % 8] : LINE[1]); }
@@ -231,7 +233,7 @@ export class View {
   }
   color(l) { const p = l.model === "house_b" || l.model === "house_c" ? PAINT.wall : PAINT[l.model] || PAINT[l.kind] || PAINT.shop; return p[Math.floor(l.v / 7) % p.length]; }
   lot(l) {
-    const t = this.town, K = LOTS[l.kind], g = this.models[l.model]; if (!g) return; const deep = l.kind === "airport" ? 15.8 : l.kind === "farm" ? 7.8 : l.w > 6 ? 7.8 : 3.8, [x, z] = t.world(l, 0, l.d / 2 - deep / 2 - 0.05); l.at = [x, z]; if (l.built < 1) { this.busy.push(l); return; }
+    const t = this.town, K = LOTS[l.kind], g = this.models[l.model]; if (!g) return; const deep = l.kind === "port" ? 5.6 : l.kind === "airport" ? 15.8 : l.kind === "farm" ? 7.8 : l.w > 6 ? 7.8 : 3.8, [x, z] = t.world(l, 0, l.d / 2 - deep / 2 - 0.05); l.at = [x, z]; if (l.kind === "port") this.dock(l); if (l.built < 1) { this.busy.push(l); return; }
     this.stand(l.model, x, 0, z, l.a, this.color(l)); if (SMOKE[l.model]) this.smokers.push(l); if (l.model === "well") this.wells.push(l); if (l.kind === "airport") this.planes.push(l);
     if (l.d > 5.5 && l.w < 5 && this.paved(l.x, l.z) > 0.5) {                // the yard behind flats in the city
       const put = (n, u, v, a, c, sx = 1) => { const [p, q] = t.world(l, u, v); this.stand(n, p, 0.02, q, l.a + a, c, sx, sx, true); }, b = -l.d / 2; if (l.v % 3) put(l.v % 2 ? "car_a" : "car_b", -1, b + 0.8, l.v % 5 ? 0 : Math.PI, PAINT.car[l.v % 8], 0.92); if (l.v % 4) put("car_a", 0.1, b + 0.8, 0, PAINT.car[(l.v >> 3) % 8], 0.92); put("tree_a", 1.45, b + 0.7, l.v, LEAF[l.v % 4], 0.55);
@@ -262,16 +264,72 @@ export class View {
   /** The storage of a station: what you see is what's there. */
   store(st) {
     const t = this.town, r = st.rect, f = r.d / 2, v0 = f - ST.yard - ST.store / 2, a = r.a, most = t.most(st), P = (n, u, v, y, turn, c, sx, sy, sz) => { const [x, z] = t.world(r, u, v); this.put(n, x, y, z, a + turn, c, sx, sy, 0, sz); }; if (!this.seen(r.x, r.z, 30)) return;
-    st.slots.forEach((s, k) => {
-      const u = this.slotAt(st, k), kind = (s.g && STORE[s.g]) || "box", n = Math.round(s.n); s.show = s.show === undefined ? n : s.show; if (!s.g) return; const c = GOOD[s.g];
-      if (kind === "box") for (let j = 0; j < n; j++) { const tint = j % 3 === 1 ? _c.copy(c).multiplyScalar(0.82) : c; P("box", u - 0.93 + (j % 2) * 1.86, v0 - 1.2 + (Math.floor(j / 2) % 4) * 0.8, 0.08 + Math.floor(j / 8) * 0.63, 0, tint, 1); }
-      else if (kind === "logs") for (let j = 0; j < n; j++) { const y = Math.floor(j / 8); P("log", u, v0 - 1.4 + (j % 8) * 0.38 + (y % 2) * 0.19, 0.08 + y * 0.32, 0, c, 1.25, 1.05, 1.05); }
-      else if (kind === "heap") { P("bunker", u, v0, 0.07, 0, null, 1); const q = Math.cbrt(Math.max(0.02, s.n / HEAP)); P("heap", u, v0 - 0.05, 0.08, k, c, q * 1.02, q * 1.05, q * 0.92); }
-      else if (kind === "tank") { P("tank", u, v0, 0.07, 0, null, 1); P("level", u, v0 + 1.58, 0.2, 0, c, 1.6, Math.max(0.03, 1.25 * s.n / HEAP), 1); }
-      else if (kind === "silo") { P("silo", u, v0, 0.07, 0, null, 1); for (const m of [-0.92, 0.92]) P("level", u + m, v0 + 0.83, 0.36, 0, c, 1, Math.max(0.03, 2.5 * s.n / HEAP), 1); }
-    });
+    st.slots.forEach((s, k) => this.pile(s, this.slotAt(st, k), v0, P, k));
     // The crane goes to where something changes.
     const moved = st.slots.findIndex((s) => Math.round(s.n) !== s.show); if (moved >= 0) { st.slots[moved].show = Math.round(st.slots[moved].n); st.aim = this.slotAt(st, moved); st.busyT = 2; } st.crane = lerp(st.crane ?? 0, st.aim ?? 0, 0.03); st.busyT = Math.max(0, (st.busyT || 0) - 1 / 60); st.trol = lerp(st.trol ?? 0, st.busyT > 0 ? Math.sin(this.time * 1.6) * 1.9 : 0, 0.06); P("gantry", st.crane, v0, 0.05, 0, null, 1); P("trolley", st.crane, v0 + st.trol, 0.05, 0, null, 1); void most;
+  }
+  /** One piece of storage, with (u, v0) its middle: containers, logs, a heap, a tank or a silo, as full as it is. `P` puts something there. */
+  pile(s, u, v0, P, k) {
+    const kind = (s.g && STORE[s.g]) || "box", n = Math.round(s.n); s.show = s.show === undefined ? n : s.show; if (!s.g) return; const c = GOOD[s.g];
+    if (kind === "box") for (let j = 0; j < n; j++) { const tint = j % 3 === 1 ? _c.copy(c).multiplyScalar(0.82) : c; P("box", u - 0.93 + (j % 2) * 1.86, v0 - 1.2 + (Math.floor(j / 2) % 4) * 0.8, 0.08 + Math.floor(j / 8) * 0.63, 0, tint, 1); }
+    else if (kind === "logs") for (let j = 0; j < n; j++) { const y = Math.floor(j / 8); P("log", u, v0 - 1.4 + (j % 8) * 0.38 + (y % 2) * 0.19, 0.08 + y * 0.32, 0, c, 1.25, 1.05, 1.05); }
+    else if (kind === "heap") { P("bunker", u, v0, 0.07, 0, null, 1); const q = Math.cbrt(Math.max(0.02, s.n / HEAP)); P("heap", u, v0 - 0.05, 0.08, k, c, q * 1.02, q * 1.05, q * 0.92); }
+    else if (kind === "tank") { P("tank", u, v0, 0.07, 0, null, 1); P("level", u, v0 + 1.58, 0.2, 0, c, 1.6, Math.max(0.03, 1.25 * s.n / HEAP), 1); }
+    else if (kind === "silo") { P("silo", u, v0, 0.07, 0, null, 1); for (const m of [-0.92, 0.92]) P("level", u + m, v0 + 0.83, 0.36, 0, c, 1, Math.max(0.03, 2.5 * s.n / HEAP), 1); }
+  }
+  /** Storage along the street: two bays, seen from close by. */
+  bays(l) {
+    if (!this.seen(l.x, l.z, 6)) return; const t = this.town, P = (n, u, v, y, turn, c, sx, sy, sz) => { const [x, z] = t.world(l, u, v); this.put(n, x, y, z, l.a + turn, c, sx, sy, 0, sz); }; l.slots.forEach((s, k) => this.pile(s, k ? 2 : -2, l.d / 2 - 3.45, P, k));
+  }
+
+  // ---- The container terminal -------------------------------------------------------------------------------------------------------------
+  // Seen from the road (v runs to it, the water is at -v): the gate and the office, two rows of stacks each with its own crane,
+  // and the quay with two cranes that reach over the ship.
+  dock(l) {
+    const t = this.town, w = l.w / 2, f = l.d / 2, S = (n, u, v, y, c, sx, sy, sz, a = 0, near = false) => { const [x, z] = t.world(l, u, v); this.stand(n, x, y, z, l.a + a, c, sx, sy, near, sz); }, flat = (u0, v0, u1, v1, y, c, near = true) => S("block", (u0 + u1) / 2, (v0 + v1) / 2, y - 0.03, c, u1 - u0, 0.03, v1 - v0, 0, near);
+    S("block", 0, 0, -2.5, QUAY.wall, l.w, 2.55, l.d); flat(-w + 0.15, -f + 4.9, w - 0.15, f - 0.1, 0.075, QUAY.yard, false); flat(-w + 0.15, -f + 0.5, w - 0.15, -f + 4.9, 0.075, QUAY.apron, false); S("block", 0, -f + 0.12, 0.05, QUAY.edge, l.w, 0.12, 0.24);
+    for (const v of [-f + 1, -f + 4.6]) flat(-w + 0.5, v - 0.07, w - 0.5, v + 0.07, 0.1, QUAY.rail); for (let u = -w + 1.5; u < w; u += 3) { S("fender", u, -f, 0, null, 1, 1, 1, 0, true); S("bollard", u + 1.5, -f + 0.42, 0.07, null, 1, 1, 1, 0, true); }
+    const d = { l, lights: [], rows: [-f + 8.2, f - 9.2], cranes: [], rtg: [], slot: (k) => [(k % 5 - 2) * 4.45 - 1.2, d.rows[k < 5 ? 0 : 1]] }, was = l.dock; if (was) Object.assign(d, { cranes: was.cranes, rtg: was.rtg, tug: was.tug }); l.dock = d; this.docks.push(d);
+    for (let k = 0; k < 10; k++) { const [u, v] = d.slot(k); for (const m of [-1, 1]) { flat(u + m * 2.08 - 0.04, v - 1.75, u + m * 2.08 + 0.04, v + 1.75, 0.09, QUAY.line); flat(u - 2.08, v + m * 1.75 - 0.04, u + 2.08, v + m * 1.75 + 0.04, 0.09, QUAY.line); } }
+    const mid = (d.rows[0] + d.rows[1]) / 2; if (d.rows[1] - d.rows[0] > 5.5) for (let u = -w + 1.5; u < w - 1.5; u += 1.6) flat(u, mid - 0.05, u + 0.8, mid + 0.05, 0.09, QUAY.line); for (let u = 3.2; u < 13; u += 2.4) flat(u + 0.36, f - 6.3, u + 0.44, f - 5.2, 0.09, QUAY.line);
+    if (l.built >= 1) { for (const [u, v] of [[-w + 0.8, -f + 5.6], [w - 0.8, -f + 5.6], [-w + 0.8, f - 6.6], [w - 0.8, f - 6.6]]) { S("port_light", u, v, 0.05, null, 1, 1, 1); for (const [p, q] of [[0, 0], [-Math.sign(u) * 3.5, 0], [-Math.sign(u) * 2, 3]]) { const [x, z] = t.world(l, u + p, v + q); d.lights.push([x, z, 0, 0.1]); } } }
+    // Empty containers at the end of the rows, and two pairs of buoys that show the way.
+    for (let k = 0; l.built >= 1 && k < 9; k++) { const j = k % 3, n = Math.floor(k / 3); if ((l.v + k) % 4 || n < 2) S("box", w - 2.7, d.rows[0] - 1 + j * 0.75, 0.08 + n * 0.63, EMPTY[(l.v + k * 3) % EMPTY.length]); }
+    const b = t.ships.quay(l), R = t.river.curve; if (b) for (const m of [-1, 1]) { const s = b.s + m * 27, o = R.at(s); if (s > 0 && s < R.len) for (const side of [-1, 1]) { const x = o.x - o.tz * side * 7.6, z = o.z + o.tx * side * 7.6; if (t.wet(x, z) > 0.6) this.stand(side > 0 ? "buoy_green" : "buoy_red", x, -0.66, z, 0, null, 1, 1, true); } }
+  }
+  /** What moves there: the stacks, the cranes and the cars that drive themselves, the ship and its tug. */
+  harbour(d, dt, k) {
+    const t = this.town, l = d.l, f = l.d / 2, ship = t.ships.at(l), P = (n, u, v, y, turn = 0, c = null, sx = 1, sy = 1, sz = 1, tilt = 0) => { const [x, z] = t.world(l, u, v); this.put(n, x, y, z, l.a + turn, c, sx, sy, tilt, sz); }; if (ship) this.sail(ship, d, dt, k); if (l.built < 1 || !this.seen(l.x, l.z, 22)) return; const near = this.dist < 260;
+    if (near) l.slots.forEach((s, i) => { const [u, v] = d.slot(i); this.pile(s, u, v, P, i); });
+    // The cranes over the stacks go to where something changes.
+    for (const r of [0, 1]) {
+      const c = d.rtg[r] ||= { u: r * 4 - 2, to: r * 4 - 2, t: 0, v: 0, n: [] }; for (let i = r * 5; i < r * 5 + 5; i++) { const n = Math.round(l.slots[i].n); if (c.n[i] !== undefined && c.n[i] !== n && c.t <= 0.4) { c.to = d.slot(i)[0]; c.t = 2.2; } c.n[i] = n; } c.t = Math.max(0, c.t - dt); c.u += clamp(c.to - c.u, -dt * 2.6, dt * 2.6); c.v = lerp(c.v, c.t > 0 ? Math.sin(this.time * 1.6 + r) * 1.4 : 0, Math.min(1, dt * 4)); P("rtg", c.u, d.rows[r], 0.07); P("trolley", c.u, d.rows[r] + c.v, 0.02);
+    }
+    // On the quay: a crane lifts one container at a time, takes it over the side and puts it where it belongs in the hold.
+    const there = ship && ship.moor > 0.98 && (ship.phase === "load" || ship.phase === "unload"), color = PAINT.port[Math.floor(l.v / 7) % PAINT.port.length], bow = ship ? (Math.cos(ship.a - l.a - Math.PI / 2) > 0 ? 1 : -1) : 1;
+    for (const i of [0, 1]) {
+      const c = d.cranes[i] ||= { u: i * 9 - 4.5, up: 1, tv: 0, y: 3.6 }; let bay = null, ph = null; if (there && ship.go) { const n = ship.n + Math.min(0.999, ship.work), m = Math.floor((n - i) / 2), j = ship.go > 0 ? ship.cargo.length + ((ship.n + i) % 2) : ship.cargo.length - 1 - ((ship.n + i) % 2); void m; ph = ((n + i) / 2) % 1; bay = stowage(Math.max(0, j)); if (bay[3] !== i) bay = null; }
+      const put = (q) => [bow * (SHIP.len / 2 - 4.2 - q[0] * 1.9) , -f - 0.3 - SHIP.wide / 2 + (q[1] - 1.5) * 0.72 * bow, 0.33 + q[2] * 0.62]; const home = there && bay ? put(bay)[0] : there ? c.u : i * 9 - 4.5; c.u += clamp(clamp(home, -12.6, 12.6) - c.u, -dt * 2.4, dt * 2.4); c.up += clamp((there || (ship && ship.phase === "moor" && ship.moor > 0.7) ? 0 : 1) - c.up, -dt * 0.35, dt * 0.35);
+      const e = c.up * c.up * (3 - 2 * c.up), H = [c.u, -f + 0.55, 5.57]; P("port_crane", c.u, -f + 2.8, 0.07, 0, color); P("port_boom", H[0], H[1] + 0.2, H[2], 0, color, 1, 1, 1, e * 1.32); if (e < 0.02) P("port_stay", H[0], H[1] + 0.2, H[2]);
+      // One round: down to the car on the quay, up, over, down into the hold, and back (the other way round when it unloads).
+      let tv = -f + 2.8, y = 3.7, box = null; const at = bay && put(bay), g = bay && (ship.go > 0 ? this.next(l, t, ship) : ship.cargo[ship.cargo.length - 1]); if (at && Math.abs(home - c.u) < 0.25 && c.up < 0.05) { const p = ship.go > 0 ? ph : 1 - ph, q = soft, over = p < 0.2 ? 0 : p < 0.52 ? q((p - 0.2) / 0.32) : p < 0.72 ? 1 : 1 - q((p - 0.72) / 0.28), low = at[2] + 0.62, ground = 0.98; tv = lerp(-f + 2.8, at[1], over); y = p < 0.06 ? ground : p < 0.24 ? lerp(ground, 3.7, q((p - 0.06) / 0.18)) : p < 0.48 ? 3.7 : p < 0.62 ? lerp(3.7, low, q((p - 0.48) / 0.14)) : p < 0.74 ? lerp(low, 3.7, q((p - 0.62) / 0.12)) : p < 0.86 ? 3.7 : lerp(3.7, ground, q((p - 0.86) / 0.14)); if (p < 0.62) box = g; }
+      c.tv = c.tv ? c.tv + clamp(tv - c.tv, -dt * 14, dt * 14) : tv; c.y += clamp(y - c.y, -dt * 16, dt * 16); P("port_trolley", c.u, c.tv, 5.5); if (near) { P("port_spread", c.u, c.tv, c.y, 0, null, 0.5); for (const m of [-0.4, 0.4]) P("block", c.u + m, c.tv, c.y + 0.2, 0, ROPE, 0.03, 5.2 - c.y, 0.03); if (box) P("box", c.u, c.tv, c.y - 0.62, 0, GOOD[box]); }
+      // The car that brings the next one, from the stacks to under the crane.
+      const p = ph === null ? 0 : ship.go > 0 ? ph : 1 - ph, way = ph === null ? 1 : p < 0.1 ? 0 : p < 0.5 ? soft((p - 0.1) / 0.4) : 1 - soft((p - 0.5) / 0.5); if (near) { const u = c.u + way * (i ? 5 : -5) * 0.5, v = lerp(-f + 2.8, d.rows[0] - 2.45, way); P("agv", u, v, 0.07, Math.PI / 2); if (g && (p < 0.04 || p > 0.5)) P("box", u, v, 0.37, 0, GOOD[g]); }
+    }
+  }
+  /** What goes aboard next. */
+  next(l, t) { let g = null; const n = {}; for (const s of l.slots) if (s.g && s.n >= 1 && t.bySeaToo(s.g)) { n[s.g] = (n[s.g] || 0) + s.n; if (!g || n[s.g] > n[g]) g = s.g; } return g; }
+  /** A ship with what's in its hold, the white water behind it, and the tug that helps it at the quay. */
+  sail(q, d, dt, k) {
+    if (q.phase === "away") { d.tug = null; return; } const jump = q.x0 === undefined || Math.hypot(q.x - q.x0, q.z - q.z0) > 3, x = jump ? q.x : lerp(q.x0, q.x, k), z = jump ? q.z : lerp(q.z0, q.z, k), a = jump ? q.a : q.a0 + wrap(q.a - q.a0) * k, s = Math.sin(a), c = Math.cos(a), Y = -0.62 + Math.sin(this.time * 0.9 + q.tint) * 0.025, at = (u, v) => [x + u * c + v * s, z - u * s + v * c];
+    if (this.seen(x, z, 12)) {
+      this.put("ship", x, Y, z, a, PAINT.hull[q.tint % PAINT.hull.length]); if (this.dist < 330) q.cargo.forEach((g, j) => { const [bay, row, tier] = stowage(j), [p, r] = at((row - 1.5) * 0.72, SHIP.len / 2 - 4.2 - bay * 1.9); this.put("box", p, Y + 0.95 + tier * 0.62, r, a + Math.PI / 2, (j * 7) % 5 === 1 ? _c.copy(GOOD[g]).multiplyScalar(0.85) : GOOD[g]); });
+      const v = q.phase === "in" || q.phase === "out" ? clamp(q.v / SHIP.fast, 0, 1) : 0; if (v > 0.12) for (const m of [-1, 1]) for (let i = 0; i < 5; i++) { const [p, r] = at(m * (1.9 + i * 0.5 * (0.5 + v)), -SHIP.len / 2 + 6 - i * 3.1 * (0.5 + v)); this.put("block", p, -0.645, r, a - m * 0.16, FOAM, 0.42 - i * 0.07, 0.03, 0, 3.5 * (0.5 + v)); }
+    }
+    // The tug keeps close: at the side that's towards the river, pushing while the ship comes alongside or turns round.
+    const b = this.town.ships.quay(d.l), side = Math.sign(b.lat) * q.dir, push = q.phase === "moor" || q.phase === "turn" || q.phase === "back" || q.phase === "cast", near = Math.abs(q.s - b.s) < 58, [hx, hz] = this.town.world(d.l, -d.l.w / 2 - 3.2, -d.l.d / 2 - 1.6), [px, pz] = at(side * (push ? 4.4 : 5), push ? -5.4 : -9), to = near && q.phase !== "load" && q.phase !== "unload" ? [px, pz, push ? a - side * Math.PI / 2 : a] : [hx, hz, d.l.a + Math.PI / 2], g = d.tug ||= { x: to[0], z: to[1], a: to[2] };
+    const dx = to[0] - g.x, dz = to[1] - g.z, r = Math.hypot(dx, dz), go = Math.min(r, dt * Math.min(5, 0.6 + r * 0.8)); if (r > 0.01) { g.x += dx / r * go; g.z += dz / r * go; } g.a += wrap((r > 1.6 ? Math.atan2(dx, dz) : to[2]) - g.a) * Math.min(1, dt * 1.6); if (this.seen(g.x, g.z, 4)) this.put("tug", g.x, -0.62 + Math.sin(this.time * 1.7) * 0.03, g.z, g.a, PAINT.port[1]);
   }
   slotAt(st, k) { const n = this.town.most(st); return -st.len / 2 + ST.slot * (k + 0.5) + (st.len - n * ST.slot) / 2; }
   /** Between two steps of the rules: `k` is how far, from the one before (0) to the last (1), so that nothing stutters. */
@@ -286,10 +344,10 @@ export class View {
     if (this.dist < 130 && !this.under) for (const [x, z, a, y, n, id] of this.street.lights) { const L = n.light; if (!L || !this.seen(x, z)) continue; const go = L.of.get(id) === L.now && L.gap <= 0; this.put("bulb", x, y + (go ? 1.16 : 1.38), z, a, go ? GO : STOP); }
     for (const r of t.trains.list) this.train(r, k); for (const l of t.lines) for (const m of l.trains) this.metro(l, m, k); if (this.under) { this.flush(this.inst); return; }
     for (const [x, z, a, c] of this.track.gates) { if (!this.seen(x, z)) continue; c.open = lerp(c.open ?? 1, c.shut ? 0 : 1, Math.min(1, dt * 2)); this.put("crossing", x, 0.05, z, a, null, 1); }
-    if (near) { for (const st of t.stations.values()) if (st.pax) this.crowd(st); else if (!st.world) this.store(st); for (const l of t.lots.values()) { const g = t.makes(l); if (!g || l.out < 1 || l.built < 1 || !this.seen(l.x, l.z, 6)) continue; const [x, z] = t.world(l, -l.w / 2 + 0.8, l.d / 2 - 0.5); this.crates(g, Math.floor(l.out), x, z, l.a); } }
-    for (const l of this.busy) if (this.seen(l.x, l.z, 8)) { if (!t.free && LEVELS[l.kind] && !l.go) { const f = LEVELS[l.kind][0]; this.put("plot", l.x, 0.02, l.z, l.a, PLOT[f], l.w - 0.25, 1, 0, l.d - 0.25); this.put("plot", l.x, 0.05, l.z, l.a, LAWN, l.w - 0.75, 1, 0, l.d - 0.75); this.put("post", ...this.corner(l), l.a, PLOT[f]); continue; } const b = l.built, [x, z] = l.at, h = this.models[l.model].boundingBox.max.y; this.put(l.model, x, 0, z, l.a, this.color(l), 1, clamp(b * 1.15, 0.03, 1)); if (h > 1.2 && b < 0.93) { const w = l.w > 6; this.put("scaffold", x, 0, z, l.a, null, w ? 2.1 : 1.05, clamp(h * 0.38, 0.6, 4) * clamp(b * 1.6 + 0.25, 0, 1)); if (w) this.put("crane", x + 3, 0, z - 3, this.time * 0.3 + l.id, null, 1, clamp(h / 6 + 0.5, 1.1, 5)); } }
+    if (near) { for (const st of t.stations.values()) if (st.pax) this.crowd(st); else if (!st.world) this.store(st); for (const l of t.lots.values()) { if (l.kind === "depot" && l.built >= 1) this.bays(l); const g = t.makes(l); if (!g || l.out < 1 || l.built < 1 || !this.seen(l.x, l.z, 6)) continue; const [x, z] = t.world(l, -l.w / 2 + 0.8, l.d / 2 - 0.5); this.crates(g, Math.floor(l.out), x, z, l.a); } }
+    for (const l of this.busy) if (this.seen(l.x, l.z, 8)) { if (!t.free && LEVELS[l.kind] && !l.go) { const f = LEVELS[l.kind][0]; this.put("plot", l.x, 0.02, l.z, l.a, PLOT[f], l.w - 0.25, 1, 0, l.d - 0.25); this.put("plot", l.x, 0.05, l.z, l.a, LAWN, l.w - 0.75, 1, 0, l.d - 0.75); this.put("post", ...this.corner(l), l.a, PLOT[f]); continue; } const b = l.built, [x, z] = l.at, h = this.models[l.model].boundingBox.max.y; this.put(l.model, x, 0, z, l.a, this.color(l), 1, clamp(b * 1.15, 0.03, 1)); if (h > 1.2 && b < 0.93) { const w = l.w > 6, [sx, sz] = l.kind === "port" ? t.world(l, -10.6, l.d / 2 - 2.9) : [x, z]; this.put("scaffold", sx, 0, sz, l.a, null, w ? 2.1 : 1.05, clamp(h * 0.38, 0.6, 4) * clamp(b * 1.6 + 0.25, 0, 1)); if (w) this.put("crane", x + 3, 0, z - 3, this.time * 0.3 + l.id, null, 1, clamp(h / 6 + 0.5, 1.1, 5)); } }
     for (const l of this.wells) { if (!this.seen(l.x, l.z, 6)) continue; l.nod = (l.nod || 0) + (l.run ? dt * 1.7 : 0); const [x, z] = t.world({ x: l.at[0], z: l.at[1], a: l.a }, -0.2, -1.1); this.put("well_arm", x, 2.5, z, l.a, PAINT.well[0]); const m = this.inst.well_arm; _m.makeRotationY(l.a).multiply(new THREE.Matrix4().makeRotationZ(Math.sin(l.nod) * 0.24)); _m.setPosition(x, 2.5, z); m.setMatrixAt(m.count - 1, _m); }
-    for (const l of this.planes) this.plane(l); this.walkers(dt); this.commuters(k); this.flush(this.inst);
+    for (const l of this.planes) this.plane(l); for (const d of this.docks) this.harbour(d, dt, k); this.walkers(dt); this.commuters(k); this.flush(this.inst);
   }
   corner(l) { const [x, z] = this.town.world(l, 0, l.d / 2 - 0.8); return [x, 0, z]; }
   train(r, k = 1) {

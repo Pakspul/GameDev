@@ -7,7 +7,7 @@
 //
 // Pure rules, no browser. `events` are what happened, for game.js to show.
 import { CONFIG as C, GOODS, LEVELS } from "./config.js";
-import { Town, LOTS, RECIPES, SIZE } from "./town.js";
+import { Town, LOTS, RECIPES, SIZE, HEAP } from "./town.js";
 import { Curve, KINDS, HIGH, extras } from "./net.js";
 import { makeLand, noise2 } from "./map.js";
 
@@ -23,8 +23,8 @@ export const MONEY = ["shop", "build", "export", "tax", "office", "metro", "upke
 export class City extends Town {
   constructor(seed) {
     super(seed); this.seed = seed;
-    this.s = { cash: C.start, time: 0, peak: 0, goal: 0, title: 0, all: false, counts: {}, market: {}, noExport: {} };
-    this.imports = []; this.rush = 1; this.byRail = 44;                                         // nothing comes for nothing here, a recipe takes as long as it says, and the train pays best
+    this.s = { cash: C.start, time: 0, peak: 0, goal: 0, goals: C.goals.length, title: 0, all: false, counts: {}, market: {}, noExport: {} };
+    this.imports = []; this.brings = []; this.rush = 1; this.byRail = 44; this.bySea = 50;                                         // nothing comes for nothing here, a recipe takes as long as it says, and trains and ships pay best
     this.money = Object.fromEntries(MONEY.map((k) => [k, 0]));
     this.stat = Object.fromEntries(GOODS.map((g) => [g, { made: 0, used: 0, shop: 0, build: 0, out: 0 }]));   // loads lately; perMin() makes a rate of it
     this.want = {}; this.supply = {}; for (const g in C.wants) { this.want[g] = 0; this.supply[g] = 0; }
@@ -113,14 +113,15 @@ export class City extends Town {
   /** A small yard needn't wait for a full truck. */
   ready(l) { return l.out >= 3 || (l.out >= 1 && this.time - (l.sent || 0) > 14); }
   exports(g) { return !this.s.noExport[g]; }
-  exportPrice(g, by) { const m = this.s.market[g] || 0; return C.goods[g].price * Math.max(C.exportFloor, 1 - 0.6 * m / C.goods[g].depth) * (by === "rail" ? C.railPay : 1); }
+  exportPrice(g, by) { const m = this.s.market[g] || 0; return C.goods[g].price * Math.max(C.exportFloor, 1 - 0.6 * m / C.goods[g].depth) * (by === "rail" ? C.railPay : by === "sea" ? C.sea.pay : 1); }
   used(g, n, at, by) {
-    super.used(g, n, at, by); const S = this.stat[g]; S.used += n; if (by !== "road" && by !== "rail") return;
-    let sum = 0; for (let k = 0; k < n; k++) { sum += this.exportPrice(g, by); this.s.market[g] = Math.min(C.goods[g].depth * 1.6, (this.s.market[g] || 0) + 1); }
+    super.used(g, n, at, by); const S = this.stat[g]; S.used += n; if (by !== "road" && by !== "rail" && by !== "sea") return;
+    let sum = 0; for (let k = 0; k < n; k++) { sum += this.exportPrice(g, by); this.s.market[g] = Math.min(C.goods[g].depth * 1.6, (this.s.market[g] || 0) + (by === "sea" ? C.sea.press : 1)); }
     S.out += n; this.count("export", n); this.count("sold." + g, n); this.earn(sum, "export"); const o = by === "rail" ? { x: -SIZE.x + 18, z: this.ground.rail } : { x: clamp(at.x, -SIZE.x + 6, SIZE.x - 6), z: at.z }; this.say({ type: "sale", ...o, amount: sum, g });
   }
   makesOne(l, g) { super.makesOne(l, g); this.stat[g].made++; this.count("made." + g); }
   railed(n) { this.count("rail", n); }
+  sailed() { this.count("ships"); }
   fare(n, by) { if (by === "metro") { this.count("riders", n); this.earn(n * C.metro.fare, "metro"); } else this.earn(n * C.train.fare, "metro"); }
   /** Loads somebody pays for: shops, offices, builders. */
   sold(l, g, n, pay, kind) { const sum = C.goods[g].price * pay * n; this.earn(sum, kind); this.stat[g].used += n; this.stat[g][kind] += n; this.count("sold." + g, n); this.say({ type: "sale", x: l.x, z: l.z, amount: sum, g }); }
@@ -246,7 +247,7 @@ export class City extends Town {
     const g = C.goals[k]; if (!g) return null; const c = this.s.counts, n = (f) => { let k = 0; for (const l of this.lots.values()) if (l.built >= 1 && f(l)) k++; return k; }, long = (net, f) => { let k = 0; for (const e of net.edges.values()) if (!e.fixed && f(e)) k += e.curve.len; return k; };
     const now = {
       road: () => this.reach(), raw: () => n((l) => !!LOTS[l.kind].makes && this.rate(l) > 0 && l.e), homes: () => this.popN, export: () => c.export, factory: () => c["made.planks"], food: () => c["made.food"], shops: () => c["shop.food"], level2: () => c.level2, steel: () => c["made.steel"], furniture: () => c["sold.furniture"],
-      rail: () => c.rail, electronics: () => c["sold.electronics"], tower: () => c.level3, land: () => c.land, concrete: () => c["made.concrete"], flights: () => c.flights, office: () => n((l) => LEVELS[l.kind]?.[0] === "office"), city: () => this.popN, metro: () => c.riders, glass: () => c["made.glass"], sky: () => c.level4,
+      rail: () => c.rail, electronics: () => c["sold.electronics"], tower: () => c.level3, land: () => c.land, concrete: () => c["made.concrete"], ships: () => c.ships, flights: () => c.flights, office: () => n((l) => LEVELS[l.kind]?.[0] === "office"), city: () => this.popN, metro: () => c.riders, glass: () => c["made.glass"], sky: () => c.level4,
       subway: () => this.lines.reduce((a, l) => a + (l.legs[0][0].k.whole ? l.len : 0), 0), cars: () => c["sold.cars"], skyline: () => this.sky, metropolis: () => this.popN,
     }[g.id]() || 0; return { ...g, now: clamp(Math.floor(now), 0, g.need), done: now >= g.need };
   }
@@ -262,18 +263,24 @@ export class City extends Town {
     const net = (N) => ({ next: N.next, nodes: [...N.nodes.values()].filter((n) => !n.tram).map((n) => [n.id, n2(n.x), n2(n.z), n2(n.h), ...(n.gate ? [1] : [])]), edges: [...N.edges.values()].filter((e) => !e.own && e.k.tram !== true).map((e) => [e.id, e.kind, e.a, e.b, e.curve.p.flat().map(n2), extras(e)]) });
     // What's on the road or on a train goes back to where it came from.
     const back = new Map(), give = (id, g, n) => { if (!n) return; if (!back.has(id)) back.set(id, {}); const o = back.get(id); o[g] = (o[g] || 0) + n; }; for (const v of this.traffic.list) if (v.kind === "truck" && v.n) give(v.home, v.g, v.n); for (const t of this.trains.list) for (const c of t.cargo) if (c) give(t.at, c.g, c.n);
-    const lots = [...this.lots.values()].map((l) => { const o = { id: l.id, k: l.kind, x: n2(l.x), z: n2(l.z), a: Math.round(l.a * 1e5) / 1e5, v: l.v, b: Math.round(l.built * 100) / 100, p: l.paid }; const add = (k, v) => { if (v) o[k] = v; }, out = back.get(l.id); add("o", Math.round((l.out + (out ? Object.values(out).reduce((a, b) => a + b, 0) : 0)) * 100) / 100); add("m", l.made); add("mk", l.make); add("go", l.go && 1); add("up", l.up && 1); if (l.people !== undefined) { o.n = Math.round(l.people * 10) / 10; o.h = Math.round(l.happy); } const st = map(l.stock); if (Object.keys(st).length) o.s = st; if (l.want) o.w = l.want; add("c", Math.floor(l.crew || 0)); add("sp", l.sup && Math.round(l.sup * 100) / 100); return o; });
+    const lots = [...this.lots.values()].map((l) => { const o = { id: l.id, k: l.kind, x: n2(l.x), z: n2(l.z), a: Math.round(l.a * 1e5) / 1e5, v: l.v, b: Math.round(l.built * 100) / 100, p: l.paid }; const add = (k, v) => { if (v) o[k] = v; }, out = back.get(l.id); add("o", Math.round((l.out + (out ? Object.values(out).reduce((a, b) => a + b, 0) : 0)) * 100) / 100); add("m", l.made); add("mk", l.make); add("go", l.go && 1); add("up", l.up && 1); if (l.people !== undefined) { o.n = Math.round(l.people * 10) / 10; o.h = Math.round(l.happy); } const st = map(l.stock); if (Object.keys(st).length) o.s = st; if (l.want) o.w = l.want; add("c", Math.floor(l.crew || 0)); add("sp", l.sup && Math.round(l.sup * 100) / 100); if (l.slots) this.packed(l, o, out); return o; });
     const stations = [...this.stations.values()].map((s) => { const slots = s.slots.map((q) => [q.g, Math.round(q.n * 100) / 100]), q = back.get(s.id); if (q) for (const g in q) { let n = q[g]; for (const own of [true, false]) for (const t of slots) if (n > 0 && (own ? t[0] === g : !t[0])) { const k = Math.min(n, 24 - t[1]); if (k > 0) { t[0] = g; t[1] += k; n -= k; } } } return { id: s.id, r: [s.rect.x, s.rect.z, s.rect.a, s.rect.w, s.rect.d], n: s.n, len: s.len, name: s.name, world: s.world || undefined, pax: s.pax || undefined, mode: s.mode, in: s.in, out: s.out, slots, moved: s.moved }; });
     return { v: 3, seed: this.seed, land: this.land.join(""), next: this.next, s: { ...this.s, cash: Math.round(this.s.cash * 100) / 100 }, supply: map(this.supply), road: net(this.roads), rail: net(this.rails), metro: net(this.metro), gates: this.gates.map((g) => [g.gate, g.kind]), lots, areas: [...this.areas.values()].map((a) => [a.id, a.type, n2(a.x), n2(a.z), a.a, n2(a.w), n2(a.d), a.v]), stations, stops: [...this.stops.values()].map(({ on, near, nearVer, nearT, wait, ...s }) => s) };
+  }
+  /** What lies in storage or a terminal, with what its trucks had on them, and in the hold of the ship at its quay. */
+  packed(l, o, out) {
+    const S = l.slots.map((q) => [q.g, Math.round(q.n * 100) / 100]); delete o.o; for (const g in out || {}) { let n = out[g]; for (const own of [true, false]) for (const q of S) if (n > 0 && (own ? q[0] === g : !q[0])) { const k = Math.min(n, HEAP - q[1]); if (k > 0) { q[0] = g; q[1] += k; n -= k; } } }
+    o.q = S; if (l.only) o.f = l.only; if (l.kind !== "port") return; o.d = l.d; o.sn = l.ships; o.mv = l.moved; const s = this.ships.at(l); if (s && s.phase === "load" && s.cargo.length) o.sh = s.cargo;
   }
   /** A saved city, or null when it's none (a city from before the free roads, version 1 and 2, can't come along). */
   static load(j) {
     if (!j || j.v !== 3) return null; const c = new City(j.seed); c.quiet = true; c.land.set([...j.land].map(Number)); Object.assign(c.s, j.s); Object.assign(c.supply, j.supply);
     for (const [N, o] of [[c.roads, j.road], [c.rails, j.rail], [c.metro, j.metro]]) { for (const [id, x, z, h, gate] of o.nodes) N.nodes.set(id, { id, x, z, h, edges: [], ...(gate ? { gate: true } : {}) }); for (const [id, kind, a, b, p, more] of o.edges) { if (!KINDS[kind]) return null; N.next = id; N.edge(kind, N.nodes.get(a), N.nodes.get(b), new Curve([0, 2, 4, 6].map((i) => [p[i], p[i + 1]])), more); } N.next = o.next; }
     for (const [id, kind] of j.gates) c.gates.push({ gate: id, node: c.roads.nodes.get(id), kind });
-    for (const o of j.lots) { const K = LOTS[o.k], l = { id: o.id, kind: o.k, x: o.x, z: o.z, a: o.a, w: K.w, d: K.d, e: null, s: 0, gap: 0, built: o.b, age: 99, v: o.v, stock: o.s || {}, coming: {}, out: o.o || 0, busy: 0, prog: 0, made: o.m || 0, seen: 0, paid: o.p || 0, crew: o.c || 0 }; if (o.mk) l.make = o.mk; l.model = l.make ? RECIPES[l.make].kind : K.models[l.v % K.models.length]; if (LEVELS[o.k]) Object.assign(l, { go: !!o.go, up: !!o.up, people: o.n || 0, happy: o.h ?? 50, want: o.w || null, sup: o.sp || 0 }); c.lots.set(l.id, l); }
+    if ((j.s.goals || 25) < C.goals.length) { c.s.goals = C.goals.length; if (c.s.goal > C.goals.findIndex((g) => g.id === "ships")) c.s.goal++; }                       // a goal came in between
+    for (const o of j.lots) { const K = LOTS[o.k], l = { id: o.id, kind: o.k, x: o.x, z: o.z, a: o.a, w: K.w, d: K.d, e: null, s: 0, gap: 0, built: o.b, age: 99, v: o.v, stock: o.s || {}, coming: {}, out: o.o || 0, busy: 0, prog: 0, made: o.m || 0, seen: 0, paid: o.p || 0, crew: o.c || 0 }; if (o.mk) l.make = o.mk; l.model = l.make ? RECIPES[l.make].kind : K.models[l.v % K.models.length]; if (K.slots) Object.assign(l, { slots: (o.q || []).map(([g, n]) => ({ g, n })), only: o.f || null, d: o.d || K.d, ships: o.sn || 0, moved: o.mv || 0, hold: o.sh || null }); if (LEVELS[o.k]) Object.assign(l, { go: !!o.go, up: !!o.up, people: o.n || 0, happy: o.h ?? 50, want: o.w || null, sup: o.sp || 0 }); c.lots.set(l.id, l); }
     for (const [id, type, x, z, a, w, d, v] of j.areas) c.areas.set(id, { id, type, x, z, a, w, d, v, grow: 0.5 });
     for (const o of j.stations) { const [x, z, a, w, d] = o.r, st = { id: o.id, rect: { x, z, a, w, d }, n: o.n, len: o.len, name: o.name, world: !!o.world, pax: !!o.pax, mode: o.mode, in: o.in, out: o.out, slots: o.slots.map(([g, n]) => ({ g, n })), coming: {}, busy: 0, moved: o.moved || 0, q: [], tracks: [] }; c.stations.set(st.id, st); c.tracksOf(st); }
-    for (const s of j.stops) c.stops.set(s.id, { ...s, wait: 0 }); c.next = j.next; for (const N of [c.roads, c.rails, c.metro]) N.refresh(); c.quiet = false; c.works(); for (const l of c.lots.values()) c.settle(l); c.changed(); c.reach(); c.grow(0); return c;
+    for (const s of j.stops) c.stops.set(s.id, { ...s, wait: 0 }); c.next = j.next; for (const N of [c.roads, c.rails, c.metro]) N.refresh(); c.quiet = false; c.works(); for (const l of c.lots.values()) c.settle(l); c.changed(); for (const l of c.ships.ports) { if (l.hold && c.ships.quay(l)) c.ships.add(l, l.hold); delete l.hold; } c.reach(); c.grow(0); return c;
   }
 }

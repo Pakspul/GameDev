@@ -86,7 +86,7 @@ export const CONFIG = {
   // ---- Happiness of a home: starts at base; the rest is added (or taken) at most this much
   happy: { base: 52, parks: 22, food: 16, furniture: 10, electronics: 6, cars: 4, metro: 10, school: 7, clinic: 7, noShops: -8, pollution: -46, noWork: -18, jam: -10, big: -20, bigFrom: 700, bigTo: 5000 },
   // Smoke and dirt: how much, by what the building looks like, and how far it drifts
-  pollution: { reach: 22, sawmill: 10, foodworks: 7, steelworks: 26, chemworks: 28, furnifab: 9, elecfab: 5, mine: 12, well: 14, airport: 16, lumber: 2, quarry: 12, sandpit: 7, cementworks: 18, glassworks: 12, carworks: 8 },
+  pollution: { reach: 22, sawmill: 10, foodworks: 7, steelworks: 26, chemworks: 28, furnifab: 9, elecfab: 5, mine: 12, well: 14, airport: 16, lumber: 2, quarry: 12, sandpit: 7, cementworks: 18, glassworks: 12, carworks: 8, port: 9 },
   park: { reach: 22, power: 9 }, school: { reach: 44 }, clinic: { reach: 52 },
 
   // ---- What it costs to lay, a unit of length, and to keep, a minute. A bridge costs `up` times more a level, a tunnel `down`.
@@ -99,18 +99,19 @@ export const CONFIG = {
   metro: { fare: 1.6, train: 30, stop: 25, reach: 30, park: 0.7, colors: ["#e8433a", "#2f7fe0", "#ffb300", "#2fae5a", "#9a4fd0", "#f07820", "#12a5a5", "#e0559a"] },   // dollars a ride; upkeep of a train and a stop; how far people walk to it; how many of those who could take it leave the car at home
   train: { keep: 25, fare: 5 },   // upkeep of a train a minute; what a passenger pays
   railPay: 1.25,                  // export by train pays this × the export price
+  sea: { pay: 1.5, press: 0.5 },  // export by ship pays this ×, and a load presses the price only this much: the world over the sea is big
   airport: { plane: 8, takes: { electronics: 2.1, furniture: 1.8, food: 1.5 }, tourists: 1.35 },
   exportFloor: 0.4,               // the export price never drops below this part
 
   // ---- What stands on a lot. cost: once, all of it back when you clear it. keep: dollars a minute. Fields and woods by the 100 square units
   build: {
-    home: { cost: 80 }, shop: { cost: 160 }, office: { cost: 320 }, factory: { cost: 1200, keep: 30 },
+    home: { cost: 80 }, shop: { cost: 160 }, office: { cost: 320 }, factory: { cost: 1200, keep: 30 }, depot: { cost: 600, keep: 5 }, port: { cost: 24000, keep: 200 },
     farm: { cost: 450, keep: 12 }, lumber: { cost: 450, keep: 12 }, mine: { cost: 700, keep: 12 }, well: { cost: 700, keep: 12 }, quarry: { cost: 700, keep: 12 }, sandpit: { cost: 700, keep: 12 }, field: { cost: 30 }, wood: { cost: 30 },
     park: { cost: 220, keep: 2 }, school: { cost: 5000, keep: 60 }, clinic: { cost: 11000, keep: 110 }, airport: { cost: 26000, keep: 220 },
     station: { cost: 2500, keep: 30 }, halt: { cost: 3500, keep: 40 }, track: { cost: 900 }, yard: { cost: 500 }, stop: { cost: 3000 }, tramstop: { cost: 900 }, substop: { cost: 6000 },
   },
   // The town's size that opens a tool, a kind of ground or a recipe. The game keeps unfolding.
-  unlock: { park: 30, ore: 90, mine: 90, steel: 90, avenue: 130, furniture: 160, rail: 230, station: 230, school: 280, oil: 360, well: 360, plastic: 360, electronics: 400, stone: 450, quarry: 450, concrete: 450, highway: 500, ramp: 500, office: 520, airport: 600, streetm: 640, avenuem: 640, halt: 640, clinic: 680, sand: 750, sandpit: 750, glass: 750, metro: 850, stop: 640, subway: 1100, cars: 1400 },
+  unlock: { park: 30, depot: 75, ore: 90, mine: 90, steel: 90, avenue: 130, furniture: 160, rail: 230, station: 230, school: 280, oil: 360, well: 360, plastic: 360, electronics: 400, stone: 450, quarry: 450, concrete: 450, highway: 500, ramp: 500, office: 520, airport: 600, streetm: 640, avenuem: 640, halt: 640, clinic: 680, sand: 750, sandpit: 750, glass: 750, metro: 850, port: 700, stop: 640, subway: 1100, cars: 1400 },
   titles: [0, 40, 120, 300, 600, 1000, 2000, 4000, 8000],   // hamlet, village, town, …
 
   // ---- Goals, one at a time: what the card at the top asks, and what it pays
@@ -135,6 +136,7 @@ export const CONFIG = {
     { id: "city", need: 900, pay: 20000 },
     { id: "metro", need: 300, pay: 25000 },
     { id: "glass", need: 10, pay: 12000 },
+    { id: "ships", need: 2, pay: 20000 },
     { id: "sky", need: 1, pay: 30000 },
     { id: "subway", need: 100, pay: 25000 },
     { id: "cars", need: 10, pay: 30000 },

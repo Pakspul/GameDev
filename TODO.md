@@ -23,6 +23,7 @@ The concrete next steps, roughly in order. Tick a box when it's done (`- [x]`), 
 - [x] Language work for Unscrew, per the decision above
 - [ ] Freightown: try the levels, the subway and Fine-tune on a phone (is it clear where a ramp can start?)
 - [ ] Freightown: tap roads and rails on a phone and change them (level, one way, metro in the road): is the panel easy with a thumb, do you see enough of the road?
+- [ ] Freightown: try the harbour and storage on a phone (is a place for a terminal easy to find, does the buffer make a difference you notice, frame rate at the quay)
 - [ ] Lie Low: playtest on a phone (is fooling the hunters fun, is it clear why you're cornered, does the middle drag, is the replay worth watching; questions in [docs/LIE-LOW.md](docs/LIE-LOW.md#what-to-find-out-by-playing))
 - [ ] Freightown: playtest the money game on the free roads on a phone (are prices clear while you draw, are fields and woodland clear, is the logistics fun, is the metro worth building, do you find out what a skyscraper needs, drawing with one finger, the pace, frame rate in a big city; questions in [docs/FREIGHTOWN.md](docs/FREIGHTOWN.md))
 - [ ] Nook & Cranny: playtest the 21 puzzles on a phone (is the third one in a place still fun, smooth and not too warm, is 45 things right, is opening and the keys clear, is the night too dark; questions in [docs/HIDDEN-OBJECTS.md](docs/HIDDEN-OBJECTS.md#what-to-look-at-in-the-next-playtest))

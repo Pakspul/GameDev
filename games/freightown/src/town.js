@@ -4,6 +4,7 @@
 import { Net, Curve, KINDS, TRAMS, HIGH, COVER, levelOf, turnOf, kindOf, extras } from "./net.js";
 import { Traffic } from "./traffic.js";
 import { Trains, TRAIN, WAGONS, LOAD } from "./trains.js";
+import { Ships, PORT } from "./ships.js";
 import { CONFIG as C } from "./config.js";
 import { rng } from "./map.js";
 
@@ -26,7 +27,9 @@ export const LOTS = {
   office3: { w: 8.6, d: 8.6, models: ["office3_a", "office3_b"], jobs: 150, uses: { furniture: 0.8, electronics: 0.8 }, cap: 8 },
   office4: { w: 8.6, d: 8.6, models: ["office4_a", "office4_b", "office4_c"], jobs: 500, uses: { furniture: 1.4, electronics: 1.4 }, cap: 16 },
   factory: { w: 8.6, d: 8.6, jobs: 12, trucks: 3 },
-  depot: { w: 8.6, d: 8.6, models: ["warehouse_a", "warehouse_b", "warehouse_c"], jobs: 8 },
+  // Storage: a buffer. slots: pieces of storage of HEAP loads, most: how many of them one good can take.
+  depot: { w: 8.6, d: 8.6, models: ["store_a", "store_b", "store_c"], jobs: 8, slots: 2, most: 1, trucks: 2 },
+  port: { w: PORT.w, d: PORT.min, models: ["port_gate"], jobs: 40, slots: 10, most: 4, trucks: 6 },   // as deep as it takes to reach the river (ships.js)
   farm: { w: 9, d: 8, models: ["farmyard"], makes: "grain", area: "field", trucks: 3, jobs: 4 },
   lumber: { w: 8.6, d: 8.6, models: ["lumber"], makes: "wood", area: "wood", trucks: 3, jobs: 5 },
   mine: { w: 8.6, d: 8.6, models: ["mine"], makes: "ore", rate: 6, trucks: 3, jobs: 8 },
@@ -49,6 +52,7 @@ const deep = (pax, n) => trackAt(pax, n - 1) + 1.1 + (pax && n % 2 === 0 ? 1.3 :
 export const SEATS = 180;                             // people in a passenger train
 const DEEP = 5;                                       // half a platform in a tunnel: a whole train stands along it
 const SHIFT = 420, WALK = 1.7, LAZY = 0.25;           // seconds people work before they go home; how fast they walk; what a works does without them
+const NEAR = 32;                                      // seconds of driving: storage works for what's around it
 const CARS = 420;                                     // private cars on the road, at most
 const IMPORTS = ["electronics", "cars", "furniture", "plastic", "glass"];
 
@@ -59,6 +63,8 @@ export class Town {
     this.lots = new Map(); this.areas = new Map(); this.stations = new Map(); this.stops = new Map(); this.lines = []; this.next = 1; this.ver = 1; this.time = 0; this.tick = 0; this.river = null;
     this.stats = { made: 0, used: 0, rail: 0, out: 0, rides: 0, trips: 0 }; this.moves = []; this.recent = []; this.events = []; this.gates = []; this.crossings = []; this.walkers = []; this.later = []; this.quiet = false;
     this.imports = IMPORTS;                             // what trains bring from the world, for nothing
+    this.ships = new Ships(this); this.brings = ["cars", "electronics"];   // what ships bring from the world, for nothing
+    this.bySea = 34;                                    // how much a ship is worth, against a drive to the edge of the map
     this.byRail = 22;                                   // how much a train to the world is worth, against a drive to the edge of the map
     this.rush = 1.6;                                    // how much faster than its recipe a factory works
   }
@@ -90,7 +96,7 @@ export class Town {
   cell(l) { const k = Math.floor(l.x / 16) * 4096 + Math.floor(l.z / 16); let c = this.cells.get(k); if (!c) this.cells.set(k, (c = [])); c.push(l); }
   /** The lots whose middle is within r of a place (or a bit further). */
   *around(x, z, r) { if (!this.cells) { this.cells = new Map(); for (const l of this.lots.values()) this.cell(l); } for (let i = Math.floor((x - r) / 16); i <= Math.floor((x + r) / 16); i++) for (let j = Math.floor((z - r) / 16); j <= Math.floor((z + r) / 16); j++) { const c = this.cells.get(i * 4096 + j); if (c) yield* c; } }
-  *others() { yield* this.areas.values(); for (const s of this.stations.values()) yield s.rect; for (const s of this.stops.values()) if ((s.ent ? s.ent.plaza : s.plaza) && !(this.moving && this.moving.has(s))) yield s.ent || s; }
+  *others() { yield* this.areas.values(); for (const l of this.ships.ports) { yield l; yield l.berth; } for (const s of this.stations.values()) yield s.rect; for (const s of this.stops.values()) if ((s.ent ? s.ent.plaza : s.plaza) && !(this.moving && this.moving.has(s))) yield s.ent || s; }
   /** What takes up ground near a place. */
   *near2(x, z, r) { yield* this.around(x, z, r + 12); for (const o of this.others()) if (Math.hypot(o.x - x, o.z - z) < r + Math.hypot(o.w, o.d) / 2) yield o; }
   /** What needs a good, and what makes one. Known until something is built or cleared. */
@@ -102,9 +108,9 @@ export class Town {
   *solids() { yield* this.lots.values(); yield* this.others(); }
   /** How far a point is from a rectangle; 0 inside. */
   away(r, x, z) { const [u, v] = this.local(r, x, z); return Math.hypot(Math.max(0, Math.abs(u) - r.w / 2), Math.max(0, Math.abs(v) - r.d / 2)); }
-  /** Is a rectangle free of water, ways and other things? What lies in a tunnel below it doesn't count. `not` is left out, and so is what's in the set `skip`. */
+  /** Is a rectangle free of water (but for a quay), ways and other things? What lies in a tunnel below it doesn't count. `not` is left out, and so is what's in the set `skip`. */
   fits(r, not = null, skip = null) {
-    for (const [x, z] of [...this.corners(r), [r.x, r.z]]) if (!this.inside(x, z, 2) || this.wet(x, z) > -1.2) return false;
+    for (const [x, z] of [...this.corners(r), [r.x, r.z]]) if (!this.inside(x, z, 2) || (!r.quay && this.wet(x, z) > -1.2)) return false;
     const R = Math.hypot(r.w, r.d) / 2; for (const o of this.near2(r.x, r.z, R)) if (o !== not && !(not && not.rect === o) && !(skip && skip.has(o)) && this.overlap(r, o)) return false;
     for (const net of [this.roads, this.rails, this.metro]) for (const e of net.edges.values()) {
       if ((e.own && not && e.own === not.id) || e.k.tram === true) continue; const c = e.curve, h = e.k.half - 0.08; if (r.x < c.x0 - R - h || r.x > c.x1 + R + h || r.z < c.z0 - R - h || r.z > c.z1 + R + h) continue;
@@ -197,6 +203,7 @@ export class Town {
   // ---- Lots -------------------------------------------------------------------------------------------------------------------------
   /** Where a lot of a kind would come, near a point. */
   spot(kind, x, z, w = LOTS[kind].w, d = LOTS[kind].d, on = null) {
+    if (kind === "port") return this.ships.spot(x, z);
     const f = on || this.roads.front(x, z, d + 6); if (!f || Math.abs(this.roads.h(f.e, f.s)) > 0.3) return null; const e = f.e, side = f.side, c = e.curve, tries = [], a = e.ta + 0.2, n = Math.max(1, Math.floor((c.len - e.ta - e.tb - 0.4) / 4.3)), pad = Math.max(0, (c.len - e.ta - e.tb - 0.4 - n * 4.3) / 2), g = (f.s - a - pad - w / 2) / 4.3;
     const put = (s) => { const o = c.at(clamp(s, w * 0.3, c.len - w * 0.3)), nx = -o.tz * side, nz = o.tx * side, k = e.k.half + d / 2 + 0.06; return { x: o.x + nx * k, z: o.z + nz * k, a: Math.atan2(-nx, -nz), w, d, e, s, gap: 0 }; };
     const at = c.at(f.s); for (const l of this.around(at.x, at.z, w + 12)) if (l.e === e && l.side === side) for (const m of [-1, 1]) { const s = l.s0 + m * (l.w + w) / 2 * 1.002; if (Math.abs(s - f.s) < w * 0.75) tries.push(s); }
@@ -205,6 +212,7 @@ export class Town {
   }
   put(kind, spot, more = {}) {
     const K = LOTS[kind], l = { ...spot, id: this.next++, kind, built: 0, age: 0, v: Math.floor(this.rand() * 1000), stock: {}, coming: {}, out: 0, busy: 0, prog: 0, made: 0, seen: 0, ...more }; delete l.ok;
+    delete l.berth; if (K.slots) { l.slots = Array.from({ length: K.slots }, () => ({ g: null, n: 0 })); l.only = l.only || null; }
     if (kind === "factory") { l.make = l.make || this.wanted(); l.model = RECIPES[l.make].kind; } else l.model = l.model || K.models[l.v % K.models.length]; this.lots.set(l.id, l); if (this.cells) this.cell(l); this.settle(l); if (K.area) this.works(); this.ver++; return l;
   }
   /** What a new factory makes, when nobody says: what there's most of nearby without a use. */
@@ -242,6 +250,15 @@ export class Town {
   addTrack(st) { if (st.n >= 8) return false; const g = this.grown(st); if (!st.world && !this.fits(g, st)) return false; st.rect = g; st.n++; this.tracksOf(st); this.changed(); return true; }
   addYard(st, quiet = false) { if (st.pax || st.slots.length >= this.most(st)) return false; st.slots.push({ g: null, n: 0 }); if (!quiet) this.ver++; return true; }
   room(st, g) { if (st.world) return 60; let r = 0; const most = this.wants(st, g) > 0 ? Math.max(1, st.slots.length >> 1) : 1; let own = 0, free = 0; for (const s of st.slots) if (s.g === g) { own++; r += HEAP - s.n; } else if (!s.g) free++; r += HEAP * Math.min(free, Math.max(0, most - own)); return r - Object.entries(st.coming).reduce((a, [k, n]) => a + (k === g ? n : 0), 0); }
+  /** The same for storage and a terminal: `only` is the one good it's for, if you chose one. Goods on their way that have no
+   *  place yet will need one of the empty pieces. */
+  space(l, g) {
+    if (l.built < 1 || (l.only && l.only !== g)) return 0; let r = 0, own = 0, free = 0; for (const s of l.slots) if (s.g === g) { own++; r += HEAP - s.n; } else if (!s.g) free++; for (const k in l.coming) if (k !== g && l.coming[k] > 0.5 && !l.slots.some((s) => s.g === k)) free--;
+    if (l.kind === "port") for (const k of this.brings) if (k !== g && !l.slots.some((s) => s.g === k) && !(l.coming[k] > 0.5)) free--;        // a place for each thing a ship brings
+    return r + HEAP * Math.max(0, Math.min(free, (l.only ? l.slots.length : LOTS[l.kind].most) - own)) - (l.coming[g] || 0);
+  }
+  /** Does this good leave by ship? What ships bring doesn't. */
+  bySeaToo(g) { return this.exports(g) && !this.brings.includes(g); }
   has(st, g) { let n = 0; for (const s of st.slots) if (s.g === g) n += s.n; return n; }
   stow(st, g, n) { for (const s of [...st.slots].sort((a, b) => (b.g === g) - (a.g === g) || b.n - a.n)) { if (n <= 0) break; if (s.g !== g && s.g) continue; const k = Math.min(n, HEAP - s.n); if (k > 0) { s.g = g; s.n += k; n -= k; } } return n; }
   take(st, g, n) { let got = 0; for (const s of [...st.slots].sort((a, b) => a.n - b.n)) { if (s.g !== g || got >= n) continue; const k = Math.min(n - got, s.n); s.n -= k; got += k; if (!s.n) s.g = null; } return got; }
@@ -262,7 +279,7 @@ export class Town {
   bound(st, to) { const out = []; if (st.mode === "in" || to.mode === "out") return out; if (st.world) { for (const g of this.imports) { const n = Math.min(10, this.wants(to, g)); if (n > 1) out.push([g, n]); } return out; } const all = {}; for (const s of st.slots) if (s.g) all[s.g] = (all[s.g] || 0) + s.n; for (const g in all) { const here = this.wants(st, g), n = Math.floor(all[g]); if (n < 1) continue; if (to.world) { if (!this.exports(g) || here > 4 || this.elsewhere(st, g)) continue; out.push([g, n]); } else if (this.wants(to, g) > here && this.room(to, g) > 3) out.push([g, Math.min(n, this.room(to, g))]); } return out.sort((a, b) => b[1] - a[1]); }
   elsewhere(st, g) { for (const o of this.stations.values()) if (o !== st && !o.world && o.mode !== "out" && this.joined(st, o) && this.wants(o, g) > 6 && this.room(o, g) > 6) return true; return false; }
   /** Loads of a good that places near a station still want. */
-  wants(st, g) { if (st.world) return 0; const k = st.id + g, m = this.wantMemo ||= new Map(), o = m.get(k); if (o && this.time - o[0] < 4) return o[1]; let n = 0; if (st.e) for (const l of this.users(g)) { const c = this.needs(l, g); if (c > 0 && l.e && Math.hypot(l.x - st.rect.x, l.z - st.rect.z) < 200 && this.traffic.time2(st.e, st.s, l.e, l.s) < 58) n += c; } m.set(k, [this.time, n]); return n; }
+  wants(st, g) { if (st.world) return 0; const k = st.id + g, m = this.wantMemo ||= new Map(), o = m.get(k); if (o && this.time - o[0] < 4) return o[1]; let n = 0; if (st.e) for (const l of this.users(g)) { const c = this.needs(l, g); if (c > 0 && l.e && Math.hypot(l.x - st.rect.x, l.z - st.rect.z) < 200 && this.traffic.time2(st.e, st.s, l.e, l.s) < 58) n += c; } if (st.e && this.bySeaToo(g)) for (const l of this.ships.ports) if (l.e && Math.hypot(l.x - st.rect.x, l.z - st.rect.z) < 200 && this.traffic.time2(st.e, st.s, l.e, l.s) < 58) n += clamp(this.space(l, g), 0, 20); m.set(k, [this.time, n]); return n; }
   runTrains(dt) {
     const T = this.trains;
     for (const t of T.step(dt)) this.events.push({ type: "train", t });
@@ -471,12 +488,14 @@ export class Town {
   // ---- Cargo -------------------------------------------------------------------------------------------------------------------------------------
   /** How many loads of g a place still wants. */
   needs(l, g) { if (l.built < 1) return 0; const on = (l.stock[g] || 0) + (l.coming[g] || 0); if (l.kind === "factory") return RECIPES[l.make].in[g] ? 8 - on : 0; const u = LOTS[l.kind].uses; return u && u[g] ? (LOTS[l.kind].cap || 4) - on : 0; }
-  /** Loads are gone for good: at a place (a lot), or out into the world. by: "work", "eat", "road", "rail" or "air". */
-  used(g, n, at, by) { if (by === "work") return; this.stats[by === "road" || by === "rail" ? "out" : "used"] += n; this.recent.push([this.time, g, n]); }
+  /** Loads are gone for good: at a place (a lot), or out into the world. by: "work", "eat", "road", "rail", "sea" or "air". */
+  used(g, n, at, by) { if (by === "work") return; this.stats[by === "road" || by === "rail" || by === "sea" ? "out" : "used"] += n; this.recent.push([this.time, g, n]); }
   /** Something was made. */
   makesOne(l, g) { l.made++; if (l.kind === "factory") this.stats.made++; }
   /** A train brought loads where they had to be. */
   railed() {}
+  /** A ship left a terminal. */
+  sailed() {}
   /** People paid for a ride. */
   fare() {}
   /** May this good leave for the world? */
@@ -485,19 +504,29 @@ export class Town {
   folks(l) { return LOTS[l.kind].people || 0; }
   /** Is there enough in the yard for a truck to leave? */
   ready(l) { return l.out >= 3; }
-  /** Sends what's ready to the best place for it: a customer by road, or a station when the train is the better way. */
+  /** How much storage wants a load of g. Up to half full it comes before the world outside, so that there's always something
+   *  for factories, shops and builders; the other half takes what trains and ships can't. */
+  buffer(l, g) { const full = this.has(l, g) / HEAP / (l.only ? l.slots.length : LOTS[l.kind].most); return full < 0.5 ? 50 : 80 - 60 * full; }
+  /** Sends what's ready to the best place for it: a customer by road, or a station when the train is the better way, a
+   *  terminal for a ship, or storage. `own`: who sends it, when that's no maker: "station", "depot" or "port". */
   dispatch() {
-    const sts = [...this.stations.values()].filter((s) => !s.world && !s.pax && s.e && s.slots.length), T = this.traffic, V = (g) => (C.goods[g].tier ? 1 : 0);
+    const ports = this.ships.ports.filter((l) => l.e && l.built >= 1 && this.ships.reached(l)), stores = [...this.lots.values()].filter((l) => l.kind === "depot" && l.e && l.built >= 1), sts = [...this.stations.values()].filter((s) => !s.world && !s.pax && s.e && s.slots.length), T = this.traffic, V = (g) => (C.goods[g].tier ? 1 : 0);
     const best = (from, e, s, g, n, own = null) => {
       let top = -999, pick = null; const offer = (v, o) => { if (v > top) { top = v; pick = o; } };
-      for (const l of this.users(g)) { const w = this.needs(l, g); if (w < 1 || !l.e || l === from) continue; const t = T.time2(e, s, l.e, l.s); if (t < 999) offer(70 - t * 1.1 + Math.min(6, w), { to: l, n: Math.min(3, w, n) }); }
+      for (const l of this.users(g)) { const w = this.needs(l, g); if (w < (own === "depot" && !l.want ? 2 : 1) || !l.e || l === from) continue; const t = T.time2(e, s, l.e, l.s); if (t < (own === "depot" ? NEAR : 999)) offer(70 - t * 1.1 + Math.min(6, w), { to: l, n: Math.min(3, w, n) }); }
+      if (own !== "port" && this.bySeaToo(g)) { const k = own === "depot" ? Math.floor(this.has(from, g) - HEAP * (from.only ? from.slots.length : 1) / 2) : n; if (k >= 1) for (const l of ports) if (this.space(l, g) >= 2) { const t = T.time2(e, s, l.e, l.s); if (t < 110) offer(this.bySea + V(g) * 6 - t * (own ? 0.4 : 0.9), { to: l, n: Math.min(3, k) }); } }
+      if (!own || own === "port") for (const l of stores) if (this.space(l, g) >= 2) { const t = T.time2(e, s, l.e, l.s); if (t < NEAR) offer(this.buffer(l, g) - t * 1.1, { to: l, n: Math.min(3, n) }); }
       if (!own) {
         for (const a of sts) { if (a.mode === "in" || this.room(a, g) < 2) continue; const t = T.time2(e, s, a.e, a.s); if (t > 90) continue; let v = -99; for (const b of this.stations.values()) { if (b.mode === "out" || !this.joined(a, b)) continue; const w = b.world ? (this.wants(a, g) > 4 || !this.exports(g) ? 0 : 1) : this.wants(b, g); if (b.world && w) v = Math.max(v, this.byRail + V(g) * 6); else if (!b.world && w > 2) v = Math.max(v, 52); } if (v > -99) offer(v - t * 1.1, { to: a, n: Math.min(3, n) }); }
         if (this.exports(g)) for (const q of this.gates) { if (!q.e) continue; const t = T.time2(e, s, q.e, q.s); if (t < 999) offer((V(g) ? 16 : 6) - t * 0.5, { to: q, n: Math.min(3, n) }); }
       } if (pick) pick.v = top; return pick;
     };
     this.trade(); for (const l of this.makers) { const K = LOTS[l.kind], g = this.makes(l); if (!K.trucks || !g || l.built < 1 || !l.e || l.busy >= K.trucks || !this.ready(l)) continue; const p = best(l, l.e, l.s, g, Math.floor(l.out)); if (p && this.send(l, p.to, g, p.n)) { l.out -= p.n; l.sent = this.time; } }
-    for (const st of sts) { if (st.busy >= 5 + st.slots.length * 2) continue; const goods = new Set(st.slots.filter((s) => s.g && s.n >= 1).map((s) => s.g)); let top = null; for (const g of goods) { const p = best(st, st.e, st.s, g, this.has(st, g), true); if (p && (!top || p.v > top.v)) { top = p; top.g = g; } } if (top && this.send(st, top.to, top.g, top.n)) this.take(st, top.g, top.n); }
+    for (const st of sts) { if (st.busy >= 5 + st.slots.length * 2) continue; const goods = new Set(st.slots.filter((s) => s.g && s.n >= 1).map((s) => s.g)); let top = null; for (const g of goods) { const p = best(st, st.e, st.s, g, this.has(st, g), "station"); if (p && (!top || p.v > top.v)) { top = p; top.g = g; } } if (top && this.send(st, top.to, top.g, top.n)) this.take(st, top.g, top.n); }
+    for (const l of [...stores, ...this.ships.ports]) {
+      if (!l.e || l.built < 1 || l.busy >= LOTS[l.kind].trucks) continue; let top = null; for (const g of new Set(l.slots.filter((s) => s.g && s.n >= 1).map((s) => s.g))) { if (l.kind === "port" && this.bySeaToo(g)) continue; const p = best(l, l.e, l.s, g, Math.floor(this.has(l, g)), l.kind); if (p && (!top || p.v > top.v)) { top = p; top.g = g; } }
+      if (top && this.send(l, top.to, top.g, top.n)) this.take(l, top.g, top.n);
+    }
   }
   send(from, to, g, n) { const v = this.traffic.start("truck", this.door(from), this.door(to), { g, n, home: from.id, target: to.id || 0, gate: !!to.gate, pace: 0.92 + this.rand() * 0.14 }); if (!v) return false; from.busy++; if (to.coming) to.coming[g] = (to.coming[g] || 0) + n; return true; }
   lost(list) { for (const v of list) { if (v.kind !== "truck") continue; if (v.n) { const t = this.lots.get(v.target) || this.stations.get(v.target); if (t && t.coming) t.coming[v.g] = Math.max(0, (t.coming[v.g] || 0) - v.n); } const h = this.lots.get(v.home) || this.stations.get(v.home); if (h) h.busy = Math.max(0, h.busy - 1); } }
@@ -516,7 +545,7 @@ export class Town {
     this.econ = (this.econ || 0) + dt; if (this.econ > 0.19) { const dt = this.econ; this.econ = 0; if (this.busyVer !== this.ver) { this.busyVer = this.ver; this.active = [...this.lots.values()].filter((l) => this.acts(l)); } for (const l of this.active) this.work(l, dt); }
     if (this.later.length) { const now = this.later.filter((q) => q[0] <= this.time); if (now.length) { this.later = this.later.filter((q) => q[0] > this.time); for (const q of now) q[1](); } }
     for (const v of this.traffic.step(dt)) if (v.there) this.arrive(v); else this.lost([v]);
-    this.runTrains(dt); this.runMetro(dt); this.stroll(dt); this.tick += dt; if (this.tick > 0.4) { this.people(this.tick); this.tick = 0; this.dispatch(); this.drivers(); this.recent = this.recent.filter((q) => this.time - q[0] < 60); this.moves = this.moves.filter((q) => this.time - q[0] < 60); }
+    this.runTrains(dt); this.ships.step(dt); this.runMetro(dt); this.stroll(dt); this.tick += dt; if (this.tick > 0.4) { this.people(this.tick); this.tick = 0; this.dispatch(); this.drivers(); this.recent = this.recent.filter((q) => this.time - q[0] < 60); this.moves = this.moves.filter((q) => this.time - q[0] < 60); }
   }
   /** Does anything happen in this lot by itself? */
   acts(l) { const K = LOTS[l.kind]; return l.built < 1 || l.kind === "factory" || !!K.makes || !!K.uses; }
@@ -550,7 +579,7 @@ export class Town {
    *  that level; without one, everything but what's hidden in a tunnel. `pad`: this much beside a way still counts, `top`: nothing higher than this. */
   at(x, z, level = 0, pad = 0, top = 99) {
     for (const s of this.stops.values()) { const e = s.ent; if (level ? levelOf(s.h) === level && (s.deep ? this.away(s, x, z) === 0 : Math.hypot(s.x - x, s.z - z) < 2) : e ? Math.hypot(e.x - x, e.z - z) < 1.3 : Math.hypot(s.x - x, s.z - z) < (s.tram ? 1.3 : 2)) return { stop: s }; }
-    if (!level) { for (const l of this.lots.values()) if (this.away(l, x, z) === 0) return { lot: l }; for (const s of this.stations.values()) if (!s.world && this.away(s.rect, x, z) === 0) return { station: s }; }
+    if (!level) { for (const l of this.lots.values()) if (this.away(l, x, z) === 0) return { lot: l }; for (const l of this.ships.ports) if (this.away(l.berth, x, z) === 0) return { lot: l }; for (const s of this.stations.values()) if (!s.world && this.away(s.rect, x, z) === 0) return { station: s }; }
     let best = null; for (const net of [this.metro, this.roads, this.rails]) for (const e of net.edges.values()) { if (e.own || e.k.tram === true) continue; const c = e.curve, r = (net === this.metro ? 0.9 : e.k.half) + pad; if (x < c.x0 - r || x > c.x1 + r || z < c.z0 - r || z > c.z1 + r) continue; const q = c.near(x, z); if (q.d >= r) continue; const h = net.h(e, q.s); if (level ? levelOf(h) !== level : h < -COVER || h > top) continue; if (!best || (net !== best.net ? false : h > best.h + 1 || (Math.abs(h - best.h) <= 1 && q.d < best.d))) best = { edge: e, net, h, d: q.d, s: q.s }; } if (best) return best;
     if (!level) for (const a of this.areas.values()) if (this.away(a, x, z) === 0) return { area: a }; return null;
   }

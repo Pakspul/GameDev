@@ -4,6 +4,7 @@
 //   NW  airport            N  round suburbs            NE  farms, mines, a freight station
 //   W   the garden city    C  the centre in its ring   E   Eastbank, over the river
 //   SW  forest, quarry     S  station, motorway, city industry   SE  the Works: no road leads there, only rail
+//                          and the harbour on the river
 //
 // The Works is the test of the railway: raw materials, products and everybody who works there come and go by train.
 import { Town, LOTS, RECIPES, ST } from "./town.js";
@@ -11,7 +12,7 @@ import { Curve, HIGH } from "./net.js";
 
 const PI = Math.PI, TOP = 2 * HIGH;
 /** Where things are, for the tour and the tests. */
-export const PLACES = { centre: [0, -40], central: [0, 66], works: [286, 190], garden: [-290, -40], river: [166, 16] };
+export const PLACES = { centre: [0, -40], central: [0, 66], works: [286, 190], garden: [-290, -40], river: [166, 16], harbour: [148, 266] };
 
 export function bigCity() {
   const t = new Town(7), lost = []; t.quiet = true;
@@ -72,6 +73,9 @@ export function bigCity() {
   const FOR = 206; way("street", [-222, IND], [-222, FOR]); street([-222, FOR], [-384, FOR]); way("street", [-222, FOR], [-222, 284]); street([-222, 250], [-384, 250]); street([-350, FOR], [-350, 250]);
   way("street", [-120, IND], [-120, 280]); street([-222, 236], [-120, 236]); way("street", [-120, 236], [84, 236]); way("street", [84, 236], [84, IND]); way("street", [-10, 236], [-10, 284]);
 
+  // ---- The harbour, on the west bank below the railway: a terminal at the river, and three streets of storage and industry
+  const H0 = 246, H1 = 294, HX = (x, z) => x - (z - H0) * 0.085, HS = [137.5, 116, 94.5]; street([84, 236], [HX(HS[2], H0), H0]); for (const z of [H0, H1]) street(...[...HS].reverse().map((x) => [HX(x, z), z])); for (const x of HS) street([HX(x, H0), H0], [HX(x, H1), H1]); street([HX(HS[2], H1), H1], [HX(HS[2], H1) - 34, H1]);
+
   // ---- The Works: streets of its own. Nothing leads to them but rail
   const WX = [217, 262.5, 308, 353.5], WZ = [168, 188.2, 208.4]; for (const z of WZ) street(...WX.map((x) => [x, z])); for (const x of WX) street(...WZ.map((z) => [x, z]));
 
@@ -125,12 +129,16 @@ export function bigCity() {
     ["farm", -60, 230], ["farm", -30, 242], ["farm", 24, 230], ["farm", 56, 242], ["farm", -126, 200], ["farm", -150, 242], ["farm", -190, 230], ["farm", 78, 206],
     ["farm", 364, -12], ["well", 364, 2], ["farm", 364, 14], ["well", 364, 30], ["farm", 364, 44], ["farm", 364, -80], ["farm", 364, -110], ["farm", 250, -120], ["farm", 238, -150], ["farm", 290, -172], ["mine", 376, -112], ["mine", 376, -124], ["mine", 376, -136], ["mine", 376, -150], ["well", 364, -190], ["mine", 376, -190], ["mine", 376, -204], ["quarry", 330, -276], ["sandpit", 300, -262], ["well", 238, -200]]; for (const [k, x, z] of raw) put(k, x, z);
   for (const [a, b] of [[[-288, 216], [-268, 236]], [[-326, 216], [-306, 236]], [[-346, 222], [-332, 244]], [[-252, 216], [-230, 246]], [[-388, 263], [-345, 292]], [[-341, 263], [-292, 292]], [[-288, 263], [-232, 292]], [[-388, 216], [-356, 246]]]) land("wood", a, b);
-  for (const [a, b] of [[[-108, 190], [-74, 224]], [[-70, 190], [-36, 224]], [[-32, 190], [8, 224]], [[12, 190], [50, 224]], [[54, 190], [74, 224]], [[-112, 250], [-70, 290]], [[-66, 250], [-18, 290]], [[0, 250], [44, 290]], [[48, 250], [100, 290]], [[-170, 190], [-136, 228]], [[-212, 194], [-178, 224]], [[-212, 248], [-170, 288]], [[-166, 248], [-130, 288]],
+  for (const [a, b] of [[[-108, 190], [-74, 224]], [[-70, 190], [-36, 224]], [[-32, 190], [8, 224]], [[12, 190], [50, 224]], [[54, 190], [74, 224]], [[-112, 250], [-70, 290]], [[-66, 250], [-18, 290]], [[0, 250], [44, 288]], [[-170, 190], [-136, 228]], [[-212, 194], [-178, 224]], [[-212, 248], [-170, 288]], [[-166, 248], [-130, 288]],
     [[320, -22], [356, 0]], [[322, 6], [356, 26]], [[316, 32], [356, 56]], [[320, -72], [356, -50]], [[318, -100], [356, -78]], [[314, -128], [356, -106]], [[312, -152], [356, -134]], [[258, -112], [304, -90]], [[258, -160], [304, -134]], [[262, -200], [304, -180]], [[310, -198], [352, -176]], [[200, -140], [230, -100]]]) land("field", a, b);
   // The Works: two rows of factories a street, storage between them, offices near the passengers' station.
   const make = few(["planks", "steel", "food", "plastic", "glass", "furniture", "electronics", "steel", "cars", "food", "planks", "concrete", "electronics", "plastic", "furniture", "cars"]); let slot = 0;
   for (const e of [...t.roads.edges.values()]) { const o = e.curve.at(e.curve.len / 2); if (o.x < 210 || o.z < 160 || Math.abs(o.tz) > 0.5) continue; for (const m of [1, -1]) line(e, m, (s, x, z) => (z < WZ[0] ? ["office2", "park"] : z > WZ[2] ? ["park"] : [slot++ % 2 ? "depot" : "factory", "office2", "park"])); }
   for (const l of t.lots.values()) if (l.kind === "factory" && l.x > 200) t.setMake(l, make());
+  // The harbour: the terminal, storage along the first two streets, factories that use what's near behind them.
+  put("port", 150, 266); const north = few(["food", "furniture", "food", "steel", "concrete", "food"]); let turn = 0;
+  for (const e of [...t.roads.edges.values()]) { const o = e.curve.at(e.curve.len / 2); if (o.x < 76 || o.x > 150 || o.z < 243) continue; const across = Math.abs(o.tx) > 0.7, first = o.x > 125; for (const m of [1, -1]) line(e, m, (s, x, z) => (across ? (z < H0 ? ["office2", "shop2", "park"] : z > H1 ? null : [["shop2", "park", "office2"][turn++ % 3], "park"]) : first ? ["depot", "park"] : [["depot", "factory", "depot"][turn++ % 3], "office2", "park"])); }
+  for (const l of t.lots.values()) if (l.kind === "factory" && l.x > 76 && l.x < 150 && l.z > 240) t.setMake(l, north());
   // The city's own industry, along the avenue south of the motorway.
   for (const [g, x, z] of [["food", -40, IND - 6], ["food", -56, IND + 6], ["planks", -100, IND + 6], ["furniture", -84, IND + 6], ["concrete", 104, IND + 6], ["steel", 92, IND - 6], ["food", 68, IND - 6], ["plastic", -146, IND + 6], ["glass", -160, IND - 6]]) put("factory", x, z, { make: g });
 
@@ -146,8 +154,12 @@ export function bigCity() {
   };
   for (const pass of [2.4, 0]) for (const e of [...t.roads.edges.values()]) if (pass ? e.k.half >= 2.4 : true) for (const m of [1, -1]) line(e, m, (s, x, z) => zone(x, z));
   for (const l of t.lots.values()) { l.built = 1; l.age = 0; l.kept = 1; if (l.make || t.makes(l)) l.out = 2 + (l.v % 5); if (l.kind === "factory") l.stock = Object.fromEntries(Object.keys(RECIPES[l.make].in).map((g) => [g, 4])); }
+  // Storage has something in it from the start: products, and what the factories nearby work with.
+  const has = { works: few(["steel", "ore", "plastic", "planks", "glass", "furniture", "sand", "oil"]), port: few(["food", "grain", "concrete", "planks", "food", "furniture", "steel", "grain", "glass", "stone"]) }; for (const l of t.lots.values()) if (l.kind === "depot") for (const s of l.slots) { const g = has[l.x > 200 ? "works" : "port"](); if (t.has(l, g)) continue; s.g = g; s.n = 11 + Math.floor(t.rand() * 6); }
   t.quiet = false; t.works(); t.changed(); t.reach(); for (const l of t.lots.values()) if (l.far) l.crew = Math.floor(LOTS[l.kind].jobs * 0.7);
   // What lies in the yards when you come in (called once the city has run for a while).
-  const stock = () => { const fill = (s, list) => { if (s) list.forEach(([g, n], k) => { if (s.slots[k]) Object.assign(s.slots[k], { g, n }); }); }; fill(FC, [["food", 15], ["electronics", 14], ["grain", 13], ["furniture", 12]]); fill(FL, [["grain", 17], ["oil", 14], ["ore", 18]]); fill(FF, [["wood", 20], ["stone", 14], ["sand", 12]]); fill(FO, [["cars", 9], ["furniture", 12], ["steel", 10]]); fill(FI, [["ore", 20], ["wood", 16], ["oil", 12], ["sand", 10], ["grain", 15]]); };
+  const stock = () => { const fill = (s, list) => { if (s) list.forEach(([g, n], k) => { if (s.slots[k]) Object.assign(s.slots[k], { g, n }); }); }; fill(FC, [["food", 15], ["electronics", 14], ["grain", 13], ["furniture", 12]]); fill(FL, [["grain", 17], ["oil", 14], ["ore", 18]]); fill(FF, [["wood", 20], ["stone", 14], ["sand", 12]]); fill(FO, [["cars", 9], ["furniture", 12], ["steel", 10]]); fill(FI, [["ore", 20], ["wood", 16], ["oil", 12], ["sand", 10], ["grain", 15]]);
+    // A ship lies at the quay, half loaded.
+    for (const l of t.ships.ports) { [["food", 24], ["furniture", 18], ["food", 9], ["concrete", 14], ["cars", 8], ["planks", 21], ["electronics", 11], ["glass", 13], ["steel", 16]].forEach(([g, n], k) => Object.assign(l.slots[k], { g, n })); t.ships.list = []; const S = ["food", "furniture", "steel", "food", "glass", "planks"]; t.ships.add(l, Array.from({ length: 34 }, (_, k) => S[(k >> 2) % 6])); } };
   stock(); return { town: t, lost, stock };
 }

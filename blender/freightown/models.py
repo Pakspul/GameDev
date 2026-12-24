@@ -16,7 +16,8 @@ The light is baked into vertex colours (bake_shading from Unscrew's kit), which 
     .blender-venv/bin/python blender/freightown/models.py --show out.png sky_      # a picture of some models, nothing exported
 
 shapes.py has the materials and the tools (plans, walls, roofs, windows), town.py homes to skyscrapers, industry.py
-factories and raw land, transport.py stations, vehicles and what stands in the street; pack.py makes the file small.
+factories and raw land, transport.py stations, vehicles and what stands in the street, harbour.py the container terminal,
+its ship and the storage; pack.py makes the file small.
 """
 import math
 import os
@@ -27,13 +28,14 @@ sys.path.insert(0, HERE)
 import shapes as S  # noqa: E402  (brings bpy)
 import bpy  # noqa: E402
 from mathutils import Vector  # noqa: E402
+from harbour import harbour  # noqa: E402
 from industry import industry  # noqa: E402
 from pack import pack  # noqa: E402
 from town import town  # noqa: E402
 from transport import transport_all  # noqa: E402
 
 OUT = os.path.join(S.ROOT, 'games', 'freightown', 'models', 'town.glb')
-town(), industry(), transport_all()
+town(), industry(), transport_all(), harbour()
 
 
 def tris(root, fine=True):
