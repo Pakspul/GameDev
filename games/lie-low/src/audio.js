@@ -1,5 +1,5 @@
-// Synthesised sounds (WebAudio, no files): bicycle bell, train, notes from the machine, a siren when you're
-// cornered. Silent until the first tap (browsers require one). The engine is Lasso's.
+// Synthesised sounds (WebAudio, no files): footsteps, a cab, a fence, breaking glass, a police whistle.
+// Silent until the first tap (browsers require one). The engine is Lasso's.
 export class Sound {
   constructor() { this.ctx = null; this.on = true; this.last = {}; }
   unlock() {
@@ -39,16 +39,15 @@ export class Sound {
     if (!this.ok(name)) return;
     const T = (f, d, o) => this.tone(f, d, o);
     switch (name) {
-      case "bike": T(2100, 0.12, { gain: 0.05 }); T(2100, 0.25, { gain: 0.05, delay: 0.13 }); break;
-      case "train": for (let k = 0; k < 6; k++) this.noise(0.07, { gain: 0.09, freq: k % 2 ? 420 : 300, delay: k * 0.11 }); T(392, 0.5, { type: "triangle", gain: 0.04 }); T(494, 0.5, { type: "triangle", gain: 0.04 }); break;
-      case "lie": T(330, 0.4, { gain: 0.05, to: 220 }); break;
-      case "friend": [523, 659, 784].forEach((f, k) => T(f, 0.2, { type: "triangle", gain: 0.06, delay: k * 0.09 })); break;
-      case "cash": for (let k = 0; k < 4; k++) this.noise(0.05, { gain: 0.08, freq: 3200, delay: k * 0.07 }); T(1320, 0.12, { gain: 0.05, delay: 0.3 }); break;
-      case "fake": T(880, 0.08, { type: "triangle", gain: 0.05 }); T(660, 0.16, { type: "triangle", gain: 0.05, delay: 0.09 }); break;
-      case "van": T(110, 0.5, { type: "sawtooth", gain: 0.03, to: 90 }); break;
-      case "cornered": for (let k = 0; k < 4; k++) T(k % 2 ? 587 : 784, 0.24, { type: "square", gain: 0.03, delay: k * 0.24 }); break;
-      case "phew": T(440, 0.25, { type: "triangle", gain: 0.06, to: 660 }); break;
-      case "escaped": [392, 523, 659, 784, 1046].forEach((f, k) => T(f, 0.35, { type: "triangle", gain: 0.08, delay: k * 0.12 })); T(98, 1.4, { type: "sawtooth", gain: 0.04, delay: 0.7 }); break;
+      case "walk": for (let k = 0; k < 4; k++) this.noise(0.05, { gain: 0.07, freq: k % 2 ? 900 : 700, delay: k * 0.12 }); break;
+      case "cab": T(311, 0.14, { type: "square", gain: 0.03 }); T(311, 0.2, { type: "square", gain: 0.03, delay: 0.2 }); this.noise(0.6, { gain: 0.07, freq: 260, delay: 0.1 }); break;
+      case "yard": for (let k = 0; k < 3; k++) this.noise(0.09, { gain: 0.1, freq: 420 - k * 60, delay: k * 0.13 }); break;
+      case "job": for (let k = 0; k < 6; k++) T(1800 + ((k * 733) % 1500), 0.1, { type: "triangle", gain: 0.04, delay: k * 0.03 }); this.noise(0.25, { gain: 0.1, freq: 4200 }); break;
+      case "none": T(330, 0.05, { type: "triangle", gain: 0.04 }); break;
+      case "trace": T(392, 0.12, { type: "triangle", gain: 0.08 }); T(277, 0.25, { type: "triangle", gain: 0.08, delay: 0.1 }); break;
+      case "arrest": for (let k = 0; k < 7; k++) T(k % 2 ? 2100 : 2350, 0.05, { type: "square", gain: 0.02, delay: k * 0.045 }); break;
+      case "home": this.noise(0.12, { gain: 0.14, freq: 180 }); T(392, 0.2, { type: "triangle", gain: 0.07, delay: 0.12 }); T(587, 0.35, { type: "triangle", gain: 0.07, delay: 0.24 }); break;
+      case "won": [392, 523, 659, 784, 1046].forEach((f, k) => T(f, 0.35, { type: "triangle", gain: 0.08, delay: k * 0.12 })); break;
       case "lost": [440, 349, 294, 220].forEach((f, k) => T(f, 0.35, { type: "sawtooth", gain: 0.03, delay: k * 0.17 })); break;
       case "tap": T(700, 0.04, { gain: 0.03 }); break;
     }

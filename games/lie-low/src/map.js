@@ -1,15 +1,11 @@
-// The country: towns, roads, railway, harbours, cash machines and friends, all from a seed. No browser.
-// Only + − × ÷ and sqrt, so every device makes the same country.
+// The town: corners, streets, a river with bridges and blocks of houses, all from a seed. No browser.
+// You are always in a street, officers always stand on a corner. Only + − × ÷ and sqrt, so every device
+// makes the same town.
 import { CONFIG } from "./config.js";
 import { rng, hash32 } from "./rng.js";
 
-const HEAD = ["Ooster", "Wester", "Noorder", "Zuider", "Eiken", "Berken", "Reiger", "Kievits", "Molen", "Zand", "Vossen", "Hazel", "Linden", "Wilgen", "Ganzen", "Klaver", "Ravens", "Bever", "Steen", "Heide", "Otter", "Elzen", "Veld", "Roer", "Uilen", "Winter"];
-const TAIL = ["veen", "dam", "hoek", "wijk", "loo", "drecht", "beek", "horst", "burg", "kerk", "meer", "dijk", "brug", "voort"];
-// Real places these parts would make: the country is made up, so its towns are too.
-const REAL = new Set(["Beverwijk", "Zandvoort", "Oosterbeek", "Westerbeek", "Oosterwijk", "Steenwijk", "Steendam", "Molenbeek", "Molenhoek", "Zanddijk", "Roermond", "Westerhaven", "Oosterhoek"]);
-const PORT = ["haven", "mond", "zijl", "sluis"];
-
-const d2 = (a, b) => (a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y);
+const HEAD = ["Bakker", "Linden", "Molen", "Haring", "Zilver", "Klokken", "Vossen", "Korte Klaver", "Lange Klaver", "Smids", "Raven", "Kaarsen", "Touw", "Zout", "Appel", "Duiven", "Kuipers", "Water", "Oude Water", "Nieuwe Water", "Peper", "Leer", "Wollen", "Sterren", "Manen", "Hazen", "Beuken", "Uilen", "Anker", "Pauwen", "Tinnen", "Ketel", "Zwanen", "Rozen"];
+const TAIL = ["straat", "steeg", "laan", "gang"]; // all of them "de", for the Dutch texts
 
 /** All shortest distances over a neighbour list, in steps. */
 function allSteps(next) {
@@ -22,101 +18,107 @@ function allSteps(next) {
 }
 
 function tryMap(seed) {
-  const M = CONFIG.map, R = rng(hash32("lie-low map", seed));
-  const ctl = Array.from({ length: 7 }, () => 7 + R.float() * 15);
-  const coast = (y) => {
-    const p = Math.max(0, Math.min(5.9999, (y / M.h) * 6)), i = Math.floor(p), f = p - i, s = f * f * (3 - 2 * f);
-    return ctl[i] + (ctl[i + 1] - ctl[i]) * s;
-  };
-  const towns = [];
-  for (const part of [0.14, 0.5, 0.86]) { const y = M.h * (part + (R.float() - 0.5) * 0.1); towns.push({ x: coast(y) + 2.5, y, harbour: true }); }
-  for (let k = 0; k < 4000 && towns.length < M.towns; k++) {
-    const y = 7 + R.float() * (M.h - 15), x = coast(y) + 9 + R.float() * (92 - coast(y) - 9), p = { x, y, harbour: false };
-    if (towns.every((t) => d2(t, p) >= M.minDist * M.minDist)) towns.push(p);
-  }
-  if (towns.length < M.towns) return null;
-  const n = towns.length;
-
-  // Roads: the relative neighbourhood graph (always connected, never crosses) plus some Gabriel edges for loops.
-  const roads = [], next = towns.map(() => []);
-  for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) {
-    const d = d2(towns[a], towns[b]);
-    let rel = true, gab = true;
-    for (let c = 0; c < n; c++) if (c !== a && c !== b) {
-      const da = d2(towns[a], towns[c]), db = d2(towns[b], towns[c]);
-      if (da < d && db < d) rel = false;
-      if (da + db < d) gab = false;
-    }
-    if (rel || (gab && d < M.maxRoad * M.maxRoad && R.float() < M.extraRoads)) { roads.push([a, b]); next[a].push(b); next[b].push(a); }
-  }
-  const steps = allSteps(next);
-
-  // Stations: towns spread far apart, then the shortest tree between them and two shortcuts.
-  const inland = towns.map((_, i) => i).filter((i) => !towns[i].harbour);
-  const st = [R.pick(inland)];
-  while (st.length < M.stations) {
-    let best = -1, bd = -1;
-    for (const i of inland) if (!st.includes(i)) { const d = Math.min(...st.map((j) => d2(towns[i], towns[j]))); if (d > bd) { bd = d; best = i; } }
-    st.push(best);
-  }
-  const rails = [], line = towns.map(() => []);
-  const lay = (a, b) => { rails.push([a, b]); line[a].push(b); line[b].push(a); };
-  const inTree = [st[0]];
-  while (inTree.length < st.length) {
-    let e = null, bd = Infinity;
-    for (const a of inTree) for (const b of st) if (!inTree.includes(b) && d2(towns[a], towns[b]) < bd) { bd = d2(towns[a], towns[b]); e = [a, b]; }
-    lay(e[0], e[1]); inTree.push(e[1]);
-  }
-  for (let k = 0; k < 2; k++) {
-    const far = allSteps(line); let e = null, bs = 0;
-    for (const a of st) for (const b of st) if (a < b && far[a][b] > 2) { const s = far[a][b] / Math.sqrt(d2(towns[a], towns[b])); if (s > bs) { bs = s; e = [a, b]; } }
-    if (e) lay(e[0], e[1]);
-  }
-
+  const M = CONFIG.map, R = rng(hash32("lie-low town", seed)), { cols, rows } = M;
   const shuffled = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = R.int(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-  // You start in a station town in the east, far from every harbour; the hunters in another one.
-  const toSea = (i) => Math.min(steps[i][0], steps[i][1], steps[i][2]);
-  const start = st.slice().sort((a, b) => toSea(b) - toSea(a) || a - b)[0];
-  const hq = st.slice().sort((a, b) => Math.abs(steps[start][a] - 4) - Math.abs(steps[start][b] - 4) || a - b).find((i) => i !== start);
-  const machine = towns.map((t, i) => t.harbour || st.includes(i));
-  for (const i of shuffled(towns.map((_, i) => i).filter((i) => !machine[i]))) if (machine.filter(Boolean).length < M.machines) machine[i] = true;
-  const friend = towns.map(() => false);
-  for (const i of shuffled(inland.filter((i) => i !== start && steps[start][i] > 1))) if (friend.filter(Boolean).length < M.friends && next[i].every((j) => !friend[j])) friend[i] = true;
+  const J = (c, r) => r * cols + c, wave = () => (R.float() - 0.5) * 2;
 
-  const heads = shuffled(HEAD), tails = shuffled(TAIL), ports = shuffled(PORT);
-  towns.forEach((t, i) => {
-    t.id = i;
-    t.name = heads[i % heads.length] + (t.harbour ? ports[i % ports.length] : tails[i % tails.length]);
-    if (REAL.has(t.name)) t.name = heads[i % heads.length] + (t.harbour ? "kade" : "rade");
-    t.station = st.includes(i); t.machine = machine[i]; t.friend = friend[i];
-  });
-  if (steps[start].some((d) => d === Infinity) || toSea(start) < 3 || friend.filter(Boolean).length < 4) return null;
-  return { seed, w: M.w, h: M.h, coast: ctl, coastAt: coast, towns, roads, rails, next, line, steps, sea: towns.map((_, i) => toSea(i)), harbours: [0, 1, 2], start, hq };
-}
+  // Corners on a bent grid; the river runs between two rows, which stand a little further apart.
+  const river = 2 + R.int(rows - 5), bend = Array.from({ length: cols }, () => wave() * 2.4), lean = Array.from({ length: rows }, () => wave() * 2);
+  const gap = 4, dx = (M.w - 16) / (cols - 1), dy = (M.h - 16 - gap) / (rows - 1);
+  const corners = [];
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++)
+    corners.push({ x: 8 + c * dx + lean[r] + wave() * M.jitter * 0.8, y: 8 + r * dy + (r > river ? gap : 0) + bend[c] + wave() * M.jitter * (r === river || r === river + 1 ? 0.4 : 0.8) });
 
-/** The country of a seed. Seeds that give a poor one (too few towns, start next to the sea) move on by themselves. */
-export function makeMap(seed) {
-  for (let k = 0; ; k++) { const m = tryMap(hash32(seed, k)); if (m) return m; }
-}
-
-/** The stations a train passes from a to b, both ends included, or null when there is no line. */
-export function railPath(map, a, b) {
-  if (!map.line[a].length || !map.line[b].length) return null;
-  const from = new Array(map.towns.length).fill(-1), q = [a];
-  from[a] = a;
-  for (let i = 0; i < q.length && from[b] < 0; i++) for (const n of map.line[q[i]]) if (from[n] < 0) { from[n] = q[i]; q.push(n); }
-  if (from[b] < 0) return null;
-  const p = [b];
-  while (p[0] !== a) p.unshift(from[p[0]]);
-  return p;
-}
-
-/** Drive from a towards b, at most `reach` roads: every town on the way, both ends included. */
-export function drive(map, a, b, reach) {
-  const p = [a];
-  while (p[p.length - 1] !== b && p.length <= reach) {
-    const at = p[p.length - 1];
-    p.push(map.next[at].find((n) => map.steps[n][b] < map.steps[at][b]));
+  // Which lines of the grid are streets. A cell is a block of houses; blocks grow together when the street between them goes.
+  const edge = new Map(), key = (a, b) => a + "-" + b;
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    if (c + 1 < cols) edge.set(key(J(c, r), J(c + 1, r)), { a: J(c, r), b: J(c + 1, r), cells: [[c, r - 1], [c, r]] });
+    if (r + 1 < rows) edge.set(key(J(c, r), J(c, r + 1)), { a: J(c, r), b: J(c, r + 1), cells: [[c - 1, r], [c, r]], bridge: r === river });
   }
+  const deg = corners.map(() => 0);
+  for (const e of edge.values()) { deg[e.a]++; deg[e.b]++; }
+  const drop = (k) => { const e = edge.get(k); deg[e.a]--; deg[e.b]--; edge.delete(k); };
+  // A first and a last bridge stay near the banks' ends, so nobody has to walk the whole river.
+  const over = shuffled([...Array(cols).keys()]);
+  let left = cols;
+  for (const c of over) if (left > M.bridges && !(c > 0 && !edge.has(key(J(c - 1, river), J(c - 1, river + 1)))) && !(c + 1 < cols && !edge.has(key(J(c + 1, river), J(c + 1, river + 1))))) { drop(key(J(c, river), J(c, river + 1))); left--; }
+  const gone = new Set();
+  for (const [c, r] of shuffled([[0, 0], [cols - 1, 0], [0, rows - 1], [cols - 1, rows - 1]]).slice(0, M.corners)) {
+    gone.add(J(c, r));
+    for (const [k, e] of [...edge]) if (e.a === J(c, r) || e.b === J(c, r)) drop(k);
+  }
+  const block = new Map(), size = new Map(), id = (c, r) => c + "," + r;
+  const inTown = ([c, r]) => c >= 0 && c < cols - 1 && r >= 0 && r < rows - 1 && r !== river;
+  for (let r = 0; r < rows - 1; r++) for (let c = 0; c < cols - 1; c++) if (inTown([c, r])) { block.set(id(c, r), id(c, r)); size.set(id(c, r), 1); }
+  for (const k of shuffled([...edge.keys()])) {
+    if (edge.size <= M.streets) break;
+    const e = edge.get(k);
+    if (e.bridge || !e.cells.every(inTown) || deg[e.a] < 3 || deg[e.b] < 3) continue;
+    const [p, q] = e.cells.map((x) => block.get(id(...x)));
+    if (p === q || size.get(p) + size.get(q) > 2) continue;
+    drop(k);
+    for (const [cell, b] of block) if (b === q) block.set(cell, p);
+    size.set(p, 2);
+  }
+
+  // Number what is left.
+  const nr = new Map();
+  const spots = [];
+  corners.forEach((p, i) => { if (!gone.has(i) && deg[i]) { nr.set(i, spots.length); spots.push({ x: p.x, y: p.y, streets: [] }); } });
+  const heads = shuffled(HEAD), streets = [], blockNr = new Map(), blocks = [];
+  for (const e of edge.values()) {
+    const a = nr.get(e.a), b = nr.get(e.b), i = streets.length, A = spots[a], B = spots[b];
+    const h = heads[i % heads.length], t = e.bridge ? "brugstraat" : TAIL[(i + Math.floor(i / heads.length)) % TAIL.length];
+    const s = { id: i, a, b, x: (A.x + B.x) / 2, y: (A.y + B.y) / 2, bridge: !!e.bridge, name: h + t, blocks: [] };
+    for (const c of e.cells) if (inTown(c)) {
+      const k = block.get(id(...c));
+      if (!blockNr.has(k)) { blockNr.set(k, blocks.length); blocks.push({ streets: [], cells: [] }); }
+      const n = blockNr.get(k);
+      if (!s.blocks.includes(n)) { s.blocks.push(n); blocks[n].streets.push(i); }
+    }
+    streets.push(s); A.streets.push(i); B.streets.push(i);
+  }
+  for (const [cell, k] of block) if (blockNr.has(k)) {
+    const [c, r] = cell.split(",").map(Number);
+    blocks[blockNr.get(k)].cells.push([J(c, r), J(c + 1, r), J(c + 1, r + 1), J(c, r + 1)].map((j) => [corners[j].x, corners[j].y]));
+  }
+  const water = [corners.slice(J(0, river), J(0, river) + cols), corners.slice(J(0, river + 1), J(0, river + 1) + cols)].map((a) => a.map((p) => [p.x, p.y]));
+
+  const roads = spots.map((p, i) => p.streets.map((s) => (streets[s].a === i ? streets[s].b : streets[s].a)));
+  const next = streets.map((s) => [...new Set([...spots[s.a].streets, ...spots[s.b].streets])].filter((i) => i !== s.id));
+  const steps = allSteps(next), walk = allSteps(roads);
+  if (streets.length !== M.streets || steps[0].some((d) => d === Infinity) || walk[0].some((d) => d === Infinity)) return null;
+  // A cab takes you two streets on, a back yard to any other street round the same block.
+  const cab = streets.map((s) => streets.filter((o) => steps[s.id][o.id] === 2).map((o) => o.id));
+  const yard = streets.map((s) => [...new Set(s.blocks.flatMap((b) => blocks[b].streets))].filter((i) => i !== s.id));
+  /** Corners between a corner and a street: 0 when the corner is one of its ends. */
+  const to = spots.map((_, i) => streets.map((s) => Math.min(walk[i][s.a], walk[i][s.b])));
+
+  // Break-ins: every night three streets far apart, never the same one twice, never on a bridge.
+  const nights = [], used = new Set();
+  for (let n = 0; n < CONFIG.nights; n++) {
+    const pick = [];
+    for (const i of shuffled(streets.filter((s) => !s.bridge && !used.has(s.id)).map((s) => s.id)))
+      if (pick.length < CONFIG.targets && pick.every((j) => steps[i][j] >= CONFIG.apart)) pick.push(i);
+    if (pick.length < CONFIG.targets) return null;
+    for (const i of pick) used.add(i);
+    nights.push(pick);
+  }
+  return { seed, w: M.w, h: M.h, corners: spots, streets, blocks, water, roads, next, cab, yard, steps, walk, to, nights };
+}
+
+/** The town of a seed. Seeds that give a poor one move on by themselves. */
+export function makeMap(seed) {
+  for (let k = 0; k < 500; k++) { const m = tryMap(hash32(seed, k)); if (m) return m; }
+  throw new Error("no town for seed " + seed);
+}
+
+/** Walk from corner a towards corner b, at most `reach` streets: every corner on the way, both ends included. */
+export function route(map, a, b, reach) {
+  const p = [a];
+  while (p[p.length - 1] !== b && p.length <= reach) { const at = p[p.length - 1]; p.push(map.roads[at].find((n) => map.walk[n][b] < map.walk[at][b])); }
   return p;
 }
+
+/** Tonight's break-ins for somebody who lives in `home`: not close by, unless all of them are. The officers know this rule. */
+export function jobsFor(map, jobs, home) { const far = jobs.filter((s) => map.steps[s][home] >= CONFIG.minJob); return far.length ? far : jobs; }

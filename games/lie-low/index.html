@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<meta name="theme-color" content="#17356b">
+<meta name="theme-color" content="#101830">
 <title>Lie Low</title>
 <link rel="stylesheet" href="fonts/fonts.css">
 <link rel="stylesheet" href="../../shared/css/gamenav.css">
@@ -12,14 +12,11 @@
 </head>
 <body class="state-menu">
 
-<!-- Back, the time with what you have, and the menu -->
+<!-- Back, the night with your moves, and the menu -->
 <header id="hud">
   <div class="hud-mid">
-    <div class="when"><b id="hudDay"></b><span id="hudPart"></span></div>
-    <div class="have">
-      <span id="hudCash" class="cash"></span>
-      <span id="hudEnergy" class="energy" role="img"></span>
-    </div>
+    <div class="when"><b id="hudNight"></b><span id="hudSub"></span></div>
+    <div class="have"><b id="hudLeft"></b><span id="hudPips" class="pips" aria-hidden="true"></span></div>
   </div>
 </header>
 
@@ -45,7 +42,7 @@
     <p id="resultText"></p>
     <dl id="resultStats"></dl>
     <button type="button" class="sign go" id="resultWatch" data-i18n="res.watch"></button>
-    <button type="button" class="sign" id="resultNew" data-i18n="newEscape"></button>
+    <button type="button" class="sign" id="resultNew" data-i18n="newGame"></button>
     <button type="button" class="plain" id="resultMenu" data-i18n="menu"></button>
   </div>
 </section>

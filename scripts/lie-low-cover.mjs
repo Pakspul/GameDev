@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Lie Low's card in the hub: a still from an escape the autoplayer plays, at a moment with two hunters'
-// cars close by, drawn by the game's own renderer. Rerun it when the look changes (docs/LIE-LOW.md).
+// Lie Low's card in the hub: a still from a game the autoplayer plays, at a moment with officers close by and
+// traces found, drawn by the game's own renderer. Rerun it when the look changes (docs/LIE-LOW.md).
 //
 //   npm run lie-low:cover      writes games/lie-low/cover.webp
 import { createRequire } from "node:module";
@@ -23,21 +23,22 @@ await page.waitForFunction(() => window.LieLow);
 await page.evaluate(() => Promise.all([600, 800].map((w) => document.fonts.load(`${w} 12px "Barlow Semi Condensed"`))));
 const clip = await page.evaluate(async ([W, H]) => {
   const { Game } = await import("./src/core.js"), { autoplay } = await import("./src/bot.js"), { Renderer } = await import("./src/render.js");
-  // The first escape with a daytime moment in the middle of the map, two cars in sight and a few traces.
+  // The first moment low in the middle of the town, with two officers close and two traces found.
   let g;
-  search: for (let s = 1; ; s++) {
-    const all = autoplay(new Game(s, "hard")).toJSON();
-    for (let k = 10; k < all.log.length; k++) {
-      g = Game.load({ ...all, log: all.log.slice(0, k) });
-      const me = g.map.towns[g.town];
-      if (g.status === "play" && !g.friendIntel && g.slot % 4 < 2 && me.x > 60 && me.x < 80 && me.y > 40 && me.y < 80 && g.sees().length >= 2 && g.sees().every((t) => t.at !== g.town)) break search;
-    }
+  search: for (let s = 1; ; s++) for (let k = 5; k < 30; k++) {
+    g = autoplay(new Game(s, "hard"), "sly", k);
+    if (g.status !== "run") continue;
+    const me = g.map.streets[g.at], close = g.officers.filter((o) => g.map.to[o][g.at] <= 2).length;
+    if (g.turn >= 4 && me.x > 58 && me.x < 80 && me.y > 35 && me.y < 95 && close >= 2 && g.now.asks.filter((q) => q.yes).length >= 2) break search;
   }
   document.body.innerHTML = '<main id="mapBox" style="position:fixed;inset:0"><canvas id="still" style="width:100%;height:100%;display:block"></canvas></main>';
   const R = new Renderer(document.getElementById("still"));
-  R.setMap(g.map); R.layout(); R.play({ game: g, sel: -1, time: 0, anim: null, belief: null });
-  const [x, y] = R.at(g.town);
-  return { x: Math.max(0, Math.min(600 - W, x - W * 0.72)), y: y - H * 0.55, width: W, height: H };
+  R.setMap(g.map); R.layout();
+  const streets = g.options("walk"), recs = g.history.filter((r) => r.night === g.night);
+  R.draw({ time: 0, sel: -1, home: g.home, streets, you: R.mid(g.at), officers: g.officers.map((c) => ({ p: R.corner(c) })), asks: g.now.asks.filter((q) => q.yes || q.t >= g.turn - 1),
+    trail: recs.flatMap((r, i) => { const p = R.track(r.kind, r.from, r.to); return i ? p.slice(1) : p; }) });
+  const [x, y] = R.mid(g.at);
+  return { x: Math.max(0, Math.min(600 - W, x - W * 0.7)), y: Math.max(0, Math.min(720 - H, y - H * 0.5)), width: W, height: H };
 }, [W, H]);
 const png = await page.screenshot({ clip });
 const webp = await page.evaluate(async (url) => {

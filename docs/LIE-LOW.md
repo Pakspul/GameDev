@@ -1,96 +1,99 @@
 # Lie Low
 
-**Working title.** You're on the run for eight days; the phone plays the hunters. Everything you need also gives you away: a cash machine, a train, a friend. So you leave traces, and the trick is to leave the wrong ones. Reach the boat before they reach you, and then watch the hunt back from their side.
+**Working title.** Four nights, four break-ins, one hideout. Each night you break in somewhere and then slip home through the streets, while the phone plays the police. They ask in every street whether you were there. People say yes or no, never when. So your route is your lie: get home, and don't let it show where home is.
 
-It started from a question: could a game like the television series *Hunted* work, and how could it be fun? The idea of a manhunt is free to use; the name and branding of the show are not, so nothing here refers to it. The country is made up, and so are its towns (`map.js` skips real place names it would make by accident).
+The mechanic is that of the board game *Letters from Whitechapel* (hidden movement, a fixed hideout, officers who ask for traces), which we like. A mechanic is generally free to use; its name, map, texts, art and theme are not, so nothing in the game refers to it. We play a burglar, not a murderer, in a made-up town.
 
-**Status: playable prototype, on the hub as Prototype** (since 24 December 2026). Not yet played by a person on a real phone; every number comes from the autoplayer (below).
+This replaced the first Lie Low, a manhunt across a country, on 24 December 2026. That one is shelved until we have a better idea for it: [LIE-LOW-MANHUNT.md](LIE-LOW-MANHUNT.md).
 
-## Why this shape
-
-- **Single player, offline.** The mission rules out servers, accounts and tracking, so no live multiplayer and no GPS game in the real world. The phone is the opponent.
-- **A map, not stealth in 3D.** The fun of a manhunt is thinking ahead ("they'll know about that cash machine by tonight; where can I be by then?"), not sneaking past a guard. It's also far less work.
-- **You're the fugitive first.** Lying is more fun than searching. Playing the hunters is an idea for later.
+**Status: playable prototype, on the hub as Prototype.** Not yet played by a person on a real phone; every number comes from the autoplayer (below).
 
 ## How it plays
 
-A day has four parts (slots): morning, afternoon, evening, night. In each you may do quick things first, then one thing that takes the slot. The hunters drive in the same slot, on what they knew at its start.
+1. **Choose a hideout**, any street. It stays the same for all four nights.
+2. **Choose tonight's break-in** out of three. You see where the officers wait. One less than 5 streets from home isn't allowed (unless all three are).
+3. **Get home in 11 moves.** You move from street to street; two streets are next to each other when they share a corner.
+4. After four nights at home you've won. You lose when you're arrested, when it gets light, or when you can't move any more.
 
-| Move | Takes | Costs | Gives | What the hunters learn (the next slot) |
-|---|---|---|---|---|
-| Cycle | a slot | 2 energy, 3 at night | one road further | nothing |
-| Train | a slot | €10 per station on the ticket, 1 energy | up to four stations; not at night | where you got on, and **your ticket**. You may get off early |
-| Lie low | a slot | | 3 energy, 5 at night | nothing, but staying longer gives a growing chance of a tip-off (20%, 40%, 60%) |
-| Visit a friend | a slot | each friend once | full energy, €20, and where every car is | everything, if the friend is watched (15% on day 1, 5% more each day) |
-| Cash machine | no time | once a day | €60 | you were there |
-| **False trail** | no time | €10 | your spare card is used in another town with a cash machine, up to six roads away | *you were there*: exactly like the real thing |
+| Move | How far | Officers | Per night |
+|---|---|---|---|
+| Walk | to a street that shares a corner | you can't pass a corner where one stands | always |
+| Cab | two streets on | past them | 1, never to your own door |
+| Back yard | to any street round the same block | past them | 2, home too |
 
-- **By day, from day 2, somebody may recognise you** in any town: 12% with a station, 10% elsewhere.
-- **Food** costs €10 every morning. Can't pay: −3 energy.
-- **The boat:** on the morning of day 6 you hear which of the three harbours. Be there on day 8 in the afternoon or evening.
-- **Cars:** you see them from two roads away. A faded car is where you last saw one.
+**The officers** stand on corners. They set off after your first move of the night. Each turn every officer walks up to two corners. If he walked one or none, he also has time to do one thing:
 
-**Cornered:** a car ends its slot in your town. Three ways out, each with a price:
+- **Ask** about the streets at his corner, one by one, until he finds a trace. *Yes* gives a red footprint, *no* a cross.
+- **Raid** one of those streets. If you're there, it's over. If not, they know that too.
 
-| | Works | Price |
+So only an officer within one corner of a street can grab you there. The button says how many can.
+
+**The eye** ("Their view") shows what the officers think at any moment: red streets are where you could be, purple houses are where you could live. It's all worked out from public facts, so it's no cheat, and it's how you see a detour work while you're playing.
+
+**Watching it back** shows the whole game again with their thoughts on.
+
+## How it differs from the board game
+
+| Board game | Here | Why |
 |---|---|---|
-| Hide | depends on how sure they are: 85% on a hunch, 40% when they're half sure, 10% when they're certain | if it fails, it's over |
-| Back door | always, with 4 energy and a free road | they know you were here; you're one town further, tired, with cars around |
-| Pay someone to lie | always, once per escape | €30 |
+| About 200 numbered places | 64 streets | has to fit on a phone without zooming, and be easy to tap |
+| Five officers, 15 moves or more | 2, 3 or 4 officers, 11 moves | the town is smaller, and a turn should be over in two or three seconds |
+| The police hear the moment you get home | they hear at dawn | see the lessons below |
+| Officers walk and act | after two corners there's no time to act | makes them easier to read, and less strong |
+| One side is hidden from the other | you may look at what they think | on a phone there's no face to read |
 
-So being cornered isn't a dice roll out of nowhere: the chance to hide *is* how well you misled them.
+## The officers
 
-**The replay** shows the same escape in the hunters' control room: red where they thought you were, when your trick worked, and how narrowly they missed you.
+`src/hunters.js`. They write out, in effect, every route through the town that fits the facts: the break-in, how you moved (not where), where they stood, every yes and no, every raid that missed. That gives the chance per street that you're there now, that you've been there, and that you live there.
 
-## The hunters
-
-`src/hunters.js`. They keep a chance for every town. Each slot it spreads along the roads; each clue sharpens it. Clues arrive a slot late, so they think the whole story through again every slot, with each clue at its own moment.
-
-- **They never cheat.** The hunters' code only gets the list of clues, never the game, and a false trail looks exactly like a real one. A test guards that.
-- **They weigh a card.** If you could have been in that town, they believe it. If you can't have got there, they see through it, and after each trick they see through they trust your card less. That also makes a *real* withdrawal less dangerous.
-- **They commit.** A team with a lead (a town they're at least 10% sure of) drives there, two roads per slot, and searches for two more, unless something new comes in. Without a lead a team drives one road per slot.
-- **On the last days** they expect you to head for the coast, but they don't know which harbour.
+- **They never cheat.** The code only gets those facts, never the game. Tests check that, that the truth is never ruled out, and that the sums match a plain list of every possible route.
+- **One thing is a guess:** they expect you to head home the short way (`mind.home`). That's what you can lie about.
+- **They're not perfect.** Per level: how sure they must be for a raid (`arrest`), how much of where they walk is chance (`blur`), and how little they trust their sums of earlier nights (`doubt`).
+- **They divide the town:** what one officer covers counts less for the next. Late in the night, and in later nights, they stand closer to where they think you live.
 
 ## What the autoplayer taught us
 
-`npm run lie-low:sim` plays whole escapes in a few ways: *careful* (uses everything), *honest* (careful, but no false trails), *bike* (only cycles) and *random*. It only knows what a player can know. Measured on 24 December 2026 on 700 countries per cell that weren't used for tuning (`npm run lie-low:sim 700 all careful,honest,bike 500000`), about ±3 points per difference; *random* gets away 1% of the time (600 countries, before the last tuning).
+`npm run lie-low:sim` plays whole games in three ways: *sly* (looks at what they'd think after each move), *direct* (the shortest way home that isn't shut) and *random*. Measured on 24 December 2026, 600 towns per cell that weren't used for tuning (`npm run lie-low:sim 600 all sly,direct 700000`), about ±4 points:
 
-| | careful | honest | only cycling |
-|---|---|---|---|
-| Easy (2 cars) | 91% | 85% | 87% |
-| Normal (3 cars) | 86% | 78% | 80% |
-| Hard (4 cars) | 77% | 68% | 72% |
+| Four nights home | sly | direct |
+|---|---|---|
+| Easy (2 officers) | 75% | 35% |
+| Normal (3) | 42% | 11% |
+| Hard (4) | 15% | 6% |
 
-The first version failed on the one thing that matters: **lying to the hunters made no difference** (59% with tricks, 60% without). What fixed it, in order:
+*Random* never wins (0% of 600, just before the last small change). A game is about 25 moves.
 
-1. **Clues arrive the next slot.** With a longer delay a trick came too late to matter.
-2. **Teams commit to a lead.** At first they made a new, perfect plan every slot, which made them too rational to fool. An opponent you can read is more fun than a perfect one.
-3. **Somebody recognises you now and then**, so cycling from village to village without a trace is no longer the best plan.
-4. **A lead costs them time** (a search of two slots) and a card counts for more, so a trick really buys you something.
+What it took, in order:
 
-Lesson for next time: with 150 games per cell the result looked good twice when it wasn't. Differences below 5 points need 600 games or more, and a check on countries that weren't used for tuning.
+1. **Perfect officers win everything** (0% for every way of playing). Fewer of them, and no time to act after two corners.
+2. **Then running straight home was the best plan** (59% against 33% for sly), so lying was pointless. They now expect a straight run, break-ins are at least 5 streets away, and the head start is one move.
+3. **Knowing the move you got home on gave the hideout away**: about 3 streets left after three nights, whatever you did. Now they hear at dawn, and there are 14 to 19 left. Only the traces count, and those are up to you.
+4. **Cabs and yards per night, not per game.** With a stock for the whole game the sly player ran out in night 3 and got surrounded.
+5. **Does the hideout matter?** Yes: against officers who forget earlier nights sly won 60 to 67%, against officers who remember 37 to 43%. That is what ties the four nights together.
 
-A person won't play like the autoplayer, which works out the hunters' beliefs exactly. Expect lower numbers in a first game.
+**An open question:** a sly player who cares extra about hiding the hideout during the night did no better than one who only avoids being where they look. So what's proven to pay is being unpredictable; whether a long detour just to mislead them pays, a person has to find out.
+
+Try other numbers without editing: `npm run lie-low:sim 200 normal sly,direct 1000 '{"moves":12,"levels":{"normal":{"officers":4}}}'`. Differences below 8 points need 600 games or more.
+
+A person won't play like the autoplayer. Expect lower numbers in a first game; the game starts on Easy.
 
 ## What to find out by playing
 
-- **Is lying fun?** Do you lay false trails because you *want* to, and do you notice when one works while you play, or only in the replay?
-- Is it clear why you got cornered? If not, the news line has to say more.
-- Is a slot-by-slot choice tense enough, or do you just keep cycling?
-- 31 slots: is that 10 minutes, and does the middle (days 3–5) drag?
-- Is the replay worth watching to the end, or should it be cut to the highlights?
-- Are the towns easy to hit with a thumb, and is the map readable at night?
+- **Is a detour fun?** Do you walk away from home on purpose, and do you notice that it works?
+- Do you use the eye? All the time (then the game may be too much arithmetic), or never (then they feel unfair)?
+- Is it clear why you were caught?
+- Is the officers' turn too slow? A tap on the map skips it.
+- Are the streets easy to hit with a thumb on a small phone?
+- Is choosing a hideout interesting, or do you tap "Choose one for me"?
+- Is one lost night too harsh when it comes in night 4?
 
-## Plan
+## Ideas for later
 
-1. **Prototype** (done): rules, hunters, autoplayer, map, replay, daily, three levels, English and Dutch.
-2. **Playtest on a phone**, with the questions above. Only go on if fooling them is fun.
-3. **Make the tricks richer**, one at a time, each measured with the simulator: leave your phone on a lorry, a disguise that lowers recognition, a friend who tells the hunters a story, borrowing a car (fast, but the number plate is known a day later).
-4. **Characters:** a head of the hunt with a way of working (trusts cards, watches friends, guards stations), told before you start, so you adapt your lies.
-5. **Replay as an episode:** cut to the best moments, with a map of the whole route at the end to share as a picture.
-6. **Play the hunters:** the autoplayer runs, you get the clues. The code already keeps both sides apart.
-7. **Two players on one phone**, taking turns behind a "pass the phone" screen.
-8. A real name ([NAMING.md](NAMING.md)), art and sounds.
+1. **Play the police.** The autoplayer runs, you walk the officers and ask. The code already keeps both sides apart. On a phone it needs a quick way to move three officers.
+2. **Loot:** harder break-ins worth more, so there's a score besides winning.
+3. **An officer with a character:** one who always guards bridges, one who raids on a hunch, told before you start.
+4. **Two players on one phone**, with a "pass the phone" screen.
+5. A real name ([NAMING.md](NAMING.md)).
 
 Not planned: online play, location, anything that needs an account.
 
@@ -98,23 +101,21 @@ Not planned: online play, location, anything that needs an account.
 
 ```
 games/lie-low/
-  index.html, style.css, strings.js   the page, its look (a paper road map; a dark control room for the replay), texts in English and Dutch
-  game.js          the shell: tapping the map, the panel, cornered, result, replay, lobby, saving
+  index.html, style.css, strings.js   the page, its look (a town at night), texts in English and Dutch
+  game.js          the shell: tapping the town, the panel, a move acted out, result, watching back, lobby, saving
   cover.webp       the hub's card (npm run lie-low:cover)
   src/config.js    every number
-  src/map.js       the country from a seed: towns, roads (never crossing), railway, harbours, friends
-  src/hunters.js   what the hunters believe, and where they drive
-  src/core.js      Game: moves, traces, being cornered, the boat, saving, a record per slot for the replay
+  src/map.js       the town from a seed: corners, streets, river, bridges, blocks, break-ins
+  src/hunters.js   what the officers believe, where they walk and what they do
+  src/core.js      Game: moves, the officers' turn, the facts, saving, a record per move
   src/bot.js       the autoplayer
-  src/render.js    the map and everything on it (2D canvas)
+  src/render.js    the town and everything on it (2D canvas), from one scene for playing and watching back
   src/audio.js     WebAudio sounds, no files
   src/rng.js       seeded randomness (a copy of Lasso's)
   fonts/           Barlow Semi Condensed (OFL), the same files as Freightown's
-scripts/lie-low-sim.mjs     npm run lie-low:sim [games] [level|all] [styles|all] [first seed]
+scripts/lie-low-sim.mjs     npm run lie-low:sim [games] [level|all] [styles|all] [first seed] [other numbers as JSON]
 scripts/lie-low-cover.mjs   npm run lie-low:cover
 tests/lie-low/              rules.test.mjs (Node), e2e.mjs (phone browser)
 ```
 
-**Saving** (`lie-low.v1`): an escape is its seed, level and list of moves, and is played again on loading. So **raise `version` in `config.js` whenever rules, numbers or maps change**: older escapes in progress are then dropped instead of ending up somewhere strange. Nothing is frozen yet; that comes when people play the daily.
-
-**Developer switch:** `?dev` after `index.html` shows what the hunters believe (red) and every car while you play.
+**Saving** (`lie-low.v2`): a game is its seed, level and list of moves, and is played again on loading. So **raise `version` in `config.js` whenever rules, numbers or maps change**: older games in progress are then dropped instead of ending up somewhere strange. Nothing is frozen yet; that comes when people play the daily.
