@@ -40,7 +40,7 @@ const url = `http://127.0.0.1:${server.address().port}/games/unscrew/index.html`
 await page.goto(url);
 await page.waitForTimeout(500);
 
-if (only?.some((n) => n.startsWith("real:"))) await page.evaluate(() => REAL.load());
+for (const n of only || []) if (n.startsWith("real:")) await page.evaluate((m) => REAL.load(m), n.slice(5)).catch(() => {}); // an unknown name is reported below
 const names = only || (await page.evaluate(() => GENS3D.map((g) => g[0])));
 // realism models are named "real:<name>" and built as in realism mode
 const genOf = (name) => (name.startsWith("real:") ? GENS_REAL.find((g) => "real:" + g[0] === name) : GENS3D.find((g) => g[0] === name));

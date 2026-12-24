@@ -37,7 +37,7 @@ The concrete next steps, roughly in order. Tick a box when it's done (`- [x]`), 
 - [ ] Loopline V2: Depot in 3D (Diorama)
 - [ ] Unscrew: more 3D models, one category at a time (issue U-1; catalogue and recipe in [docs/UNSCREW-MODELS.md](docs/UNSCREW-MODELS.md)). Vehicles and industry first
 - [ ] Unscrew: older models silently lose parts (issue U-2)
-- [ ] Unscrew: a more polished look (issue U-3). Lighting and a pastel bedroom are done; next are bedroom themes and variants, then decide whether some props come from Blender
+- [ ] Unscrew: move the 3D models to realism, one by one, until the 3D view can go (issue U-3; list and rules in [docs/UNSCREW-MODELS.md](docs/UNSCREW-MODELS.md#moving-to-realism)). Bedroom and arcade cabinet are made; next: approve them on the phone, then the kitchen
 - [ ] Battery: pause rendering when nothing moves or the app is in the background
 - [ ] Optional cleanup: remove the `window.claude` leftovers from the artifact days
 - [ ] Graphite: play every type and tier on the phone. Are the tiers well spaced? Is Star Battle Expert (10×10, 2 stars) quick enough to generate on an older phone?

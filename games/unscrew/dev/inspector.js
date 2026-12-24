@@ -87,7 +87,8 @@ const describe=p=>`${p.label?`"${p.label}"`:p.box?`box ${f2(p.box.w)} × ${f2(p.
 
 function build(){
   stopRun();select(null);
-  let entry=entryOf(I.name)||ENTRIES[0];if(entry.mode==='real'&&!REAL.ready)entry=ENTRIES[0]; // the .glb didn't load
+  let entry=entryOf(I.name)||ENTRIES[0];if(entry.mode==='real'&&!REAL.has(entry.name)){ // its .glb loads first; build() comes back when it's there
+    const key=I.name;REAL.load(entry.name).then(()=>{if(I.name===key)build()},()=>{if(I.name===key){I.name=ENTRIES[0].key;build()}});return}
   const{name,gen,mode}=entry,cfg=cfgFor(I.diff,I.level),salt=I.variant?'v'+I.variant:'';
   let lv=null,raw=null,seed='',tries=0;
   // Same seeds as buildLevel() in game.js, so variant 0 is exactly what that level shows in a run.
@@ -214,6 +215,5 @@ addEventListener('keydown',e=>{if(state!=='inspect'||/^(INPUT|SELECT|TEXTAREA)$/
     r:()=>{I.variant++;build()},x:()=>flip('iXray'),d:()=>flip('iDropped'),s:()=>flip('iSlots'),' ':()=>{stopRun();step()}}[k];
   if(act){e.preventDefault();act()}});
 
-// realism models load on first use: wait for them, so ?models=real:owl opens on the owl
-REAL.load().catch(e=>console.error(e)).then(open);
+open();
 })();

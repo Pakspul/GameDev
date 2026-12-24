@@ -381,6 +381,247 @@ def plate(name, outline, material, point, normal, target=None, thick=0.16, sink=
     return obj
 
 
+# ----- models with a fine look and a simple collision shape (room.py, arcade.py) -----
+def frame(origin, ex, ey, ez):
+    """A 4x4 matrix with these axes, for the frame argument of Shape.box and Fine.box."""
+    m = Matrix((Vector(ex), Vector(ey), Vector(ez))).transposed().to_4x4()
+    m.translation = Vector(origin)
+    return m
+
+
+class Fine(Shape):
+    """A Shape that builds two meshes at once: the look, whose boxes are cut into a grid (step) so bake_shading() has
+    vertices to work with, and px, the same pieces plain, which Build.part() makes the part's collision shape: closed
+    and quick to test. Soft or detailed looks go in with look() or by adding to bm; give those a plain box in px."""
+
+    def __init__(self):
+        super().__init__()
+        self.px = Shape()
+
+    def box(self, lo, hi, bev=0.0, frame=None, step=None, solid=True):
+        """step: the grid size, one number or one per axis (None: no cuts). solid=False leaves it out of px."""
+        lo, hi = Vector(lo), Vector(hi)
+        size = hi - lo
+        fr = frame if frame is not None else Matrix.Identity(4)
+        m = fr @ Matrix.Translation((lo + hi) / 2) @ Matrix.Diagonal((size.x, size.y, size.z, 1))
+        vs = bmesh.ops.create_cube(self.bm, size=1, matrix=m)['verts']
+        if step:
+            st = (step,) * 3 if isinstance(step, (int, float)) else step
+            geom = list(vs) + list({e for v in vs for e in v.link_edges}) + list({f for v in vs for f in v.link_faces})
+            r3 = fr.to_3x3()
+            for ax in range(3):
+                n = int(round(size[ax] / st[ax])) if st[ax] else 1
+                no = Vector((0, 0, 0))
+                no[ax] = 1
+                for k in range(1, n):
+                    c = Vector(lo)
+                    c[ax] = lo[ax] + size[ax] * k / n
+                    geom = bmesh.ops.bisect_plane(self.bm, geom=geom, dist=1e-6, plane_co=fr @ c, plane_no=r3 @ no)['geom']
+        if solid:
+            self.px.box(lo, hi, 0.0, frame)
+        return self
+
+    def look(self, fn):
+        """fn(shape) adds pieces to the look only, not to the collision shape."""
+        sh = Shape()
+        fn(sh)
+        me = bpy.data.meshes.new('tmp')
+        sh.bm.to_mesh(me)
+        sh.bm.free()
+        self.bm.from_mesh(me)
+        bpy.data.meshes.remove(me)
+        return self
+
+    def cyl(self, *a, **k):
+        self.px.cyl(*a, **{**k, 'bev': 0.0})
+        return super().cyl(*a, **k)
+
+    def lathe(self, *a, **k):
+        self.px.lathe(*a, **k)
+        return super().lathe(*a, **k)
+
+    def prism(self, outline, offset, bev=0.0):
+        self.px.prism(outline, offset)
+        return super().prism(outline, offset, bev)
+
+    def blob(self, center, radii, seg=16, rings=8, shape=None):
+        self.px.blob(center, radii, 10, 6, shape)
+        return super().blob(center, radii, seg, rings, shape)
+
+
+class Build:
+    """What a build script needs to name and assemble a model: parts, decoration, screws, saving and exporting."""
+
+    def __init__(self, mats):
+        self.M = {k: mat(k, *v) for k, v in mats.items()}
+        self.names = {}
+
+    def uname(self, base):
+        self.names[base] = self.names.get(base, 0) + 1
+        return base if self.names[base] == 1 else f'{base}{self.names[base]}'
+
+    def _mesh(self, name, m, sh, bev, seg):
+        o = sh.finish(name, self.M[m])
+        if bev:
+            o.data.shade_smooth()  # the hardened bevel normals keep the flat faces flat
+            bevel(o, bev, seg)
+        return o
+
+    def part(self, name, m, sh, min_cx=0.0, static=False, bev=0.0, seg=2):
+        """sh becomes a part. bev rounds its edges (bevel()); a Fine shape also brings its collision shape."""
+        o = part(self._mesh(self.uname(name), m, sh, bev, seg), static=static, min_cx=min_cx)
+        px = getattr(sh, 'px', None)
+        if px is not None and px.bm.verts:
+            pr = px.finish(o.name + '_proxy', self.M[m])
+            pr.display_type = 'WIRE'
+            pr.hide_render = True
+            decor(pr, o)
+        return o
+
+    def deco(self, host, m, sh, min_cx=0.0, bev=0.0, seg=1):
+        px = getattr(sh, 'px', None)
+        if px is not None:
+            px.bm.free()
+        return decor(self._mesh(self.uname(f'{host.name}-{m}'), m, sh, bev, seg), host, min_cx)
+
+    def scr(self, obj, p, n=UP, force=False, min_cx=0.0):
+        e = screw(obj, Vector(p), Vector(n).normalized(), force)
+        if min_cx:
+            e['minCx'] = round(min_cx, 2)
+        return e
+
+    def anchor(self, host, p, n=UP, min_cx=0.0):
+        """A hidden screw: put it where another part covers host."""
+        return self.scr(host, p, n, True, min_cx)
+
+    def save(self, root, name):
+        """Save blender/unscrew/<name>.blend, export games/unscrew/real/<name>.glb and print the budget figures."""
+        import os
+        bpy.context.view_layer.update()
+        out = os.path.join(root, 'games', 'unscrew', 'real', name + '.glb')
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        bpy.ops.wm.save_as_mainfile(filepath=os.path.join(root, 'blender', 'unscrew', name + '.blend'), compress=True)
+        export_glb(out)
+        obs = list(bpy.context.scene.objects)
+        meshes = [o for o in obs if o.type == 'MESH' and not o.name.endswith('_proxy')]
+        tris = sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in meshes)
+        print(f'{name}: {sum(o.parent is None for o in obs)} parts, {sum(o.name.startswith("screw") for o in obs)} screw slots, '
+              f'{len(meshes)} meshes, {tris} triangles, {os.path.getsize(out) / 1e6:.1f} MB')
+
+
+# ----- soft and organic shapes: they add to a Shape's look; give the part a box as its collision shape -----
+def sheet(sh, P, thick, smooth=True):
+    """A cloth: a grid of points P[i][j] (its outside), thick deep. Normals come from the grid itself."""
+    na, nb = len(P), len(P[0])
+    inner = []
+    for i in range(na):
+        row = []
+        for j in range(nb):
+            a = P[min(i + 1, na - 1)][j] - P[max(i - 1, 0)][j]
+            b = P[i][min(j + 1, nb - 1)] - P[i][max(j - 1, 0)]
+            row.append(P[i][j] - a.cross(b).normalized() * thick)
+        inner.append(row)
+    slab_into(sh.bm, P, inner, smooth)
+    return sh
+
+
+def pillow(sh, center, size, fr=None, n=18, plump=0.42, tuck=0.05, dents=None):
+    """A stuffed cushion of size (w, d, t) around center: fat in the middle, thin at the seam, its sides pulled in
+    between the corners. dents(u, v) -> 0..1 presses it in (buttons, a head). fr turns it (a 3x3 or 4x4 matrix)."""
+    w, d, t = size
+    r = fr.to_3x3() if fr is not None else Matrix.Identity(3)
+    c = Vector(center)
+    top, bot = {}, {}
+    for i in range(n + 1):
+        for j in range(n + 1):
+            u, v = -math.cos(math.pi * i / n), -math.cos(math.pi * j / n)  # finer towards the seam
+            x = u * w / 2 * (1 - tuck * (1 - v * v))
+            y = v * d / 2 * (1 - tuck * (1 - u * u))
+            h = ((1 - u * u) * (1 - v * v)) ** plump * t / 2
+            dz = dents(u, v) * t * 0.3 if dents else 0
+            if i in (0, n) or j in (0, n):
+                top[i, j] = bot[i, j] = sh.bm.verts.new(c + r @ Vector((x, y, 0)))
+            else:
+                top[i, j] = sh.bm.verts.new(c + r @ Vector((x, y, h - dz)))
+                bot[i, j] = sh.bm.verts.new(c + r @ Vector((x, y, -h)))
+    for i in range(n):
+        for j in range(n):
+            q = ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))
+            sh.bm.faces.new([top[k] for k in q]).smooth = True
+            sh.bm.faces.new([bot[k] for k in reversed(q)]).smooth = True
+    return sh
+
+
+def torus(sh, center, R, r, axis=(0, 0, 1), seg=28, ring=8, a0=0.0, a1=360.0, wobble=None):
+    """A ring (or an arc from a0 to a1 degrees, closed at its ends): piping, hoops, handles. wobble(a) -> offset along axis."""
+    q = Vector(axis).normalized().to_track_quat('Z', 'Y')
+    c = Vector(center)
+    full = abs(a1 - a0) >= 359.9
+    rows = []
+    for i in range(seg if full else seg + 1):
+        a = math.radians(a0 + (a1 - a0) * i / seg)
+        w = wobble(a) if wobble else 0
+        rows.append([sh.bm.verts.new(c + q @ Vector(((R + r * math.cos(b)) * math.cos(a), (R + r * math.cos(b)) * math.sin(a), r * math.sin(b) + w)))
+                     for b in (2 * math.pi * k / ring for k in range(ring))])
+    pairs = list(zip(rows, rows[1:])) + ([(rows[-1], rows[0])] if full else [])
+    for p, s in pairs:
+        for k in range(ring):
+            sh.bm.faces.new((p[k], s[k], s[(k + 1) % ring], p[(k + 1) % ring])).smooth = True
+    if not full:
+        sh.bm.faces.new(rows[0])
+        sh.bm.faces.new(list(reversed(rows[-1])))
+    return sh
+
+
+def blend(sh, balls, res=0.05):
+    """Ellipsoids melted into one smooth body (metaballs): animals, toys. balls: (center, radius or (rx, ry, rz)[, rotation])."""
+    mb = bpy.data.metaballs.new('blend')
+    mb.resolution = mb.render_resolution = res
+    mb.threshold = 0.05
+    for b in balls:
+        rad = (b[1],) * 3 if isinstance(b[1], (int, float)) else b[1]
+        e = mb.elements.new(type='ELLIPSOID')
+        e.co = b[0]
+        e.radius = 1.0
+        e.stiffness = 2.0
+        # with this threshold and stiffness the surface lies at 0.84 of an element's radius
+        e.size_x, e.size_y, e.size_z = (x / 0.84 for x in rad)
+        if len(b) > 2:
+            e.rotation = b[2]
+    o = bpy.data.objects.new('blend', mb)
+    bpy.context.scene.collection.objects.link(o)
+    me = bpy.data.meshes.new_from_object(evaluated(o))
+    for p in me.polygons:
+        p.use_smooth = True
+    sh.bm.from_mesh(me)
+    bpy.data.objects.remove(o)
+    bpy.data.metaballs.remove(mb)
+    bpy.data.meshes.remove(me)
+    return sh
+
+
+def letters(sh, text, fr, height, depth=0.03, fat=0.0, spacing=1.0, slant=0.0):
+    """Raised letters (Blender's own font) centred on fr's origin: fr's x along the line, y up, z out. fat thickens them."""
+    cu = bpy.data.curves.new('letters', 'FONT')
+    cu.body = text
+    cu.align_x, cu.align_y = 'CENTER', 'CENTER'
+    cu.size = height / 0.7
+    cu.extrude = depth / 2
+    cu.offset = fat
+    cu.space_character = spacing
+    cu.shear = slant
+    cu.resolution_u = 4
+    o = bpy.data.objects.new('letters', cu)
+    bpy.context.scene.collection.objects.link(o)
+    me = bpy.data.meshes.new_from_object(evaluated(o))
+    me.transform(fr @ Matrix.Translation((0, 0, depth / 2)))
+    sh.bm.from_mesh(me)
+    bpy.data.objects.remove(o)
+    bpy.data.curves.remove(cu)
+    bpy.data.meshes.remove(me)
+    return sh
+
+
 # ----- the Unscrew rules -----
 def part(obj, static=False, min_cx=0.0):
     if static:
@@ -662,15 +903,21 @@ def _hemisphere(n):
     return out
 
 
-def bake_shading(ao_dist=0.32, ao_rays=20, ao=0.6, edge=0.16, grime=0.14, grime_scale=1.3, base=0.86, seed=0):
+def bake_shading(ao_dist=0.32, ao_rays=20, ao=0.6, edge=0.16, grime=0.14, grime_scale=1.3, base=0.86, seed=0, grain=None):
     """Bake light and wear into every mesh's vertex colours, which the game multiplies with the material colour
     (so palettes keep working): darker where pieces meet and in grooves (ambient occlusion over a short distance,
     so a room inside a hull isn't darkened by the hull around it), lighter on outer edges (worn paint catching the
     light), and blotchy grime so no surface is one flat colour. Glowing materials stay as they are.
+    grain: {material name: ((sx, sy, sz), amount)} adds streaks, noise stretched by that scale in the object's own axes
+    (small along the wood, large across it), for wood and woven cloth.
     Run it last, just before export: it applies every modifier, so the vertex colours match what's exported.
+    Paint a hair above a surface would cast a dark smudge on it: set obj['decal'] = 1 on it, and it casts nothing.
     The finer a mesh, the finer the shading: a big flat face gets only its corners' values."""
+    import os
     from mathutils.bvhtree import BVHTree
     from mathutils import noise
+    if os.environ.get('UNSCREW_DRAFT'):  # a quick look while building: UNSCREW_DRAFT=1 python blender/unscrew/<name>.py
+        ao_rays = 5
     dg = bpy.context.evaluated_depsgraph_get()
     meshes = [o for o in bpy.context.scene.objects if o.type == 'MESH' and not o.name.endswith('_proxy')]
     # apply modifiers (subdivision, bevels), so what's baked is what's exported
@@ -684,14 +931,27 @@ def bake_shading(ao_dist=0.32, ao_rays=20, ao=0.6, edge=0.16, grime=0.14, grime_
                 if i < len(me.materials):
                     me.materials[i] = m
     bpy.context.view_layer.update()
-    # one ray tree over the whole model, in world space
-    verts, polys = [], []
-    for o in meshes:
-        mw = o.matrix_world
-        k = len(verts)
-        verts.extend(mw @ v.co for v in o.data.vertices)
-        polys.extend([k + i for i in p.vertices] for p in o.data.polygons)
-    tree = BVHTree.FromPolygons(verts, polys, epsilon=0.0)
+    # ray trees in world space: one over the whole model, for the pieces that easy levels leave out (minCx), and one without
+    # them for all the others, so a bench that isn't there leaves no shadow on the floor
+    def optional(o):
+        while o:
+            if o.get('minCx'):
+                return True
+            o = o.parent
+        return False
+    opt = {o.name for o in meshes if optional(o)}
+    decals = {o.name for o in meshes if o.pop('decal', None)}
+
+    def ray_tree(objs):
+        verts, polys = [], []
+        for o in objs:
+            mw = o.matrix_world
+            k = len(verts)
+            verts.extend(mw @ v.co for v in o.data.vertices)
+            polys.extend([k + i for i in p.vertices] for p in o.data.polygons)
+        return BVHTree.FromPolygons(verts, polys, epsilon=0.0)
+    solid = [o for o in meshes if o.name not in decals]
+    trees = [ray_tree([o for o in solid if o.name not in opt]), ray_tree(solid)]
     dirs = _hemisphere(ao_rays)
     off = Vector((seed * 17.3, seed * 5.1, seed * 9.7))
     for o in meshes:
@@ -703,6 +963,7 @@ def bake_shading(ao_dist=0.32, ao_rays=20, ao=0.6, edge=0.16, grime=0.14, grime_
             for c in attr.data:
                 c.color = (1, 1, 1, 1)
             continue
+        tree = trees[o.name in opt]
         mw, nm = o.matrix_world, o.matrix_world.to_3x3().inverted().transposed()
         # how convex each vertex is: the mean bend of its edges (positive outwards)
         bm = bmesh.new()
@@ -715,6 +976,8 @@ def bake_shading(ao_dist=0.32, ao_rays=20, ao=0.6, edge=0.16, grime=0.14, grime_
                 convex[v.index] = max(angs)
         bm.free()
         cache = {}
+        gr = (grain or {}).get(o.active_material.name if o.active_material else '')
+        shift = Vector((sum(map(ord, o.name)) * 0.37 % 50, 0, 0))  # no two boards share a pattern
         cn = me.corner_normals
         for li, loop in enumerate(me.loops):
             n = (nm @ cn[li].vector).normalized()
@@ -731,6 +994,9 @@ def bake_shading(ao_dist=0.32, ao_rays=20, ao=0.6, edge=0.16, grime=0.14, grime_
                 wear = min(1.0, max(0.0, convex[loop.vertex_index]) / (math.pi / 2))
                 g = noise.fractal(p * grime_scale + off, 0.6, 2.2, 3)
                 dirt = 1 - grime * min(1.0, max(0.0, 0.5 + 0.7 * g))
+                if gr:
+                    v = me.vertices[loop.vertex_index].co
+                    dirt *= 1 - gr[1] * min(1.0, max(0.0, 0.5 + 0.9 * noise.noise(Vector((v.x * gr[0][0], v.y * gr[0][1], v.z * gr[0][2])) + shift)))
                 k = base * (1 - ao * occ) * dirt + edge * wear * (1 - occ)
                 k = min(1.0, max(0.0, k))
                 cache[key] = (k, k, k, 1.0)

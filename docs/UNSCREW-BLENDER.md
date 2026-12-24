@@ -1,8 +1,8 @@
 # Unscrew: Blender + Claude for models
 
-*As of 29 November 2026.* Blender is used in two ways for Unscrew:
+*As of 24 December 2026.* Blender is used in two ways for Unscrew:
 
-- **Realism mode** (a trial, since 27 November 2026): finished models made in Blender go into the game as they are. How to make one look good (bevels, surface detail, baked shading, its own light) is in [UNSCREW-MODEL-QUALITY.md](UNSCREW-MODEL-QUALITY.md). It's a third view in the menu, next to 2D and 3D, and the [first section](#realism-mode-blender-models-in-the-game) below covers it. The models are an owl, a [medieval house](#the-medieval-house), a [corvette](#the-corvette), a spaceship that floats with screws on every side, and an [alien carrier](#the-alien-carrier), the biggest one, with curved armour and craft in its hangars. If it works out, realism may replace the 3D view; the aim is to get on par with 3D first, so it's fun to play.
+- **Realism mode** (a trial, since 27 November 2026): finished models made in Blender go into the game as they are. How to make one look good (bevels, surface detail, baked shading, its own light) is in [UNSCREW-MODEL-QUALITY.md](UNSCREW-MODEL-QUALITY.md). It's a third view in the menu, next to 2D and 3D, and the [first section](#realism-mode-blender-models-in-the-game) below covers it. The models are an owl, a [medieval house](#the-medieval-house), a [corvette](#the-corvette), a spaceship that floats with screws on every side, an [alien carrier](#the-alien-carrier), the biggest one, with curved armour and craft in its hangars, a [bedroom](#the-bedroom) and an [arcade cabinet](#the-arcade-cabinet). Those last two are the first models of the 3D view made again: realism is going to replace the 3D view, one model at a time (the list and the rules are in [UNSCREW-MODELS.md](UNSCREW-MODELS.md#moving-to-realism)).
 - **As a sketchpad** for the code-built 3D models: see [Blender as a sketchpad](#blender-as-a-sketchpad-for-3d-models).
 
 Claude can control Blender through MCP (Model Context Protocol) on your own computer, and it can also run Blender without a screen (the `bpy` Python module), for example in a cloud session. The owl and the house were built that way. The MCP setup was done on the laptop, but Blender is too heavy for it, so the hand work continues on the desktop PC.
@@ -42,14 +42,16 @@ Units are game units, and Blender's −Y is the front the camera starts at. Keep
 | `blender/unscrew/house.py`, `house.blend` | The medieval house: the build script and its Blender file. |
 | `blender/unscrew/corvette.py`, `corvette.blend` | The corvette: the build script and its Blender file. |
 | `blender/unscrew/carrier.py`, `carrier.blend` | The alien carrier: the build script and its Blender file. Its helpers for curved hulls (`hull_slab`, `hull_saddle`, `ring_mesh`, `grid_mesh`) could move to `unscrew_kit.py` when a second curved model needs them. |
+| `blender/unscrew/room.py`, `room.blend` | The bedroom: the build script and its Blender file. |
+| `blender/unscrew/arcade.py`, `arcade.blend` | The arcade cabinet: the build script and its Blender file. |
 | `blender/unscrew/export.py` | Exports a `.blend` to `games/unscrew/real/<name>.glb`, with a few checks first. |
 | `blender/unscrew/render.py` | Renders a preview from the game's starting camera angle, without opening Blender. |
 | `games/unscrew/real/real.js` | The list of realism models (`REAL_MODELS`, with their palettes and look), loading, and the generator that turns a `.glb` into parts. |
 | `scripts/unscrew-shot.mjs` | `npm run unscrew:shot -- real:<name>`: screenshots of a model as the game draws it, into `shots/`. |
-| `games/unscrew/real/owl.glb`, `house.glb`, `corvette.glb`, `carrier.glb` | The models as the game loads them. |
+| `games/unscrew/real/owl.glb`, `house.glb`, `corvette.glb`, `carrier.glb`, `room.glb`, `arcade.glb` | The models as the game loads them. |
 | `shared/vendor/three/GLTFLoader.js` | three.js r128's glTF loader, unchanged. |
 
-The `.glb` files load the first time someone picks realism, so 2D and 3D players never download them.
+A `.glb` loads the first time a level needs that model (`REAL.load(name)`, called by `whenReady()` in `game.js`), so nobody waits for models they aren't playing, and 2D and 3D players download none. Since 24 December 2026; before that, picking realism loaded them all, which grows with every model.
 
 ### Working on the owl by hand (desktop, with Blender MCP)
 
@@ -68,14 +70,14 @@ python3 -m venv .blender-venv && .blender-venv/bin/pip install bpy==5.3.0   # ne
 .blender-venv/bin/python blender/unscrew/render.py blender/unscrew/owl.blend owl.png 0
 ```
 
-The last argument of `render.py` turns the camera around the model in degrees. Renders take about 5 seconds. Draco and meshopt compression aren't in the `bpy` package, so files from it are uncompressed.
+The last argument of `render.py` turns the camera around the model in degrees. Renders take about 5 seconds. `UNSCREW_DRAFT=1` in front of a build bakes the shading with few rays: faster and grainier, for trying things. Build without it before you commit. Draco and meshopt compression aren't in the `bpy` package, so files from it are uncompressed.
 
 ### Adding a realism model
 
 1. Build it with the helpers, as `owl.py` does, or by hand in Blender. Save it as `blender/unscrew/<name>.blend` and export it.
 2. Add it at the end of `REAL_MODELS` in `games/unscrew/real/real.js`, with its category and palettes. Never reorder that list: the position decides which model each level shows. A big model sets `screws:[easy, normal, hard, expert]`, its most screws per difficulty (otherwise the difficulty's cap in `cfgFor()` applies: 80, 140, 190 and 240). A long model can set `view:{az, pol}`, the camera's starting angle in radians (the default is `{az:0.75, pol:1.02}`).
 3. Name it in `games/unscrew/strings.js` (`obj.<name>`, in every language).
-4. Run `node tests/unscrew.mjs` and look at it in the inspector, at every difficulty. Go through the checklist in [UNSCREW-MODEL-QUALITY.md](UNSCREW-MODEL-QUALITY.md#checking-it), with `npm run unscrew:shot -- real:<name>`. A model in space gets `look:'space'`.
+4. Run `node tests/unscrew.mjs` and look at it in the inspector, at every difficulty. Go through the checklist in [UNSCREW-MODEL-QUALITY.md](UNSCREW-MODEL-QUALITY.md#checking-it), with `npm run unscrew:shot -- real:<name>`. A model in space gets `look:'space'`. If it replaces a model of the 3D view, update the list in [UNSCREW-MODELS.md](UNSCREW-MODELS.md#moving-to-realism).
 5. Run `npm run unscrew:models -- real:<name> --drops`: screws per level, the share of parts kept (aim for 97% or more), the slowest build, and every dropped part.
 
 ### What makes a model play well
@@ -136,6 +138,30 @@ Ideas for later: a shuttle in the cargo hold, a sloped bow, crew figures, more v
 
 Ideas for later: crew figures, a bigger hangar opening in the belly, a damaged variant, more screws if the size plays well on a phone.
 
+### The bedroom
+
+`room.py` is the bedroom of the 3D view (`genRoom` in `models/rooms.js`) made again: two walls and a plank floor on a tile, open at the front. No hand work yet, so running it again is safe. It has 88 parts, and with `screws:[120,150,180,210]` a level has 120, 150, 180 and about 200 screws, with 98% or more of the parts kept.
+
+- **Along the back:** a wardrobe with a suitcase and a hatbox on top and clothes behind its doors, a window between pleated curtains under a scalloped pelmet, a desk with a stack of books, a lamp and the computer with bunny ears, and three pictures over the bed.
+- **The bed:** a buttoned headboard, a quilted duvet that hangs over three sides, a knitted throw with a fringe, two pillows, a heart cushion and a teddy bear. A nightstand with a lamp beside it.
+- **Along the left wall:** a dresser with a round mirror, a jewel box and a vase of tulips; an open bookcase with two baskets, a globe, a piggy bank and ivy; a plant; string lights along the top.
+- **In the middle:** a braided rug with a cat asleep in its basket, and a bench at the foot of the bed.
+- **Outside, for who turns the room round:** clapboard walls, a window with shutters and a flower box, a downpipe and a lantern.
+- **How it comes apart:** what stands on something hides its screws (teddy, heart and throw on the duvet, the duvet on the mattress, the mattress on the frame, the frame on the floor boards), and what hangs on a wall hides the screws of its wallpaper or panelling. The floor boards come last.
+- **minCx** keeps the throw, the teddy, the heart cushion, the bench, the lamps, the piggy bank, the ivy, the hatbox and the suitcase, the lantern and the downpipe for harder levels.
+
+### The arcade cabinet
+
+`arcade.py` is the arcade cabinet of the 3D view (`genArcade` in `models/machines.js`) made again: an upright machine from the early eighties on a patterned carpet, with an original game, Nova Run, on its screen. No hand work yet, so running it again is safe. It has 42 parts, and with `screws:[63,81,99,105]` a level has 63, 81, about 99 and about 103 screws, with every part kept. It's one of the short levels between the big ones.
+
+- **The cabinet:** two sides cut to the classic outline (`SIDE`; every sloped panel is placed from it with `plane()`) with a coloured edge strip and painted art, a lit marquee, two speakers, a bezel, the screen, a control panel with a ball-top joystick and six buttons, an apron with start buttons, a coin door with two coin plates, two back doors with vents, and a neon star on top.
+- **Inside:** a wooden frame, a light box with two tubes, the picture tube with its copper coil, the game board with rows of chips on a bulkhead, a power supply, a transformer and a box full of coins.
+- **Around it:** a stool, a gumball machine, popcorn, a cup with a straw, and tokens lost on the carpet.
+- **How it comes apart:** the front is a chain of covers. The coin plates hide the coin door's screws, the door hides the front panel's, the glass the bezel's, the bezel the picture tube's, the joystick and the buttons the control panel's. The sides and the back hide the frame's screws, and with those off you can reach the electronics.
+- **The look:** `look:'arcade'`, a dim games hall where the marquee, the screen and the buttons glow.
+
+What it taught: a screw facing down is dropped when the line straight out of it reaches the static ground, however far away. The speakers hung over the carpet and lost all their screws until their panel got steeper. And a gumball machine beside the cabinet, with a screw towards it, was a deadlock: each held the other.
+
 ### Looking around a model
 
 Big and long models made the camera the problem: the house's fence and plants were hard to get into focus, and a long ship's ends are far from the point the view turns around. Since 29 November 2026 (in `game.js`, for the 3D view too):
@@ -162,10 +188,10 @@ How to move around a model is under [Looking around a model](#looking-around-a-m
 
 ### Known limits and next steps
 
-- **File size.** `owl.glb` is 1.3 MB and about 70,000 triangles; `house.glb` is 3.7 MB and about 74,000 triangles, mostly because flat-shaded boxes need their own vertices per face; `corvette.glb` is 1.0 MB and 20,000 triangles; `carrier.glb` is 5.1 MB and 117,000 triangles, mostly the finer curved panels, their bevels and the baked vertex colours (budgets in [UNSCREW-MODEL-QUALITY.md](UNSCREW-MODEL-QUALITY.md#budgets)). Mesh compression (meshopt or Draco, and a decoder in the game) would shrink both a lot. Both load the first time someone picks realism.
+- **File size.** `owl.glb` is 1.3 MB and about 70,000 triangles; `house.glb` is 3.7 MB and about 74,000 triangles, mostly because flat-shaded boxes need their own vertices per face; `corvette.glb` is 1.0 MB and 20,000 triangles; `carrier.glb` is 5.1 MB and 117,000 triangles, mostly the finer curved panels, their bevels and the baked vertex colours (budgets in [UNSCREW-MODEL-QUALITY.md](UNSCREW-MODEL-QUALITY.md#budgets)). Mesh compression (meshopt or Draco, and a decoder in the game) would shrink both a lot. `room.glb` is 4.8 MB and 145,000 triangles, `arcade.glb` 3.4 MB and 86,000. Each loads the first time a level needs it.
 - **Drawing the house is heavy.** With every screw in place it was about 1,950 draw calls (fewer now, with fewer parts and screws) and 700,000 triangles a frame (shadows included), against about 400 for the owl. Untested on a slow phone. Helpers if it stutters: draw only when something changes (the game draws every frame now), drop the screws' shadows, or merge each part's decoration into fewer meshes.
 - **Progress within a level isn't saved.** A house level takes a while; leaving the game halfway starts the level over.
-- **Look.** The game lights models with its own light (`LOOKS` in `game.js`: the studio, or `look:'space'` for ships) and plain materials, with baked shading in the vertex colours where a model has it (`bake_shading`), so a model can look flatter in the game than in a Blender render. Textures aren't used yet: export leaves out texture coordinates.
+- **Look.** The game lights models with its own light (`LOOKS` in `game.js`: the studio, `look:'space'` for ships, or `look:'arcade'`) and plain materials, with baked shading in the vertex colours where a model has it (`bake_shading`), so a model can look flatter in the game than in a Blender render. Textures aren't used yet: export leaves out texture coordinates.
 
 ## Blender MCP setup
 

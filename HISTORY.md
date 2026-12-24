@@ -22,6 +22,7 @@ Template: copy this to the top for a new day
 ## 2026-12-24
 
 **Done**
+- **Unscrew: the bedroom and the arcade cabinet are made again for realism mode**, the first two of the 24 code-built 3D models. The bedroom has a quilted bed with a teddy bear, a computer with bunny ears, a cat in its basket and a wardrobe with clothes behind its doors; the arcade cabinet runs its own game, Nova Run, and has a picture tube, a circuit board and a box of coins inside, in a dim games hall. Each comes in four colour schemes. A realism model now loads when a level needs it instead of all at once. ([docs/UNSCREW-BLENDER.md](docs/UNSCREW-BLENDER.md#the-bedroom))
 - **Lie Low is another game now**, with the mechanic of the board game *Letters from Whitechapel*: four nights, four break-ins, one hideout. You slip from street to street, officers walk over the corners and ask whether you were there. An eye shows what they think, at any moment. The first officers played far too well (they won everything), and running straight home beat being clever; now being sly wins 42% on Normal and running home 11%, on 600 unseen towns. ([docs/LIE-LOW.md](docs/LIE-LOW.md))
 - **Freightown is one game now: the demo's building is the real thing.** Free roads, levels, tunnels, stations, subway and metro in the road carry the money game: prices while you draw, land for sale, ground that decides where a farm or mine goes, plots that wait for people, towers that take their neighbours' place, builders, goals and saving. The grid version and `demo.html` are gone; the demo city stays in the menu as **The finished city**, where everything is free. What stands on the map is worth what you paid, so clearing and undo always give every dollar back. Along the way: avenues had turned black, two kinds of gridlock are gone, and all texts have a test. ([docs/FREIGHTOWN.md](docs/FREIGHTOWN.md))
 - **New prototype: Lie Low** (working title), after the question whether a game like a TV manhunt could be fun. Eight days on the run over a map; the phone plays hunters who only know the traces you leave. Lay false trails, get off the train early, reach the boat, then watch the hunt back from their side. Three levels and a daily, no art yet. In the first version lying to the hunters made no difference in the simulator; now it's worth 6 to 9 points on unseen countries. Shelved the same day, see above. ([docs/LIE-LOW-MANHUNT.md](docs/LIE-LOW-MANHUNT.md))
@@ -30,6 +31,7 @@ Template: copy this to the top for a new day
 - **Freightown's demo city: change what's there.** Tap a road, rail or metro and choose its level, kind and direction, for a piece, the whole road or anything between; slopes come by themselves, and what doesn't fit changes nothing and says where. New: one-way roads and rail, and metro in the road, sharing the lanes or on its own strip in the middle. The city shows both, and a pair of one-way streets. ([docs/FREIGHTOWN.md](docs/FREIGHTOWN.md#changing-whats-there))
 
 **Decided**
+- Unscrew's 3D view goes in the end: its models move to realism one by one, and an old one is removed only after its new version is approved on the phone. New models are made for realism only. ([docs/UNSCREW-MODELS.md](docs/UNSCREW-MODELS.md#moving-to-realism))
 - The first Lie Low is shelved, not thrown away: its design is in the docs and its code in git. Lie Low plays the fugitive first, as a burglar; no murders, and nothing of the board game but the mechanic.
 - The officers hear at dawn that you got home, not when. The exact move gave your hideout away by night 3 whatever you did.
 - Freightown has one version. The finished city and your own city share all rules for building; only money, land and people are extra in yours. Cities from the grid can't come along, and the menu says so.
@@ -40,6 +42,7 @@ Template: copy this to the top for a new day
 - On a one-way road the metro still runs both ways, so a line never needs a loop.
 
 **Next**
+- Unscrew on a phone, realism, free play: are the bedroom and the arcade cabinet good enough to drop the old ones, and does the bedroom run smoothly?
 - Play Lie Low on a phone: is a detour fun, do you use the eye, is the officers' turn too slow?
 - Play Freightown from empty land on a phone: are the prices clear while you draw, and the first goals (woodland beside a camp)?
 - Play it on a phone: is it clear where a ramp can start, are the arrows in the right place for a thumb, is Fine-tune worth the extra step?

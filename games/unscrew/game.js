@@ -17,7 +17,7 @@ function cfgFor(diff,level){
 /* ----- 3D: the models live in models/ (kit.js, one file per category, order.js builds GENS3D) ----- */
 function pickFrom(list,tag,diff,level,salt){const n=list.length,cyc=Math.floor((level-1)/n);const ord=rng(`${tag}|${diff}|${cyc}|${salt}`).shuffle([...Array(n).keys()]);return list[ord[(level-1)%n]]}
 function pick3D(diff,level,salt){return pickFrom(GENS3D,'cyc',diff,level,salt)}
-// realism: the Blender models in real/ (real.js), which must be loaded first (REAL.load())
+// realism: the Blender models in real/ (real.js), which must be loaded first (whenReady)
 function pickReal(diff,level,salt){return pickFrom(GENS_REAL,'real',diff,level,salt)}
 
 /* ----- 2D generator: opaque plates stacked flush ----- */
@@ -176,9 +176,11 @@ const sfx={unscrew(){for(let i=0;i<4;i++)tick(i*0.06,0.28,2600+i*400);tone(420,0
 /* --- three setup --- */
 // Lighting balance. The studio environment gives soft light from every side and the reflections; the sun adds shape and shadows.
 // A realism model can bring its own (look in real.js): 'space' is a dark sky without a ground, dim reflections, and a strong
-// key light with a cool rim light from behind, so a ship reads as a big object in space and its lights stand out.
+// key light with a cool rim light from behind, so a ship reads as a big object in space and its lights stand out. 'arcade' is
+// a dim games hall, where screens and signs glow. dark: text on the backdrop turns light (body.look-dark in style.css).
 const LOOKS={studio:{env:0.45,hemi:0.2,sun:0.9,rim:0.15,sunC:'#fff4e6',rimC:'#dbe8ff',room:'#c9c4bd',ground:true,under:0.45},
-  space:{env:0.2,hemi:0.06,sun:1.4,rim:1.2,sunC:'#fff0da',rimC:'#8fb8ff',room:'#262c3a',ground:false,under:0.9}};
+  space:{env:0.2,hemi:0.06,sun:1.4,rim:1.2,sunC:'#fff0da',rimC:'#8fb8ff',room:'#262c3a',ground:false,under:0.9,dark:true},
+  arcade:{env:0.32,hemi:0.16,sun:0.95,rim:1.0,sunC:'#ffeedd',rimC:'#ff9ad8',room:'#4a3f6b',ground:true,under:0.7,dark:true}};
 let LOOK=LOOKS.studio;
 // A photo studio as a scene, after three.js's RoomEnvironment (MIT): a grey room lit by glowing panels, warm on the sun's
 // side and cool on the other. PMREMGenerator blurs it once at startup into light and reflections for every material
@@ -212,7 +214,7 @@ const ground=new THREE.Mesh(new THREE.PlaneGeometry(80,80),new THREE.ShadowMater
 const ENVS={};
 function setLook(name){LOOK=LOOKS[name]||LOOKS.studio;name=LOOKS[name]?name:'studio';
   if(!ENVS[name]){const st=studioScene(LOOK.env,LOOK.room);ENVS[name]=pmrem.fromScene(st,0.04).texture;st.traverse(o=>{if(o.isMesh){o.material.dispose();o.geometry.dispose()}})}
-  scene.environment=ENVS[name];sun.color.copy(srgb(LOOK.sunC));rim.color.copy(srgb(LOOK.rimC));document.body.classList.toggle('look-space',name==='space')}
+  scene.environment=ENVS[name];sun.color.copy(srgb(LOOK.sunC));rim.color.copy(srgb(LOOK.rimC));const cl=document.body.classList;cl.toggle('look-dark',!!LOOK.dark);for(const k in LOOKS)cl.toggle('look-'+k,k===name)}
 function lightLevels(is2){sun.intensity=LOOK.sun*(is2?0.8:1);hemi.intensity=LOOK.hemi*(is2?1.1:1);rim.intensity=LOOK.rim}
 setLook('studio');lightLevels(false);
 
@@ -444,13 +446,13 @@ function renderTools(){const el=$('#tools');if(!el.children.length){el.innerHTML
 function nextBox(){return LS.qi<LS.queue.length?{c:LS.queue[LS.qi++],n:0,arrived:0,state:'ready'}:null}
 const bestBox=c=>bestBoxOf(LS.boxes.filter(b=>b&&b.state==='ready'),c);
 const key=(m=G.mode,d=G.diff)=>m+'-'+d;
-// Realism models load on first use; everything else is ready at once
-const whenReady=mode=>mode==='real'?REAL.load():Promise.resolve();
+// A realism model loads the first time a level shows it; everything else is ready at once. The same arguments as buildLevel()
+const whenReady=(mode,diff,level,salt='',model=null)=>mode==='real'?REAL.load(model||pickReal(diff,level,salt)[0]):Promise.resolve();
 let startTk=0;
 function startLevel(){
   state='play';closeModal();$('#loading').hidden=false;$('#hud').hidden=false;$('#tools').hidden=false;$('#menu').hidden=true;LS=null;placeNav();
   const tk=++startTk;
-  whenReady(G.mode).then(()=>setTimeout(()=>{if(tk!==startTk||state!=='play')return;
+  whenReady(G.mode,G.diff,G.level,G.free?G.free.salt:'',G.free&&G.free.name).then(()=>setTimeout(()=>{if(tk!==startTk||state!=='play')return;
     const cfg=G.free?freeCfg(G.diff):cfgFor(G.diff,G.level),lv=buildLevel(G.mode,G.diff,G.level,cfg,G.free?G.free.salt:'',G.free&&G.free.name);setCurrent(lv);
     LS={cfg,lv,screws:lv.screws,total:lv.screws.length,removed:0,boxes:[],queue:lv.queue,qi:0,buffer:[],cap:cfg.B,busy:0,levelScore:0,combo:0,lastBox:0,
       start:performance.now(),drills:0,chestUsed:false,uses:{},helped:false,target:null,xrayUntil:0,done:false,paused:false,meshes:[]};
@@ -697,9 +699,10 @@ function freeButton(){const b=document.createElement('button');b.className='btn 
 let demoTk=0;
 // Behind the menu: a model of the chosen mode turning, or in free play the chosen model as you'd play it
 function buildDemo(){const fr=menuView==='free'&&freeSel(),m=fr?fr.mode:save.sel.mode,tk=++demoTk;
-  const go=()=>{if(tk!==demoTk||state!=='menu')return;const lv=fr?buildLevel(m,fr.diff,1,freeCfg(fr.diff),'demo',fr.name):buildLevel(m,'normal',m==='2d'?6:1,cfgFor('normal',3),'demo');setCurrent(lv);spawnScrews(lv);
+  const args=fr?[m,fr.diff,1,freeCfg(fr.diff),'demo',fr.name]:[m,'normal',m==='2d'?6:1,cfgFor('normal',3),'demo'];
+  const go=()=>{if(tk!==demoTk||state!=='menu')return;const lv=buildLevel(...args);setCurrent(lv);spawnScrews(lv);
     orbit.auto=m!=='2d'&&!reduceMotion;requestAnimationFrame(()=>fitCamera(true))};
-  whenReady(m).then(go,()=>{if(tk===demoTk)toast(_t('real.fail'),3000)})}
+  whenReady(m,args[1],args[2],args[4],args[5]).then(go,()=>{if(tk===demoTk)toast(_t('real.fail'),3000)})}
 function showMenu(){state='menu';LS=null;closeModal();placeNav();$('#hud').hidden=true;$('#tools').hidden=true;$('#viewBtn').hidden=$('#flipBtn').hidden=true;$('#menu').hidden=false;$('#loading').hidden=true;$('#fx').innerHTML='';renderMenu();buildDemo()}
 
 /* --- loop --- */

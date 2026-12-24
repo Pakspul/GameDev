@@ -52,7 +52,7 @@ await page.goto(`http://127.0.0.1:${server.address().port}/games/unscrew/index.h
 await page.addStyleTag({ content: `#hud,#tools,#viewBtn,#flipBtn,#fx,#toast,#menu,#loading,#modal,.gnav-bar,.gnav-drawer{display:none!important}` });
 // The house loads over the network: let real time run until it's in, then stop the clock and step it.
 await page.waitForFunction(() => typeof REAL !== "undefined");
-await page.evaluate(() => REAL.load());
+await page.evaluate(() => REAL.load("house"));
 await page.clock.pauseAt(new Date("2026-12-05T12:01:00"));
 
 await page.evaluate((S) => {

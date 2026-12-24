@@ -67,19 +67,38 @@ Bakes light and wear into every mesh's vertex colours, which the game multiplies
 - **Lighter convex edges:** worn paint catching the light.
 - **Blotchy grime** from noise, so no surface is one flat colour.
 
+Three things it can do for you:
+- **Grain.** `grain={'oak': ((9, 0.9, 1), 0.22)}` adds streaks to a material, noise stretched along the object's own axes: wood, wicker, woven cloth. Every board gets its own pattern.
+- **Paint without a smudge.** Flat art a hair above a surface (the arcade's side art) would darken the surface around it. Set `obj['decal'] = 1` on it and it casts nothing.
+- **No shadows of things that aren't there.** Pieces with `minCx` are missing on easy levels, so they darken only each other, never the floor or the bed under them.
+
 Call it last, just before saving and exporting: it applies every modifier first. Glowing materials are left alone. It takes about 10 seconds for the carrier.
 
 **It needs vertices to work with.** Shading is stored per vertex, so a big face gets only its corners' values. The carrier's panels went from a vertex every 0.3 along the hull to every 0.2 (and every 4° around it instead of 6°). Make large curved surfaces about that fine. Small flat boxes are fine as they are.
 
-### 7. The light: `look` in `real.js`
+### 7. Soft things and rooms
 
-A realism model can bring its own light and backdrop: `look:'space'` (the carrier and the corvette) gives a starry sky without a ground, darker reflections, a stronger warm key light, a cool rim light from behind, and more light from below when the camera is underneath. Without `look`, a model gets the studio of the 2D and 3D views. The looks are in `LOOKS` in `game.js`. A new one (a forest floor, a workshop) is a new entry there and, for its backdrop, a `body.look-<name>` rule in `style.css`. Text that sits on the backdrop itself (level, score, progress) must stay readable on it: see the `look-space` rules in `style.css`.
+Rooms need shapes that boxes can't give. These are in `unscrew_kit.py` since the bedroom (24 December 2026):
+
+| Helper | What it makes |
+|---|---|
+| `Fine` | A `Shape` that keeps a second, simple shape for the screw rays (`px`). `box(..., step=0.3)` cuts the visible box into a grid so the baked shading has vertices to work with; `look(fn)` draws something that only the eye sees, so a teddy or a quilt can stand on a plain box |
+| `sheet` | Cloth from a grid of points: a duvet, a throw, a curtain |
+| `pillow`, `torus`, `blend` | A cushion, a ring, and round lumps melted into one body (animals) |
+| `letters` | Raised text in Blender's own font |
+| `Build` | The bookkeeping of a build script: materials, names, `part`, `deco`, `scr`, `anchor` and `save` |
+
+Cloth looks right when its normals follow the fall of the cloth: over a corner, a duvet is one round skirt, not two sides that meet in a crumpled point.
+
+### 8. The light: `look` in `real.js`
+
+A realism model can bring its own light and backdrop: `look:'space'` (the carrier and the corvette) gives a starry sky without a ground, darker reflections, a stronger warm key light, a cool rim light from behind, and more light from below when the camera is underneath. Without `look`, a model gets the studio of the 2D and 3D views. The looks are in `LOOKS` in `game.js`. `look:'arcade'` is a dim games hall with neon in the background, where a screen and a sign can glow. A new one (a forest floor, a workshop) is a new entry there and, for its backdrop, a `body.look-<name>` rule in `style.css`. Text that sits on the backdrop itself (level, score, progress) must stay readable on it: give a dark look `dark:true` and that text turns light (`body.look-dark`).
 
 Not done yet: tone mapping (three.js r128 doesn't recompile shared materials when it changes, so switching it per level needs care) and bloom (a glow that spills).
 
 ## Budgets
 
-Per model, loaded the first time someone picks realism:
+Per model, loaded the first time a level needs it:
 
 | | Aim | The carrier, before | The carrier, after |
 |---|---|---|---|
@@ -87,7 +106,9 @@ Per model, loaded the first time someone picks realism:
 | Triangles | at most about 120,000 | 70,000 | 117,000 |
 | Meshes (draw calls before screws) | at most about 400 | 371 | 398 |
 
-The vertex colours and the finer panels are most of the growth. Mesh compression (meshopt, with its decoder in the game) would shrink files a lot; `bpy` doesn't include it, so it would be a separate step after export.
+The bedroom is over the triangle aim, with 145,000 in 233 meshes and 4.8 MB: cloth, wicker and leaves cost triangles, but it has far fewer meshes than the carrier. The arcade cabinet has 86,000 in 151 meshes, 3.4 MB. Look at both on a slow phone before making the aim higher.
+
+The vertex colours and the finer panels are most of the carrier's growth. Mesh compression (meshopt, with its decoder in the game) would shrink files a lot; `bpy` doesn't include it, so it would be a separate step after export.
 
 ## Checking it
 
