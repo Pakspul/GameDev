@@ -1,5 +1,5 @@
-// Map 2, where the river splits the town: the metro still gets there, minutes after the stations are ordered.
+// Map 2, on to offices and a metro line that people take.
 import assert from "node:assert/strict";
 import { pace } from "./pace.mjs";
 
-pace(2, (c, at) => { at(32); assert.ok(c.lines.length > 0, "a metro line"); assert.ok(c.s.counts.riders > 100, `riders: ${c.s.counts.riders}`); }, ["cars"]);   // cars come after half an hour here
+pace(2, (c, at) => { const p = at(40); assert.ok(p > 1800, `40 min: ${p}`); assert.ok(c.money.office > 0, "offices pay rent"); assert.ok(c.lines.length > 0 && c.s.counts.riders > 300 && c.money.metro > 0, `by metro: ${c.s.counts.riders}`); });

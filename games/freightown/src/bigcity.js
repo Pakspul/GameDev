@@ -1,4 +1,4 @@
-// Freightown demo: the city you start with, always the same one. It's laid with the same calls your finger makes, so
+// Freightown: the finished city from the menu, always the same one. It's laid with the same calls your finger makes, so
 // everything in it can be built by hand. `lost` lists what didn't fit: a test keeps it empty.
 //
 //   NW  airport            N  round suburbs            NE  farms, mines, a freight station
@@ -13,7 +13,7 @@ const PI = Math.PI, TOP = 2 * HIGH;
 /** Where things are, for the tour and the tests. */
 export const PLACES = { centre: [0, -40], central: [0, 66], works: [286, 190], garden: [-290, -40], river: [166, 16] };
 
-export function demoCity() {
+export function bigCity() {
   const t = new Town(7), lost = []; t.quiet = true;
   t.river = { curve: new Curve([[236, -400], [70, -130], [232, 60], [150, 400]]), half: 10 };
   const say = (what, why) => lost.push(what + ": " + why), unit = (v) => { const l = Math.hypot(...v); return [v[0] / l, v[1] / l]; };
@@ -129,20 +129,20 @@ export function demoCity() {
     [[320, -22], [356, 0]], [[322, 6], [356, 26]], [[316, 32], [356, 56]], [[320, -72], [356, -50]], [[318, -100], [356, -78]], [[314, -128], [356, -106]], [[312, -152], [356, -134]], [[258, -112], [304, -90]], [[258, -160], [304, -134]], [[262, -200], [304, -180]], [[310, -198], [352, -176]], [[200, -140], [230, -100]]]) land("field", a, b);
   // The Works: two rows of factories a street, storage between them, offices near the passengers' station.
   const make = few(["planks", "steel", "food", "plastic", "glass", "furniture", "electronics", "steel", "cars", "food", "planks", "concrete", "electronics", "plastic", "furniture", "cars"]); let slot = 0;
-  for (const e of [...t.roads.edges.values()]) { const o = e.curve.at(e.curve.len / 2); if (o.x < 210 || o.z < 160 || Math.abs(o.tz) > 0.5) continue; for (const m of [1, -1]) line(e, m, (s, x, z) => (z < WZ[0] ? ["office", "park"] : z > WZ[2] ? ["park"] : [slot++ % 2 ? "depot" : "factory", "office", "park"])); }
+  for (const e of [...t.roads.edges.values()]) { const o = e.curve.at(e.curve.len / 2); if (o.x < 210 || o.z < 160 || Math.abs(o.tz) > 0.5) continue; for (const m of [1, -1]) line(e, m, (s, x, z) => (z < WZ[0] ? ["office2", "park"] : z > WZ[2] ? ["park"] : [slot++ % 2 ? "depot" : "factory", "office2", "park"])); }
   for (const l of t.lots.values()) if (l.kind === "factory" && l.x > 200) t.setMake(l, make());
   // The city's own industry, along the avenue south of the motorway.
   for (const [g, x, z] of [["food", -40, IND - 6], ["food", -56, IND + 6], ["planks", -100, IND + 6], ["furniture", -84, IND + 6], ["concrete", 104, IND + 6], ["steel", 92, IND - 6], ["food", 68, IND - 6], ["plastic", -146, IND + 6], ["glass", -160, IND - 6]]) put("factory", x, z, { make: g });
 
   // ---- Then every road in the city, both sides, high in the middle and lower further out
-  const some = (list) => list[Math.floor(t.rand() * list.length)], SMALL = ["flats", "office", "shop", "flats", "park"], sizes = (big, small) => [some(big), some(small), "shop", "park"], round = (x, z, cx, cz) => Math.hypot(x - cx, z - cz);
+  const some = (list) => list[Math.floor(t.rand() * list.length)], SMALL = ["flats", "office2", "shop2", "flats", "park"], sizes = (big, small) => [some(big), some(small), "shop2", "park"], round = (x, z, cx, cz) => Math.hypot(x - cx, z - cz);
   const zone = (x, z) => {
-    if (x > 196 && z > 140) return null; if (z > 140) return z < 162 && x > -215 && x < 126 ? [some(["depot", "depot", "office3"]), "office", "shop"] : z > 225 && z < 247 && x > -108 && x < 80 ? ["home"] : null; if (z > 74 || x > 318) return null;
-    if (Math.abs(x) < X && z < S && z > N) { const d = round(x * 0.9, z, 0, M); return d < 40 ? sizes(["sky", "office4", "tower", "office4", "office3", "mall"], ["office", "shop"]) : d < 66 ? sizes(["tower", "office3", "tower", "tower", "office3", "mall"], ["office", "shop", "flats"]) : sizes(["tower", "office3", "flats", "flats"], SMALL); }
-    if (x > 196) return z > M + 60 || z < M - 60 ? (z < -100 ? null : ["flats", "home"]) : round(x, z, 260, M) < 34 ? sizes(["office4", "tower", "office3", "sky", "tower"], ["office", "shop"]) : sizes(["tower", "office3", "flats", "flats"], SMALL);
-    if (z > S) return x > -100 ? sizes(["office3", "flats", "flats", "flats"], ["shop", "flats", "office", "flats"]) : Math.abs(z - Q) < 9 ? sizes(["flats", "shop"], ["flats", "home"]) : ["home"];
-    if (x > W1 - 9 && x < 140 && z > -174) return Math.abs(x) < 104 && z > N - 12 ? sizes(["tower", "office3", "flats"], SMALL) : Math.abs(z - M) < 9 ? sizes(["office3", "shop", "tower"], ["shop", "flats"]) : [some(["flats", "flats", "home", "shop", "flats", "office"]), "home", "shop", "park"];
-    if (Math.abs(z - M) < 9) return x < -375 ? null : [some(["shop", "flats", "flats", "home"]), "shop"]; if (Math.abs(x) < 9 && z < -170) return [some(["shop", "flats", "home"]), "home"]; if (x < -168 && z < -130) return x < W1 + 9 && x > W1 - 9 ? ["home"] : null; return ["home", "park"];
+    if (x > 196 && z > 140) return null; if (z > 140) return z < 162 && x > -215 && x < 126 ? [some(["depot", "depot", "office3"]), "office2", "shop2"] : z > 225 && z < 247 && x > -108 && x < 80 ? ["home"] : null; if (z > 74 || x > 318) return null;
+    if (Math.abs(x) < X && z < S && z > N) { const d = round(x * 0.9, z, 0, M); return d < 40 ? sizes(["sky", "office4", "tower", "office4", "office3", "mall"], ["office2", "shop2"]) : d < 66 ? sizes(["tower", "office3", "tower", "tower", "office3", "mall"], ["office2", "shop2", "flats"]) : sizes(["tower", "office3", "flats", "flats"], SMALL); }
+    if (x > 196) return z > M + 60 || z < M - 60 ? (z < -100 ? null : ["flats", "home"]) : round(x, z, 260, M) < 34 ? sizes(["office4", "tower", "office3", "sky", "tower"], ["office2", "shop2"]) : sizes(["tower", "office3", "flats", "flats"], SMALL);
+    if (z > S) return x > -100 ? sizes(["office3", "flats", "flats", "flats"], ["shop2", "flats", "office2", "flats"]) : Math.abs(z - Q) < 9 ? sizes(["flats", "shop2"], ["flats", "home"]) : ["home"];
+    if (x > W1 - 9 && x < 140 && z > -174) return Math.abs(x) < 104 && z > N - 12 ? sizes(["tower", "office3", "flats"], SMALL) : Math.abs(z - M) < 9 ? sizes(["office3", "shop2", "tower"], ["shop2", "flats"]) : [some(["flats", "flats", "home", "shop2", "flats", "office2"]), "home", "shop2", "park"];
+    if (Math.abs(z - M) < 9) return x < -375 ? null : [some(["shop2", "flats", "flats", "home"]), "shop2"]; if (Math.abs(x) < 9 && z < -170) return [some(["shop2", "flats", "home"]), "home"]; if (x < -168 && z < -130) return x < W1 + 9 && x > W1 - 9 ? ["home"] : null; return ["home", "park"];
   };
   for (const pass of [2.4, 0]) for (const e of [...t.roads.edges.values()]) if (pass ? e.k.half >= 2.4 : true) for (const m of [1, -1]) line(e, m, (s, x, z) => zone(x, z));
   for (const l of t.lots.values()) { l.built = 1; l.age = 0; l.kept = 1; if (l.make || t.makes(l)) l.out = 2 + (l.v % 5); if (l.kind === "factory") l.stock = Object.fromEntries(Object.keys(RECIPES[l.make].in).map((g) => [g, 4])); }

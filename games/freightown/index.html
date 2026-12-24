@@ -18,17 +18,24 @@
 <!-- Takes the touches while playing: move, zoom, turn, draw with a tool, tap a building -->
 <div id="touch" aria-hidden="true"></div>
 
-<!-- Money and people, on a road sign -->
+<!-- Money and people, on a road sign; in the big city people and cargo -->
 <header id="hud" class="hud">
-  <div class="sign main"><b id="cash">$0</b><small id="rate"></small><span class="sep"></span><b id="pop">0</b><small id="titleName"></small></div>
+  <div class="sign main"><span class="own"><b id="cash">$0</b><small id="rate"></small><span class="sep"></span></span><b id="pop">0</b><small id="titleName"></small><span class="big-only"><span class="sep"></span><b id="flow">0</b><small data-i18n="flow"></small></span></div>
+  <div class="tag big-only" data-i18n="big.note"></div>
   <button type="button" id="goal" class="sign goal"><span id="goalText"></span><span id="goalNum" class="num"></span><span id="goalHow" class="how"></span><i id="goalBar"></i></button>
 </header>
 <!-- What the town asks for: homes, shops, work -->
 <div id="demand" class="sign hud"></div>
 <div id="side" class="hud">
   <button type="button" id="speed" class="round" data-i18n-attr="aria-label:speed">▶</button>
-  <button type="button" id="layers" class="round" data-i18n-attr="aria-label:layers"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5zM3 12.5l9 5 9-5M3 17l9 5 9-5"/></svg></button>
+  <button type="button" id="layers" class="round" aria-expanded="false" data-i18n-attr="aria-label:layers"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5zM3 12.5l9 5 9-5M3 17l9 5 9-5"/></svg></button>
+  <button type="button" id="tour" class="round big-only" data-i18n-attr="aria-label:tour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5zM9 4v13.500M15 6.500v13.500"/></svg></button>
 </div>
+<div id="lays" class="hud" hidden><button type="button" data-lay="levels" aria-pressed="false" data-i18n="levels"></button><button type="button" data-lay="traffic" aria-pressed="false" data-i18n="traffic"></button><button type="button" data-lay="happy" aria-pressed="false" data-i18n="homes"></button><button type="button" data-lay="ground" aria-pressed="false" data-i18n="ground"></button></div>
+<!-- Which level you look at and build on -->
+<div id="lev" class="hud" hidden><button type="button" id="levUp" data-i18n-attr="aria-label:lev.up">▲</button><div role="status"><b id="levNo">0</b><small id="levName"></small></div><button type="button" id="levDown" data-i18n-attr="aria-label:lev.down">▼</button></div>
+<!-- What you hold while you fine-tune: both ends, and the middle -->
+<div id="grips" hidden><button type="button" class="grip" data-grip="A"><i></i></button><button type="button" class="grip" data-grip="M"><i></i></button><button type="button" class="grip" data-grip="B"><i></i></button></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <div id="dev" hidden></div>
 
@@ -36,7 +43,7 @@
 <section id="panel" class="sheet" hidden aria-live="polite"></section>
 
 <!-- The tool in your hand -->
-<section id="hand" hidden><div class="what"><b id="handName"></b><span id="handCost"></span><small id="handTip"></small></div><button type="button" id="undo" disabled data-i18n="undo"></button><button type="button" id="handDone" data-i18n="done"></button></section>
+<section id="hand" hidden><div class="what"><b id="handName"></b><span id="handInfo"></span><small id="handTip"></small></div><div id="ends" hidden><div data-end="A"><span data-i18n="start"></span><button type="button" data-by="-1" data-i18n-attr="aria-label:lev.down">▼</button><b></b><button type="button" data-by="1" data-i18n-attr="aria-label:lev.up">▲</button></div><div data-end="B"><span data-i18n="end"></span><button type="button" data-by="-1" data-i18n-attr="aria-label:lev.down">▼</button><b></b><button type="button" data-by="1" data-i18n-attr="aria-label:lev.up">▲</button></div></div><button type="button" id="straight" aria-pressed="false" hidden data-i18n="straight"></button><button type="button" id="oneway" aria-pressed="false" hidden data-i18n="oneway"></button><button type="button" id="fine" aria-pressed="false" hidden data-i18n="fine"></button><button type="button" id="cancel" hidden data-i18n="cancel"></button><button type="button" id="build" hidden data-i18n="build"></button><button type="button" id="undo" disabled data-i18n="undo"></button><button type="button" id="handDone" data-i18n="done"></button></section>
 <div id="tray" hidden></div>
 <nav id="bar" class="hud"></nav>
 
@@ -53,6 +60,8 @@
     <details><summary data-i18n="how"></summary><ul class="howto" id="howList"></ul></details>
   </div>
 </section>
+
+<div id="loading" data-i18n="loading"></div>
 
 <noscript>Freightown needs JavaScript.</noscript>
 <script src="../../shared/js/platform.js"></script>

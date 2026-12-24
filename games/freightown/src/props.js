@@ -1,6 +1,6 @@
-// Freightown demo: simple toy pieces made in code: containers, logs, heaps, silos, tanks, a gantry crane, the farmyard.
+// Freightown: simple toy pieces made in code: containers, logs, heaps, silos, tanks, a gantry crane, the farmyard.
 // Few triangles each. They share the material of the Blender models, so a `paint` part takes a colour per copy.
-import { THREE, lin } from "../src/kit.js";
+import { THREE, lin } from "./kit.js";
 
 class Prop {
   constructor() { this.p = []; this.n = []; this.c = []; this.k = []; }
@@ -28,6 +28,7 @@ class Prop {
 /** { name: geometry }, to add to the models from Blender. */
 export function props() {
   const o = {}, make = (name, f) => { const p = new Prop(); f(p); o[name] = p.done(); };
+  make("plot", (p) => p.box(-0.5, 0, -0.5, 0.5, 0.05, 0.5, "paint")); make("post", (p) => { p.box(-0.05, 0, -0.05, 0.05, 1.1, 0.05, "#6a5138"); p.box(-0.5, 0.62, 0.05, 0.5, 1.2, 0.12, "paint"); }); make("rock", (p) => p.cyl(0, -0.05, 0, 0.62, 0.3, 0.5, "paint", 6));
   make("box", (p) => { p.box(-0.88, 0, -0.33, 0.88, 0.62, 0.33, "paint"); for (const x of [-0.89, 0.83]) p.box(x, 0, -0.34, x + 0.06, 0.63, 0.34, "#4a4f55"); });
   make("log", (p) => p.cyl(-1.35, 0.17, 0, 0.17, 0.17, 2.7, "paint", 7, "x"));
   make("heap", (p) => { p.cyl(0, 0, 0, 1.6, 0.9, 0.75, "paint", 9).cyl(0, 0.75, 0, 0.9, 0.12, 0.62, "paint", 9); });

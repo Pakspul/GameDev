@@ -1,11 +1,11 @@
-// The levels of the demo city: roads and rails to two levels down, subways on -3 to -5 that never meet, stops with stairs,
+// The levels of the finished city: roads and rails to two levels down, subways on -3 to -5 that never meet, stops with stairs,
 // and what the ground above them doesn't notice.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { demoCity } from "../../games/freightown/demo/city.js";
-import { Town } from "../../games/freightown/demo/town.js";
-import { roadGeometry, railGeometry } from "../../games/freightown/demo/draw.js";
-import { KINDS, HIGH } from "../../games/freightown/demo/net.js";
+import { bigCity } from "../../games/freightown/src/bigcity.js";
+import { Town } from "../../games/freightown/src/town.js";
+import { roadGeometry, railGeometry } from "../../games/freightown/src/draw.js";
+import { KINDS, HIGH } from "../../games/freightown/src/net.js";
 
 const H = (n) => n * HIGH, run = (t, s) => { for (let k = 0; k < s * 20; k++) { t.step(0.05); t.events.length = 0; } };
 const bare = () => { const t = new Town(3); t.river = null; return t; };
@@ -27,7 +27,7 @@ test("a street ramps down, runs on under a street and houses, and comes up again
 });
 
 test("a cutting needs free, dry ground; a tunnel doesn't", () => {
-  const { town: t } = demoCity(), l = [...t.lots.values()].find((q) => q.kind === "tower"); const a = [l.x - 9, l.z], b = [l.x + 9, l.z]; assert.equal(why(t, "rail", a, b, -2), null, "below a tower"); assert.notEqual(why(t, "street", a, b, -0.4), null, "not through its cellar");
+  const { town: t } = bigCity(), l = [...t.lots.values()].find((q) => q.kind === "tower"); const a = [l.x - 9, l.z], b = [l.x + 9, l.z]; assert.equal(why(t, "rail", a, b, -2), null, "below a tower"); assert.notEqual(why(t, "street", a, b, -0.4), null, "not through its cellar");
   const c = t.river.curve, m = c.at(c.len / 2), n = [-m.tz, m.tx], w = t.river.half, P = (d) => [m.x + n[0] * d, m.z + n[1] * d]; const p = t.plan("street", [P(-w - 1), P(5)], { ends: [0, H(-1)] }); assert.equal(p.ok, false, "no open cutting in the river");
 });
 
@@ -60,7 +60,7 @@ test("fine-tuning: through a place halfway, straight at a neat angle, and it say
 });
 
 test("under the city: complete, and drawn from what was kept the same as anew, openings in the ground too", () => {
-  const { town: t, lost } = demoCity(); assert.deepEqual(lost, []); const deep = [...t.stops.values()].filter((s) => s.deep); assert.equal(deep.length, 15); assert.ok(deep.every((s) => s.ent)); const lines = t.lines.filter((l) => l.stops.some((o) => o.s.deep)); assert.equal(lines.length, 2); assert.ok(lines.every((l) => l.trains.length > 4));
+  const { town: t, lost } = bigCity(); assert.deepEqual(lost, []); const deep = [...t.stops.values()].filter((s) => s.deep); assert.equal(deep.length, 15); assert.ok(deep.every((s) => s.ent)); const lines = t.lines.filter((l) => l.stops.some((o) => o.s.deep)); assert.equal(lines.length, 2); assert.ok(lines.every((l) => l.trains.length > 4));
   t.near = t.over = () => false; t.paved = () => 0; const sum = (g) => [g.pieces.reduce((n, p) => n + p.attributes.position.array.reduce((a, b, i) => a + b * (1 + i % 3), 0), 0).toFixed(1), g.holes.length, g.holes.flat().reduce((a, b) => a + b, 0).toFixed(2), g.dark.length].join(), same = () => { const a = [sum(roadGeometry(t)), sum(railGeometry(t))]; t.roadParts = t.railParts = null; assert.deepEqual(a, [sum(roadGeometry(t)), sum(railGeometry(t))]); return a; };
   const o = t.snapshot(), was = same(); assert.ok(roadGeometry(t).holes.length > 5 && railGeometry(t).holes.length > 5); lay(t, "street", [-300, -170], [-288, -170]); lay(t, "street", [-288, -170], [-270, -170], 0, -1); assert.notDeepEqual(same(), was); t.undo(o); assert.deepEqual(same(), was, "undo"); run(t, 30);
 });

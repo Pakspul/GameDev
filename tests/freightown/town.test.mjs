@@ -1,11 +1,11 @@
-// The demo city (games/freightown/demo/): the fixed city fits, what the finger draws follows the rules, and cargo really
+// The finished city (games/freightown/src/): the fixed city fits, what the finger draws follows the rules, and cargo really
 // travels: by truck, over the station's storage, by train.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { demoCity, PLACES } from "../../games/freightown/demo/city.js";
-import { Town, HEAP, LOTS, SEATS } from "../../games/freightown/demo/town.js";
-import { roadGeometry, railGeometry } from "../../games/freightown/demo/draw.js";
-import { HIGH } from "../../games/freightown/demo/net.js";
+import { bigCity, PLACES } from "../../games/freightown/src/bigcity.js";
+import { Town, HEAP, LOTS, SEATS } from "../../games/freightown/src/town.js";
+import { roadGeometry, railGeometry } from "../../games/freightown/src/draw.js";
+import { HIGH } from "../../games/freightown/src/net.js";
 
 const run = (t, s) => { for (let k = 0; k < s * 20; k++) { t.step(0.05); t.events.length = 0; } };
 const lay = (t, kind, path, o = {}) => { const p = t.plan(kind, path, o); assert.ok(p.ok, `${kind} ${path}: ${p.why}`); t.lay(p); return p; };
@@ -13,8 +13,8 @@ const lay = (t, kind, path, o = {}) => { const p = t.plan(kind, path, o); assert
 const bare = () => { const t = new Town(3); t.river = null; return t; };
 const place = (t, kind, x, z, more) => { const s = t.spot(kind, x, z); assert.ok(s && s.ok, `${kind} at ${x},${z}`); const l = t.put(kind, s, more); l.built = 1; return l; };
 
-test("the demo city: everything fits, every time the same", () => {
-  const a = demoCity(), b = demoCity(), sum = (c) => [...c.town.lots.values()].map((l) => `${l.kind}${l.x.toFixed(2)},${l.z.toFixed(2)}`).join();
+test("the finished city: everything fits, every time the same", () => {
+  const a = bigCity(), b = bigCity(), sum = (c) => [...c.town.lots.values()].map((l) => `${l.kind}${l.x.toFixed(2)},${l.z.toFixed(2)}`).join();
   assert.deepEqual(a.lost, []); assert.equal(sum(a), sum(b)); const t = a.town; for (const l of t.lots.values()) assert.ok(l.e, `${l.kind} has a road`);
   const S = [...t.stations.values()]; assert.equal(S.filter((q) => q.pax).length, 3); assert.equal(S.filter((q) => !q.pax && !q.world).length, 5); assert.ok(t.trains.list.length >= 14, `${t.trains.list.length} trains`); assert.equal(t.lines.length, 6); assert.equal(t.lines.filter((l) => l.loop).length, 1); assert.equal(t.lines.filter((l) => l.tram && l.trains.length > 1).length, 2, "two lines in the road"); assert.ok([...t.roads.edges.values()].filter((e) => e.one).length >= 8, "one-way streets");
   // Everything has to hang together by rail, freight and passengers apart.
@@ -23,8 +23,8 @@ test("the demo city: everything fits, every time the same", () => {
   const L = [...t.lots.values()]; for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) if (Math.hypot(L[i].x - L[j].x, L[i].z - L[j].z) < 12) assert.ok(!t.overlap(L[i], L[j]), `${L[i].kind} and ${L[j].kind} overlap`);
 });
 
-test("the demo city keeps going: traffic, trains, factories, metro", () => {
-  const { town: t } = demoCity(); let there = 0; const step = t.traffic.step.bind(t.traffic); t.traffic.step = (dt) => { const g = step(dt); for (const v of g) if (v.there) there++; return g; };
+test("the finished city keeps going: traffic, trains, factories, metro", () => {
+  const { town: t } = bigCity(); let there = 0; const step = t.traffic.step.bind(t.traffic); t.traffic.step = (dt) => { const g = step(dt); for (const v of g) if (v.there) there++; return g; };
   run(t, 240); assert.ok(there > 1200, `${there} vehicles arrived`); assert.ok((t.traffic.towed || 0) < 8, `${t.traffic.towed} towed`); assert.ok(t.stats.rail > 90, `${t.stats.rail} loads by train`); assert.ok(t.stats.made > 40); assert.ok(t.stats.rides > 4000); assert.ok(t.stats.trips > 400, `${t.stats.trips} people by train`); assert.ok(t.stats.out > 30, `${t.stats.out} loads out into the world`);
   for (const s of t.stations.values()) for (const q of s.slots) assert.ok(q.n >= 0 && q.n <= HEAP + 0.01);
   for (const v of t.traffic.list) assert.ok(Number.isFinite(v.x + v.z + v.h + v.a));
@@ -78,13 +78,18 @@ test("cargo by train: farm, station, train, station, factory; and a station grow
 });
 
 test("clearing and undo give the same town back", () => {
-  const { town: t } = demoCity(), n = [t.lots.size, t.roads.edges.size, t.areas.size, t.stations.size]; const o = t.snapshot(); const e = [...t.roads.edges.values()].find((q) => q.kind === "street"), c = e.curve.at(e.curve.len / 2); assert.ok(t.clear(c.x, c.z)); const l = [...t.lots.values()][9]; assert.ok(t.clear(l.x, l.z)); run(t, 3); assert.notDeepEqual([t.lots.size, t.roads.edges.size], n.slice(0, 2)); t.undo(o); assert.deepEqual([t.lots.size, t.roads.edges.size, t.areas.size, t.stations.size], n); run(t, 20);
+  const { town: t } = bigCity(), n = [t.lots.size, t.roads.edges.size, t.areas.size, t.stations.size]; const o = t.snapshot(); const e = [...t.roads.edges.values()].find((q) => q.kind === "street"), c = e.curve.at(e.curve.len / 2); assert.ok(t.clear(c.x, c.z)); const l = [...t.lots.values()][9]; assert.ok(t.clear(l.x, l.z)); run(t, 3); assert.notDeepEqual([t.lots.size, t.roads.edges.size], n.slice(0, 2)); t.undo(o); assert.deepEqual([t.lots.size, t.roads.edges.size, t.areas.size, t.stations.size], n); run(t, 20);
 });
 
 test("roads and rails drawn from what was kept are the same as drawn anew", () => {
-  const { town: t } = demoCity(), sum = (g) => { let n = 0, h = 0; for (const p of g.pieces) for (const k of ["position", "normal", "color"]) { const a = p.attributes[k].array; n += a.length; for (let i = 0; i < a.length; i++) h += a[i] * (1 + i % 3); } return [n, Math.round(h * 10), ...["trees", "lamps", "cars", "lights"].map((k) => (g[k] || []).reduce((q, v) => q + v[0] + 3 * v[1], 0).toFixed(1))].join(); };
+  const { town: t } = bigCity(), sum = (g) => { let n = 0, h = 0; for (const p of g.pieces) for (const k of ["position", "normal", "color"]) { const a = p.attributes[k].array; n += a.length; for (let i = 0; i < a.length; i++) h += a[i] * (1 + i % 3); } return [n, Math.round(h * 10), ...["trees", "lamps", "cars", "lights"].map((k) => (g[k] || []).reduce((q, v) => q + v[0] + 3 * v[1], 0).toFixed(1))].join(); };
   t.near = (x, z) => [...t.lots.values()].some((l) => Math.abs(l.x - x) < 6 && Math.abs(l.z - z) < 6); t.over = (x, z) => { const q = t.metro.snap(x, z, 1.3, { lo: 0 }); return !!(q.node || q.edge); }; t.paved = (x, z) => Math.hypot(x, z) < 110 ? 1 : 0;
   const same = (what) => { const a = sum(roadGeometry(t)), b = sum(railGeometry(t)); t.roadParts = t.railParts = null; assert.equal(a, sum(roadGeometry(t)), `roads after ${what}`); assert.equal(b, sum(railGeometry(t)), `rails after ${what}`); }; same("the start");
   const o = t.snapshot(); lay(t, "street", [[-283, -170], [-260, -162], [-238, -172]]); same("a street"); lay(t, "street", [[-260, -204], [-260, -186]]); lay(t, "street", [[-260, -186, HIGH], [-260, -152, HIGH]]); same("a flyover");
   const e = [...t.roads.edges.values()].find((q) => q.kind === "street" && q.curve.len > 20 && Math.abs(q.curve.at(q.curve.len / 2).x) < 100); t.convert(e, "avenue"); t.changed(); same("a wider street"); const far = [...t.roads.edges.values()].find((q) => q.kind === "street" && q.curve.at(1).x < -150), c = far.curve.at(far.curve.len / 2); assert.ok(t.clear(c.x, c.z)); same("clearing"); t.undo(o); same("undo");
+});
+
+test("building something beside the roads doesn't leave a junction waiting for cars that are gone", () => {
+  const { town: t } = bigCity(), T = t.traffic; run(t, 40); assert.ok([...t.roads.nodes.values()].some((n) => (n.links || []).some((l) => l.held)), "junctions in use");
+  t.changed(); run(t, 1); for (const n of t.roads.nodes.values()) if (n.linkVer === T.era) for (const l of n.links) { assert.equal(T.tracks.get(l.k), l, "a way over a junction that's no longer in use"); assert.ok(l.held <= T.list.filter((v) => v.link === l).length, `${l.k} held by nobody`); }
 });

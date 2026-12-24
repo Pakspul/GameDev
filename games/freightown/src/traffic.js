@@ -1,4 +1,4 @@
-// Freightown demo: what drives. Every vehicle has a lane, keeps its distance to the one in front, and crosses a junction
+// Freightown: what drives. Every vehicle has a lane, keeps its distance to the one in front, and crosses a junction
 // over a path of its own when no path that crosses it is in use. Ramps merge, level crossings close, and a road that's
 // full is a road you wait for: nothing is counted that isn't driven.
 import { Curve, turnOf } from "./net.js";
@@ -7,9 +7,9 @@ const LEN = { car: 0.95, truck: 1.65 }, GAP = 0.42, ACC = 4.5, BRK = 7;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 export class Traffic {
-  constructor(net, rand) { this.net = net; this.rand = rand; this.list = []; this.tracks = new Map(); this.ways = new Map(); this.costs = new Map(); this.id = 1; this.time = 0; this.crossings = []; this.live = new Set(); this.outs = []; this.trams = []; this.shut = new Map(); this.keep = new Map(); }
-  /** Forget what was known of the roads: they changed. */
-  reset() { this.trams = []; this.live.clear(); this.tracks.clear(); this.ways.clear(); this.costs.clear(); }
+  constructor(net, rand) { this.era = 1; this.net = net; this.rand = rand; this.list = []; this.tracks = new Map(); this.ways = new Map(); this.costs = new Map(); this.id = 1; this.time = 0; this.crossings = []; this.live = new Set(); this.outs = []; this.trams = []; this.shut = new Map(); this.keep = new Map(); }
+  /** Forget what was known of the roads: they changed, or something beside them. `era` tells the junctions, that keep their own list. */
+  reset() { this.era++; this.trams = []; this.live.clear(); this.tracks.clear(); this.ways.clear(); this.costs.clear(); }
 
   // ---- Lanes, and the paths over a junction --------------------------------------------------------------------------
   /** A lane: edge e, dir 1 (a to b) or -1, counted from the outside. */
@@ -38,7 +38,7 @@ export class Traffic {
     let path; if (p.e === q.e) { const w = p.e.k.asph + 0.35; path = new Curve([[a.x, a.z], [a.x + a.tx * w * 2.1 - a.tz * w, a.z + a.tz * w * 2.1 + a.tx * w], [b.x - b.tx * w * 2.1 - a.tz * -w, b.z - b.tz * w * 2.1 + a.tx * -w], [b.x, b.z]]); }
     else path = Curve.join([a.x, a.z], [a.tx, a.tz], [b.x, b.z], [b.tx, b.tz], g > 1 ? 0.52 : 0.4);
     t = { k, n, path, len: path.len, list: [], from: p, to: q, h0: a.h, h1: b.h, max: Math.min(p.max, q.max, g < 0.35 ? 99 : 5.6 - 2.1 * g + (path.len > 6 ? 1.4 : 0)), hits: null, held: 0 };
-    t.max = Math.max(1.7, t.max); this.tracks.set(k, t); (n.links ||= []); if (n.linkVer !== this.net.ver) { n.links = []; n.linkVer = this.net.ver; } n.links.push(t); for (const o of n.links) o.hits = null; return t;
+    t.max = Math.max(1.7, t.max); this.tracks.set(k, t); (n.links ||= []); if (n.linkVer !== this.era) { n.links = []; n.linkVer = this.era; } n.links.push(t); for (const o of n.links) o.hits = null; return t;
   }
   hits(t) {
     if (t.hits) return t.hits; t.hits = []; const o = {}, pts = []; for (let u = 0; u <= t.len; u += 0.45) { t.path.at(u, o); pts.push([o.x, o.z]); }
@@ -72,7 +72,7 @@ export class Traffic {
   // ---- Driving -------------------------------------------------------------------------------------------------------------------
   /** A vehicle sets off from a place beside the road (`door`: { e, s, x, z, a }) to another one. */
   start(kind, from, to, more = {}) {
-    const route = this.route(from.e, from.s, to.e, to.s); if (!route) return null;
+    const route = this.route(from.e, from.s, to.e, to.s); if (!route || (more.shy && route.some(([e, dir]) => this.jam(e, dir) > 1.3))) return null;   // shy: rather stays at home than joins a queue
     const v = { id: this.id++, kind, len: LEN[kind], route, i: 0, from, to, s: 0, v: 0, t: null, link: null, state: from.gate ? "enter" : "out", k: 0, wait: 0, x: from.x, z: from.z, h: 0, a: from.a, ...more }; this.list.push(v); return v;
   }
   /** Which lane to take on leg i of a route: on the inside for a turn to the left, on the outside for one to the right. */
@@ -169,9 +169,9 @@ export class Traffic {
     const m = this.shut.get(l.n.id); if (m && this.meets(l, m)) return false;   // a metro train is coming through
     const L = l.n.light; if (L && (L.gap > 0 || L.of.get(l.from.e.id) !== L.now)) return false;
     const q = l.to.list[l.to.list.length - 1]; if (q && q.s - q.len < v.len + 0.5 && q.v < 1.2) return false; if (l.held && l.to.len < 4) return false;
-    if (this.keep.has(l.n.id)) {                                           // the metro crosses here: nobody drives on without room to drive off again
+    const rails = this.keep.has(l.n.id); if (rails || (l.n.edges.length > 2 && !l.n.main)) {   // nobody drives onto a junction without room to drive off again, or one full street would lock the next. Where the metro crosses that goes for moving cars too
       let room = q ? q.s - q.len : l.to.len, n = 0; for (const o of l.n.links) if (o.to === l.to) n += o.held;
-      if ((q || n) && room < (n + 1) * (v.len + 0.5)) return false;
+      if ((q || n) && (rails || (q && q.v < 2)) && room < (n + 1) * (v.len + 0.5)) return false;
     }
     for (const o of l.from.list.length ? l.n.links : []) if (o !== l && o.from === l.from && o.list.length && o.list[o.list.length - 1].s < o.list[o.list.length - 1].len + 0.3) return false;
     const h = this.hits(l); for (const o of h) if (o.held || o.list.length) return false;

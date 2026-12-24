@@ -1,11 +1,9 @@
-// Freightown: the land. One seed makes one map. The core (48 × 48, on the west edge) is where you start: a river from
-// north to south with a bend, forest and good soil on your side, iron on the other bank, oil far away. So the first
-// chains are a short drive, and the later ones ask for a bridge, a railway, or both. Round it lies the land you can buy,
-// in parcels of 24 × 24: stone right above or below the start, sand on the other side, and further out bigger fields of
-// everything, and lakes. Pure maths, no browser.
-//
-// The core is made exactly as in the first version, so a save from then still fits (City.load moves it into place).
-import { CONFIG, TERRAIN as T } from "./config.js";
+// Freightown: the land. One seed makes one map of 800 × 600 units: a river from north to south with two bends, the road that
+// comes in from the west and the railway beside it, and what's in the ground, as round patches with a frayed edge. The land
+// you start with (300 × 200, on the west edge) has forest, good soil, iron and a little oil, so the first chains are a short
+// drive. Stone and sand lie just past its borders, and further out are bigger patches of everything, some over the river.
+// Pure maths, no browser.
+import { CONFIG as C } from "./config.js";
 
 export function rng(seed) {
   let a = seed >>> 0;
@@ -20,62 +18,21 @@ export function noise2(seed) {
   };
 }
 
-/** Where the core's top row is on the map. */
-export const CORE_Y = (CONFIG.size - CONFIG.core) / 2;
-
-/** The map: { terrain, depot: [x, y] (its top left tile), gate: [x, y] (the road tile in front of it), railGate (on the
- *  north edge), railEnd (where the main line reaches your land) } */
-export function makeMap(seed) {
-  const N = CONFIG.size, M = CONFIG.core, P = CONFIG.parcel, Q = N / P, OY = CORE_Y, r = rng(seed), n = noise2(seed), n2 = noise2(seed + 7);
-  const terrain = new Uint8Array(N * N);
-  // Everything here counts from the core's corner: y from -OY to N - OY.
-  const at = (x, y) => (y + OY) * N + x, core = (x, y) => x < M && y >= 0 && y < M;
-  const each = (f) => { for (let y = -OY; y < N - OY; y++) for (let x = 0; x < N; x++) f(x, y, at(x, y)); };
-  // The river: a bit past the middle of the core, swinging, with a wider pool somewhere.
-  const amp = 2.5 + r() * 2, ph = r() * 6.28, mid = M * (0.57 + r() * 0.05), poolY = M * (0.25 + r() * 0.5);
-  const river = (y) => mid + Math.sin(y / M * 5.4 + ph) * amp + n(y * 0.16, 3) * 1.6;
-  each((x, y, i) => { const w = 1.5 + n(9, y * 0.2) * 0.4 + 3.6 * Math.exp(-(((y - poolY) / 4) ** 2)); if (Math.abs(x - river(y)) < w) terrain[i] = T.water; });
-  // The trade depot on the west edge, about halfway down: the way out to the rest of the world.
-  const dy = Math.round(M * (0.44 + r() * 0.1));
-  const clear = (x, y) => Math.abs(y - dy) <= 2 && x < 13;       // room to start
-  // A patch of ground: a blob with a ragged edge, on grass only.
-  const patch = (type, cx, cy, rx, ry, rough = 0.34) => each((x, y, i) => {
-    if (Math.abs(x - cx) > rx * 1.4 || Math.abs(y - cy) > ry * 1.4) return;
-    const d = Math.hypot((x - cx) / rx, (y - cy) / ry) + n2(x * 0.33 + type * 31, y * 0.33) * rough;
-    if (d < 1 && terrain[i] === T.grass && !clear(x, y) && x > 0 && y > -OY && x < N - 1 && y < N - OY - 1) terrain[i] = type;
-  });
-  const up = r() < 0.5 ? -1 : 1;                                 // forest above and soil below the start, or the other way
-  const cy = (d) => Math.min(M - 5, Math.max(4, dy + d));
-  patch(T.forest, 11 + r() * 3, cy(up * 10), 5.6, 4.6);
-  patch(T.fertile, 12 + r() * 3, cy(-up * 10), 5.8, 4.4);
-  patch(T.ore, M - 9 - r() * 3, cy(-up * (4 + r() * 3)), 4.8, 4.2);
-  patch(T.oil, M - 8 - r() * 3, cy(up * (13 + r() * 3)), 4.4, 3.8);
-  patch(T.forest, M - 6, cy(up * 4), 3.8, 3.4);
-  patch(T.fertile, 24, cy(up * 16), 4.6, 3.6);
-  patch(T.forest, 4, cy(-up * 17), 4.6, 4.2);
-  // Some lone trees for the look.
-  for (let y = 1; y < M - 1; y++) for (let x = 1; x < M - 1; x++)
-    if (terrain[at(x, y)] === T.grass && !clear(x, y) && n(x * 0.21 + 50, y * 0.21) > 0.58 && r() < 0.5) terrain[at(x, y)] = T.forest;
-
-  // The land for sale. Stone next to the start on one side and sand on the other, the rest shuffled over the parcels.
-  const q = rng(seed * 31 + 5), swing = (a) => (q() - 0.5) * 2 * a, mx = (p) => (p + 0.5) * P, my = (p) => (p + 0.5) * P - OY;
-  const top = q() < 0.5, near = [[0, top ? 0 : Q - 1, T.stone], [0, top ? Q - 1 : 0, T.sand]];
-  for (const [px, py, t] of near) patch(t, 8 + q() * 2, my(py) + swing(3) + (py ? -2 : 2), 5.6, 5.4);
-  const far = []; for (let py = 0; py < Q; py++) for (let px = 1; px < Q; px++) if (!(px * P < M && py * P >= OY && py * P < OY + M)) far.push([px, py]);
-  const theme = [[T.forest], [T.fertile], [T.ore, T.forest], [T.oil], [T.stone, T.forest], [T.sand, T.fertile], [T.ore, "lake"], [T.fertile, "lake"], [T.oil, T.sand], [T.forest, T.stone]];
-  for (let k = theme.length - 1; k > 0; k--) { const j = Math.floor(q() * (k + 1)); [theme[k], theme[j]] = [theme[j], theme[k]]; }
-  far.forEach(([px, py], k) => {
-    const [a, b] = theme[k % theme.length], side = q() < 0.5 ? -1 : 1, tall = q() < 0.5 ? -1 : 1, two = b !== undefined;
-    const put = (t, dx, dy2, s) => { const x = mx(px) + dx + swing(1.5), y = my(py) + dy2 + swing(1.5); if (t === "lake") lake(x, y, 4.2 + q() * 1.6, 3.4 + q() * 1.4); else patch(t, x, y, s * (1 + q() * 0.2), s * (0.85 + q() * 0.2)); };
-    if (two) put(b, 5.5 * side, 6 * tall, 4.6);
-    put(a, two ? -4.5 * side : 0, two ? -4.5 * tall : 0, two ? 5.6 : 7.2);
-  });
-  function lake(cx, cy2, rx, ry) { each((x, y, i) => { if (Math.hypot((x - cx) / rx, (y - cy2) / ry) + n2(x * 0.22 + 9, y * 0.22) * 0.3 < 1 && !core(x, y)) terrain[i] = T.water; }); }
-  each((x, y, i) => { if (!core(x, y) && terrain[i] === T.grass && x > 0 && x < N - 1 && y > -OY && y < N - OY - 1 && n(x * 0.21 + 50, y * 0.21) > 0.52 && q() < 0.5) terrain[i] = T.forest; });
-
-  // The railway to the outside world comes in over the north edge, on the start's side of the river, down to your land.
-  let gx = Math.round(M * 0.36);
-  for (let k = 0; k < 8 && terrain[at(gx, 0)] === T.water; k++) gx--;
-  for (let y = -OY; y < 2; y++) if (terrain[at(gx, y)] !== T.water) terrain[at(gx, y)] = T.grass;
-  return { terrain, depot: [0, dy + OY], gate: [2, dy + OY], railGate: [gx, 0], railEnd: [gx, OY] };
+/** The land: { river: { p, half } (the four points of its curve), spots: [{ type, x, z, r }], road and rail (z where they
+ *  come in on the west edge), out (z where a second road leaves on the east edge) } */
+export function makeLand(seed) {
+  const r = rng(seed * 7919 + 13), jit = (n) => (r() - 0.5) * 2 * n, spots = [], [X, Z] = [C.map.x, C.map.z], P = C.map.parcel, K = C.map.core;
+  const river = { p: [[195 + jit(45), -400], [60 + jit(25), -130 + jit(20)], [215 + jit(35), 60], [130 + jit(45), 400]], half: 10 };
+  const bez = (t) => { const u = 1 - t, p = river.p; return [0, 1].map((k) => u * u * u * p[0][k] + 3 * u * u * t * p[1][k] + 3 * u * t * t * p[2][k] + t * t * t * p[3][k]); }, line = Array.from({ length: 81 }, (_, k) => bez(k / 80));
+  const dry = (x, z, q) => line.every(([u, v]) => Math.hypot(u - x, v - z) > q + river.half + 4), apart = (x, z, q) => spots.every((s) => Math.hypot(s.x - x, s.z - z) > s.r + q + 5);
+  const put = (type, x, z, q) => { spots.push({ type, x: Math.round(x), z: Math.round(z), r: Math.round(q) }); };
+  // What you start with: the road in the middle, wood on one side of it and grain on the other, iron and oil further in.
+  const road = Math.round(jit(14)), m = r() < 0.5 ? 1 : -1, rail = road - m * 84;
+  put("forest", -322 + jit(12), road + m * 48, 27 + r() * 4); put("fertile", -318 + jit(12), road - m * 46, 27 + r() * 4); put("ore", -166 + jit(16), road - m * (52 + r() * 8), 20 + r() * 4); put("oil", -138 + jit(12), road + m * (56 + r() * 8), 17 + r() * 3);
+  // One patch in most of the parcels for sale. Those next to the start come first, with what the start hasn't got.
+  const near = [], far = []; for (let i = 0; i < 2 * X / P; i++) for (let j = 0; j < 2 * Z / P; j++) { const x = -X + (i + 0.5) * P, z = -Z + (j + 0.5) * P; if (x > K[0] && x < K[2] && z > K[1] && z < K[3]) continue; (x < K[2] + P && z > K[1] - P && z < K[3] + P ? near : far).push([x, z]); }
+  const mix = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }, kinds = ["stone", "sand", "fertile", "forest", "ore", null, "stone", "sand", "oil"]; mix(near); mix(far);
+  const fill = (list, first, size) => list.forEach(([x, z], k) => { const type = k < first.length ? first[k] : kinds[Math.floor(r() * kinds.length)]; if (!type) return; for (let n = 0; n < 24; n++) { const q = size + r() * 13 - n * 0.4, u = x + jit(P * 0.32), v = z + jit(P * 0.32); if (Math.abs(u) + q * 0.7 < X && Math.abs(v) + q * 0.7 < Z && dry(u, v, q) && apart(u, v, q)) { put(type, u, v, q); return; } } });
+  fill(near, ["stone", "sand", "stone", "forest", "fertile", "sand"], 24); fill(far, ["ore", "oil", "ore", "oil", "sand", "stone", "forest", "fertile"], 30);
+  return { river, spots, road, rail, out: Math.round(jit(120)) };
 }

@@ -1,223 +1,109 @@
-// Freightown's autoplayer: a careful mayor that builds a whole city with the same build calls you have. The tests hold
-// its pace to bands (so a changed number can't quietly break the game), the hub's card is a picture of its city, and
-// ?dev uses it to jump ahead. It isn't clever: an industrial road by the depot, a grid of streets for the town,
-// bridges and rail once they pay, land with stone and sand, then offices, a metro over the main street and one under it.
-import { CONFIG as C, DIRS, TERRAIN as T } from "./config.js";
+// Freightown's autoplayer: a careful mayor that builds a whole city with the same calls your finger makes, and pays for it.
+// The tests hold its pace to bands (so a changed number can't quietly break the game) and ?dev uses it to jump ahead. It
+// isn't clever: a grid of streets for the town, a street into every patch of ground it needs, a factory for whatever is
+// short, a railway to the line from the west, then land, offices, a metro over the main street and one under it.
+import { CONFIG as C, LEVELS } from "./config.js";
+import { LOTS } from "./town.js";
+import { HIGH } from "./net.js";
+import { DIGS } from "./city.js";
 
-const N = C.size, idx = (x, y) => y * N + x, inside = (x, y) => x >= 0 && y >= 0 && x < N && y < N;
+const X0 = -280, XS = 22, ALL = Object.keys(C.recipes);
+const RAW = Object.fromEntries(Object.entries(C.ground).map(([type, g]) => [g.good, { type, kind: g.kind }]));
 
 export class Bot {
-  constructor(city) {
-    this.c = city; this.t = 0; this.log = [];
-    const [gx, gy] = city.gate; this.gx = gx; this.gy = gy;
-    // The town's streets, in the order they come: along the main street first, then block by block.
-    this.streets = [[[gx, gy], [gx + 12, gy]]];
-    const X = [gx + 6, gx + 12, gx + 18, gx + 24];
-    for (let k = 1; k <= 3; k++) for (const s of [-1, 1]) {
-      const y = gy + s * 3 * k;
-      this.streets.push([[X[0], gy + s * 3 * (k - 1)], [X[0], y]], [[X[0], y], [X[1], y]], [[X[1], y], [X[1], gy + s * 3 * (k - 1)]]);
-    }
-    // Later: further north and south, and over the river.
-    this.more = [];
-    for (let k = 4; k <= 6; k++) for (const s of [-1, 1]) { const y = gy + s * 3 * k, y0 = gy + s * 3 * (k - 1); for (let w = 0; w < 4; w++) this.more.push([[X[w], y0], [X[w], y]], ...(w < 3 ? [[[X[w], y], [X[w + 1], y]]] : [])); }
-    for (const w of [4, 5, 6]) { const x0 = gx + 6 * w, x = x0 + 6; this.more.push([[x0, gy], [x, gy]]); for (let k = 1; k <= 4; k++) for (const s of [-1, 1]) this.more.push([[x0, gy + s * 3 * k], [x, gy + s * 3 * k]], [[x, gy + s * 3 * k], [x, gy + s * 3 * (k - 1)]]); }
-    for (const w of [1, 2]) {
-      this.streets.push([[X[w], gy], [X[w + 1], gy]]);
-      for (let k = 1; k <= 3; k++) for (const s of [-1, 1]) { const y = gy + s * 3 * k; this.streets.push([[X[w], y], [X[w + 1], y]], [[X[w + 1], y], [X[w + 1], gy + s * 3 * (k - 1)]]); }
-    }
-  }
+  constructor(city) { this.c = city; this.t = 0; this.R = city.ground.road; this.side = Math.sign(this.R - city.ground.rail); this.spines = new Set(); this.log = []; this.wait = {}; this.rand = () => city.rand(); this.note = (...a) => this.log.push([Math.round(city.s.time), ...a]); }
   step(dt) { this.c.step(dt); this.t -= dt; if (this.t <= 0) { this.t = 1.5; for (let k = 0; k < 4 && this.think(); k++); } }
-  run(seconds, dt = 0.1) { for (let t = 0; t < seconds; t += dt) { this.step(dt); this.c.events.length = 0; } return this; }
+  run(seconds, dt = 0.05) { for (let t = 0; t < seconds; t += dt) { this.step(dt); this.c.events.length = 0; } return this; }
 
-  do(tool, a, b = a, first = 0) { const p = this.c.plan(tool, a, b, first); return p.items.length && p.count && this.c.s.cash - p.cost >= 0 ? this.c.build(p) : null; }
-  lots(z, f = () => true) { return [...this.c.lots.values()].filter((l) => l.zone === z && f(l)); }
+  // ---- Building ----------------------------------------------------------------------------------------------------------
+  get spare() { return this.c.s.cash - 300 - this.c.pop * 1.5; }
+  way(kind, a, b, o = {}, more = {}) { const c = this.c, p = c.plan(kind, [a, b], o); if (!p.ok || c.planPrice(p, more) > this.spare) return null; const r = c.buy(() => c.lay(p, more), c.planPrice(p, more)); return Array.isArray(r) ? r : null; }
+  put(kind, x, z, more) { const c = this.c; if (C.build[kind].cost > this.spare || !c.unlocked(kind)) return null; const s = c.spot(kind, x, z); if (!s || !s.ok || this.inWay(s)) return null; const l = c.buy(() => c.put(kind, s, more), C.build[kind].cost); return l && l.id ? l : null; }
+  /** Would it stand where a street of the grid comes one day? */
+  inWay(s) { if (s.x < X0 - 6) return false; const f = (v, w) => Math.abs(v / XS - Math.round(v / XS)) * XS < w / 2 + 1.3; return f(s.x - X0, s.w) || f(s.z - this.R, s.w); }
+  /** Tries places along the streets that `where(x, z)` likes. */
+  along(kind, where, tries = 50, more) {
+    const c = this.c, E = [...c.roads.edges.values()].filter((e) => e.k.front && e.curve.len > 6), o = {}; if (!E.length) return null;
+    for (let k = 0; k < tries; k++) { const e = E[Math.floor(this.rand() * E.length)], m = this.rand() < 0.5 ? 1 : -1; e.curve.at(this.rand() * e.curve.len, o); const x = o.x - o.tz * m * 4, z = o.z + o.tx * m * 4; if (Math.abs(c.roads.h(e, e.curve.len / 2)) > 0.1 || !where(x, z, e)) continue; const l = this.put(kind, x, z, more); if (l) return l; } return null;
+  }
+  town(x, z) { return x > X0 - 6 && x < -190 && Math.abs(z - this.R) < 64; }
+  works(x) { return x < X0 - 10 || x > -186; }
+  quiet(x, z) { const c = this.c; return !c.soil(x, z) && c.look(c.smoke, x, z) < 7; }
 
-  /** A road (or rail) from a set of tiles to a spot next to a goal: the cheapest way, bridges and all. */
-  way(tool, from, goal, near = 1) {
-    const c = this.c, rail = tool === "rail", dist = new Float32Array(N * N).fill(Infinity), prev = new Int32Array(N * N).fill(-1), q = [];
-    for (const i of from) { dist[i] = 0; q.push(i); }
-    let end = -1;
-    while (q.length) {
-      let b = 0; for (let k = 1; k < q.length; k++) if (dist[q[k]] < dist[q[b]]) b = k;
-      const i = q.splice(b, 1)[0], x = i % N, y = (i / N) | 0;
-      if (Math.max(Math.abs(x - goal[0]), Math.abs(y - goal[1])) <= near && (!rail || !c.road[i])) { end = i; break; }
-      const pd = prev[i] >= 0 ? i - prev[i] : 0;
-      for (const [dx, dy] of DIRS) {
-        const X = x + dx, Y = y + dy; if (!c.owned(X, Y)) continue;
-        const j = idx(X, Y), step = j - i; if (c.lotAt[j]) continue;
-        if (rail && c.road[i] && step !== pd) continue;          // straight over a road
-        let w = c.terrain[j] === T.water ? (rail ? 3 : 4) : c.terrain[j] === T.grass ? 1 : 1.4;
-        if (!rail && c.road[j]) w = 0.15; else if (Math.abs(Y - this.gy) < 12 && X > this.gx + 4 && X < this.gx + 26) w += rail ? 1 : 5;   // not through the town's blocks
-        if (rail && c.road[j]) { if (c.mask[j] !== (dx ? 5 : 10)) continue; w = 2; }
-        if (rail && c.rail[j]) { if (c.cross[j]) continue; w = 0.3; }
-        if (!rail && c.rail[i] && step !== pd) continue;          // and straight over rail
-        if (!rail && c.rail[j] && !c.road[j]) { if ((c.rail[j] & 15) !== (dx ? 5 : 10)) continue; w = 2; }
-        if (pd && step !== pd) w += 0.5;
-        if (dist[i] + w < dist[j]) { dist[j] = dist[i] + w; prev[j] = i; q.push(j); }
-      }
+  /** The next street of the town's grid: the nearest to the middle that hangs on to what's there. */
+  street() {
+    const c = this.c, V = (k) => this.R + k * XS, done = this.laid ||= new Set(); let best = null, top = 1e9;
+    for (let i = 0; i < 24; i++) for (let k = -12; k <= 12; k++) for (const [di, dk] of [[1, 0], [0, 1]]) {
+      const key = i + "," + k + (di ? "h" : "v"); if (done.has(key)) continue; const a = [X0 + i * XS, V(k)], b = [X0 + (i + di) * XS, V(k + dk)], mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2; if (!c.owned(...a) || !c.owned(...b)) continue;
+      const d = Math.hypot(mx + 236, (mz - this.R) * 1.1); if (d >= top || c.soil(mx, mz) || c.soil(...a) || c.soil(...b) || Math.abs(mz - c.ground.rail) < 16) continue; const p = c.roads.snap(...a, 1), q = c.roads.snap(...b, 1); if (p.node && q.node && c.roads.nodes.get(p.node.id).edges.some((e) => q.node.edges.includes(e))) { done.add(key); continue; } if (!p.node && !p.edge && !q.node && !q.edge) continue; top = d; best = { a, b, key };
     }
-    if (end < 0) return null;
-    const p = []; for (let i = end; i >= 0; i = prev[i]) p.push([i % N, (i / N) | 0]);
-    return p.reverse();
+    if (!best) return false; done.add(best.key); return !!this.way("street", best.a, best.b, { r: 1.5 });
   }
-  cost(tool, path) { const u = tool === "rail" ? C.rail.cost : 20; return path.reduce((s, [x, y]) => s + ((tool === "rail" ? this.c.rail : this.c.road)[idx(x, y)] ? 0 : u * (this.c.terrain[idx(x, y)] === T.water ? C.bridge : 1)), 0); }
-  lay(tool, path) {
-    for (let k = 0; k < path.length - 1;) {                      // straight piece by straight piece
-      let e = k + 1; while (e + 1 < path.length && path[e + 1][0] - path[e][0] === path[k + 1][0] - path[k][0] && path[e + 1][1] - path[e][1] === path[k + 1][1] - path[k][1]) e++;
-      if (!this.do(tool, path[k], path[e])) return false; k = e;
+  /** A street into a patch of ground, from wherever that's shortest. */
+  spine(s) {
+    const c = this.c, from = []; for (const e of c.roads.edges.values()) if (e.k.front) for (let u = 0; u <= 1; u += 0.25) { const o = e.curve.at(e.curve.len * u); from.push([o.x, o.z, Math.hypot(o.x - s.x, o.z - s.z)]); } from.sort((a, b) => a[2] - b[2]);
+    for (const [x, z, d] of from.slice(0, 60)) { if (d < 14) return true; const k = (d + s.r * 0.55) / d, b = [x + (s.x - x) * k, z + (s.z - z) * k]; for (const q of [b, [s.x, s.z]]) if (c.owned(...q) && this.way("street", [x, z], q)) return true; } return false;
+  }
+  /** Makes more of what comes out of the ground: a yard on a patch, with land around it. */
+  dig(good) {
+    const c = this.c, { type, kind } = RAW[good]; if (!c.unlocked(kind)) return false; const mine = c.ground.spots.filter((s) => s.type === type), have = mine.filter((s) => c.owned(s.x, s.z)).sort((a, b) => Math.hypot(a.x + 236, a.z - this.R) - Math.hypot(b.x + 236, b.z - this.R));
+    for (const s of have) {
+      if (!this.spines.has(s)) { if (this.spare < C.build[kind].cost + 700) return false; if (!this.spine(s)) continue; this.spines.add(s); }
+      const near = (x, z) => Math.hypot(x - s.x, z - s.z) < s.r * 1.1, l = this.along(kind, near, 160); if (!l) continue; if (LOTS[kind].area && !this.fields(l, s) && (l.land || 0) < 1.5) { c.buy(() => c.clear(l.x, l.z)); continue; } this.note("dig", good); return true;
     }
-    return true;
+    return this.land(mine.filter((s) => !have.includes(s)));
   }
-  roads() { const o = []; for (let i = 0; i < N * N; i++) if (this.c.reach[i] && !this.c.cross[i]) o.push(i); return o; }
-  /** The best free spot at a road for a lot, by score(x, y) (higher is better; null: not here). */
-  spot(tool, score, s = C.tools[tool].size) {
-    let best = null, top = -Infinity;
-    const seen = new Set();
-    for (const i of this.roads()) {
-      const x = i % N, y = (i / N) | 0;
-      for (let k = 0; k < s; k++) for (const [X, Y] of [[x - k, y - s], [x - k, y + 1], [x - s, y - k], [x + 1, y - k]]) {
-        const key = Y * N + X; if (seen.has(key) || X < 0 || Y < 0) continue; seen.add(key);
-        const v = score(X, Y); if (v === null || v <= top) continue;
-        const at = s === 1 || s === 2 && tool !== "station" ? [X, Y] : [X + (s >> 1), Y + (s >> 1)], p = this.c.plan(tool, at, s === 2 && tool !== "station" ? [X + 1, Y + 1] : at);
-        if (p.count === 1 && p.items.length === 1 && (s !== 2 || tool === "station" || (p.items[0].x === X && p.items[0].y === Y))) { top = v; best = { p, v }; }
-      }
-    }
-    return best;
+  fields(l, s = this.c.ground.spots.filter((q) => LOTS[l.kind].makes === C.ground[q.type].good).sort((a, b) => Math.hypot(a.x - l.x, a.z - l.z) - Math.hypot(b.x - l.x, b.z - l.z))[0]) {
+    const c = this.c, type = LOTS[l.kind].area, W = 13; let best = []; for (let i = -6; i <= 6; i++) for (let j = -6; j <= 6; j++) { const x = l.x + i * 6.6, z = l.z + j * 6.6; if (Math.hypot(x - s.x, z - s.z) < s.r) best.push([Math.hypot(x - l.x, z - l.z), x, z]); } best.sort((a, b) => a[0] - b[0]);
+    for (const [, x, z] of best) { if ((l.land || 0) >= C.raw.rate) break; const r = c.areaSpot(type, [x - W / 2, z - W / 2], [x + W / 2, z + W / 2]); if (r.ok && r.good > 0.6 && c.areaPrice(r) < this.spare) c.buy(() => c.putArea(r), c.areaPrice(r)); } return (l.land || 0) >= 3;
   }
-  put(tool, score) { const b = this.spot(tool, score); if (!b || b.p.cost > this.c.s.cash) return false; return this.c.build(b.p); }
-
-  /** One more raw lot of this ground; drives a road into the patch when there's no room along one. */
-  raw(type) {
-    const c = this.c, near = (x, y) => -Math.hypot(x - this.gx - 3, y - this.gy) * 0.2;
-    const fit = (x, y) => { const g = c.groundUnder(x, y); return g && g.type === type && g.tiles === 4 && c.owned(x, y) && c.owned(x + 1, y + 1) ? near(x, y) : null; };
-    if (this.put("raw", fit)) return true;
-    if (this.spot("raw", fit)) return false;                      // there's room, no money yet
-    // The middle of the patch that's nearest by road.
-    let goal = null, top = Infinity;
-    for (let y = 2; y < N - 3; y++) for (let x = 2; x < N - 3; x++) {
-      if (!c.owned(x, y)) continue;
-      let n = 0; for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (c.owned(x + i, y + j) && c.terrain[idx(x + i, y + j)] === T[type] && !c.lotAt[idx(x + i, y + j)] && !c.road[idx(x + i, y + j)]) n++;
-      const d = Math.hypot(x - this.gx - 3, y - this.gy) - n * 0.8; if (n > 15 && d < top) { top = d; goal = [x, y]; }
-    }
-    if (!goal) return false;
-    const p = this.way("street", this.roads(), goal, 0); if (!p) return false;
-    if (this.cost("street", p) > c.s.cash - 700) return false;
-    return this.lay("street", p);
-  }
-  factory(recipe) {
-    if (!this.c.unlocked(recipe)) return false;
-    const homes = this.lots("home"), src = this.lots("raw", (l) => C.recipes[recipe].in[C.ground[l.ground].good]);
-    const op = this.put("ind", (x, y) => {
-      if (x > this.gx + 4 && x < this.gx + 26 && Math.abs(y - this.gy) < 20) return null;      // the town's own land
-      let v = 0; for (const l of src) v -= Math.hypot(l.x - x, l.y - y) / Math.max(1, src.length);
-      v -= Math.hypot(x - this.gx, y - this.gy) * 0.5; for (const h of homes) { const d = Math.hypot(h.x - x, h.y - y); if (d < 6) v -= 2; }
-      return v;
-    });
-    if (op) for (const id of op.lots) this.c.lots.get(id).recipe = recipe;
-    return !!op;
-  }
-  street() { while (this.streets.length) { const [a, b] = this.streets[0]; const p = this.c.plan("street", a, b); if (!p.count) { this.streets.shift(); continue; } if (p.cost > this.c.s.cash - 300) return false; this.c.build(p); this.streets.shift(); return true; } return false; }
-  inTown(x, y) { return y !== this.gy && x > this.gx + 4 && x < this.gx + (this.big ? 49 : 26) && Math.abs(y - this.gy) < (this.big ? 21 : 12); }
-  /** Where nothing big may stand: the town's blocks and the main street through them. */
-  away(x, y, s = 2) { return x + s <= this.gx + 5 || x >= this.gx + 26 || y >= this.gy + 12 || y + s <= this.gy - 11; }
-  /** Four lots grow into one tower only when all four are the same kind: how much a lot here would spoil. */
-  mixed(x, y, zone) {
-    const c = (((x - this.gx) % 6) + 6) % 6, r = (((y - this.gy) % 3) + 3) % 3; if (!c || !r) return 6; if (c === 5) return 2;
-    const x0 = x - (c - 1) % 2, y0 = y - (r - 1); let k = 0; for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { const l = this.c.lot(x0 + i, y0 + j); if (l && l.zone !== zone) k = 9; } return k;
-  }
-  /** Buys land until there's a field of this ground on it. True when there is. */
-  buyFor(type) {
-    const c = this.c, P = C.parcel; let have = 0; for (let i = 0; i < N * N; i++) if (c.terrain[i] === T[type] && c.owned(i % N, (i / N) | 0) && !c.lotAt[i] && !c.road[i]) have++;
-    if (have > 14) return true;
-    let best = null, top = -Infinity; for (let y = 0; y < N; y += P) for (let x = 0; x < N; x += P) { const p = c.parcel(x, y); if (p.owned || !p.open) continue; const v = Math.min(60, p.ground[type] || 0) - Math.hypot(x + P / 2 - this.gx, y + P / 2 - this.gy) * 0.3; if (v > top) { top = v; best = p; } }
-    if (best && c.s.cash > best.price + 6000) c.buyLand(best.k);
-    return false;
-  }
-  /** A line over the main street, and once tunnels are open one across under the town that crosses it. */
-  metro() {
-    const c = this.c, { gx, gy } = this, stop = (x, y) => { for (const d of [0, 1, -1, 2, -2]) { const q = c.lot(x + d, y); if (q && q.zone === "mstop") return [x + d, y]; if (c.stopFits(x + d, y) && c.road[idx(x + d, y)] && this.do("mstop", [x + d, y])) return [x + d, y]; } return null; };
-    if (!this.line1) {
-      if (!c.road[idx(gx + 21, gy)]) return false;
-      const ok = []; for (let d = 7; d < 25; d++) if (c.road[idx(gx + d, gy)] && (c.stopFits(gx + d, gy) || c.lot(gx + d, gy)?.zone === "mstop")) ok.push(d);
-      const near = (d) => ok.reduce((b, o) => (Math.abs(o - d) < Math.abs(b - d) ? o : b), 99), s = [...new Set([9, 15, 21].map(near))].filter((d) => d < 99); if (s.length < 2 || s[s.length - 1] - s[0] < 6) return false;
-      const at = s.map((d) => stop(gx + d, gy)).filter(Boolean); if (at.length < 2) return false;
-      this.do("metro", at[0], at[at.length - 1]); this.line1 = at; return true;
-    }
-    if (!this.line2 && c.unlocked("subway") && c.s.cash > 40000) { const m = this.line1[1] || this.line1[0], s = [-9, 9].map((d) => { for (const e of [d, d - 3 * Math.sign(d)]) if (c.stopFits(m[0], gy + e) && c.reach[idx(m[0], gy + e)] && this.do("mstop", [m[0], gy + e])) return [m[0], gy + e]; return null; }).filter(Boolean); if (!s.length) return false; for (const q of s) this.do("subway", q, m, 1); this.line2 = s; return true; }
-    if (!this.line3 && this.big && c.s.cash > 60000 && c.road[idx(gx + 33, gy)]) { const a = this.line1[this.line1.length - 1], s = [27, 33, 39].map((d) => stop(gx + d, gy)).filter(Boolean); if (s.length) this.do("metro", a, s[s.length - 1]); this.line3 = s; return true; }
-    return false;
+  /** Buys the square next to ours that comes nearest to one of these patches. */
+  land(list) {
+    const c = this.c; if (!list.length || c.landPrice() > this.spare * 0.7) return false; let best = -1, top = 1e9; for (let k = 0; k < c.land.length; k++) if (c.forSale(k)) { const [x, z] = c.middle(k); for (const s of list) { const d = Math.hypot(x - s.x, z - s.z) + Math.max(0, x + 100) * 0.6; if (d < top) { top = d; best = k; } } } if (best < 0) return false; this.note("land", best); return c.buyLand(best);
   }
 
+  // ---- Railway and metro --------------------------------------------------------------------------------------------------------------------
+  /** A station with its tracks to the line from the west. */
+  rail() {
+    const c = this.c, z0 = c.ground.rail, m = this.side, end = [...c.rails.nodes.values()].filter((n) => n.x > -400 && n.edges.length === 1).sort((a, b) => a.x - b.x)[0]; if (this.spare < 6500 || !end) return false;
+    // Its own street, a bit nearer the town than the line; the tracks lie behind it.
+    for (const x of [-258, -236, -214, -192]) {
+      const z = z0 + m * 17; let a = null; for (let q = 22; q < 90 && !a; q += 4) { const n = c.roads.snap(x, z0 + m * q, 3); if (n.node || n.edge) a = n; } if (!a) continue;
+      if (!this.way("street", [a.x, a.z], [a.x, z])) continue; let s = null; for (const w of [52, -52]) if (!s && this.way("street", [a.x, z], [a.x + w, z])) { s = c.stationSpot(a.x + w / 2, z - m * 4, 2); if (s && !s.ok) s = null; }
+      if (!s) continue; const st = c.buy(() => c.putStation(s), C.build.station.cost); if (!st || !st.id) return false; const ins = [st.in, st.out].map((i) => c.rails.nodes.get(i)).sort((p, q) => p.x - q.x); let ok = null;
+      for (const q of ins) { const mid = [end.x + 26, end.z]; if (!ok) ok = this.way("rail", [end.x, end.z], [q.x, q.z]) || (this.way("rail", [end.x, end.z], mid) && this.way("rail", mid, [q.x, q.z])); } if (ok) { this.note("rail"); this.station = st; return true; } c.buy(() => c.clear(st.rect.x, st.rect.z)); return false;
+    } return false;
+  }
+  /** A line right along a street of the grid: over it, or deep below. */
+  line(kind, k) {
+    const c = this.c, z = this.R + k * XS, x0 = X0 + 4, x1 = -160, B = C.build[kind === "subway" ? "substop" : "stop"].cost * 4, h = kind === "subway" ? -3 * HIGH : 0; if (this.spare < C.ways[kind].cost * (x1 - x0) + B) return false;
+    if (!this.way(kind, [x0, z], [x1, z], kind === "subway" ? { ends: [h, h] } : {})) return false; let n = 0; for (let x = x0 + 10; x < x1; x += 34) { const s = c.stopSpot(x, z, kind === "subway" ? -3 : null); if (s && s.ok && (c.buy(() => c.putStop(s), c.stopPrice(s)) || {}).id) n++; } this.note(kind, n); return n > 1;
+  }
+
+  // ---- What next? ----------------------------------------------------------------------------------------------------------------------------------
+  /** Loads a minute of a good that can be made, and that can be used. */
+  can(g) { let n = 0; for (const l of this.c.lots.values()) { if (l.make === g) n += 60 / C.recipes[g].time; else if (LOTS[l.kind].makes === g) n += this.c.rate(l); } return n; }
+  use(g) { const c = this.c; let n = 0; for (const l of c.lots.values()) if (l.make) n += (C.recipes[l.make].in[g] || 0) * 60 / C.recipes[l.make].time; const p = c.pop, b = { planks: 2 + p / 180, steel: p > 90 ? 1 + p / 160 : 0, concrete: p > 700 ? p / 250 : 0, glass: p > 1100 ? p / 320 : 0, furniture: c.unlocked("office") ? p / 300 : 0, electronics: c.unlocked("office") ? p / 500 : 0 }; if (C.wants[g]) n += c.wantOf(g) * (g === "food" ? 1.7 : 1.2); if (this.station && (g === "planks" || g === "steel")) n += 8; return n + (b[g] || 0); }
+  every(k, s) { const t = this.c.s.time; if ((this.wait[k] || 0) > t) return false; this.wait[k] = t + s; return true; }
   think() {
-    const c = this.c, cash = c.s.cash, made = (r) => this.lots("ind", (l) => l.recipe === r).length, land = (g) => this.lots("raw", (l) => l.ground === g).length;
-    const spareHands = c.workers > c.jobs * 0.9 || c.jobs < 30;
-    if (!this.started) { this.started = true; const [a, b] = this.streets.shift(); this.do("street", a, b); this.do("street", [this.gx + 2, this.gy], [this.gx + 2, this.gy - 6]); this.do("street", [this.gx + 2, this.gy], [this.gx + 2, this.gy + 6]); return true; }
-    if (land("forest") < 2) return this.raw("forest");
-    if (this.lots("home").length < 6) return this.homes();
-    // People first: homes and shops where they're asked for.
-    if (c.demand.home > 0.05 && this.lots("home", (l) => !l.k).length < 3 && cash > 250 && this.homes()) return true;
-    if (c.demand.shop > 0.15 && c.pop > 24 && this.lots("shop", (l) => !l.k).length < 1 && cash > 400 && this.shop()) return true;
-    if (this.lots("park").length < Math.min(c.pop, 900) / 45 + Math.max(0, c.pop - 900) / 120 && c.unlocked("park") && cash > 1500 && this.park()) return true;
-    if (cash < 1500 || !spareHands) return false;
-    if (land("fertile") < 2) return this.raw("fertile");
-    if (made("planks") < 1) return this.factory("planks");
-    if (made("food") < 1) return this.factory("food");
-    if (c.unlocked("ore") && land("ore") < 2) return cash > 6000 && this.raw("ore");
-    if (c.unlocked("ore") && made("steel") < 1) return this.factory("steel");
-    if (c.unlocked("furniture") && made("furniture") < 1) return this.factory("furniture");
-    for (const z of ["school", "clinic"]) if (c.unlocked(z) && cash > C.tools[z].cost + 5000 && this.lots(z).length < Math.ceil(c.pop / 900)) { const cover = c[z]; if (this.put(z, (x, y) => (this.inTown(x, y) && y !== this.gy && y + 1 !== this.gy && !cover[idx(x, y)] ? -Math.hypot(x - this.gx - 15, y - this.gy) - this.mixed(x, y, z) : null))) return true; }
-    if (c.unlocked("rail") && !this.railDone && cash > 14000) return this.railway();
-    if (c.unlocked("oil") && land("oil") < 2) return cash > 9000 && this.raw("oil");
-    if (c.unlocked("plastic") && made("plastic") < 1) return this.factory("plastic");
-    if (c.unlocked("electronics") && made("electronics") < 1) return this.factory("electronics");
-    if (c.unlocked("airport") && !this.lots("airport").length) return cash > 34000 && this.put("airport", (x, y) => (this.away(x, y, 4) ? -Math.hypot(x - this.gx, y - this.gy) : null));
-    if (c.unlocked("avenue") && cash > 7000 && this.widen()) return true;
-    // The big city: stone and sand from new land, offices, schools, a metro.
-    if (c.pop > 700 && !this.big && !this.streets.length) { this.big = true; this.streets = this.more; }
-    if (c.unlocked("stone") && cash > 9000) { if (land("stone") < 2) { if (this.buyFor("stone")) return this.raw("stone"); } else if (made("concrete") < 1) return this.factory("concrete"); }
-    if (c.unlocked("office") && c.demand.work > 0.12 && cash > 3000 && this.lots("office", (l) => !l.k || l.built < 1).length < 3 && this.office()) return true;
-    if (c.unlocked("mstop") && made("concrete") && cash > 30000 && this.metro()) return true;
-    if (c.unlocked("sand") && cash > 12000 && made("concrete")) { if (land("sand") < 2) { if (this.buyFor("sand")) return this.raw("sand"); } else if (made("glass") < 1) return this.factory("glass"); }
-    if (c.unlocked("cars") && made("glass") && made("cars") < 1 && cash > 9000) return this.factory("cars");
-    if (cash < 6000 || c.workers < c.jobs * 0.97) return false;
-    // What the shops and offices are short of comes first.
-    const more = (ground, recipe) => { if (land(ground) >= (made(recipe) + 1) * 2) return this.factory(recipe); return this.raw(ground) || (cash > 25000 && !this.buyFor(ground)); }, spare = (g) => c.perMin(c.stat[g].out) > 4;
-    if (c.supply.food < 0.75 && more("fertile", "food")) return true;
-    if (made("furniture") && c.supply.furniture < 0.7) { if (!spare("planks") && more("forest", "planks")) return true; if (!spare("steel") && more("ore", "steel")) return true; if (spare("planks") && spare("steel") && this.factory("furniture")) return true; }
-    if (made("electronics") && c.supply.electronics < 0.5) { if (!spare("plastic") && more("oil", "plastic")) return true; if (!spare("steel") && more("ore", "steel")) return true; if (spare("plastic") && spare("steel") && this.factory("electronics")) return true; }
-    // More of everything, the chain with the least first.
-    const g = [["forest", "planks"], ["fertile", "food"], ["ore", "steel"], ["oil", "plastic"], ...(made("concrete") ? [["stone", "concrete"]] : []), ...(made("glass") ? [["sand", "glass"]] : [])].filter(([a]) => c.unlocked(a) && !this.empty?.[a]).sort((a, b) => land(a[0]) - land(b[0]))[0];
-    if (g) { if (land(g[0]) >= (made(g[1]) + 1) * 2) return this.factory(g[1]); if (this.raw(g[0])) return true; if (cash > 40000 && !this.buyFor(g[0])) return false; (this.empty = this.empty || {})[g[0]] = cash > 12000; }
-    if (made("cars") && made("cars") < made("glass") - 1) return this.factory("cars");
-    if (c.unlocked("electronics") && made("electronics") < made("plastic")) return this.factory("electronics");
-    if (c.unlocked("furniture") && made("furniture") < made("planks")) return this.factory("furniture");
-    return false;
+    const c = this.c, L = [...c.lots.values()], pop = c.pop, n = (f) => L.filter(f).length;
+    if (!this.main) { this.main = true; const e = [-354, this.R]; return !!this.way("street", e, [X0, this.R]) && !!this.way("street", [X0, this.R], [X0 + 3 * XS, this.R]) && !!this.way("street", [X0 + 3 * XS, this.R], [-130, this.R]); }
+    if (this.every("bad", 6)) for (const l of L) if (LOTS[l.kind].area && (l.land || 0) < 3) this.fields(l);
+    const empty = (fam) => n((l) => !l.go && LEVELS[l.kind]?.[0] === fam), T = (x, z) => this.town(x, z) || (pop > 250 && this.quiet(x, z)), H = (x, z) => T(x, z) && this.quiet(x, z);
+    // First something to work at, then homes: the raw side of a chain before the factory.
+    for (const g of ["planks", "food", "steel", "furniture", "plastic", "electronics", "concrete", "glass", "cars"]) {
+      if (!c.unlocked(g) || !Object.keys(C.recipes[g].in).every((i) => c.unlocked(i))) continue; for (const i in C.recipes[g].in) if (RAW[i] && pop > 60 && this.can(i) < this.use(i) * 0.8 && this.every("dig" + i, 8) && this.dig(i)) return true; const first = !L.some((l) => l.make === g); if (g !== "planks" && first && pop < 14 && g !== "food") continue; if (!first && this.can(g) >= this.use(g)) { continue; } if (c.staff < 0.7 && !first) continue;
+      for (const i in C.recipes[g].in) if (RAW[i] && this.can(i) < this.use(i) + (first ? 4 : 0) && this.every("dig" + i, 5) && this.dig(i)) return true;
+      if (Object.keys(C.recipes[g].in).some((i) => RAW[i] && (first ? !this.can(i) : this.can(i) < this.use(i)))) continue;                 // no use without something to work
+      if (this.spare > C.build.factory.cost + 300 && this.every("fab", 4)) { const f = this.along("factory", (x) => this.works(x), 90, { make: g }); if (f) { this.note("make", g); return true; } }
+    }
+    if (this.demand("home") && empty("home") < 3 + pop / 45) { if (this.along("home", H, 40)) return true; if (this.every("street", 3) && this.street()) return true; if (this.every("room", 40)) this.land(c.ground.spots.filter((s) => !c.owned(s.x, s.z))); }
+    if (this.demand("shop") && empty("shop") < 1 + pop / 400 && this.along("shop", T)) return true; if (c.unlocked("office") && c.demand.work > 0.02 && empty("office") < 2 + pop / 500 && this.along("office", T)) return true;
+    if (c.unlocked("park") && n((l) => l.kind === "park") < pop / 55 && this.every("park", 5)) { const homes = L.filter((l) => l.why && l.why.parks < 9); if (homes.length) { const h = homes[Math.floor(this.rand() * homes.length)]; if (this.along("park", (x, z) => Math.hypot(x - h.x, z - h.z) < 20, 200)) return true; } }
+    for (const k of ["school", "clinic"]) if (c.unlocked(k) && this.spare > C.build[k].cost * 1.3 && this.every(k, 12)) { const homes = L.filter((l) => l.why && !l[k]); if (homes.length > 25) { const h = homes[Math.floor(this.rand() * homes.length)]; if (this.along(k, (x, z) => Math.hypot(x - h.x, z - h.z) < 30, 200)) return true; } }
+    if (c.unlocked("rail") && !this.station && this.every("rail", 15) && this.rail()) return true; if (c.unlocked("airport") && !c.hasAirport && this.every("air", 10) && this.along("airport", (x, z) => !this.town(x, z), 300)) return true;
+    if (c.unlocked("metro") && !this.over && this.every("metro", 15) && this.line("metro", 0)) { this.over = true; return true; } if (c.unlocked("subway") && !this.under && this.every("subway", 15)) for (const k of [1, -1, 2, -2]) if (this.line("subway", k)) { this.under = true; return true; }
+    if (this.every("dream", 9)) for (const g of ALL) if (c.unlocked(g) && !L.some((l) => l.make === g)) for (const i in C.recipes[g].in) if (RAW[i] && !this.can(i) && this.dig(i)) return true; return false;
   }
-  homes() { const c = this.c; return !!this.put("home", (x, y) => (this.inTown(x, y) && Math.abs(y - this.gy) > 2 ? -Math.hypot(x - this.gx - 9, y - this.gy) - c.pollution[idx(x, y)] * 0.6 + c.green[idx(x, y)] * 0.1 - this.mixed(x, y, "home") : null)) || this.street(); }
-  shop() { return !!this.put("shop", (x, y) => (this.inTown(x, y) && Math.abs(y - this.gy) < 3 ? -Math.abs(x - this.gx - 9) - this.mixed(x, y, "shop") : null)) || !!this.put("shop", (x, y) => (this.inTown(x, y) ? -Math.hypot(x - this.gx - 9, y - this.gy) - this.mixed(x, y, "shop") : null)); }
-  office() { return !!this.put("office", (x, y) => (this.inTown(x, y) && Math.abs(y - this.gy) > 2 ? -Math.hypot(x - this.gx - 16, y - this.gy) * 0.6 - this.mixed(x, y, "office") : null)); }
-  park() { const c = this.c; return !!this.put("park", (x, y) => (this.inTown(x, y) && c.green[idx(x, y)] < 6 ? -Math.hypot(x - this.gx - 9, y - this.gy) - this.mixed(x, y, "park") + ((((x - this.gx) % 6) + 6) % 6 === 5 ? 5 : 0) : null)); }
-  /** The busiest streets become avenues. */
-  widen() {
-    const c = this.c; let best = -1, top = 0.45;
-    for (let i = 0; i < N * N; i++) if (c.road[i] === 1 && c.jam[i] > top) { top = c.jam[i]; best = i; }
-    if (best < 0) return false;
-    const x = best % N, y = (best / N) | 0, m = c.mask[best], ns = (m & 5) === 5 || !(m & 10); let a = [x, y], b = [x, y];
-    const go = (p, dx, dy) => { for (let k = 0; k < 6; k++) { const X = p[0] + dx, Y = p[1] + dy; if (!inside(X, Y) || !c.road[idx(X, Y)]) break; p = [X, Y]; } return p; };
-    if (ns) { a = go(a, 0, -1); b = go(b, 0, 1); } else { a = go(a, -1, 0); b = go(b, 1, 0); }
-    return !!this.do("avenue", a, b);
-  }
-  /** Does a station here have a side to lay rail on? */
-  open(x, y) { let n = 0; for (let k = 0; k < 2; k++) for (const [X, Y] of [[x + k, y - 1], [x + k, y + 2], [x - 1, y + k], [x + 2, y + k]]) if (this.c.free(X, Y)) n++; return n >= 4; }
-  /** A station by the iron and steel, one near the depot's side, and the line out of the map. */
-  railway() {
-    const c = this.c, ore = this.lots("raw", (l) => l.ground === "ore")[0]; if (!ore) return false;
-    const a = this.put("station", (x, y) => (this.away(x, y) && this.open(x, y) ? -Math.hypot(x - ore.x, y - ore.y) : null)); if (!a) return false;
-    const b = this.put("station", (x, y) => (!this.away(x, y) || Math.abs(y - this.gy) > 9 || !this.open(x, y) ? null : -Math.hypot(x - this.gx - 2, y - this.gy)));
-    this.railDone = true;
-    const at = (op) => { const l = c.lots.get(op.lots[0]), o = []; for (let k = 0; k < 2; k++) for (const [x, y] of [[l.x + k, l.y - 1], [l.x + k, l.y + 2], [l.x - 1, l.y + k], [l.x + 2, l.y + k]]) if (inside(x, y) && !c.road[idx(x, y)] && !c.lotAt[idx(x, y)]) o.push(idx(x, y)); return o; };
-    const gate = this.way("rail", at(a), c.railEnd, 0); if (gate) this.lay("rail", gate);
-    if (b) { const p = this.way("rail", at(b), c.railEnd, 0); if (p) this.lay("rail", p); }
-    return true;
-  }
+  demand(k) { return this.c.demand[k] > 0; }
 }
