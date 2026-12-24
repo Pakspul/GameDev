@@ -1,9 +1,8 @@
-/* Lie Low: a folded road map on the kitchen table. Cream paper, blue road signs with white letters, a yellow
-   train ticket for the one thing to press next. Watching the hunt back switches to the hunters' side: a dark
-   control room. Barlow Semi Condensed for everything (games/lie-low/fonts), as on a road sign. */
+/* Lie Low: a town at night, seen from above. Dark blue streets, warm lamplight for where you can go and for the
+   one thing to press next, white police signs. Barlow Semi Condensed for everything (games/lie-low/fonts). */
 :root {
-  --blue: #17459b; --blue-dark: #0f2f6e; --yellow: #ffc917; --ink: #1c2433; --muted: #5c6577;
-  --paper: #f4ecd8; --paper-2: #fffaf0; --line: rgba(28, 36, 51, .16); --red: #c8321f;
+  --night: #101830; --blue: #263a73; --yellow: #ffd257; --ink: #182038; --muted: #586079;
+  --paper: #141b30; --paper-2: #f6f1e6; --line: rgba(24, 32, 56, .16); --red: #c22f1c;
   --font: "Barlow Semi Condensed", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   color-scheme: light;
 }
@@ -21,61 +20,64 @@ button:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
   --gn-size: 44px; --gn-radius: 10px; --gn-bg: rgba(255, 255, 255, .14); --gn-fg: #fff; --gn-border: 0; --gn-icon: 22px; --gn-stroke: 2.4;
   --gn-top: 8px; --gn-side: 10px; --gn-z: 6;
   --gn-panel-bg: var(--paper-2); --gn-panel-fg: var(--ink); --gn-panel-radius: 14px; --gn-muted: var(--muted); --gn-line: var(--line);
-  --gn-hover: rgba(23, 69, 155, .09); --gn-accent: var(--blue); --gn-accent-ink: #fff; --gn-backdrop: rgba(12, 22, 45, .55);
+  --gn-hover: rgba(38, 58, 115, .1); --gn-accent: var(--blue); --gn-accent-ink: #fff; --gn-backdrop: rgba(12, 22, 45, .55);
   --gn-surface: #fff; --gn-ink: var(--ink); --gn-chosen: var(--blue); --gn-chosen-ink: #fff; --gn-card-radius: 12px; --gn-tile-radius: 9px;
   --gn-display: var(--font); --gn-font: var(--font); --gn-title-font: 800 1.5rem/1.1 var(--font);
 }
 
-/* ---------- Top: a road sign ---------- */
+/* ---------- Top: the night, and how much of it is left ---------- */
 #hud {
-  flex: none; z-index: 3; display: flex; align-items: center; gap: 10px; min-height: 60px; background: var(--blue); color: #fff;
+  flex: none; z-index: 3; display: flex; align-items: center; gap: 10px; min-height: 60px; background: var(--night); color: #fff;
   padding: calc(env(safe-area-inset-top, 0px) + 8px) max(10px, env(safe-area-inset-right, 0px)) 8px max(10px, env(safe-area-inset-left, 0px));
 }
 .state-menu #hud, .state-over #hud { visibility: hidden; }
 .hud-mid { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.when { display: flex; flex-direction: column; line-height: 1.1; }
-.when b { font-size: 19px; font-weight: 800; white-space: nowrap; }
+.when, .have { display: flex; flex-direction: column; line-height: 1.15; white-space: nowrap; }
+.when b { font-size: 19px; font-weight: 800; }
 .when span { font-size: 15px; opacity: .85; }
-.have { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
-.cash { font-size: 19px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
-.energy { display: flex; gap: 2px; }
-.energy i { width: 7px; height: 11px; border-radius: 2px; background: rgba(255, 255, 255, .25); }
-.energy i.on { background: #8fe388; }
-.energy.low i.on { background: #ff9a7a; }
+.have { align-items: flex-end; gap: 4px; }
+.have b { font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.pips { display: flex; gap: 2px; }
+.pips i { width: 7px; height: 11px; border-radius: 2px; background: rgba(255, 255, 255, .22); }
+.pips i.on { background: var(--yellow); }
+.pips.low i.on { background: #ff8a6b; }
 
 #mapBox { flex: 1; min-height: 0; position: relative; }
 #cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 
 /* ---------- Bottom: what you can do ---------- */
 #panel {
-  flex: none; z-index: 2; height: calc(272px + env(safe-area-inset-bottom, 0px)); overflow-y: auto; background: var(--paper-2); border-top: 3px solid var(--blue);
+  flex: none; z-index: 2; height: calc(214px + env(safe-area-inset-bottom, 0px)); overflow-y: auto; background: var(--paper-2);
   padding: 10px max(12px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 10px) max(12px, env(safe-area-inset-left, 0px));
   display: flex; flex-direction: column; gap: 8px;
 }
 .state-menu #panel { visibility: hidden; }
-.hint { margin: 0; font-size: 15px; color: var(--muted); }
-.news { margin: 0; font-size: 15px; line-height: 1.25; min-height: 2.5em; }
+.where { margin: 0; font-size: 20px; font-weight: 800; line-height: 1.1; }
+.news { margin: 0; font-size: 16px; line-height: 1.25; }
 .news .bad { color: var(--red); font-weight: 600; }
 .news .good { color: #1d6b36; font-weight: 600; }
-.where { display: flex; align-items: baseline; gap: 8px; margin: 0; font-size: 20px; font-weight: 800; line-height: 1.1; }
-.where small { font-size: 14px; font-weight: 500; color: var(--muted); }
-.acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.acts .wide { grid-column: 1 / -1; }
-.act {
-  display: flex; flex-direction: column; justify-content: center; gap: 1px; min-height: 56px; padding: 6px 10px; text-align: left;
-  background: var(--blue); color: #fff; border: 0; border-radius: 9px; box-shadow: inset 0 0 0 2px var(--blue), inset 0 0 0 3.5px rgba(255, 255, 255, .85);
+.ways { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: auto; }
+.way { min-height: 44px; padding: 4px 6px; border: 0; border-radius: 9px; background: #e4ddcc; color: var(--ink); font-size: 16px; font-weight: 700; line-height: 1.1; }
+.way[aria-pressed="true"] { background: var(--blue); color: #fff; }
+.way:disabled { color: #6b6a66; background: #ece7db; font-weight: 500; }
+.way small { font-size: 14px; font-weight: 600; opacity: .85; }
+.last { display: flex; gap: 8px; }
+.ways + .last { margin-top: 0; } .last { margin-top: auto; }
+.go {
+  flex: 1; min-width: 0; min-height: 58px; padding: 6px 12px; border: 0; border-radius: 10px; background: var(--yellow); color: #1b2030; text-align: left;
+  display: flex; flex-direction: column; justify-content: center; gap: 1px;
 }
-.act b { display: flex; justify-content: space-between; gap: 6px; font-size: 17px; font-weight: 700; line-height: 1.1; }
-.act b span:last-child { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.act small { font-size: 13.5px; line-height: 1.15; opacity: .92; }
-.act.quick { background: #fff; color: var(--ink); box-shadow: inset 0 0 0 2px var(--blue); }
-.act:active:not(:disabled) { transform: translateY(1px); }
-.act.danger { background: var(--red); box-shadow: inset 0 0 0 2px var(--red), inset 0 0 0 3.5px rgba(255, 255, 255, .85); }
-.act:disabled { background: #e4dfd1; color: #5f636d; box-shadow: none; cursor: default; }
+.go b { font-size: 18px; font-weight: 800; line-height: 1.1; }
+.go small { font-size: 14px; line-height: 1.15; font-weight: 500; }
+.go small.bad { color: #8f1d0d; font-weight: 700; }
+.go:disabled { background: #e4ddcc; color: #555a69; cursor: default; }
+.go:active:not(:disabled) { transform: translateY(1px); }
+.eye { flex: none; width: 74px; min-height: 58px; padding: 4px; border: 0; border-radius: 10px; background: #e4ddcc; color: var(--ink); font-size: 13.5px; font-weight: 700; line-height: 1.1; }
+.eye svg { display: block; width: 26px; height: 20px; margin: 0 auto 1px; }
+.eye[aria-pressed="true"] { background: var(--red); color: #fff; }
 
 /* ---------- The hunt, watched back ---------- */
-.state-replay, .state-replay #hud { background: #0d1420; }
-.state-replay #panel { background: #131c2b; color: #e8eefb; border-top-color: #ff5a3c; }
+.state-replay #panel { background: #1a2340; color: #e8eefb; }
 .state-replay .news .bad { color: #ff9a86; }
 .state-replay .news .good { color: #8fe388; }
 .think { margin: 0; font-size: 15px; color: #aab7d0; }
@@ -84,7 +86,7 @@ button:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
 .tape input { flex: 1; min-width: 0; height: 40px; margin: 0; accent-color: #ff5a3c; }
 .tape button { flex: none; min-width: 52px; min-height: 48px; padding: 0 14px; border: 0; border-radius: 9px; background: #26344d; color: #fff; font-weight: 700; }
 .tape button svg { width: 22px; height: 22px; display: block; }
-.state-replay .news { font-size: 17px; min-height: 5.2em; }
+.state-replay .news { font-size: 17px; }
 
 /* ---------- Menu and result ---------- */
 .overlay {
@@ -105,13 +107,13 @@ button:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
 #resultStats dt { color: var(--muted); }
 #resultStats dd { margin: 0; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
 .sign { min-height: 50px; border: 0; border-radius: 9px; background: var(--blue); color: #fff; font-size: 18px; font-weight: 700; }
-.sign.go { background: var(--yellow); color: #1b2030; }
+.sign.go { background: var(--yellow); color: #1b2030; display: block; text-align: center; font-size: 18px; flex: none; }
 .plain { min-height: 44px; border: 0; background: none; font-weight: 600; color: var(--blue); }
 .gnav-text ul { padding-left: 1.1em; }
 
-/* Small phones: less panel, so the map stays big enough to tap. */
+/* Small phones: less panel, so the town stays big enough to tap. */
 @media (max-height: 700px) {
-  #panel { height: calc(236px + env(safe-area-inset-bottom, 0px)); gap: 6px; padding-top: 7px; }
-  .news { font-size: 14px; }
-  .act { min-height: 50px; }
+  #panel { height: calc(192px + env(safe-area-inset-bottom, 0px)); gap: 6px; padding-top: 7px; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 7px); }
+  .news { font-size: 15px; line-height: 1.2; }
+  .go, .eye { min-height: 52px; }
 }

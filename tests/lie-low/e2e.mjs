@@ -1,9 +1,8 @@
 #!/usr/bin/env node
-// Lie Low end to end, in a headless phone-sized Chromium, through real taps: the lobby, cycling to a town
-// on the map, the cash machine, a false trail, a train you leave early, leaving and resuming (also after
-// a reload), being cornered and getting out, the result, watching the hunt back, the daily, and every
-// panel fitting on a small phone in both languages. Serves dist/ (run `npm run build` first; `npm test`
-// does it), or the source with --src.
+// Lie Low end to end, in a headless phone-sized Chromium, through real taps: the lobby, choosing a hideout and a
+// break-in, walking, a cab and a back yard, what the officers think, leaving and resuming (also after a reload),
+// getting home, the result, watching it back, the daily, and every panel fitting on a small phone in both
+// languages. Serves dist/ (run `npm run build` first; `npm test` does it), or the source with --src.
 //
 //   node tests/lie-low/e2e.mjs [--src]
 import { createRequire } from "node:module";
@@ -12,8 +11,7 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { startServer } from "../../scripts/serve.mjs";
 import { Game } from "../../games/lie-low/src/core.js";
-import { autoplay, moves } from "../../games/lie-low/src/bot.js";
-import { railPath } from "../../games/lie-low/src/map.js";
+import { autoplay } from "../../games/lie-low/src/bot.js";
 
 const require = createRequire(import.meta.url);
 const { chromium, devices } = require("playwright");
@@ -33,12 +31,13 @@ async function open(opts, save, lang = "en") {
   page.on("pageerror", (e) => problems.push("JS error: " + e.message));
   page.on("console", (m) => { if (m.type() === "error" || m.text().startsWith("i18n:")) problems.push("console: " + m.text()); });
   await page.goto(base);
-  await page.evaluate(([s, l]) => { localStorage.clear(); localStorage.setItem("honest-arcade.lang", l); if (s) localStorage.setItem("lie-low.v1", JSON.stringify(s)); }, [save, lang]);
+  await page.evaluate(([s, l]) => { localStorage.clear(); localStorage.setItem("honest-arcade.lang", l); if (s) localStorage.setItem("lie-low.v2", JSON.stringify(s)); }, [save, lang]);
   await page.reload();
   await page.waitForFunction(() => window.LieLow && LieLow.state === "menu");
   return page;
 }
-const page = await open({ ...devices["Pixel 7"] });
+const PHONE = { ...devices["Pixel 7"] };
+const page = await open(PHONE);
 
 let failures = 0;
 async function check(name, fn) {
@@ -46,61 +45,81 @@ async function check(name, fn) {
   catch (e) { failures++; console.log("✗ " + name + "\n    " + (e && e.message)); }
 }
 function ok(v, msg) { if (!v) throw new Error(msg); }
-const tapTown = async (p, i) => { const [x, y] = await p.evaluate((i) => LieLow.point(i), i); await p.touchscreen.tap(x, y); };
+const tap = async (p, i) => { const [x, y] = await p.evaluate((i) => LieLow.point(i), i); await p.touchscreen.tap(x, y); };
 const idle = (p) => p.waitForFunction(() => !LieLow.busy);
-const get = (p) => p.evaluate(() => { const g = LieLow.game; return { town: g.town, slot: g.slot, cash: g.cash, energy: g.energy, status: g.status, state: LieLow.state, log: g.log.length, start: g.map.start, next: g.map.next, traces: g.traces.filter((t) => !t.hidden).map((t) => [t.kind, t.town, !!t.fake]) }; });
+const get = (p) => p.evaluate(() => { const g = LieLow.game; return { status: g.status, night: g.night, turn: g.turn, at: g.at, home: g.home, officers: g.officers, cabs: g.cabs, yards: g.yards, log: g.log.length, walk: g.options("walk"), cab: g.options("cab"), yard: g.options("yard") }; });
 
-// A seed where the start has a line to a station two stops on, and a cornered escape to load.
-let seed = 1, line;
-for (; ; seed++) { const g = new Game(seed); const t = g.map.towns.find((t) => t.station && railPath(g.map, g.town, t.id)?.length === 3 && g.cash >= 20); if (t) { line = railPath(g.map, g.town, t.id); break; } }
-let stuck;
-for (let s = 1; !stuck; s++) {
-  const g = new Game(s);
-  for (let k = 0; k < 40 && g.status === "play"; k++) { const mv = moves(g); g.act(mv[(k * 5) % mv.length]); }
-  if (g.status === "cornered" && g.slot < 25 && g.exits().back.ok) stuck = g;
+// A game to load: on the way in night 3, with traces found and a cab and a yard left; and one that is won.
+let busy, won;
+for (let s = 1; !busy; s++) for (let k = 14; k < 26; k++) {
+  const g = autoplay(new Game(s, "normal"), "sly", k);
+  if (g.status === "run" && g.night === 3 && g.turn >= 3 && g.cabs && g.yards && g.options("walk").length > 1 && g.now.asks.filter((q) => q.yes).length >= 2) { busy = g; break; }
 }
+for (let s = 1; !won; s++) { const g = autoplay(new Game(s, "easy"), "sly"); if (g.status === "won") won = g; }
 
 await check("the lobby: daily, three levels, play", async () => {
   ok(await page.locator(".lob-daily").count() === 1, "no daily");
   ok(await page.locator(".lob-tab").count() === 3, "no levels");
-  await page.click(".lob-tab:nth-child(1)");
+  await page.screenshot({ path: join(OUT, "lie-low-menu.png") });
+  await page.click(".lob-tab:nth-child(2)");
   await page.click(".lob-play .lob-go");
   await page.waitForFunction(() => LieLow.state === "play");
-  ok(await page.evaluate(() => LieLow.game.level) === "easy", "the chosen level isn't played");
+  ok(await page.evaluate(() => LieLow.game.level) === "normal", "the chosen level isn't played");
 });
 
-await check("tap a town and cycle there; too far says so", async () => {
-  await page.evaluate((s) => LieLow.startNew("normal", s), seed);
-  const g = await get(page), far = await page.evaluate(() => LieLow.game.map.steps[LieLow.game.town].findIndex((d) => d === 4));
-  await tapTown(page, far);
-  ok(await page.isDisabled("[data-do=bike]"), "cycling four roads is offered");
-  await tapTown(page, g.next[g.town][0]);
-  await page.click("[data-do=bike]");
+await check("choose a hideout and a break-in on the map; one close to home isn't allowed", async () => {
+  await page.evaluate(() => LieLow.startNew("normal", 1));
+  const [job, near] = await page.evaluate(() => { const g = LieLow.game, j = g.map.nights[0][0]; return [j, g.map.next[j][0]]; });
+  await tap(page, near);
+  await page.screenshot({ path: join(OUT, "lie-low-hide.png") });
+  await page.click("#go");
+  ok((await get(page)).home === near, "another hideout");
+  await tap(page, job);
+  ok(await page.isDisabled("#go"), "a break-in next door is offered");
+  const far = await page.evaluate(() => LieLow.game.jobs()[0]);
+  await tap(page, far);
+  await page.screenshot({ path: join(OUT, "lie-low-job.png") });
+  await page.click("#go");
+  const g = await get(page);
+  ok(g.status === "run" && g.at === far, JSON.stringify(g));
+});
+
+await check("walk with a tap and Go, or two taps; a street that isn't lit does nothing", async () => {
+  const a = await get(page), dark = await page.evaluate(() => { const g = LieLow.game; return g.map.steps[g.at].findIndex((d) => d === 5); });
+  await tap(page, dark);
+  ok(await page.isDisabled("#go"), "a street far away is offered");
+  await tap(page, a.walk[0]);
+  await page.click("#go");
   await idle(page);
-  const h = await get(page);
-  ok(h.town === g.next[g.town][0] && h.slot === 1, `at ${h.town}, slot ${h.slot}`);
-});
-
-await check("cash and a false trail take no time, and leave traces", async () => {
-  await page.evaluate((s) => LieLow.startNew("normal", s), seed);
-  const a = await get(page);
-  await page.click("[data-do=cash]");
-  const to = await page.evaluate(() => LieLow.game.map.towns.find((t) => !LieLow.game.why({ do: "fake", to: t.id })).id);
-  await tapTown(page, to);
-  await page.click("[data-do=fake]");
   const b = await get(page);
-  ok(b.slot === 0 && b.cash === a.cash + 50, `slot ${b.slot}, €${b.cash}`);
-  ok(JSON.stringify(b.traces) === JSON.stringify([["card", a.town, false], ["card", to, true]]), "traces: " + JSON.stringify(b.traces));
+  ok(b.at === a.walk[0] && b.turn === 1, `at ${b.at}, move ${b.turn}`);
+  const to = b.walk.find((s) => s !== b.home && s !== a.at);
+  await tap(page, to); await tap(page, to);
+  await idle(page);
+  ok((await get(page)).log === b.log + 1, "two taps don't go");
 });
 
-await check("a train ticket, getting off early", async () => {
-  await tapTown(page, line[2]);
-  await page.click("[data-do=train]");
-  ok(await page.locator(".act[data-do=train]").count() === 2, "should offer both stops");
-  await page.screenshot({ path: join(OUT, "lie-low-ticket.png") });
-  await page.locator(".act[data-do=train]").nth(1).click();
-  await idle(page);
-  ok((await get(page)).town === line[1], "didn't get off early");
+await check("a cab, a back yard, and what they think", async () => {
+  const p = await open(PHONE, { run: busy.toJSON(), tips: 3 });
+  await p.click(".lob-play .lob-go");
+  await p.screenshot({ path: join(OUT, "lie-low-play.png") });
+  await p.click("#eye");
+  ok(await p.getAttribute("#eye", "aria-pressed") === "true", "the eye doesn't open");
+  await p.screenshot({ path: join(OUT, "lie-low-eye.png") });
+  for (const way of ["yard", "cab"]) {
+    const g = await get(p);
+    if (g.status !== "run") break;
+    await p.click(`[data-way=${way}]`);
+    if (way === "yard") await p.screenshot({ path: join(OUT, "lie-low-yard.png") });
+    await tap(p, g[way].find((s) => s !== g.home));
+    await p.click("#go");
+    await p.waitForTimeout(900);
+    if (way === "yard") await p.screenshot({ path: join(OUT, "lie-low-officers.png") });
+    await idle(p);
+    const h = await get(p);
+    ok(h[way + "s"] === g[way + "s"] - 1 || h.status === "lost", `${way} isn't used up`);
+  }
+  await p.close();
 });
 
 await check("leaving and coming back, also after a reload", async () => {
@@ -109,70 +128,74 @@ await check("leaving and coming back, also after a reload", async () => {
   await page.waitForFunction(() => LieLow.state === "menu");
   await page.reload();
   await page.click(".lob-play .lob-go");
-  ok(JSON.stringify(await get(page)) === JSON.stringify(a), "not the same escape");
+  ok(JSON.stringify(await get(page)) === JSON.stringify(a), "not the same game");
 });
 
-await check("cornered: three ways out, and the back door brings you to the next town", async () => {
-  const p = await open({ ...devices["Pixel 7"] }, { run: stuck.toJSON(), tips: 3 });
+await check("home for the fourth time: the result, once in the statistics, and watched back", async () => {
+  const log = won.log.slice(0, -1), p = await open(PHONE, { run: { ...won.toJSON(), log }, tips: 3 });
   await p.click(".lob-play .lob-go");
-  ok(await p.locator(".act.danger").count() === 3, "no three ways out");
-  await p.screenshot({ path: join(OUT, "lie-low-cornered.png") });
-  const before = await get(p);
-  await p.click("[data-do=back]");
-  const after = await get(p);
-  ok(after.status !== "cornered" && before.next[before.town].includes(after.town), "still there");
-  await p.close();
-});
-
-await check("the end, once in the statistics, and the hunt watched back", async () => {
-  const g = autoplay(new Game(4), "careful"), log = g.log.slice(), last = log.pop();
-  const p = await open({ ...devices["Pixel 7"] }, { run: { ...g.toJSON(), log }, tips: 3 });
-  await p.click(".lob-play .lob-go");
-  await p.evaluate((m) => (m.exit ? LieLow.getOut(m.exit) : LieLow.act(m)), last);
+  const last = won.log.at(-1);
+  if (last.do !== "walk") await p.click(`[data-way=${last.do}]`);
+  await tap(p, last.s);
+  await p.click("#go");
   await p.waitForFunction(() => LieLow.state === "over");
-  const played = () => p.evaluate(() => LieLow.save.stats.normal.played);
-  ok(await played() === 1, "not counted");
+  await p.screenshot({ path: join(OUT, "lie-low-won.png") });
+  const played = () => p.evaluate(() => [LieLow.save.stats.easy.played, LieLow.save.stats.easy.won].join());
+  ok(await played() === "1,1", "not counted: " + await played());
   await p.click("#resultWatch");
-  await p.waitForFunction(() => LieLow.tape && LieLow.tape.n >= 2);
+  await p.waitForFunction(() => LieLow.tape && LieLow.tape.n >= 1);
   ok((await p.textContent("#panel .news")).length > 10, "no story");
   await p.click("#tapePlay");
   const n = await p.evaluate(() => LieLow.tape.n);
-  await p.waitForTimeout(1800);
+  await p.waitForTimeout(3000);
   ok(await p.evaluate(() => LieLow.tape.n) === n, "pause doesn't pause");
-  await p.evaluate((k) => { const r = document.getElementById("tapeAt"); r.value = k; r.dispatchEvent(new Event("input")); }, Math.floor(g.history.length / 2));
+  await p.evaluate((k) => { const r = document.getElementById("tapeAt"); r.value = k; r.dispatchEvent(new Event("input")); }, Math.floor(won.history.length / 2));
+  await p.waitForTimeout(200);
   await p.screenshot({ path: join(OUT, "lie-low-replay.png") });
   await p.click("#tapeDone");
-  ok(await p.isVisible("#result") && await played() === 1, "the replay counted as a game");
+  ok(await p.isVisible("#result") && await played() === "1,1", "watching back counted as a game");
   await p.click("#resultMenu");
-  ok(await p.locator(".lob-play .lob-alt").count() === 1, "the last hunt can't be watched from the menu");
+  await p.locator(".lob-play .lob-alt").click();
+  await p.waitForFunction(() => LieLow.state === "replay");
   await p.close();
 });
 
-await check("the daily is the same country every time, and resumes", async () => {
+await check("the daily is the same town every time, and resumes", async () => {
   await page.click(".gnav-back");
   await page.click(".lob-daily .lob-go");
   const s = await page.evaluate(() => LieLow.game.seed);
-  await page.click("[data-do=lie]");
-  await idle(page);
+  await page.click("#any"); await page.click("#go");
   await page.click(".gnav-back");
   await page.click(".lob-daily .lob-go");
-  ok(await page.evaluate(() => LieLow.game.seed) === s && (await get(page)).slot === 1, "a different daily");
+  ok(await page.evaluate(() => LieLow.game.seed) === s && (await get(page)).status === "job", "a different daily");
 });
 
 await check("every panel fits on a small phone, in English and Dutch", async () => {
-  for (const lang of ["en", "nl"]) {
-    const p = await open({ viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true }, { run: stuck.toJSON(), tips: 0 }, lang);
+  await Promise.all(["en", "nl"].map(async (lang) => {
+    const p = await open({ viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true }, { run: busy.toJSON(), last: won.toJSON(), tips: 3 }, lang);
     const fits = async (what) => {
-      const o = await p.evaluate(() => { const P = document.getElementById("panel"), bad = [...document.querySelectorAll("#panel button, #hud *")].some((b) => b.scrollWidth > b.clientWidth + 1 && b.clientWidth); return [P.scrollHeight - P.clientHeight, document.documentElement.scrollWidth - innerWidth, bad]; });
+      const o = await p.evaluate(() => { const P = document.getElementById("panel"), bad = [...document.querySelectorAll("#panel button, #hud *")].filter((b) => b.scrollWidth > b.clientWidth + 1 && b.clientWidth).map((b) => b.className + b.id); return [P.scrollHeight - P.clientHeight, document.documentElement.scrollWidth - innerWidth, bad.join()]; });
       await p.screenshot({ path: join(OUT, `lie-low-small-${what}-${lang}.png`) });
       ok(o[0] <= 1 && o[1] <= 0 && !o[2], `${what} (${lang}) sticks out: ${o}`);
     };
-    await p.click(".lob-play .lob-go"); await fits("cornered");
-    await p.evaluate((s) => LieLow.startNew("normal", s), seed); await fits("start");
-    await tapTown(p, line[2]); await fits("town");
-    await p.click("[data-do=train]"); await fits("ticket");
+    await p.click(".lob-play .lob-go"); await fits("run");
+    const g = await get(p);
+    await tap(p, g.walk[0]); await fits("walk");
+    for (const w of ["cab", "yard"]) { await p.click(`[data-way=${w}]`); await fits(w); await tap(p, g[w][0]); await fits(w + "-go"); }
+    await p.evaluate(() => LieLow.startNew("normal", 1)); await fits("hide");
+    await p.click("#any"); await fits("hide-go");
+    await p.click("#go"); await fits("job");
+    await tap(p, await p.evaluate(() => LieLow.game.jobs()[0])); await fits("job-go");
+    await p.click("#go"); await fits("tip");
+    // The morning after, and every move of a whole game watched back: the longest stories there are.
+    await p.evaluate((s) => { localStorage.setItem("lie-low.v2", JSON.stringify(s)); }, { run: { ...won.toJSON(), log: won.log.slice(0, won.log.findIndex((a, i) => i > 1 && a.do === "job")) }, last: won.toJSON(), tips: 3 });
+    await p.reload(); await p.click(".lob-play .lob-go"); await fits("morning");
+    await p.evaluate((s) => { localStorage.setItem("lie-low.v2", JSON.stringify(s)); }, { last: won.toJSON(), tips: 3 });
+    await p.reload(); await p.locator(".lob-play .lob-alt").click();
+    const over = await p.evaluate(() => { const r = document.getElementById("tapeAt"), P = document.getElementById("panel"); let most = 0; for (let k = 0; k <= +r.max; k++) { r.value = k; r.dispatchEvent(new Event("input")); most = Math.max(most, P.scrollHeight - P.clientHeight); } return most; });
+    ok(over <= 1, `watching back (${lang}) sticks out ${over}px`);
     await p.close();
-  }
+  }));
 });
 
 if (problems.length) { failures++; console.log("✗ problems on the page:\n    " + [...new Set(problems)].join("\n    ")); }
