@@ -16,7 +16,7 @@ const place = (t, kind, x, z, more) => { const s = t.spot(kind, x, z); assert.ok
 test("the demo city: everything fits, every time the same", () => {
   const a = demoCity(), b = demoCity(), sum = (c) => [...c.town.lots.values()].map((l) => `${l.kind}${l.x.toFixed(2)},${l.z.toFixed(2)}`).join();
   assert.deepEqual(a.lost, []); assert.equal(sum(a), sum(b)); const t = a.town; for (const l of t.lots.values()) assert.ok(l.e, `${l.kind} has a road`);
-  const S = [...t.stations.values()]; assert.equal(S.filter((q) => q.pax).length, 3); assert.equal(S.filter((q) => !q.pax && !q.world).length, 5); assert.ok(t.trains.list.length >= 14, `${t.trains.list.length} trains`); assert.equal(t.lines.length, 4); assert.equal(t.lines.filter((l) => l.loop).length, 1);
+  const S = [...t.stations.values()]; assert.equal(S.filter((q) => q.pax).length, 3); assert.equal(S.filter((q) => !q.pax && !q.world).length, 5); assert.ok(t.trains.list.length >= 14, `${t.trains.list.length} trains`); assert.equal(t.lines.length, 6); assert.equal(t.lines.filter((l) => l.loop).length, 1); assert.equal(t.lines.filter((l) => l.tram && l.trains.length > 1).length, 2, "two lines in the road"); assert.ok([...t.roads.edges.values()].filter((e) => e.one).length >= 8, "one-way streets");
   // Everything has to hang together by rail, freight and passengers apart.
   for (const a of S) for (const b of S) if (a !== b && a.world !== true) assert.ok(!a.pax !== !b.pax ? !t.joined(a, b) : a.pax ? t.hop(a, b) : t.joined(a, b), `${a.name} to ${b.name}`);
   const kinds = new Set([...t.roads.edges.values()].map((e) => e.kind)); assert.deepEqual([...kinds].sort(), ["avenue", "highway", "ramp", "street"]); assert.ok(t.lots.size > 2500); assert.ok(t.pop > 25000);

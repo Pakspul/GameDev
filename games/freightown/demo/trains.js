@@ -1,7 +1,7 @@
 // Freightown demo: trains that run by themselves. Track is cut into blocks; a train holds the blocks it stands on and asks
 // for those ahead, so trains follow each other and wait for each other. One sets off only when nobody comes the other way
 // on a single track and there's a free track where it goes: extra tracks at a station really let more trains through.
-// Track with a `pref` (1: from a to b, -1: back) is one of two side by side: trains keep to theirs unless it's the only way.
+// Track that's one way (`one`) is only passed from a to b. Track with a `pref` (1: from a to b, -1: back) is one of two side by side: trains keep to theirs unless it's the only way.
 export const WAGON = 2.62, LOCO = 2.9, WAGONS = 4, LOAD = 6;      // lengths in units, wagons a train, loads a wagon
 export const TRAIN = 2 * LOCO + WAGONS * WAGON;
 const BLOCK = 24;
@@ -13,7 +13,7 @@ export class Trains {
   /** The way from an end (node) of a station, over track, to another station: { legs: [[edge, dir], …], track, len }. Prefers track nobody comes towards you on. */
   way(from, to, me = null) {
     const best = new Map(), open = [], push = (c, e, dir, prev) => { const k = e.id + (dir > 0 ? "+" : "-"), o = best.get(k); if (o && o.c <= c) return; const q = { c, e, dir, prev, k }; best.set(k, q); open.push(q); };
-    const enter = (n, e, c, prev) => { for (const id of n.edges) { const f = this.net.edges.get(id); if (e && (f === e || !this.smooth(n, e, f))) continue; const dir = f.a === n.id ? 1 : -1; if (f.own && f.own !== to.id) continue; const w = me && this.flow.get(f.id), bad = w && [...w].some(([t, d]) => t !== me && d !== dir); push(c + f.curve.len * (bad ? 40 : f.pref && f.pref !== dir ? 1.7 : 1) + (f.own && this.taken(f, me) ? 400 : 0), f, dir, prev); } };
+    const enter = (n, e, c, prev) => { for (const id of n.edges) { const f = this.net.edges.get(id); if (e && (f === e || !this.smooth(n, e, f))) continue; const dir = f.a === n.id ? 1 : -1; if ((f.one && dir < 0) || (f.own && f.own !== to.id)) continue; const w = me && this.flow.get(f.id), bad = w && [...w].some(([t, d]) => t !== me && d !== dir); push(c + f.curve.len * (bad ? 40 : f.pref && f.pref !== dir ? 1.7 : 1) + (f.own && this.taken(f, me) ? 400 : 0), f, dir, prev); } };
     const start = this.net.nodes.get(from.node); if (!start) return null; enter(start, this.net.edges.get(from.via), 0, null);
     while (open.length) {
       let i = 0; for (let k = 1; k < open.length; k++) if (open[k].c < open[i].c) i = k; const q = open.splice(i, 1)[0]; if (best.get(q.k) !== q) continue;

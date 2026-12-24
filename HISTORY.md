@@ -24,13 +24,17 @@ Template: copy this to the top for a new day
 **Done**
 - **Freightown's demo city goes under the ground.** Roads and rails go down to level −2, and a new tool, the subway, has −3 to −5 to itself. Arrows choose the level you look at and build on; your own level is solid, the ones above and below it are glass, so you see where a ramp can start. Way in: an open cutting and a tunnel mouth. The city got two subway lines with 15 stops, a street under the river and a freight line that dives under the motorway.
 - **More control over what you draw**: length, slope and bend in numbers, a mark where a plan goes wrong, **Straight** for neat angles, and **Fine-tune** to move the ends, the middle and the levels before you build. This replaces the **Raised** button. ([docs/FREIGHTOWN.md](docs/FREIGHTOWN.md#levels))
+- **Freightown's demo city: change what's there.** Tap a road, rail or metro and choose its level, kind and direction, for a piece, the whole road or anything between; slopes come by themselves, and what doesn't fit changes nothing and says where. New: one-way roads and rail, and metro in the road, sharing the lanes or on its own strip in the middle. The city shows both, and a pair of one-way streets. ([docs/FREIGHTOWN.md](docs/FREIGHTOWN.md#changing-whats-there))
 
 **Decided**
 - Subways never cross, join or branch on one level; they pass a level deeper. So they run at full speed between stops, and no strange junctions can happen.
 - You build on the level you look at: one control for both.
+- A metro in the road goes first at junctions. Cars beside it drive on, and nobody enters its crossing without room to leave; else the avenue jams within minutes.
+- On a one-way road the metro still runs both ways, so a line never needs a loop.
 
 **Next**
 - Play it on a phone: is it clear where a ramp can start, are the arrows in the right place for a thumb, is Fine-tune worth the extra step?
+- Tap roads and change them on a phone: is the panel clear, and is metro in the lanes useful next to the strip in the middle?
 
 ## 2026-12-23
 
