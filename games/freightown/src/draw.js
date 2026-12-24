@@ -1,13 +1,13 @@
-// Freightown demo: the ways and the land as geometry. Roads follow their curve at their own width, with a green strip for
+// Freightown: the ways and the land as geometry. Roads follow their curve at their own width, with a green strip for
 // trees and parked cars between the asphalt and the pavement; junctions get rounded corners; what's high stands on
 // pillars, a slope on a bank of earth, and a way down goes through an open cutting to the mouth of its tunnel. All flat
 // colours in the corners of triangles.
-import { THREE, lin, Sheet } from "../src/kit.js";
-import { noise2 } from "../src/map.js";
+import { THREE, lin, Sheet } from "./kit.js";
+import { noise2 } from "./map.js";
 import { SIZE, ST, trackAt } from "./town.js";
 import { Curve, COVER, turnOf } from "./net.js";
 
-const C = Object.fromEntries(Object.entries({ asphalt: "#666b72", dark: "#575c64", fast: "#50555d", walk: "#d3cdbf", kerb: "#bdb7a9", verge: "#7fb159", line: "#f1eee3", yellow: "#e9bb4e", bay: "#777c82", deck: "#c0bcb1", side: "#9d998f", bank: "#8aa767", ballast: "#b0a593", tie: "#84654a", rail: "#aeb7be", planks: "#77716a", concrete: "#c9c6bb", yard: "#a9a8a0", plat: "#d8d3c5", metro: "#d6d4cb", under: "#a5a39b", slab: "#8f8f8b", track: "#6f7a84", soil: "#a88653", soil2: "#97764a", wheat: "#e2bd55", wheat2: "#d2a945", green: "#8db24b", green2: "#7aa342", tilled: "#8f6c45", path: "#cdb98c", gravel: "#b3ab9b", wood: "#6f9d50", lawn: "#8fbf62", lavender: "#a58cc4", lining: "#b4b7b4", tube: "#7d8488", dark: "#101418" }).map(([k, v]) => [k, lin(v)]));
+const C = Object.fromEntries(Object.entries({ asphalt: "#666b72", dark: "#575c64", fast: "#50555d", walk: "#d3cdbf", kerb: "#bdb7a9", verge: "#7fb159", line: "#f1eee3", yellow: "#e9bb4e", bay: "#777c82", deck: "#c0bcb1", side: "#9d998f", bank: "#8aa767", ballast: "#b0a593", tie: "#84654a", rail: "#aeb7be", planks: "#77716a", concrete: "#c9c6bb", yard: "#a9a8a0", plat: "#d8d3c5", metro: "#d6d4cb", under: "#a5a39b", slab: "#8f8f8b", track: "#6f7a84", soil: "#a88653", soil2: "#97764a", wheat: "#e2bd55", wheat2: "#d2a945", green: "#8db24b", green2: "#7aa342", tilled: "#8f6c45", path: "#cdb98c", gravel: "#b3ab9b", wood: "#6f9d50", lawn: "#8fbf62", lavender: "#a58cc4", lining: "#b4b7b4", tube: "#7d8488" }).map(([k, v]) => [k, lin(v)]));
 const UP = [0, 1, 0], Y = { road: 0.045, mark: 0.062, walk: 0.1 };
 
 /** A strip along a curve, between two lines at l0 and l1 (to the right of the middle), from s0 to s1. */
@@ -241,10 +241,11 @@ export function areaGeometry(town) {
 }
 
 /** The land: grass in two tones, the river with its banks, hills beyond the edge. */
+const SOIL = Object.fromEntries(Object.entries({ forest: "#6b9450", fertile: "#a98a4c", ore: "#b5694c", oil: "#5c574f", stone: "#a5a59e", sand: "#e6d59c" }).map(([k, v]) => [k, lin(v)]));   // the ground, by what's in it
 export function landGeometry(town) {
   const st = 4, OUT = 90, X = SIZE.x + OUT, Z = SIZE.z + OUT, nx = Math.round(2 * X / st), nz = Math.round(2 * Z / st), pos = new Float32Array((nx + 1) * (nz + 1) * 3), col = new Float32Array(pos.length), idx = [], n = noise2(5), n2 = noise2(9), c = new THREE.Color();
   const G = ["#93bd6b", "#83b05f", "#a5c37a", "#d8cb98", "#b9a978", "#7fa565", "#6f9760"].map(lin), cl = (v, a, b) => (v < a ? a : v > b ? b : v), H = (x, z) => { const w = cl((town.wet(x, z) + 1.5) / 3.4, 0, 1), out = Math.max(Math.abs(x) - SIZE.x, Math.abs(z) - SIZE.z, 0); let h = -1.8 * w * w * (3 - 2 * w); if (out > 4) { let free = 1; for (const g of town.gates) free = Math.min(free, cl((Math.abs(z - g.node.z) - 6) / 16, 0, 1) + (Math.sign(x) === Math.sign(g.node.x) && Math.abs(x) > SIZE.x ? 0 : 1)); free = Math.min(free, cl((Math.abs(z - (town.outRail ?? 1e4)) - 10) / 16, 0, 1) + (x < -SIZE.x ? 0 : 1)); h += cl((out - 4) / 40, 0, 1) * (5 + 9 * (n(x * 0.022, z * 0.022) + 0.5)) * Math.min(1, free) * (1 - w) * cl(-(town.wet(x, z) + 6) / 14, 0, 1); } return h; };
-  for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const x = -X + i * st, z = -Z + j * st, k = (j * (nx + 1) + i) * 3, h = H(x, z), w = town.wet(x, z); pos[k] = x; pos[k + 1] = h; pos[k + 2] = z; c.copy(G[0]).lerp(G[1], cl(0.5 + n(x * 0.035, z * 0.035) * 0.9, 0, 1)).lerp(G[2], cl(n2(x * 0.11, z * 0.11) * 0.7, 0, 0.6)); if (w > -2.2) c.lerp(G[3], cl((w + 2.2) / 1.6, 0, 1)); if (w > 0.6) c.lerp(G[4], cl(w - 0.6, 0, 1)); if (h > 1) c.lerp(G[5], cl(h / 4, 0, 1)).lerp(G[6], cl(h / 12, 0, 1)); col[k] = c.r; col[k + 1] = c.g; col[k + 2] = c.b; }
+  for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const x = -X + i * st, z = -Z + j * st, k = (j * (nx + 1) + i) * 3, h = H(x, z), w = town.wet(x, z); pos[k] = x; pos[k + 1] = h; pos[k + 2] = z; c.copy(G[0]).lerp(G[1], cl(0.5 + n(x * 0.035, z * 0.035) * 0.9, 0, 1)).lerp(G[2], cl(n2(x * 0.11, z * 0.11) * 0.7, 0, 0.6)); if (w > -2.2) c.lerp(G[3], cl((w + 2.2) / 1.6, 0, 1)); if (w > 0.6) c.lerp(G[4], cl(w - 0.6, 0, 1)); if (town.soil && w < -2.2) { const [s, f] = town.earth(x, z); if (f > 0) c.lerp(SOIL[s], 0.78 * f); } if (h > 1) c.lerp(G[5], cl(h / 4, 0, 1)).lerp(G[6], cl(h / 12, 0, 1)); col[k] = c.r; col[k + 1] = c.g; col[k + 2] = c.b; }
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i, b = a + 1, d = a + nx + 1; idx.push(a, d, b, b, d, d + 1); }
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); const nor = g.attributes.normal.array, Q = 28, out = [];
   // In squares, each with corners of its own: only those in sight are drawn.
@@ -252,6 +253,12 @@ export function landGeometry(town) {
   return { pieces: out, height: H };
 }
 
+/** Dashes round the squares of land that are yours. */
+export function borderGeometry(town) {
+  const s = new Sheet(), col = lin("#ffffff"), P = 50, W = 0.45; for (let k = 0; k < town.land.length; k++) {
+    if (!town.land[k]) continue; const [x, z] = town.middle(k); for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx * 2 * P, nz = z + dz * 2 * P; if (town.parcel(nx, nz) < 0 || town.owned(nx, nz)) continue; for (let u = -P + 1.5; u < P; u += 5) { const a = x + dx * P + dz * u, b = z + dz * P + dx * u, l = 1.5, U = dz ? l : W, V = dz ? W : l; s.face([a - U, 0.16, b - V], [a - U, 0.16, b + V], [a + U, 0.16, b + V], [a + U, 0.16, b - V], col, UP); } }
+  } return s.geometry();
+}
 /** The plan under your finger: its width in one colour, a little above the ground. */
 export function planGeometry(curve, half, h0, h1, ok, one = false) { const s = new Sheet(), L = curve.len, hf = (u) => h0 + (h1 - h0) * u / L, col = lin(ok ? h0 + h1 < -0.5 ? "#8fd0ff" : "#ffffff" : "#ff4a3d"); strip(s, curve, hf, 0, L, -half, half, 0.3, col); if (Math.abs(h0) + Math.abs(h1) > 0.5) for (const l of [-half, half]) wall(s, curve, hf, 0, L, l, (q) => (q > 0 ? 0 : q), 0.3, col); if (one) arrows(s, curve, hf, 0.5, L - 0.5, [0], 0.34, 2.6, C.bay); return s.geometry(); }
 /** The stretch of road or track you're about to change, with arrows where it's one way. */

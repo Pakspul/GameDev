@@ -1,4 +1,4 @@
-// Freightown demo: trains that run by themselves. Track is cut into blocks; a train holds the blocks it stands on and asks
+// Freightown: trains that run by themselves. Track is cut into blocks; a train holds the blocks it stands on and asks
 // for those ahead, so trains follow each other and wait for each other. One sets off only when nobody comes the other way
 // on a single track and there's a free track where it goes: extra tracks at a station really let more trains through.
 // Track that's one way (`one`) is only passed from a to b. Track with a `pref` (1: from a to b, -1: back) is one of two side by side: trains keep to theirs unless it's the only way.

@@ -1,59 +1,60 @@
 # Freightown
 
-A city builder that runs on freight (working title, prototype of 22 December 2026, expanded the same day with skyscrapers, a metro over and under the ground, new industry and four times the land). You zone the land and lay the roads, rails, metro and an airport; the city builds itself, and every load of cargo in it is made, driven, worked and used up for real. It answers the question in the request: *does logistics work as the heart of a SimCity / Pocket City kind of game?* Play it, then change the numbers.
+A city builder that runs on freight (working title, prototype since 22 December 2026). You draw the roads, rails and metro and zone the land beside them; the city builds itself, and every load of cargo in it is made, driven, worked and used up for real. It answers the question in the request: *does logistics work as the heart of a SimCity / Pocket City kind of game?* Play it, then change the numbers.
 
 It is a separate game from Idle Miner. [IDLE-CITY.md](IDLE-CITY.md) grows a mine into a town step by step; Freightown starts at the city, so ideas can be tried here first.
 
-## The demo city: where the look is going
+## One game, two cities
 
-After the first version the verdict was: nice, but childish and blocky. Decided on 23 December 2026:
+The first version stood on a grid of square tiles. The verdict: nice, but childish and blocky. A demo city then showed free roads, and since 24 December 2026 **that demo is the game**: its roads, levels, stations and metro carry the money game, and the grid version is gone. The menu has two ways in, with one app and one set of rules:
 
-1. **Free roads.** Curves, any angle, their real width, slopes and flyovers. Lots line up along the road instead of on a grid. Old cities may be lost when this reaches the real game.
-2. **Trains drive themselves.** You lay track and build yards; that's enough work.
-3. **Toy-like, but in proportion.** Less detail is fine (and faster), wrong sizes aren't.
-
-`demo.html` ("Demo city" in Freightown's menu) shows all of that in one finished town to look round and build in. It always starts from the same city, everything is free, and **it never saves**: it doesn't touch `localStorage`, nor the city of the real game. The real game still runs on the old grid.
-
-What was wrong, measured in the old game, and what the demo does:
-
-| | Grid version | Demo |
+| | Your city | The finished city |
 |---|---|---|
-| Street | 81% of a 4-unit tile, asphalt as wide as 5 cars | 2.84 with pavements, asphalt as wide as 3 cars |
-| Avenue | 96% of a tile, so nearly the same as a street | 4.84, two lanes each way, trees in the middle |
-| Motorway | None | 2 + 2 lanes, no houses along it, ramps on the right side only |
-| Rail | Has to touch a station's edge | Runs *through* the station: an end on both sides, a track per train |
-| Station storage | A number, at most 24 crates drawn | Containers, logs, heaps, tanks and silos, each as full as what's stored |
-| Trains | Drive through each other | Reserve the track ahead, wait for each other, an engine at both ends |
-| Metro | Square corners, cars that snap round them | Every corner becomes a bend; each car stands on two points of the track |
-| Height | Metro over the streets or in a tunnel | Eight levels, from bridges at +2 to subways at −5 (see [below](#levels)) |
+| Starts with | Empty land, a road and a railway to the world, $15,000 | A whole city, always the same one |
+| Building | Costs money, on your own land, tools open as the town grows | Free, everywhere, every tool |
+| Growth | People decide what comes on the lots you zone | You place the buildings yourself, towers too |
+| Saved | Yes | Never |
+| In the code | `City` (`src/city.js`) on top of `Town` (`src/town.js`) | `Town` on its own, filled by `src/bigcity.js` |
 
-**The city** (24 December 2026: bigger, to push the limits). 800 × 600 units, about 2,900 buildings and 31,000 residents, with roughly 630 vehicles, 19 trains, 16 metro trains, 15 subway trains and 5 metro trains in the road on the move:
+What was decided for the look, on 23 December 2026: free roads at any angle with their real width; trains that drive themselves, because laying track is enough work; toy-like, but in proportion.
 
-| Where | What | How it's connected |
-|---|---|---|
-| Centre | Towers inside a ring of avenues, paved from wall to wall | A metro ring, and a second line that climbs over it twice; Central station |
-| West | The garden city: homes along streets in rings | Metro, motorway exit, its own passenger station |
-| North, east | More suburbs, and Eastbank over the river | Avenues, metro; north of the centre a metro in the middle of the avenue, and two one-way streets across it |
-| South | City industry and warehouses along one avenue | Motorway exit, a freight station with four tracks |
-| South-east | **The Works**: 24 factories with warehouses | **Rail only.** No road leads there |
-| South-west, far east | Forest and quarries; farms, mines and oil | A freight station each |
-| Under the ground | Two subway lines with 15 stops, north to south on level −3 and west to east on −4; a street below the river; the freight line below the motorway in the east | |
+**Old saves.** A city from the grid can't come along. The menu says so once, and there's new land.
 
-**The Works** is the test of the railway. Raw goods come in at one freight station ("Works: in"), products leave from another ("Works: out"), and the 1,376 people who work there come by passenger train. With nobody there a factory runs at a quarter of its speed, so cut that line and output falls. After seven minutes about 60 to 70% of the jobs are taken.
+## The game in one minute
 
-**How it works for the player**
+1. **Draw a street** from the road that comes in from the west. Whatever you sell to the world leaves along it.
+2. **Zone.** Drag beside a road for homes, shops, offices or factories. What you draw is a plot with a sign; something is built when the town wants it (the bars H, S and W at the top left).
+3. **Work the land.** A farm or lumber camp stands at a road, and the fields or woodland you drag near it set how much it makes. Mines, wells, quarries and sand pits stand on their own kind of ground. With such a tool in hand you see what's in the ground.
+4. **Cargo drives itself.** Nobody draws routes. You build the network.
+5. **Every load that's used up pays**: in shops (1.4 × the base price), by builders (1.35 ×), by offices (1.45 ×), to the world by road (the export price), by train (1.25 × export), by plane (1.5 to 2.1 ×).
+6. **The town grows**: happy homes and busy shops ask the builders for planks, then planks and steel, then concrete, steel and glass. New tools open with the number of residents.
+7. **The city gets big**: buy land, build a metro so people leave the roads to your trucks, and watch the skyline rise around its stops.
+
+## Money
+
+What you've paid is the worth of what stands there: `worth()` adds up everything on the map, and any change costs the difference. So clearing gives back every dollar, a wider road costs only what's extra, and undo can neither make nor lose money. What a town grew by itself gives back what *you* paid for the plot.
+
+| | Price |
+|---|---|
+| Street, avenue, motorway, ramp | $5, $17, $36, $14 a unit of length; a house is about 6 deep |
+| Rail, metro on pillars, subway | $11, $45, $95 |
+| Metro in a road, on top of the road | $14 in the lanes, $20 in the middle |
+| A bridge, a tunnel | 1.5 and 2.5 × more per level |
+| Plot for a home, shop, office, factory | $80, $160, $320, $1,200 |
+| Farm or lumber camp, mine and the like | $450, $700; fields and woodland $30 per 10 × 10 |
+
+The hand at the bottom shows the price while you draw, red when you can't pay it. Roads, stations, trains, factories and services cost upkeep each minute; the Cargo sheet shows the sum. Every number is in `config.js`.
+
+## Building
 
 - *Roads*: draw with one finger, the road follows the bow. Start on a road to branch off, end on one to join. Tap a street with the avenue tool to widen it, and the other way round; or tap it with empty hands to [change more](#changing-whats-there). The arrows at the right choose the [level](#levels) you build on. Junctions with an avenue get traffic lights, with a green of its own for every side.
-- *Zones* line up along a road when you drag beside it. *Farms* and *lumber camps* stand at a road; the fields and woods you drag next to them set how much they make.
-- *Stations*: a tap opens the panel with what's stored, **+ Track** (more trains at once) and **+ Storage**. Raw goods go by train to the station nearest the factories, products go to the world over the line in the west.
-- *Passenger stations* are a tool of their own (Rail). Put one near homes and one near work, join them with rail, and people travel: they walk to the platform, wait, ride, walk to work, and go home after their shift, changing trains where they have to. Only passenger trains (yellow and blue) go there. A tap shows who waits and where they're going. Places a road reaches get only some of their people by train; places no road reaches get all of them that way.
-- *Freight stations* can be set to bring and collect, only bring, or only collect.
-- *Metro*: draw it as you like. Corners become bends as wide as the buildings and stops allow, and a line that closes becomes a ring. At the ends trains change track past the last stop.
-- *Subway*: a tunnel of its own, with trains that go at full speed from stop to stop (16 units a second; elevated metro does 9). **Metro stop** puts a stop in it, and the stairs come up in the pavement of the nearest street.
-- The map button walks past twelve sights; the layers button opens a small menu with the traffic and the levels.
-- **Show frame rate** in the menu puts a meter on the screen (see [below](#frame-rate)).
+- *Freight stations*: a tap opens the panel with what's stored, **+ Track** (more trains at once) and **+ Storage**, and whether trains bring, collect or both.
+- *Passenger stations*: put one near homes and one near work, join them with rail, and people travel: they walk to the platform, wait, ride, walk to work, and go home after their shift, changing trains where they have to.
+- *Metro*: draw it as you like. Corners become bends, and a line that closes becomes a ring. **Metro stop** puts the stops on. A line needs two.
+- *Two fingers* move, zoom and turn the map, also with a tool in hand.
+- The layers button: the levels, the traffic, and in your own city happiness (with smoke) and the ground.
 
-### Levels
+## Levels
 
 Asked for on 24 December 2026: roads under the ground, a subway, and more control over where things go exactly. A level is 2.75 units high.
 
@@ -78,7 +79,7 @@ Asked for on 24 December 2026: roads under the ground, a subway, and more contro
 - **Straight** draws at angles of 15° to what you start from, in whole units.
 - **Fine-tune** keeps what you draw on the map as a plan. Drag its ends and its middle, set the level of each end, and then **Build** or **Cancel**. One finger next to the grips moves the map.
 
-### Changing what's there
+## Changing what's there
 
 Asked for on 24 December 2026: more control over roads, rails and metro after they're built, one-way roads, and roads with metro in them. Tap a road, rail, metro or subway track with no tool in hand. The stretch lights up and a panel opens:
 
@@ -98,27 +99,6 @@ Asked for on 24 December 2026: more control over roads, rails and metro after th
 - **At a junction the metro goes first.** It closes the crossing, waits until its rails are clear, and passes. Cars that drive along beside it go on; cars that cross its rails wait. Nobody drives onto such a crossing without room to leave it: without that rule cars and trains waited for each other, and the whole avenue stood still after three minutes.
 - A tap with a road tool changes only the kind: direction and metro stay (a street has no room for a strip in the middle, so there it goes into the lanes).
 
-### The code
-
-**Where it is**: `games/freightown/demo/`. `net.js` (curves, junctions, what may join what; `KINDS` says which levels each kind can use), `traffic.js` (lanes, paths over junctions, lights, routes, who waits for a metro in the road), `trains.js` (track reservations), `town.js` (lots, land, stations, storage, metro, cargo; the sizes and rates are at the top), `city.js` (the fixed city, laid with the same calls as your finger; `lost` lists what didn't fit and has to stay empty), `draw.js` (roads, rails, cuttings, tunnels, fields and land as geometry), `props.js` (simple models in code), `view.js` (the 3D view; the ground opens over a cutting through the stencil buffer, and the view of a level draws the same geometry with other materials), `app.js` (touches and panels), `strings.js`. None of the rules need a browser.
-
-**Changes** go through `town.rebuild(net, list, { kind, one, tram })`, `town.relevel(net, list, level)` and `town.remove(net, list)`; `net.run(e, whole)` gives the list. They answer `{ ok, list, left }`, or `{ ok: false, why, x, z }` with everything as it was. A changed edge is a new edge with a new id, so nothing keeps old shapes. A metro in the road is ordinary metro track whose edges point to their road (`e.road`), so lines, stops and trains work the same.
-
-**Tests**: `demo.test.mjs` in `npm test` (the city fits and hangs together, the Works gets its people and sends out its products, metro trains never jump or touch), `demo-levels.test.mjs` (which kind goes where, tunnels under houses and water, subways that never meet), `demo-control.test.mjs` (changing stretches, one way, metro in the road, refusals that change nothing, no jams on its crossings), and `demo-e2e.mjs`, `demo-levels-e2e.mjs` and `demo-control-e2e.mjs` with real touches on a phone-sized screen.
-
-**Not in the demo**: money, happiness, unlocks, buying land, a cargo sheet, saving. Buildings don't take cargo to be built.
-
-**Next, if this is the direction**: move the real game onto the free roads (money, growth and orders on top of `town.js`), give farms and factories more kinds of buildings and yards, and fill the insides of the blocks in the centre.
-
-## The game in one minute
-
-1. **Zone.** Homes, shops, offices, a factory, raw materials. Something goes up by itself when the lot has a road to the trade depot and the town wants it (the bars H, S and W at the top left).
-2. **The ground decides** what a raw materials lot gives: forest → wood, good soil → grain, red → iron ore, dark → oil, grey → stone, pale → sand.
-3. **Cargo drives itself.** Nobody draws routes. You build the network.
-4. **Every load that's used up pays**: in shops (1.4 × the base price), by builders (1.35 ×), at the trade depot (the export price), by train to the north (1.25 × export), by plane (1.5 to 2.1 ×).
-5. **The town grows**: happy homes order planks for level 2, planks + steel for a tower block, and concrete + steel + glass for a skyscraper. New tools open as the town grows.
-6. **The city gets big**: buy land, build a metro so people leave the roads to your trucks, and watch the skyline rise around its stations.
-
 ## The flow: made → worked → used up
 
 | Raw (made) | Factory | Product | Used up by |
@@ -127,51 +107,57 @@ Asked for on 24 December 2026: more control over roads, rails and metro after th
 | Grain | Food factory | Food | Shops, export |
 | Iron ore | Steelworks | Steel | Builders, furniture, electronics, cars, export |
 | Oil | Plastics plant | Plastic | Electronics, cars, export |
-| Stone | Concrete plant | Concrete | Builders of metro stations, office towers and skyscrapers, export |
+| Stone | Concrete plant | Concrete | Builders of office towers and skyscrapers, export |
 | Sand | Glassworks | Glass | Builders of skyscrapers, cars, export |
-| Planks + steel | Furniture factory | Furniture | Shops of level 2 and up, offices, export |
-| Steel + plastic | Electronics factory | Electronics | Shops of level 3, big offices, export |
-| Steel + plastic + glass | Car factory | Cars | Shops of level 3, export |
+| Planks + steel | Furniture factory | Furniture | Department stores and shopping centres, offices, export |
+| Steel + plastic | Electronics factory | Electronics | Shopping centres, big offices, export |
+| Steel + plastic + glass | Car factory | Cars | Shopping centres, export |
 
 A factory picks a recipe itself, from what's made nearby; tap it to choose another. The **Cargo** sheet shows per good what's made a minute and where it goes, the price now, and a switch that stops its export (to keep planks for your own builders). The export price of a good drops the more you send and recovers with time, down to 40%.
 
-Metro stations you've paid for get their concrete and steel before anything else does.
-
 ## Logistics
 
-- Every raw lot has 2 trucks, a factory 3, a station 4. A truck is busy for as long as it drives, **also back empty**. So distance and jams cost output, not just time.
+- A farm, a mine or a factory has 3 trucks, a freight station 5 and 2 more for every storage. A truck is busy for as long as it drives, **also back empty**. So distance and jams cost output, not just time.
 - Each building with a load ready and a truck at home picks the best buyer: how much it wants the load, what it pays, and how long the drive is *in the traffic of now*. Routes avoid jams, so a second road really helps.
-- Traffic queues for real: vehicles keep their distance, crossroads let one through at a time, a level crossing closes for a train. Avenues have two lanes, are faster, and their crossroads take more than twice as much.
-- **Rail**: a station needs a road on one side and rail on another. If a line makes the trip quicker, cargo goes by itself to the station, by train (3 wagons, 8 loads each), and the other station's trucks bring it to the door. A line to the track that comes in from the north exports.
-- **The airport** (4 × 4) flies out electronics, furniture and food, and brings visitors to the shops.
-- The layers button shows traffic, happy homes and smoke, the metro (with its tunnels), or the ground.
+- Traffic queues for real: vehicles keep their distance, junctions let through who can drive off again, a level crossing closes for a train.
+- **Rail**: when a line makes the trip quicker, cargo goes by itself to the station, by train, and the other station's trucks bring it to the door. A line to the track that comes in from the west exports for more.
+- **The airport** flies out electronics, furniture and food, and brings visitors to the shops.
+- People walk 30 units to a metro stop. Whoever takes the metro pays a ticket and **isn't a car on the road**.
 
-## The metro
+## Growing
 
-- **Stations** are one tile, also on a straight piece of street. **Elevated** track goes over streets, rails and water; a **tunnel** goes under everything, houses too, and costs more than twice as much. Start a tunnel on elevated track and it slopes down by itself.
-- Track that joins two stations or more is a line, with its own colour and trains (one for every 16 tiles there and back). Where two lines meet at a station, over or under the ground, people change; a trip has one change at most.
-- Every trip from home to work or shop compares: walk + wait + ride against the drive in the traffic of now plus parking. Whoever takes the metro pays a ticket, waits on the platform, and **isn't a car on the road**.
-- People walk 7 tiles to a station. Homes within reach are happier (+10), and only there can a tower block or office tower become a **skyscraper**.
-- Clear removes what's above the ground. With the metro layer on, it removes tunnels and only those.
-
-## Skyscrapers
-
-| Level | Homes hold | Offices hold | Builders want (home / office) |
+| Homes hold | Offices hold | Builders want (home / office) | From this many residents (home / office) |
 |---|---|---|---|
-| 1 | 6 people | 10 jobs | nothing |
-| 2 | 15 | 28 | 1 planks / 1 planks + 1 steel |
-| 3 (tower, four neighbours in a square) | 96 | 150 | 2 planks + 3 steel / 3 steel + 4 concrete |
-| 4 (skyscraper, metro in walking distance) | 340 | 520 | 8 concrete + 6 steel + 6 glass / 8 concrete + 8 steel + 10 glass |
+| 6 people | 10 jobs | nothing | |
+| 15 | 28 | 1 planks / 1 planks + 1 steel | 60 / 550 |
+| 96 (tower) | 150 | 2 planks + 3 steel / 3 steel + 4 concrete | 320 / 800 |
+| 340 (skyscraper) | 500 | 8 concrete + 6 steel + 6 glass / 8 concrete + 8 steel + 10 glass | 1,200 / 1,300 |
 
-One goes up at a time, two from 2,500 residents. Offices use up furniture and, from level 3, electronics; without them they earn half.
+- A tower is as wide as two plots and takes the place of small neighbours of its own kind, beside it and behind it. Shut in between factories or a road, it stays small.
+- A skyscraper needs a metro stop within walking distance. One goes up at a time, more in a big city.
+- Shops go from corner shop to department store (furniture) to shopping centre (electronics and cars).
+
+Happiness of a home starts at 52. Parks (up to +22), food (+16), furniture (+10), a metro stop (+10), a school (+7), a clinic (+7), electronics (+6) and cars (+4) add to it; smoke (−46), no work (−18), a jam at the door (−10) and no shops (−8) take from it, and so does size: from 700 residents people expect more, up to −20 at 5,000. Above 52 a home can grow, above 64 into a tower, above 70 into a skyscraper. A home's panel shows the sum, and what it still needs. Too few workers slows everything down.
 
 ## Land
 
-The map is 96 × 96 tiles. You start with the 48 × 48 of the first version; the rest is for sale in pieces of 24 × 24 from 150 residents, next to land you own. Tap it to see what's in the ground. The first costs $12,000, each next one 27% more. Stone and sand mostly lie out there.
+The map is 800 × 600 units. The 300 × 200 in the west is yours, inside the dashed line; what isn't is greyed. The rest is for sale in squares of 100 from 150 residents, next to land you own. The prices stand on the map; tap a square to see what's in the ground. The first costs $9,000, each next one 13% more. Stone and sand lie just outside your border, so concrete and glass start with buying land.
 
-## People
+## The finished city
 
-Happiness of a home starts at 52. Parks (up to +22), food (+16), furniture (+10), a metro station (+10), a school (+7), a clinic (+7), electronics (+6) and cars (+4) add to it; smoke (−46), no work (−18), a jam at the door (−10) and no shops (−8) take from it, and so does size: from 700 residents people expect more, up to −20 at 5,000. Above 52 a home can become level 2, above 64 a tower block, above 70 a skyscraper. A home's panel shows the sum. Too few workers slows everything down.
+A place to see where it can go, to try every tool, and to test the limits: 800 × 600 units, about 2,900 buildings and 29,000 residents, with hundreds of vehicles, 19 trains and six metro and subway lines. The map button walks past twelve sights.
+
+| Where | What | How it's connected |
+|---|---|---|
+| Centre | Towers inside a ring of avenues, paved from wall to wall | A metro ring, and a second line that climbs over it twice; Central station |
+| West | The garden city: homes along streets in rings | Metro, motorway exit, its own passenger station |
+| North, east | More suburbs, and Eastbank over the river | Avenues, metro; north of the centre a metro in the middle of the avenue, and two one-way streets across it |
+| South | City industry and warehouses along one avenue | Motorway exit, a freight station with four tracks |
+| South-east | **The Works**: 24 factories with warehouses | **Rail only.** No road leads there |
+| South-west, far east | Forest and quarries; farms, mines and oil | A freight station each |
+| Under the ground | Two subway lines with 15 stops, north to south on level −3 and west to east on −4; a street below the river; the freight line below the motorway in the east | |
+
+**The Works** is the test of the railway. Raw goods come in at one freight station ("Works: in"), products leave from another ("Works: out"), and the 1,376 people who work there come by passenger train. With nobody there a factory runs at a quarter of its speed, so cut that line and output falls. After seven minutes about 60 to 70% of the jobs are taken.
 
 ## Choices that follow from [MISSION.md](MISSION.md)
 
@@ -181,29 +167,40 @@ Happiness of a home starts at 52. Parks (up to +22), food (+16), furniture (+10)
 
 ## Where things are
 
+Everything is in `games/freightown/`. The rules run in Node without a browser.
+
 | File | What |
 |---|---|
-| `games/freightown/src/config.js` | Every number, the goods, recipes, unlocks and goals as data. **Start here to change the balance.** |
-| `src/map.js` | The land from a seed: river, forest, soil, ore, oil, stone and sand. The first 48 × 48 are the same as in the first version, so old cities still fit |
-| `src/sim.js` | The rules (no browser): `plan` / `build` / `undo` / `clear`, `step`, dispatch, traffic, trains, land, metro lines and trips, growth, saving (`v: 2`; a save of the first version is moved onto the bigger map when it loads) |
-| `src/bot.js` | The autoplayer: builds a whole city with the player's own calls |
-| `src/kit.js`, `src/render.js` | Reading the models; roads, rails, metro track and land in code; the 3D view, which draws only the cells in sight and simpler buildings from far away |
-| `game.js`, `strings.js`, `style.css` | Touches, toolbar, panels, texts, the road-sign look |
-| `blender/freightown/` | All 84 models → `models/town.glb` (`npm run freightown:models`): `shapes.py` (walls, windows, roofs, plans), `town.py` (homes, shops, offices, skyscrapers, services), `industry.py`, `transport.py`, and `pack.py`, which stores coordinates as whole numbers so the file is 2.9 MB instead of 6.7 |
+| `src/config.js` | Every number, the goods, recipes, prices, unlocks and goals as data. **Start here to change the balance.** |
+| `src/net.js` | Curves, junctions, what may join what; `KINDS` says how wide each kind of way is and which levels it can use |
+| `src/town.js` | The town on those ways: lots (`LOTS`), fields, stations, storage, metro, who sends what where. Everything free and allowed |
+| `src/city.js` | The money game on top: prices, land, what's in the ground, people, happiness, growth, builders, export, goals, saving (`v: 3`) |
+| `src/traffic.js`, `src/trains.js` | Lanes, paths over junctions, lights, routes, who waits for a metro in the road; track that trains reserve ahead |
+| `src/map.js`, `src/bigcity.js` | The land from a seed; the finished city, laid with the same calls as your finger (`lost` lists what didn't fit and has to stay empty) |
+| `src/bot.js` | The autoplayer: builds a whole city with the player's own calls, and pays for it |
+| `src/view.js`, `src/draw.js`, `src/props.js`, `src/kit.js` | The 3D view; roads, rails, tunnels, fields and land as geometry; simple models in code; reading the Blender models |
+| `game.js`, `strings.js`, `style.css` | Touches, toolbar, panels, menu; texts; the road-sign look |
+| `blender/freightown/` (in the root) | All 84 models → `models/town.glb` (`npm run freightown:models`): `shapes.py`, `town.py`, `industry.py`, `transport.py`, and `pack.py`, which stores coordinates as whole numbers so the file is 2.9 MB instead of 6.7 |
 
-**A new good or factory**: add the good and the recipe in `config.js`, the names in `strings.js` (`good.…`, `kind.…`, `unlock.…`), a model with the recipe's `kind` as its name in `blender/freightown/industry.py`, and that name in `render.js` (`names`, `PAINT`). Trucks, panels and the Cargo sheet follow.
+**Town and City.** `Town` has hooks that do nothing or allow everything (`free`, `unlocked`, `owned`, `buy`, `priceOf`, `used`, `fare`, `takes`, …); `City` fills them in. A change in how you build goes in `town.js` and works in both cities. A change in money or people goes in `city.js`. `game.js` asks `town.free` where the two differ.
 
-**Models**: one tile is 4 units and a building's front is Blender's −Y. A material called `paint` takes a colour per copy, `window` mirrors the sky by day and glows at night, `lamp` and `fire` glow. What's collected in a model's `fine` part (window frames, flower boxes, things on roofs) isn't drawn from far away.
+**Changing a stretch** goes through `town.rebuild(net, list, { kind, one, tram })`, `town.relevel(net, list, level)` and `town.remove(net, list)`; `net.run(e, whole)` gives the list. They answer `{ ok, list, left }`, or `{ ok: false, why, x, z }` with everything as it was. A changed edge is a new edge with a new id, so nothing keeps old shapes. A metro in the road is ordinary metro track whose edges point to their road (`e.road`), so lines, stops and trains work the same.
 
-The hub's card is a still from the game: `npm run freightown:cover`.
+**A new good or factory**: add the good and the recipe in `config.js`, the names in `strings.js` (`good.…`, `kind.…`, `unlock.…`), a model with the recipe's `kind` as its name in `blender/freightown/industry.py`, and its colours in `view.js`. Trucks, panels and the Cargo sheet follow. `texts.test.mjs` says which text is missing.
+
+**Models**: a building's front is Blender's −Y. A material called `paint` takes a colour per copy, `window` mirrors the sky by day and glows at night, `lamp` and `fire` glow. What's collected in a model's `fine` part (window frames, flower boxes, things on roofs) isn't drawn from far away.
+
+The hub's card is a still of the finished city: `npm run freightown:cover`.
+
+**Tests**, all in `npm test`: `rules.test.mjs` (money, land, ground, growth, saving), `pace-*.test.mjs` (the autoplayer), `town.test.mjs` (the finished city fits and hangs together, the Works gets its people), `levels.test.mjs`, `control.test.mjs` (changing stretches, refusals that change nothing, no jams), `texts.test.mjs`; with real touches on a phone-sized screen `e2e.mjs` (the money game), `big-e2e.mjs`, `levels-e2e.mjs` and `control-e2e.mjs`.
 
 ## Frame rate
 
-**Show frame rate** in the menu, in the game and in the demo city, or `?fps` in the address. The game remembers the switch; the demo doesn't. It shows frames per second, a bar for every frame (green is 50 a second or better, yellow 28 or better), the average and the slowest frames, how much time the rules and the drawing took, triangles, draw calls, pixels, and how much is on the move. A percentage behind the pixels means the phone couldn't keep up and the game lowered the resolution by itself. The code is `src/perf.js`.
+**Show frame rate** in the menu, or `?fps` in the address. The game remembers the switch. It shows frames per second, a bar for every frame (green is 50 a second or better, yellow 28 or better), the average and the slowest frames, how much time the rules and the drawing took, triangles, draw calls, pixels, and how much is on the move. A percentage behind the pixels means the phone couldn't keep up and the game lowered the resolution by itself. The code is `src/perf.js`.
 
 "Rules" and "Drawing" are the time JavaScript takes. When both are low and the frame is still slow, the graphics chip is the limit: look at triangles and pixels.
 
-What keeps the demo city affordable: what stands still is kept per square of 32 units and only squares in sight are sent; land, roads and rails are cut into pieces for the same reason; buildings lose their small parts from about 140 units, and become a few coloured blocks when you zoom out past 380 (made in code from the model, `blocks()` in `view.js`). The rules run 20 times a second and the view draws between two steps, so movement stays smooth at any frame rate. Roads and rails keep their geometry per piece, so that laying one makes only that one anew (`Parts` in `draw.js`); a new thing that changes how a road looks has to be in its key there.
+What keeps a big city affordable: what stands still is kept per square of 32 units and only squares in sight are sent; land, roads and rails are cut into pieces for the same reason; buildings lose their small parts from about 140 units, and become a few coloured blocks when you zoom out past 380 (made in code from the model, `blocks()` in `view.js`). The rules run 20 times a second and the view draws between two steps, so movement stays smooth at any frame rate. Roads and rails keep their geometry per piece, so that laying one makes only that one anew (`Parts` in `draw.js`); a new thing that changes how a road looks has to be in its key there.
 
 ## Developer switch on the phone
 
@@ -211,39 +208,37 @@ Add `?dev` after `index.html`. Buttons at the left: **+$50k**, **unlock** (every
 
 ## Pace
 
-`tests/freightown/pace-1.test.mjs` and `pace-2.test.mjs` hold the autoplayer to bands on two maps. It never hesitates, so a person takes a good deal longer.
+`tests/freightown/pace-*.test.mjs` hold the autoplayer to bands on three maps. It never hesitates, so a person takes a good deal longer.
 
-| Autoplayer | 3 min | 10 min | 25 min | 40 min |
+| Autoplayer's residents | 3 min | 10 min | 25 min | 52 min |
 |---|---|---|---|---|
-| Residents, map 1 | 60–260 (band) | 300–1,000 (band) | about 3,000 | about 5,500, all goals done at 41 min |
+| Band in the tests | 60–260 | 250–1,000 | 900–5,000 | over 2,500 (map 3) |
+| Maps 1, 2 and 3 | 142, 144, 178 | 361, 430, 503 | 1,216, 2,141, 2,158 | 5,069, 3,444, 4,065 |
 
-On map 1 the metro opens around minute 21 and the first skyscraper stands around minute 28. On maps 2 and 3 the autoplayer gets its metro, but few or no skyscrapers within the hour: it seldom puts four homes in a square there. The game's panel tells a player about that square; the autoplayer doesn't read it.
-
-A city of 4,200 residents costs about 0.3 ms of rules a step on the test machine and draws 640,000 to 940,000 triangles a frame, shadows included, whether you're close by or see the whole map. That's about what the first version drew for a city of 1,300. A phone that can't keep up gets fewer pixels. The frame rate on a real phone is **not measured yet**.
+It buys its first land after 18 to 30 minutes, has a railway and a metro line on every map, and gets a skyscraper on map 3. It isn't a clever mayor: within the hour it does 14 or 15 of the 25 goals. The frame rate on a real phone is **not measured yet**.
 
 ## Known limits
 
-- Freight trains on one line don't see each other: they pass through a train that waits. (Metro trains do keep their distance.)
-- No power, water, police or buses. Residents' cars are drawn for part of the trips; they aren't tied to one home and one job.
-- The metro has no timetable or line editor: where the track goes is where the train goes. A trip has one change at most.
-- One airport kind, no one-way roads, road tunnels or motorways (the demo city has all three kinds of road).
-- Cargo on the road goes back to its origin when a game is loaded, and people on a metro train go home.
+- No power, water, police or buses.
+- The metro has no timetable or line editor: where the track goes is where the train goes.
+- The bit of road and rail that comes in at the edge of the map can't be changed or cleared.
+- Cargo on the road goes back to its origin when a game is loaded, and people on a train go home.
 
 ## To find out by playing
 
 1. **Is the logistics fun or a chore?** Trucks find their own way now. If you want more grip: truck counts per building, priorities, or lines you draw yourself.
-2. Is it clear *why* something stands still? (The signs over buildings, the panel.)
-3. Is drawing with one finger and moving with two comfortable?
-4. The pace: does it unfold too fast, or drag before the railway?
-5. Is the metro worth building for what it does to the roads, or only for the goal? Is over / under / clear clear with one finger?
-6. Do you find out by yourself what a skyscraper needs? And that land is for sale?
-7. Does the middle (450 to 1,100 residents: stone, offices, sand, metro) come too fast after each other?
+2. **Do free roads and money go together?** Is it clear what something costs before you lift your finger, and are the prices of bridges and tunnels fair?
+3. Is it clear *why* something stands still? (The signs over buildings, the panel.) And that a zoned plot waits for people?
+4. Is dragging fields and woodland next to a farm or camp clear in the first two goals?
+5. The pace: does it unfold too fast, or drag before the railway?
+6. Is the metro worth building for what it does to the roads, or only for the goal?
+7. Do you find out by yourself what a skyscraper needs? And that land is for sale?
 8. The name.
 
 ## Ideas for next steps
 
 - Orders: a ship, a festival or a neighbouring town asks for 40 furniture in 10 minutes.
+- More kinds of buildings and yards for farms and factories; fill the insides of the blocks.
 - Landmarks as something big to spend money and cargo on: a stadium, a television tower, a central station.
 - Warehouses as a buffer and a hub, and a harbour on the river.
-- Tram and bus, for the parts of town where a metro is too much.
 - Power: burning wood or oil, later wind, as another way to use up cargo.
