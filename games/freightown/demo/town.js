@@ -1,7 +1,7 @@
 // Freightown demo: the town on the free roads. Lots along a road at any angle, fields and woods you paint, stations made
 // of pieces (tracks, storage), the metro, and cargo that is really made, driven, stored and used up. A sandbox: nothing
 // costs money and nothing is saved. No browser here; view.js draws it, app.js lets you build.
-import { Net, Curve, KINDS, HIGH, turnOf } from "./net.js";
+import { Net, Curve, KINDS, HIGH, COVER, levelOf, turnOf } from "./net.js";
 import { Traffic } from "./traffic.js";
 import { Trains, TRAIN, WAGONS, LOAD } from "./trains.js";
 import { CONFIG as C } from "../src/config.js";
@@ -45,6 +45,7 @@ export const ST = { yard: 2.6, store: 3.4, plat: 1.3, first: 8.3, gap: 1.75, fan
 export const trackAt = (pax, k) => ST.first + k * ST.gap + (pax ? Math.floor(k / 2) * ST.isle : 0);
 const deep = (pax, n) => trackAt(pax, n - 1) + 1.1 + (pax && n % 2 === 0 ? 1.3 : 0);
 export const SEATS = 180;                             // people in a passenger train
+const DEEP = 5;                                       // half a platform in a tunnel: a whole train stands along it
 const SHIFT = 420, WALK = 1.7, LAZY = 0.25;           // seconds people work before they go home; how fast they walk; what a works does without them
 const CARS = 420;                                     // private cars on the road, at most
 const IMPORTS = ["electronics", "cars", "furniture", "plastic", "glass"];
@@ -75,7 +76,7 @@ export class Town {
   cell(l) { const k = Math.floor(l.x / 16) * 4096 + Math.floor(l.z / 16); let c = this.cells.get(k); if (!c) this.cells.set(k, (c = [])); c.push(l); }
   /** The lots whose middle is within r of a place (or a bit further). */
   *around(x, z, r) { if (!this.cells) { this.cells = new Map(); for (const l of this.lots.values()) this.cell(l); } for (let i = Math.floor((x - r) / 16); i <= Math.floor((x + r) / 16); i++) for (let j = Math.floor((z - r) / 16); j <= Math.floor((z + r) / 16); j++) { const c = this.cells.get(i * 4096 + j); if (c) yield* c; } }
-  *others() { yield* this.areas.values(); for (const s of this.stations.values()) yield s.rect; for (const s of this.stops.values()) if (s.plaza) yield s; }
+  *others() { yield* this.areas.values(); for (const s of this.stations.values()) yield s.rect; for (const s of this.stops.values()) if (s.ent ? s.ent.plaza : s.plaza) yield s.ent || s; }
   /** What takes up ground near a place. */
   *near2(x, z, r) { yield* this.around(x, z, r + 12); for (const o of this.others()) if (Math.hypot(o.x - x, o.z - z) < r + Math.hypot(o.w, o.d) / 2) yield o; }
   /** What needs a good, and what makes one. Known until something is built or cleared. */
@@ -85,46 +86,46 @@ export class Town {
   *solids() { yield* this.lots.values(); yield* this.others(); }
   /** How far a point is from a rectangle; 0 inside. */
   away(r, x, z) { const [u, v] = this.local(r, x, z); return Math.hypot(Math.max(0, Math.abs(u) - r.w / 2), Math.max(0, Math.abs(v) - r.d / 2)); }
-  /** Is a rectangle free of water, ways and other things? `not` is left out. */
+  /** Is a rectangle free of water, ways and other things? What lies in a tunnel below it doesn't count. `not` is left out. */
   free(r, not = null) {
     for (const [x, z] of [...this.corners(r), [r.x, r.z]]) if (!this.inside(x, z, 2) || this.wet(x, z) > -1.2) return false;
     const R = Math.hypot(r.w, r.d) / 2; for (const o of this.near2(r.x, r.z, R)) if (o !== not && !(not && not.rect === o) && this.overlap(r, o)) return false;
     for (const net of [this.roads, this.rails, this.metro]) for (const e of net.edges.values()) {
       if (e.own && not && e.own === not.id) continue; const c = e.curve, h = e.k.half - 0.08; if (r.x < c.x0 - R - h || r.x > c.x1 + R + h || r.z < c.z0 - R - h || r.z > c.z1 + R + h) continue;
       const l = c.len, m = not && not.in ? [e.a === not.in || e.a === not.out, e.b === not.in || e.b === not.out] : [false, false];
-      for (let i = 0; i <= c.n; i++) if (this.away(r, c.x[i], c.z[i]) < h && !(m[0] && i * c.ds < 2.6) && !(m[1] && l - i * c.ds < 2.6)) return false;
+      for (let i = 0; i <= c.n; i++) if (this.away(r, c.x[i], c.z[i]) < h && net.h(e, i * c.ds) > -COVER && !(m[0] && i * c.ds < 2.6) && !(m[1] && l - i * c.ds < 2.6)) return false;
     }
     return true;
   }
   /** Is this the bit of new track that runs up to the end of a station's own? */
   mouth(r, plan, s, l) { for (const st of this.stations.values()) if (st.rect === r) { const own = (q) => q.node && (q.node.id === st.in || q.node.id === st.out); return (own(plan.a) && s < 2.6) || (own(plan.b) && l - s < 2.6); } return false; }
-  /** Why a new way can't lie where a plan wants it (Net.plan asks this). */
+  /** Why a new way can't lie where a plan wants it, and where along it: [why, s] (Net.plan asks this). */
   blocks(plan, K, hs) {
     const c = plan.curve, metro = K.net === "metro", h = metro ? 0.8 : K.half - 0.1;
-    for (let i = 0; i <= c.n; i++) { const x = c.x[i], z = c.z[i]; if (!this.quiet && !this.inside(x, z, -0.5) && ![plan.a, plan.b].some((q) => q.node && (q.node.gate || [...this.stations.values()].some((s) => s.world && (s.in === q.node.id || s.out === q.node.id))))) return "edge"; for (const r of this.near2(x, z, h)) if (this.away(r, x, z) < h && !this.mouth(r, plan, i * c.ds, c.len)) return "taken"; }
+    for (let i = 0; i <= c.n; i++) { const x = c.x[i], z = c.z[i], y = hs(i * c.ds); if (!this.quiet && !this.inside(x, z, -0.5) && ![plan.a, plan.b].some((q) => q.node && (q.node.gate || [...this.stations.values()].some((s) => s.world && (s.in === q.node.id || s.out === q.node.id))))) return ["edge", i * c.ds]; if (y < -0.1 && y > -COVER - 0.35 && this.wet(x, z) > -1) return ["wet", i * c.ds]; if (y < -COVER - 0.35) continue; for (const r of this.near2(x, z, h)) if (this.away(r, x, z) < h && !this.mouth(r, plan, i * c.ds, c.len)) return ["taken", i * c.ds]; }
     for (const net of [this.roads, this.rails, this.metro]) {
       if (net.name === K.net) continue;
       for (const e of net.edges.values()) for (const [s, t] of c.crossings(e.curve)) {
-        const dh = Math.abs(hs(s) - net.h(e, t)); if (dh > 1.9) continue; if (metro || net === this.metro) return "low"; if (dh > 0.3 || hs(s) > 0.3) return "low"; if (K.fast || e.k.fast) return "fastrail"; if (e.own) return "taken";
-        const o = c.at(s), v = e.curve.at(t); if (Math.abs(o.tx * v.tz - o.tz * v.tx) < 0.6) return "square"; const road = net === this.roads ? [e, t] : null; if (road && (t < e.ta + 1 || t > e.curve.len - e.tb - 1)) return "square"; plan.passes.push(s);
+        const dh = Math.abs(hs(s) - net.h(e, t)); if (dh > 1.9) continue; if (metro || net === this.metro) return ["low", s]; if (dh > 0.3 || Math.abs(hs(s)) > 0.3) return ["low", s]; if (K.fast || e.k.fast) return ["fastrail", s]; if (e.own) return ["taken", s];
+        const o = c.at(s), v = e.curve.at(t); if (Math.abs(o.tx * v.tz - o.tz * v.tx) < 0.6) return ["square", s]; const road = net === this.roads ? [e, t] : null; if (road && (t < e.ta + 1 || t > e.curve.len - e.tb - 1)) return ["square", s]; plan.passes.push(s);
       }
       // Alongside: a track and a street keep apart.
-      if (!metro && net !== this.metro) for (const e of net.edges.values()) { if (!c.touches(e.curve, 3)) continue; const cr = c.crossings(e.curve).map((q) => q[0]); for (let i = 0; i <= c.n; i += 2) { const s = i * c.ds; if (cr.some((q) => Math.abs(q - s) < 5)) continue; const f = e.curve.near(c.x[i], c.z[i]); if (f.d < (K.half + e.k.half) * 0.92 && Math.abs(hs(s) - net.h(e, f.s)) < 1.9) return "taken"; } }
+      if (!metro && net !== this.metro) for (const e of net.edges.values()) { if (!c.touches(e.curve, 3)) continue; const cr = c.crossings(e.curve).map((q) => q[0]); for (let i = 0; i <= c.n; i += 2) { const s = i * c.ds; if (cr.some((q) => Math.abs(q - s) < 5)) continue; const f = e.curve.near(c.x[i], c.z[i]); if (f.d < (K.half + e.k.half) * 0.92 && Math.abs(hs(s) - net.h(e, f.s)) < 1.9) return ["taken", s]; } }
     }
     return null;
   }
 
   // ---- Roads, rails, metro track --------------------------------------------------------------------------------------------------
-  plan(kind, path, o = {}) { const net = this.nets[KINDS[kind].net]; if (kind === "metro") o = { ...o, high: HIGH, ...this.follow(path) }; return net.plan(kind, path, { ...o, world: this }); }
+  plan(kind, path, o = {}) { const net = this.nets[KINDS[kind].net]; if (kind === "metro") o = { ...o, high: HIGH, ...(o.via || o.straight ? {} : this.follow(path)) }; return net.plan(kind, path, { ...o, world: this }); }
   /** Metro track drawn from one place on an avenue to another keeps to the middle of it. */
-  follow(path) { const a = this.metro.snap(...path[0], 2.2), b = this.metro.snap(...path[path.length - 1], 2.2), p = this.roads.snap(a.x, a.z, 1.6), q = this.roads.snap(b.x, b.z, 1.6); for (const e of this.roads.edges.values()) { const s = p.edge === e ? p.s : p.node && (p.node.id === e.a ? 0 : p.node.id === e.b ? e.curve.len : null), t = q.edge === e ? q.s : q.node && (q.node.id === e.a ? 0 : q.node.id === e.b ? e.curve.len : null); if (typeof s !== "number" || typeof t !== "number" || Math.abs(s - t) < 3) continue; const c = e.curve.sub(Math.min(s, t), Math.max(s, t)); return { curve: s < t ? c : new Curve([...c.p].reverse()) }; } return {}; }
+  follow(path) { const a = this.metro.snap(...path[0], 2.2, { lo: 0 }), b = this.metro.snap(...path[path.length - 1], 2.2, { lo: 0 }), p = this.roads.snap(a.x, a.z, 1.6, { lo: -0.3 }), q = this.roads.snap(b.x, b.z, 1.6, { lo: -0.3 }); for (const e of this.roads.edges.values()) { const s = p.edge === e ? p.s : p.node && (p.node.id === e.a ? 0 : p.node.id === e.b ? e.curve.len : null), t = q.edge === e ? q.s : q.node && (q.node.id === e.a ? 0 : q.node.id === e.b ? e.curve.len : null); if (typeof s !== "number" || typeof t !== "number" || Math.abs(s - t) < 3) continue; const c = e.curve.sub(Math.min(s, t), Math.max(s, t)); return { curve: s < t ? c : new Curve([...c.p].reverse()) }; } return {}; }
   lay(plan) { const net = this.nets[KINDS[plan.kind].net], made = net.build(plan); if (net === this.metro) this.bend(); this.changed(); return made; }
   /** Corners in metro track become bends, as wide as the houses and the stops leave room for. */
-  bend() { this.metro.bend((c) => { for (let i = 0; i <= c.n; i++) for (const r of this.near2(c.x[i], c.z[i], 1)) if (this.away(r, c.x[i], c.z[i]) < 0.95) return false; return true; }, (e) => { const out = []; for (const s of this.stops.values()) { const q = e.curve.near(s.x, s.z); if (q.d < 1) out.push(q.s); } return out; }); }
+  bend() { this.metro.bend((c) => { for (let i = 0; i <= c.n; i++) for (const r of this.near2(c.x[i], c.z[i], 1)) if (this.away(r, c.x[i], c.z[i]) < 0.95) return false; return true; }, (e) => { const out = []; for (const s of this.stops.values()) { const q = e.curve.near(s.x, s.z); if (q.d < 1 && !s.deep) out.push(q.s); } return out; }); }
   /** Makes a street an avenue, or the other way round. Lots along it move over. */
   convert(e, kind) {
-    if (!e.k.front || !KINDS[kind].front || e.kind === kind) return false; const K = KINDS[kind], dw = K.half - e.k.half, mine = [...this.lots.values()].filter((l) => l.e === e), moved = mine.map((l) => ({ ...l, x: l.x - Math.sin(l.a) * dw, z: l.z - Math.cos(l.a) * dw })), old = [e.kind, e.k];
-    if (dw > 0) { for (const r of this.solids()) if (!mine.includes(r)) { for (let i = 0; i <= e.curve.n; i++) if (this.away(r, e.curve.x[i], e.curve.z[i]) < K.half - 0.15) return false; if (moved.some((m) => this.overlap(m, r))) return false; } for (const s of this.rails.edges.values()) for (let i = 0; i <= s.curve.n; i++) if (moved.some((m) => this.away(m, s.curve.x[i], s.curve.z[i]) < 0.7)) return false; for (const o of this.roads.edges.values()) if (o !== e) for (let i = 0; i <= o.curve.n; i += 1) if (moved.some((m) => this.away(m, o.curve.x[i], o.curve.z[i]) < o.k.half - 0.2)) return false; }
+    if (!e.k.front || !KINDS[kind].front || e.kind === kind) return false; const K = KINDS[kind], dw = K.half - e.k.half, deep = (net, q, i) => net.h(q, i * q.curve.ds) < -COVER, mine = [...this.lots.values()].filter((l) => l.e === e), moved = mine.map((l) => ({ ...l, x: l.x - Math.sin(l.a) * dw, z: l.z - Math.cos(l.a) * dw })), old = [e.kind, e.k];
+    if (dw > 0) { for (const r of this.solids()) if (!mine.includes(r)) { for (let i = 0; i <= e.curve.n; i++) if (!deep(this.roads, e, i) && this.away(r, e.curve.x[i], e.curve.z[i]) < K.half - 0.15) return false; if (moved.some((m) => this.overlap(m, r))) return false; } for (const s of this.rails.edges.values()) for (let i = 0; i <= s.curve.n; i++) if (!deep(this.rails, s, i) && moved.some((m) => this.away(m, s.curve.x[i], s.curve.z[i]) < 0.7)) return false; for (const o of this.roads.edges.values()) if (o !== e) for (let i = 0; i <= o.curve.n; i += 1) if (!deep(this.roads, o, i) && moved.some((m) => this.away(m, o.curve.x[i], o.curve.z[i]) < o.k.half - 0.2)) return false; }
     e.kind = kind; e.k = K; mine.forEach((l, i) => { l.x = moved[i].x; l.z = moved[i].z; }); this.cells = null; this.roads.ver++; this.roads.refresh(); void old; this.changed(); return true;
   }
   /** After ways or lots changed: who stands along what, crossings, lines, and everything on the road goes on. */
@@ -286,13 +287,24 @@ export class Town {
   stroll(dt) { const W = this.walkers; let gone = false; for (const w of W) { w.s0 = w.s; w.s += w.v * dt; if (w.s >= w.path.len) { w.then(); gone = w.over = true; } } if (gone) this.walkers = W.filter((w) => !w.over); }
 
   // ---- The metro ---------------------------------------------------------------------------------------------------------------------------------
-  /** Where a stop would come: on level, straight track near a place. */
-  stopSpot(x, z) {
-    let best = null; for (const e of this.metro.edges.values()) { const q = e.curve.near(x, z); if (q.d < 5 && (!best || q.d < best.d)) best = { e, ...q }; } if (!best) return null; const { e } = best, c = e.curve, L = c.len, p = {}, q = {};
-    const straight = (s) => { c.at(s - 2.4, p); c.at(s + 2.4, q); return p.tx * q.tx + p.tz * q.tz > 0.985 && Math.abs(this.metro.h(e, s - 2.4) - HIGH) < 0.02 && Math.abs(this.metro.h(e, s + 2.4) - HIGH) < 0.02; }, mid = clamp(best.s, Math.min(2.4, L / 2), Math.max(L / 2, L - 2.4)); let s = mid; for (let k = 0; k < 24 && !straight(s); k++) s = clamp(mid + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * 0.8, 0, L);
-    const o = c.at(s), a = Math.atan2(o.tx, o.tz), road = this.roads.snap(o.x, o.z, 1.2), r = { x: o.x, z: o.z, a, w: 4, d: 4, plaza: !(road.edge || road.node) }; r.ok = straight(s) && ![...this.stops.values()].some((t) => Math.hypot(t.x - r.x, t.z - r.z) < 9) && this.wet(r.x, r.z) < -1; if (r.ok && r.plaza) for (const l of this.near2(r.x, r.z, 3)) if (this.overlap(r, l)) r.ok = false; return r;
+  /** Where a stop would come: on level, straight track near a place. `level`: only track on that level. Without it, what
+   *  lies highest comes first. A stop in a tunnel gets its stairs in the pavement of a street nearby. */
+  stopSpot(x, z, level = null) {
+    let best = null; for (const e of this.metro.edges.values()) { const q = e.curve.near(x, z), h = this.metro.h(e, q.s); if (q.d < 5 && (level === null || levelOf(h) === level) && (!best || (best.e.k !== e.k ? !e.k.whole : q.d < best.d))) best = { e, ...q }; } if (!best) return null; const { e } = best, c = e.curve, L = c.len, p = {}, q = {}, W = e.k.whole ? DEEP : 2.4;
+    const straight = (s) => { c.at(s - W, p); c.at(s + W, q); const h0 = this.metro.h(e, s - W), h1 = this.metro.h(e, s + W); return p.tx * q.tx + p.tz * q.tz > (e.k.whole ? 0.9 : 0.985) && Math.abs(h0 - h1) < 0.02 && Math.abs(h0 - levelOf(h0) * HIGH) < 0.02; }, mid = clamp(best.s, Math.min(W, L / 2), Math.max(L / 2, L - W)); let s = mid; for (let k = 0; k < 24 && !straight(s); k++) s = clamp(mid + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * 0.8, 0, L);
+    const o = c.at(s), a = Math.atan2(o.tx, o.tz), h = this.metro.h(e, s); if (e.k.whole) { const r = { x: o.x, z: o.z, a, w: 3.8, d: 2 * DEEP, h, deep: true, plaza: false }; r.ent = this.entrance(r); r.why = !straight(s) || L < 2 * W ? "straight" : [...this.stops.values()].some((t) => t.deep && Math.abs(t.h - h) < 1 && Math.hypot(t.x - r.x, t.z - r.z) < 2 * DEEP + 5) ? "near" : !r.ent ? "stairs" : null; r.ok = !r.why; return r; }
+    const road = this.roads.snap(o.x, o.z, 1.2, { lo: -COVER }), r = { x: o.x, z: o.z, a, w: 4, d: 4, h, plaza: !(road.edge || road.node) }; r.ok = straight(s) && ![...this.stops.values()].some((t) => !t.deep && Math.hypot(t.x - r.x, t.z - r.z) < 9) && this.wet(r.x, r.z) < -1; if (r.ok && r.plaza) for (const l of this.near2(r.x, r.z, 3)) if (this.overlap(r, l)) r.ok = false; return r;
   }
-  putStop(r) { const s = { x: r.x, z: r.z, a: r.a, w: 4, d: 4, plaza: r.plaza, id: this.next++, wait: 0 }; this.stops.set(s.id, s); this.changed(); return s; }
+  /** Where the stairs to a stop in a tunnel come up: in the pavement of the nearest street, or on open ground above it. */
+  entrance(r) {
+    let best = null; const o = {}, mine = [...this.stops.values()].filter((s) => s.ent && !(s.x === r.x && s.z === r.z)).map((s) => s.ent);
+    for (const e of this.roads.edges.values()) {
+      const c = e.curve, R = 16; if (!e.k.front || r.x < c.x0 - R || r.x > c.x1 + R || r.z < c.z0 - R || r.z > c.z1 + R) continue;
+      for (let s = e.ta + 2; s <= c.len - e.tb - 2; s += 1.1) { c.at(s, o); const d = Math.hypot(o.x - r.x, o.z - r.z); if (d > R || (best && d >= best.far) || Math.abs(this.roads.h(e, s)) > 0.05 || this.wet(o.x, o.z) > -2 || this.crossings.some((q) => q.road === e && Math.abs(q.s - s) < 3)) continue; const side = -o.tz * (r.x - o.x) + o.tx * (r.z - o.z) >= 0 ? 1 : -1, l = side * (e.k.asph + e.k.half) / 2, x = o.x - o.tz * l, z = o.z + o.tx * l; if (mine.some((q) => Math.hypot(q.x - x, q.z - z) < 3)) continue; best = { x, z, a: Math.atan2(o.tx, o.tz), w: 0.8, d: 1.9, far: d, road: e.id, s, side, plaza: false }; }
+    }
+    if (best) return best; const p = { x: r.x, z: r.z, a: r.a, w: 2.4, d: 2.6, plaza: true }; return this.free(p) ? p : null;
+  }
+  putStop(r) { const s = { x: r.x, z: r.z, a: r.a, w: r.w, d: r.d, h: r.h, deep: !!r.deep, ent: r.ent || null, plaza: r.plaza, id: this.next++, wait: 0 }; this.stops.set(s.id, s); this.changed(); return s; }
   /** The way of a line over a piece of track: right round when it's a ring, else the longest way a train can go. [[edge, dir, from], …] */
   course(part) {
     const N = this.metro, legs = [], ends = new Set(); let ring = true; for (const e of part) for (const i of [e.a, e.b]) { const m = N.nodes.get(i).edges.length; if (m !== 2) ring = false; if (m === 1) ends.add(i); }
@@ -305,7 +317,7 @@ export class Town {
   }
   /** Lines: every piece of track with two stops or more on it. Trains go to and fro over its longest way, or round a ring. */
   fixMetro() {
-    const N = this.metro, old = this.lines, done = new Set(); this.lines = []; for (const s of this.stops.values()) { let best = null; for (const e of N.edges.values()) { const q = e.curve.near(s.x, s.z); if (q.d < 1 && (!best || q.d < best.d)) best = { e, ...q }; } s.on = best; if (!best) this.stops.delete(s.id); }
+    const N = this.metro, old = this.lines, done = new Set(); this.lines = []; for (const s of this.stops.values()) { let best = null; for (const e of N.edges.values()) { const q = e.curve.near(s.x, s.z); if (q.d < 1 && (!best || q.d < best.d) && Math.abs(N.h(e, q.s) - s.h) < 1) best = { e, ...q }; } s.on = best; if (!best) this.stops.delete(s.id); else if (s.deep && !(s.ent.plaza || this.roads.edges.has(s.ent.road))) s.ent = this.entrance(s) || { ...s.ent, plaza: true }; }
     for (const e0 of N.edges.values()) {
       if (done.has(e0.id)) continue; const part = [], open = [e0]; done.add(e0.id); while (open.length) { const e = open.pop(); part.push(e); for (const n of [e.a, e.b]) for (const i of N.nodes.get(n).edges) if (!done.has(i)) { done.add(i); open.push(N.edges.get(i)); } }
       const way = this.course(part); if (!way) continue; const { legs, len, loop } = way, stops = []; for (const s of this.stops.values()) { const l = legs.find((q) => q[0] === s.on.e); if (l) stops.push({ s, d: l[2] + (l[1] > 0 ? s.on.s : l[0].curve.len - s.on.s) }); } stops.sort((p, q) => p.d - q.d);
@@ -314,9 +326,10 @@ export class Town {
       l.trains = was ? was.trains : Array.from({ length: n }, (_, k) => { const d = loop ? len * k / n : first + run * (k + 0.5) / n; return { d, d0: d, dir: k % 2 ? -1 : 1, v: 0, wait: 0, on: 0 }; }); this.lines.push(l);
     }
   }
-  /** How fast a train may go at every unit of a line, both ways: slower in a bend, and braking in time for it. */
+  /** How fast a train may go at every unit of a line, both ways: slower in a bend, and braking in time for it. In a subway
+   *  tunnel the bends are wide and nothing crosses: full speed everywhere. */
   limits(l) {
-    const n = Math.ceil(l.len), top = new Float32Array(n + 1), o = {}, p = {}; for (let i = 0; i <= n; i++) { this.along(l, i - 1, o); this.along(l, i + 1, p); const t = Math.acos(clamp(o.tx * p.tx + o.tz * p.tz, -1, 1)); top[i] = clamp(Math.sqrt(4.2 * 2 / Math.max(0.01, t)), 3.6, 9); }
+    const n = Math.ceil(l.len), top = new Float32Array(n + 1), o = {}, p = {}, K = l.legs[0][0].k; if (K.whole) { top.fill(K.speed); return [top, top]; } for (let i = 0; i <= n; i++) { this.along(l, i - 1, o); this.along(l, i + 1, p); const t = Math.acos(clamp(o.tx * p.tx + o.tz * p.tz, -1, 1)); top[i] = clamp(Math.sqrt(4.2 * 2 / Math.max(0.01, t)), 3.6, 9); }
     return [1, -1].map((dir) => { const v = top.slice(); for (let k = 0; k < (l.loop ? 2 : 1); k++) for (let j = 0; j <= n; j++) { const i = dir > 0 ? n - j : j; let q = i + dir; if (q < 0 || q > n) { if (!l.loop) continue; q = q < 0 ? n : 0; } v[i] = Math.min(v[i], Math.sqrt(v[q] * v[q] + 5)); } return v; });
   }
   /** The middle of the track, d units along a line. */
@@ -331,7 +344,7 @@ export class Town {
       let free = g; for (const o of l.trains) if (o !== t && o.dir === t.dir) { const k = ahead(o.d) - 7; if (k > -6 && k < free) free = Math.max(0, k); }
       // An end has one platform in use: wait before the crossing until it's free and the train there has changed track.
       const end = l.loop ? 0 : t.dir > 0 ? l.last : l.first; if (!l.loop && s.d === end) { const x = l.cross[t.dir > 0 ? 1 : 0], hold = Math.min(x + 8, Math.abs((t.dir > 0 ? l.stops[l.stops.length - 2] : l.stops[1]).d - end)); if (g > hold - 0.5 && l.trains.some((o) => o !== t && Math.abs(o.d - end) < x + 6)) free = Math.min(free, Math.max(0, g - hold)); }
-      const lim = l.lim[t.dir > 0 ? 0 : 1], go = Math.min(lim[clamp(Math.round(t.d), 0, lim.length - 1)], Math.sqrt(2 * 2.5 * Math.max(0, free)) + 0.05); t.v = t.v < go ? Math.min(go, t.v + 2.4 * dt) : Math.max(go, t.v - 6 * dt); const step = Math.min(t.v * dt, Math.max(0, free)); t.d += step * t.dir;
+      const fast = l.legs[0][0].k.whole, lim = l.lim[t.dir > 0 ? 0 : 1], go = Math.min(lim[clamp(Math.round(t.d), 0, lim.length - 1)], Math.sqrt(2 * (fast ? 4 : 2.5) * Math.max(0, free)) + 0.05); t.v = t.v < go ? Math.min(go, t.v + (fast ? 4 : 2.4) * dt) : Math.max(go, t.v - 6 * dt); const step = Math.min(t.v * dt, Math.max(0, free)); t.d += step * t.dir;
       if (g - step < 0.06) { t.d = s.d; t.v = 0; t.wait = 2.2; const off = Math.round(t.on * (0.3 + this.rand() * 0.4)); t.on -= off; const on = Math.min(Math.floor(s.s.wait), 90 - t.on); t.on += on; s.s.wait -= on; this.stats.rides += on; }
       if (l.loop) { const w = t.d >= l.len ? -l.len : t.d < 0 ? l.len : 0; t.d += w; t.d0 += w; if (t.wait > 0) t.d0 = t.d - clamp(t.d - t.d0, -1, 1); }
     }
@@ -394,14 +407,16 @@ export class Town {
   }
 
   // ---- Clearing, and undo -----------------------------------------------------------------------------------------------------------------------------------
-  /** What's at a place: { lot }, { station }, { stop }, { area } or { edge, net }. */
-  at(x, z) {
-    for (const s of this.stops.values()) if (Math.hypot(s.x - x, s.z - z) < 2) return { stop: s }; for (const l of this.lots.values()) if (this.away(l, x, z) === 0) return { lot: l }; for (const s of this.stations.values()) if (!s.world && this.away(s.rect, x, z) === 0) return { station: s };
-    for (const net of [this.metro, this.roads, this.rails]) for (const e of net.edges.values()) { if (e.own) continue; const c = e.curve; if (x < c.x0 - 3 || x > c.x1 + 3 || z < c.z0 - 3 || z > c.z1 + 3) continue; if (c.near(x, z).d < (net === this.metro ? 0.9 : e.k.half)) return { edge: e, net }; }
-    for (const a of this.areas.values()) if (this.away(a, x, z) === 0) return { area: a }; return null;
+  /** What's at a place: { lot }, { station }, { stop }, { area } or { edge, net }. On another level than 0 only what lies on
+   *  that level; without one, everything but what's hidden in a tunnel. */
+  at(x, z, level = 0) {
+    for (const s of this.stops.values()) { const e = s.ent; if (level ? levelOf(s.h) === level && (s.deep ? this.away(s, x, z) === 0 : Math.hypot(s.x - x, s.z - z) < 2) : e ? Math.hypot(e.x - x, e.z - z) < 1.3 : Math.hypot(s.x - x, s.z - z) < 2) return { stop: s }; }
+    if (!level) { for (const l of this.lots.values()) if (this.away(l, x, z) === 0) return { lot: l }; for (const s of this.stations.values()) if (!s.world && this.away(s.rect, x, z) === 0) return { station: s }; }
+    let best = null; for (const net of [this.metro, this.roads, this.rails]) for (const e of net.edges.values()) { if (e.own) continue; const c = e.curve; if (x < c.x0 - 3 || x > c.x1 + 3 || z < c.z0 - 3 || z > c.z1 + 3) continue; const q = c.near(x, z); if (q.d >= (net === this.metro ? 0.9 : e.k.half)) continue; const h = net.h(e, q.s); if (level ? levelOf(h) !== level : h < -COVER) continue; if (!best || (net !== best.net ? false : h > best.h + 1 || (Math.abs(h - best.h) <= 1 && q.d < best.d))) best = { edge: e, net, h, d: q.d, s: q.s }; } if (best) return best;
+    if (!level) for (const a of this.areas.values()) if (this.away(a, x, z) === 0) return { area: a }; return null;
   }
-  clear(x, z) {
-    const o = this.at(x, z); if (!o) return false; if (o.lot) { this.lots.delete(o.lot.id); this.cells = null; if (LOTS[o.lot.kind].area) this.works(); } else if (o.area) { this.areas.delete(o.area.id); this.works(); } else if (o.stop) this.stops.delete(o.stop.id);
+  clear(x, z, level = 0) {
+    const o = this.at(x, z, level); if (!o) return false; if (o.lot) { this.lots.delete(o.lot.id); this.cells = null; if (LOTS[o.lot.kind].area) this.works(); } else if (o.area) { this.areas.delete(o.area.id); this.works(); } else if (o.stop) this.stops.delete(o.stop.id);
     else if (o.station) { const s = o.station; this.stations.delete(s.id); for (const e of s.tracks) this.rails.drop(e); this.rails.refresh(); }
     else { const { edge: e, net } = o, a = net.nodes.get(e.a), b = net.nodes.get(e.b); if (e.own) return false; net.drop(e); net.mend(a); net.mend(b); net.refresh(); if (net === this.metro) this.bend(); }
     this.changed(); return true;
@@ -419,4 +434,4 @@ export function fan(a, p, q, b) {
   for (const k of ["x", "z", "t", "tx", "tz"]) c[k] = new Float64Array(c.n + 1); const o = {}; for (let i = 0; i <= c.n; i++) { let s = i * c.ds, k = 0; while (k < 2 && s > parts[k].len) s -= parts[k++].len; parts[k].at(s, o); c.x[i] = o.x; c.z[i] = o.z; c.tx[i] = o.tx; c.tz[i] = o.tz; c.t[i] = i / c.n; }
   c.x0 = Math.min(...c.x); c.x1 = Math.max(...c.x); c.z0 = Math.min(...c.z); c.z1 = Math.max(...c.z); return c;
 }
-export { turnOf, HIGH, RECIPE_OF };
+export { turnOf, HIGH, COVER, levelOf, RECIPE_OF };

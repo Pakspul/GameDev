@@ -25,8 +25,9 @@ What was wrong, measured in the old game, and what the demo does:
 | Station storage | A number, at most 24 crates drawn | Containers, logs, heaps, tanks and silos, each as full as what's stored |
 | Trains | Drive through each other | Reserve the track ahead, wait for each other, an engine at both ends |
 | Metro | Square corners, cars that snap round them | Every corner becomes a bend; each car stands on two points of the track |
+| Height | Metro over the streets or in a tunnel | Eight levels, from bridges at +2 to subways at −5 (see [below](#levels)) |
 
-**The city** (24 December 2026: bigger, to push the limits). 800 × 600 units, about 2,900 buildings and 33,000 residents, with roughly 630 vehicles, 19 trains and 16 metro trains on the move:
+**The city** (24 December 2026: bigger, to push the limits). 800 × 600 units, about 2,900 buildings and 33,000 residents, with roughly 630 vehicles, 19 trains, 16 metro trains and 15 subway trains on the move:
 
 | Where | What | How it's connected |
 |---|---|---|
@@ -36,25 +37,54 @@ What was wrong, measured in the old game, and what the demo does:
 | South | City industry and warehouses along one avenue | Motorway exit, a freight station with four tracks |
 | South-east | **The Works**: 24 factories with warehouses | **Rail only.** No road leads there |
 | South-west, far east | Forest and quarries; farms, mines and oil | A freight station each |
+| Under the ground | Two subway lines with 15 stops, north to south on level −3 and west to east on −4; a street below the river; the freight line below the motorway in the east | |
 
 **The Works** is the test of the railway. Raw goods come in at one freight station ("Works: in"), products leave from another ("Works: out"), and the 1,376 people who work there come by passenger train. With nobody there a factory runs at a quarter of its speed, so cut that line and output falls. After seven minutes about 60 to 70% of the jobs are taken.
 
 **How it works for the player**
 
-- *Roads*: draw with one finger, the road follows the bow. Start on a road to branch off, end on one to join. Tap a street with the avenue tool to widen it, and the other way round. **Raised** puts the far end up high. Junctions with an avenue get traffic lights, with a green of its own for every side.
+- *Roads*: draw with one finger, the road follows the bow. Start on a road to branch off, end on one to join. Tap a street with the avenue tool to widen it, and the other way round. The arrows at the right choose the [level](#levels) you build on. Junctions with an avenue get traffic lights, with a green of its own for every side.
 - *Zones* line up along a road when you drag beside it. *Farms* and *lumber camps* stand at a road; the fields and woods you drag next to them set how much they make.
 - *Stations*: a tap opens the panel with what's stored, **+ Track** (more trains at once) and **+ Storage**. Raw goods go by train to the station nearest the factories, products go to the world over the line in the west.
 - *Passenger stations* are a tool of their own (Rail). Put one near homes and one near work, join them with rail, and people travel: they walk to the platform, wait, ride, walk to work, and go home after their shift, changing trains where they have to. Only passenger trains (yellow and blue) go there. A tap shows who waits and where they're going. Places a road reaches get only some of their people by train; places no road reaches get all of them that way.
 - *Freight stations* can be set to bring and collect, only bring, or only collect.
 - *Metro*: draw it as you like. Corners become bends as wide as the buildings and stops allow, and a line that closes becomes a ring. At the ends trains change track past the last stop.
-- The map button walks past nine sights; the layers button shows the traffic.
+- *Subway*: a tunnel of its own, with trains that go at full speed from stop to stop (16 units a second; elevated metro does 9). **Metro stop** puts a stop in it, and the stairs come up in the pavement of the nearest street.
+- The map button walks past eleven sights; the layers button opens a small menu with the traffic and the levels.
 - **Show frame rate** in the menu puts a meter on the screen (see [below](#frame-rate)).
 
-**Where it is**: `games/freightown/demo/`. `net.js` (curves, junctions, what may join what), `traffic.js` (lanes, paths over junctions, lights, routes), `trains.js` (track reservations), `town.js` (lots, land, stations, storage, metro, cargo; the sizes and rates are at the top), `city.js` (the fixed city, laid with the same calls as your finger; `lost` lists what didn't fit and has to stay empty), `draw.js` (roads, rails, fields and land as geometry), `props.js` (simple models in code), `view.js` (the 3D view), `app.js` (touches and panels), `strings.js`. None of the rules need a browser.
+### Levels
 
-**Tests**: `demo.test.mjs` in `npm test` (the city fits and hangs together, the Works gets its people and sends out its products, metro trains never jump or touch), and `demo-e2e.mjs` with real touches on a phone-sized screen.
+Asked for on 24 December 2026: roads under the ground, a subway, and more control over where things go exactly. A level is 2.75 units high.
 
-**Not in the demo**: money, happiness, unlocks, buying land, metro tunnels, a cargo sheet, saving. Buildings don't take cargo to be built.
+| Level | What can be there |
+|---|---|
+| +2, +1 | Roads and rails on bridges, elevated metro |
+| 0 | The ground: roads, rails, everything you build along them |
+| −1, −2 | Roads and rails in tunnels |
+| −3, −4, −5 | Subways only |
+
+- **You build on the level you look at.** The arrows (▲ ▼, or Page Up and Page Down) show up with a tool that can use them, or through the layers button. Choosing a tool goes to the nearest level it can work on.
+- **Below the ground** your level is solid. The levels right above and below it are glass, warm for above and blue for below, and the floor shows the blocks of the city so you know where you are. On the ground, tunnels shine through while you hold a tool that needs them.
+- **A ramp is one stroke**: start on what you see one level up or down, and end on your own level. An end joins another level only at a loose end, so passing over something never joins it by accident.
+- A way down runs through an open cutting to the mouth of its tunnel. The cutting needs free, dry ground; the tunnel behind it goes under houses and water, and houses can be built on top.
+- Two ways pass with one level between them, and join only on the same level. Tracks and streets cross only on the ground.
+- **Subways never cross, join or branch on one level**; to pass another line, go a level deeper. Bends are wide too. So nothing ever slows a subway down but its stops.
+- **Clear** and tapping touch only what's on your level.
+
+**Exactly as you want it**
+
+- While you draw, the bar says how long it is, how steep, and how sharp the bend. Too steep? Then it says how long it would have to be. A mark on the map shows where a plan goes wrong.
+- **Straight** draws at angles of 15° to what you start from, in whole units.
+- **Fine-tune** keeps what you draw on the map as a plan. Drag its ends and its middle, set the level of each end, and then **Build** or **Cancel**. One finger next to the grips moves the map.
+
+### The code
+
+**Where it is**: `games/freightown/demo/`. `net.js` (curves, junctions, what may join what; `KINDS` says which levels each kind can use), `traffic.js` (lanes, paths over junctions, lights, routes), `trains.js` (track reservations), `town.js` (lots, land, stations, storage, metro, cargo; the sizes and rates are at the top), `city.js` (the fixed city, laid with the same calls as your finger; `lost` lists what didn't fit and has to stay empty), `draw.js` (roads, rails, cuttings, tunnels, fields and land as geometry), `props.js` (simple models in code), `view.js` (the 3D view; the ground opens over a cutting through the stencil buffer, and the view of a level draws the same geometry with other materials), `app.js` (touches and panels), `strings.js`. None of the rules need a browser.
+
+**Tests**: `demo.test.mjs` in `npm test` (the city fits and hangs together, the Works gets its people and sends out its products, metro trains never jump or touch), `demo-levels.test.mjs` (which kind goes where, tunnels under houses and water, subways that never meet), and `demo-e2e.mjs` and `demo-levels-e2e.mjs` with real touches on a phone-sized screen.
+
+**Not in the demo**: money, happiness, unlocks, buying land, a cargo sheet, saving. Buildings don't take cargo to be built.
 
 **Next, if this is the direction**: move the real game onto the free roads (money, growth and orders on top of `town.js`), give farms and factories more kinds of buildings and yards, and fill the insides of the blocks in the centre.
 
@@ -174,7 +204,7 @@ A city of 4,200 residents costs about 0.3 ms of rules a step on the test machine
 - Freight trains on one line don't see each other: they pass through a train that waits. (Metro trains do keep their distance.)
 - No power, water, police or buses. Residents' cars are drawn for part of the trips; they aren't tied to one home and one job.
 - The metro has no timetable or line editor: where the track goes is where the train goes. A trip has one change at most.
-- One airport kind, no one-way roads, road tunnels or motorways (motorways and ramps are in the demo city).
+- One airport kind, no one-way roads, road tunnels or motorways (all but one-way streets are in the demo city).
 - Cargo on the road goes back to its origin when a game is loaded, and people on a metro train go home.
 
 ## To find out by playing
