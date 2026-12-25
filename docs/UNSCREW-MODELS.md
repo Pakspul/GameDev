@@ -4,13 +4,13 @@ Unscrew's 3D mode lives on the variety of its objects. This page is the **catalo
 
 ## The catalogue
 
-Every model is a generator function (`genLighthouse`, `genGiraffe`, …) in [`games/unscrew/models/`](../games/unscrew/models/), in the file of its category (the file name is under each heading below). A generator builds a different variant every time: sizes, colours and details come from a seeded random generator, and the amount of detail grows with difficulty.
+Every model is a generator function (`genLighthouse`, `genTurtle`, …) in [`games/unscrew/models/`](../games/unscrew/models/), in the file of its category (the file name is under each heading below). A generator builds a different variant every time: sizes, colours and details come from a seeded random generator, and the amount of detail grows with difficulty.
 
 ```
 games/unscrew/models/
   kit.js        the building blocks every model uses (boxes, cylinders, cladding, windows, scenery) and model()
   animals.js    one file per category; each generator ends with model('name','category',genName)
-  …           (animals, machines, landmarks, space, objects)
+  …           (animals, landmarks, space, objects)
   order.js      MODEL_ORDER: the fixed order of all models in the level shuffle; it builds GENS3D for game.js
 ```
 
@@ -24,18 +24,17 @@ Since 24 December 2026 the models of the 3D view are being made again in Blender
 
 How one moves:
 
-1. **Make it again** in Blender, as something better and not a copy: same subject, real details, more to find inside. The steps are in [UNSCREW-BLENDER.md](UNSCREW-BLENDER.md#adding-a-realism-model) and [UNSCREW-MODEL-QUALITY.md](UNSCREW-MODEL-QUALITY.md). It keeps the old one's name (`robot`, `burger`), so its label is there already.
+1. **Make it again** in Blender, as something better and not a copy: same subject, real details, more to find inside. The steps are in [UNSCREW-BLENDER.md](UNSCREW-BLENDER.md#adding-a-realism-model) and [UNSCREW-MODEL-QUALITY.md](UNSCREW-MODEL-QUALITY.md). It keeps the old one's name (`turtle`, `burger`), so its label is there already.
 2. **The old one can stay for a while,** in the 3D view, so you can compare them. The bedroom and the arcade cabinet did until 25 December 2026; the others went at once, because that was asked for.
 3. **Then the old one goes:** its generator, its name in `MODEL_ORDER`, its place in the fixed list in `tests/unscrew.mjs`, and helpers in `kit.js` that nothing uses any more. Taking a name out changes which model each 3D level shows, so take out several at once.
-4. **When none are left,** the 3D button goes, with `models/`, and **realism takes its place and is renamed "3D"**: players then choose between 2D and 3D, and the word realism disappears. That means the button and texts in `strings.js`, the mode `real` in the code, and existing saves: a run, stars or a free-play choice in `real` have to come along, and what's saved under the old `3d` must not land on the new models by accident. Before that: enough models that levels don't repeat (now 22, against 6 in 3D), a good frame rate on a slow phone, and an answer for the download size (`npm run build` prints it; about 4 to 6 MB per model).
+4. **When none are left,** the 3D button goes, with `models/`, and **realism takes its place and is renamed "3D"**: players then choose between 2D and 3D, and the word realism disappears. That means the button and texts in `strings.js`, the mode `real` in the code, and existing saves: a run, stars or a free-play choice in `real` have to come along, and what's saved under the old `3d` must not land on the new models by accident. Before that: enough models that levels don't repeat (now 24, against 4 in 3D), a good frame rate on a slow phone, and an answer for the download size (`npm run build` prints it; about 4 to 6 MB per model).
 
 | | Model | State |
 |---|---|---|
 | Remade, and gone from 3D | Bedroom, arcade cabinet, rocket (now a space shuttle), harbour crane | in realism since 24 December 2026, to be looked at on the phone |
-| Remade, and gone from 3D | Windmill, water tower, castle, steam train, cottage, villa, fire engine, canal houses, camper van, kitchen, wind turbine, pagoda, layer cake, robot dog | in realism since 25 December 2026, to be looked at on the phone |
-| Next, because machines gain most | Robot | the robot dog has the tin panels, joints and rivets |
-| Then | Lighthouse | the castle has the stone walls and round roofs it needs, the villa glass, the wind turbine a round tower with floors, a platform and the sea |
-| Then | Giraffe, turtle, burger | the owl and the bedroom have the soft shapes, the cake and the kitchen the food |
+| Remade, and gone from 3D | Windmill, water tower, castle, steam train, cottage, villa, fire engine, canal houses, camper van, kitchen, wind turbine, pagoda, layer cake, robot dog, robot, giraffe | in realism since 25 December 2026, to be looked at on the phone |
+| Next | Lighthouse | the castle has the stone walls and round roofs it needs, the villa glass, the wind turbine a round tower with floors, a platform and the sea |
+| Then | Turtle, burger | the giraffe has the limbs and the spots, the owl and the bedroom the soft shapes, the cake and the kitchen the food |
 | Then | Rover | the shuttle, the crane and the fire engine have the metalwork and the wheels |
 
 The order is a proposal; any model can go first.
@@ -68,7 +67,7 @@ The order is a proposal; any model can go first.
 
 | Model | Status | Idea / what to unscrew |
 |---|---|---|
-| Giraffe | ✅ | Spots are cover plates hiding screws; leaning neck with a mane, ossicones, an acacia tree |
+| Giraffe | realism | [The giraffe](UNSCREW-BLENDER.md#the-giraffe): surgery on the savanna, with a vet on a tall ladder, a frog in the throat on the X-ray, a sheep still knitting the scarf, and a skeleton under the coat. Not in the 3D view any more |
 | Turtle | ✅ | A tiered shell: rims of scutes around two cores, hexagonal plates on top that each hide a screw; flippers, a head on a neck, a pond |
 | Elephant | | Big ears as plates, a trunk of stacked cylinders, a saddle blanket |
 | Dinosaur (stegosaurus) | | A row of back plates and a spiked tail |
@@ -90,11 +89,11 @@ The order is a proposal; any model can go first.
 | Helicopter | | Rotor blades, skids, a helipad |
 | Hot-air balloon | | An envelope of panels (like the lighthouse's cladding), a basket, ropes |
 
-### 5. Machines and robots (`machines.js`)
+### 5. Machines and robots (realism only)
 
 | Model | Status | Idea / what to unscrew |
 |---|---|---|
-| Robot | ✅ | Box body with cladding, arms, head with antenna |
+| Robot | realism | [The robot](UNSCREW-BLENDER.md#the-robot): a tin giant in love in its inventor's workshop, with butterflies in its belly and the earlier models in the cellar. Not in the 3D view any more |
 | Robot dog | realism | [The robot dog](UNSCREW-BLENDER.md#the-robot-dog): a tin dog as high as a house, with a crew of cats inside, in the front garden of a real dog who has fallen for it. Not in the 3D view any more |
 | Arcade cabinet | realism | [The arcade cabinet](UNSCREW-BLENDER.md#the-arcade-cabinet): an upright machine from the early eighties with an original game on its screen. Not in the 3D view any more |
 | Jukebox or retro radio | | Rounded top, grille, buttons |
@@ -158,22 +157,21 @@ The order is a proposal; any model can go first.
 
 ### 1. Learn the building blocks
 
-The building blocks are in [`models/kit.js`](../games/unscrew/models/kit.js). Read two or three existing generators first: `genLighthouse` in `landmarks.js` (boxes, cylinders, cladding, windows), and `genGiraffe` or `genTurtle` in `animals.js` (an animal from boxes, cylinders and cover plates).
+The building blocks are in [`models/kit.js`](../games/unscrew/models/kit.js). Read two or three existing generators first: `genLighthouse` in `landmarks.js` (boxes, cylinders, cladding, windows), and `genTurtle` in `animals.js` (an animal from boxes, cylinders and cover plates).
 
 | Helper | What it makes |
 |---|---|
 | `box(w,h,d,color,pos,quat,{faces})` | A rounded box. `faces` lists the faces that get a grid of screw slots; leave a face out when something will cover it |
 | `onFace(host,face,a,b,w,h,depth,color)` | A box lying on a face of another box. By default it also puts a hidden **anchor** screw under itself, so the host can only be removed after it |
 | `cyl`, `cone`, `blob` | A cylinder (slots on top and around the side), a cone, a low-poly lump (bushes, rocks). A `cyl` lying on its side has side slots that point down: leave those planks out with `keep` (below) |
-| `plankFace`, `cladBox`, `cladCyl` | Cladding: planks over a face, over four walls (with corner posts), or around a cylinder. `plankFace` takes `ext` to run planks past the corner |
+| `plankFace`, `cladCyl` | Cladding: planks over a face, or around a cylinder. `plankFace` takes `ext` to run planks past the corner |
 | `win(host,face,a,b,w,h,gap,pal)` | A window with a frame and glass; options for shutters and a flower box |
 | `deck`, `pad`, static `box` | The ground the model stands on. Static parts never get screws |
-| `props` | Crates, barrels, trees and bushes on given spots |
 | `decor(part,mesh)` | A purely visual mesh attached to a part (eyes, handles, water). It has no screws and doesn't block anything |
 
 ### 2. Know the rules of the screws
 
-`finalize()` turns the slots into screws and makes sure the level can be solved. Parts that end up with **no screw are silently dropped**, which shows up as a hole in the model. These rules came out of building the first villa and the giraffe:
+`finalize()` turns the slots into screws and makes sure the level can be solved. Parts that end up with **no screw are silently dropped**, which shows up as a hole in the model. These rules came out of building the first villa and the first giraffe:
 
 - **A screw is blocked** while the line straight out of its head hits another part. Removing the blocking part frees it.
 - **Two parts must never block each other** (A's screw points at B, B's screw points at A). `finalize()` breaks such a deadlock by deleting screws at random, and often a whole part goes with them. Make outer parts (fences, railings, trees) face their screws *away* from the model, and keep big props out of the line of the model's screws.
@@ -183,7 +181,7 @@ The building blocks are in [`models/kit.js`](../games/unscrew/models/kit.js). Re
 - **A part on top of panels either covers a panel screw completely or stays 0.15 clear of it.** Something that half-covers a screw (a window frame reaching 0.005 into the footprint is enough) kills that screw, and a panel that loses all its screws is dropped. So centre windows, doors and lights on the panel's screw positions (`axisOffs` of the panel length; the old camper van did this), or keep them in the free middle (the canal house's fronts are under 2.4 wide, so their brick courses have screws only near the ends).
 - **Parts that touch block each other's screws.** Anything within 0.13 in front of a screw rejects it. A head pressed against a shell plate, or a bumper right under the lowest panel screw, costs that plate or panel its screws. Leave a gap and bridge it with decoration (the turtle's neck).
 - **Screws that point different ways must stay 0.42 apart**, even on different parts: a screw on top of a part next to the side screws of the part beside it crowds them out (the turtle's tail, the ring of screws that used to sit on its rim).
-- **Corner posts crowd narrow walls.** A wall under 2.4 long gets two screw columns, each exactly 0.41 from a corner post's screw, so if both posts keep theirs the wall's panels lose everything. Make walls without posts: run the side panels past the corner with `plankFace(core,f,{ext:2*PT})` and cover the end wall between them (the lighthouse's house, the old wind turbine's nacelle). `cladBox` is fine for walls of 2.4 and more, which keep a middle column.
+- **Corner posts crowd narrow walls.** A wall under 2.4 long gets two screw columns, each exactly 0.41 from a corner post's screw, so if both posts keep theirs the wall's panels lose everything. Make walls without posts: run the side panels past the corner with `plankFace(core,f,{ext:2*PT})` and cover the end wall between them (the lighthouse's house, the old wind turbine's nacelle). Posts are fine on walls of 2.4 and more, which keep a middle column.
 - **Panel rows must be at least 0.52 high** (`w:0.62` is a safe value): at 0.46 the rows of a wall crowd each other out.
 - **Keep wheels and other neighbours 0.14 away from panels.** The old steam train's wheels first sat 0.82 from the centre line, inside the cab's planks; moving them to 1.2 gave back every plank. Also keep a taller frame (0.5) under planks that overhang it: the screws on a thin frame's side sit against the planks' undersides.
 - **A cover's own screws must not crowd the screw it hides.** A part that is held by one hidden anchor (the rover's mast, hidden under its camera head) is dropped when the head's own front screw lies within 0.42 of that anchor, and the head then floats. Give such covers only a top screw.
@@ -227,7 +225,7 @@ Adding a model reshuffles which model each 3D level number shows. Saves don't st
 
 ### 5. Check it
 
-While building, keep the **model inspector** open: run `npm run dev` and open `http://localhost:8787/games/unscrew/index.html?models` (or `?models=giraffe` to start on one model). It shows one model at a time, at any difficulty, level and variant (variant 0 is exactly what that level shows in a run), and refreshing the page keeps your choice, so edit, refresh and look. It shows:
+While building, keep the **model inspector** open: run `npm run dev` and open `http://localhost:8787/games/unscrew/index.html?models` (or `?models=turtle` to start on one model). It shows one model at a time, at any difficulty, level and variant (variant 0 is exactly what that level shows in a run), and refreshing the page keeps your choice, so edit, refresh and look. It shows:
 
 - **Dropped parts** as red ghosts: the parts `finalize()` gave no screw. Tap one for its shape, size and position.
 - **Unused slots** as grey stubs, and **anchors lost** in red: slots that didn't become a screw (an anchor is the hidden slot under a cover that should hold it).
@@ -263,15 +261,13 @@ Done means:
 
 ## Report at the time of writing
 
-Output of `npm run unscrew:models` on 25 December 2026, for the six models that are left (screws per level, lowest share of parts kept):
+Output of `npm run unscrew:models` on 25 December 2026, for the four models that are left (screws per level, lowest share of parts kept):
 
 | Model | Easy | Normal | Hard | Master |
 |---|---|---|---|---|
-| Robot | 60–69, 69% | 69–78, 68% | 87, 69% | 84–96, 69% |
-| Giraffe | 33–63, 100% | 48–66, 100% | 63–72, 100% | 66–72, 100% |
 | Turtle | 39–51, 100% | 45–54, 100% | 54–60, 100% | 57–60, 100% |
 | Lighthouse | 69–84, 100% | 126–138, 100% | 147–168, 100% | 171–177, 100% |
 | Mars rover | 24–54, 100% | 39–60, 100% | 57–63, 100% | 60–63, 100% |
 | Burger | 18–57, 100% | 54–72, 100% | 69–75, 100% | 72–78, 100% |
 
-The robot, the oldest, drops a lot of parts. Part of that is harmless (hidden cores under cladding), part of it is visible: see issue [U-2](ISSUES.md#u-2-older-models-silently-lose-parts). The giraffe, the turtle and the Mars rover are the lightest models: short levels between long ones. The lighthouse is the heaviest, and its screw count grows the most with difficulty (it gets a fourth tower segment from `cx` 0.9).
+All four keep every part (see issue [U-2](ISSUES.md#u-2-older-models-silently-lose-parts)). The turtle and the Mars rover are the lightest models: short levels between long ones. The lighthouse is the heaviest, and its screw count grows the most with difficulty (it gets a fourth tower segment from `cx` 0.9).

@@ -133,10 +133,10 @@ for (const lang of LANGS) for (const { name, path } of pages) {
       // Free play: pick a model and a difficulty in the menu, and that model is the level; nothing is saved.
       await page.evaluate(() => showMenu());
       await page.click(".btn.free");
-      await page.click('.free-model[data-model="robot"]');
-      await page.waitForFunction(() => CUR && CUR.name === "robot", null, { timeout: 15000 }).catch(() => problems.push("free play doesn't show the chosen model in the menu"));
+      await page.click('.free-model[data-model="turtle"]');
+      await page.waitForFunction(() => CUR && CUR.name === "turtle", null, { timeout: 15000 }).catch(() => problems.push("free play doesn't show the chosen model in the menu"));
       await page.click(".lob-play .lob-go");
-      await page.waitForFunction(() => LS && LS.lv.name === "robot" && G.free, null, { timeout: 15000 }).catch(() => problems.push("free play doesn't start the chosen model"));
+      await page.waitForFunction(() => LS && LS.lv.name === "turtle" && G.free, null, { timeout: 15000 }).catch(() => problems.push("free play doesn't start the chosen model"));
       const kept = await page.evaluate(() => { LS.levelScore = 100; levelComplete(); return Object.keys(save.stars["3d-" + G.diff] || {}).length; });
       if (kept) problems.push("free play saved stars");
       await page.evaluate(() => { localStorage.removeItem("unscrew.v2"); });

@@ -1705,6 +1705,164 @@ def fir_tree(b, c, h, host, mc=0.0, seed=0.0, r=0.21, tiers=6, m=('fir', 'fir_b'
     return p
 
 
+# ----- limbs, coats and small machinery (robot.py, giraffe.py) -----
+def span(a, b, n):
+    """n + 1 numbers from a to b."""
+    return [a + (b - a) * i / n for i in range(n + 1)]
+
+
+def loft(sh, rings, smooth=True, ends=False):
+    """A closed body through rings of points; ends shades its flat ends smooth as well."""
+    vs = [[sh.bm.verts.new(p) for p in r] for r in rings]
+    n = len(vs[0])
+    for a, b in zip(vs, vs[1:]):
+        for i in range(n):
+            sh.bm.faces.new((a[i], a[(i + 1) % n], b[(i + 1) % n], b[i])).smooth = smooth
+    sh.bm.faces.new(list(reversed(vs[0]))).smooth = ends
+    sh.bm.faces.new(vs[-1]).smooth = ends
+    return sh
+
+
+def looped(sh, loops, smooth=False):
+    """A closed ring through loops of points: the last joins the first. Frames, collars, scarves."""
+    vs = [[sh.bm.verts.new(p) for p in r] for r in loops]
+    n = len(vs[0])
+    for a, b in zip(vs, vs[1:] + vs[:1]):
+        for i in range(n):
+            sh.bm.faces.new((a[i], a[(i + 1) % n], b[(i + 1) % n], b[i])).smooth = smooth
+    return sh
+
+
+def gear(sh, c, axis, r, n, h, tooth=0.05):
+    """A cog wheel round c."""
+    fr = Matrix.Translation(Vector(c)) @ frame_at(Vector(c), Vector(axis)).to_3x3().to_4x4()
+    pts = []
+    for k in range(n):
+        for u, rr in ((0.0, r), (0.22, r + tooth), (0.5, r + tooth), (0.72, r)):
+            a = 2 * math.pi * (k + u) / n
+            pts.append(fr @ Vector((rr * math.cos(a), rr * math.sin(a), -h / 2)))
+    Shape.prism(sh, pts, fr.to_3x3() @ UP * h, 0)
+    return sh
+
+
+def heart(sh, fr, s, d=0.03, n=24):
+    """A heart 2 s wide and d thick, upright in the frame fr (facing())."""
+    pts = [(16 * math.sin(t) ** 3, 13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t) + 2.5) for t in (2 * math.pi * i / n for i in range(n))]
+    return Shape.prism(sh, [fr @ Vector((x * s / 16, y * s / 16, 0)) for x, y in pts], fr.to_3x3() @ UP * d)
+
+
+class Limb:
+    """The surface round a bent line: a neck, a leg, an arm. rows: (point, half width across, half depth) from one end to the other;
+    side is the direction of angle 0 and is kept square to the line. limb(u, t, d) -> (point, normal), u along it in units, t in degrees."""
+
+    def __init__(self, rows, side):
+        self.side = Vector(side).normalized()
+        ps = [Vector(r[0]) for r in rows]
+        us = [0.0]
+        for a, b in zip(ps, ps[1:]):
+            us.append(us[-1] + (b - a).length)
+        self.length = us[-1]
+        self.c = Curve([(u, *p, *r[1:]) for u, p, r in zip(us, ps, rows)])
+
+    def frame(self, u):
+        """Centre, direction, side and third axis (the depth) at u."""
+        a, b = self.c(u - 0.02), self.c(u + 0.02)
+        d = Vector([q - p for p, q in zip(a[:3], b[:3])]).normalized()
+        s = (self.side - d * self.side.dot(d)).normalized()
+        return Vector(self.c(u)[:3]), d, s, d.cross(s)
+
+    def point(self, u, t, d=0.0):
+        c, _, s, w = self.frame(u)
+        a, b = self.c(u)[3:5]
+        t = math.radians(t)
+        return c + s * (a + d) * math.cos(t) + w * (b + d) * math.sin(t)
+
+    def __call__(self, u, t, d=0.0):
+        a = self.point(u + 0.01, t, d) - self.point(u - 0.01, t, d)
+        b = self.point(u, t + 1, d) - self.point(u, t - 1, d)
+        n = a.cross(b).normalized()
+        p = self.point(u, t, d)
+        return p, n if n.dot(p - self.frame(u)[0]) > 0 else -n
+
+    def shell(self, f, u, t, th, look=0.07, n=(6, 10), coarse=(2, 6)):
+        """A panel of it for the Fine f, between u = (u0, u1) and t = (t0, t1): look thick to see, th thick for the screws."""
+        def add(q, k, w):
+            us, ts = span(*u, k[0]), span(*t, k[1])
+            slab_into(q.bm, [[self.point(a, b) for b in ts] for a in us], [[self.point(a, b, -w) for b in ts] for a in us])
+        add(f, n, look)
+        add(f.px, coarse, th)
+        return f
+
+
+def cells(seeds, rect, scale=(1.0, 1.0), gap=0.05, cut=0.22):
+    """The spots of a giraffe: what is nearest to each of the seeds [(a, b), ...] on the rectangle (a0, a1, b0, b1), as polygons with gap
+    between them and their corners cut off. scale turns a and b into units, so that the gaps are as wide everywhere."""
+    sa, sb = scale
+    P = [Vector((a * sa, b * sb)) for a, b in seeds]
+    a0, a1, b0, b1 = rect[0] * sa, rect[1] * sa, rect[2] * sb, rect[3] * sb
+    out = []
+
+    def clip(poly, o, n):
+        res = []
+        for p, q in zip(poly, poly[1:] + poly[:1]):
+            da, db = (p - o).dot(n), (q - o).dot(n)
+            if da >= 0:
+                res.append(p)
+            if (da >= 0) != (db >= 0):
+                res.append(p + (q - p) * (da / (da - db)))
+        return res
+    for i, p in enumerate(P):
+        poly = [Vector(v) for v in ((a0, b0), (a1, b0), (a1, b1), (a0, b1))]
+        for j, q in enumerate(P):
+            if i != j and (p - q).length < 3:
+                n = (p - q).normalized()
+                poly = clip(poly, (p + q) / 2 + n * gap / 2, n)
+                if not poly:
+                    break
+        if len(poly) < 3:
+            continue
+        area = abs(sum(u.x * v.y - v.x * u.y for u, v in zip(poly, poly[1:] + poly[:1]))) / 2
+        if area < 0.012:
+            continue
+        r = []
+        for u, v, w in zip(poly[-1:] + poly[:-1], poly, poly[1:] + poly[:1]):
+            r += [v + (u - v) * cut, v + (w - v) * cut]
+        out.append([Vector((v.x / sa, v.y / sb)) for v in r])
+    return out
+
+
+def spots(sh, surf, polys, lift=0.016, step=0.12, rings=(0.9, 0.5)):
+    """Polygons (cells()) as low, soft-edged plates on surf(a, b) -> (point, normal): decoration that follows a curved body."""
+    for poly in polys:
+        pts = []
+        for p, q in zip(poly, poly[1:] + poly[:1]):
+            k = max(1, math.ceil((surf(*q)[0] - surf(*p)[0]).length / step))
+            pts += [p + (q - p) * i / k for i in range(k)]
+        m = sum(pts, Vector((0, 0))) / len(pts)
+        rows = []
+        for k, h in ((1.0, -0.004),) + tuple((r, lift) for r in rings):
+            row = []
+            for p in pts:
+                o, n = surf(*(m + (p - m) * k))
+                row.append(sh.bm.verts.new(o + n * h))
+            rows.append(row)
+        o, n0 = surf(*m)
+        mid = sh.bm.verts.new(o + n0 * lift)
+        fs = []
+        j = len(pts)
+        for a, b in zip(rows, rows[1:]):
+            fs += [sh.bm.faces.new((a[i], a[(i + 1) % j], b[(i + 1) % j], b[i])) for i in range(j)]
+        fs += [sh.bm.faces.new((rows[-1][i], rows[-1][(i + 1) % j], mid)) for i in range(j)]
+        fs[-1].normal_update()
+        for f in fs:
+            f.smooth = True
+            if fs[-1].normal.dot(n0) < 0 and f is not fs[-1]:
+                f.normal_flip()
+        if fs[-1].normal.dot(n0) < 0:
+            fs[-1].normal_flip()
+    return sh
+
+
 # ----- surface detail: hatches, vents, windows, lights -----
 class Details:
     """Small decoration on parts' surfaces, the detail that gives a model its scale: access hatches, vents, rows
