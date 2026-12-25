@@ -848,6 +848,151 @@ def skin(sh, surf, a, b, n=(1, 1), lift=0.006):
     return sh
 
 
+# ----- building materials: bars, bolts, brickwork, thatch, wheels, people (mill.py, watertower.py) -----
+def bar(sh, p0, p1, w, h=None, side=(0, 1, 0), bev=0.0):
+    """A straight square bar from p0 to p1, w wide along side and h across it. For the look or decoration."""
+    d = p1 - p0
+    n = d.length
+    d = d / n
+    side = Vector(side)
+    s = side - d * side.dot(d)
+    s = (s if s.length > 1e-3 else d.orthogonal()).normalized()
+    return Shape.box(sh, Vector((0, -w / 2, -(h or w) / 2)), Vector((n, w / 2, (h or w) / 2)), bev, frame(p0, d, s, d.cross(s)))
+
+
+def bolts(sh, pts, n, r=0.022, h=0.014, seg=6):
+    """Bolt or rivet heads at pts, standing out along n."""
+    n = Vector(n)
+    for p in pts:
+        Shape.cyl(sh, Vector(p) + n * (h / 2 - 0.002), r, h, axis=n, seg=seg)
+    return sh
+
+
+def slates(shapes, surf, half, v0, v1, w=0.2, h=0.08, gap=0.014, lift=0.014, weights=(0.75, 0.25), rng=None, skip=None, stagger=0.5, lean=0.0):
+    """Courses of separate bricks, tiles or shingles on a surface, each a low block of its own, so the joints are real grooves.
+    surf(u, v) -> (point, normal); half(v) is half the width at v. shapes get the bricks by weights: one Shape per colour.
+    skip(u0, u1, v0, v1) leaves bricks out (under a door). lean lifts the lower edge of each one, for shingles that overlap."""
+    rows = max(1, round((v1 - v0) / h))
+    h = (v1 - v0) / rows
+    for r in range(rows):
+        a, b = v0 + r * h + gap / 2, v0 + (r + 1) * h - gap / 2
+        hw = min(half(a), half(b))
+        u = -hw - (w * stagger if r % 2 else 0)
+        while u < hw - 0.01:
+            c, d = max(u, -hw) + gap / 2, min(u + w, hw) - gap / 2
+            u += w
+            if d - c < 0.03 or (skip and skip(c, d, a, b)):
+                continue
+            sh = rng.choices(shapes, weights[:len(shapes)])[0]
+            q = [surf(c, a), surf(d, a), surf(d, b), surf(c, b)]
+            k = lift * rng.uniform(0.75, 1.15)
+            up = [k + lean, k + lean, k, k]
+            lo = [sh.bm.verts.new(p - n * 0.004) for p, n in q]
+            hi = [sh.bm.verts.new(p + n * t) for (p, n), t in zip(q, up)]
+            fs = [sh.bm.faces.new(hi)] + [sh.bm.faces.new((lo[i], lo[(i + 1) % 4], hi[(i + 1) % 4], hi[i])) for i in range(4)]
+            fs[0].normal_update()
+            if fs[0].normal.dot(q[0][1]) < 0:
+                for f in fs:
+                    f.normal_flip()
+    return shapes
+
+
+def thatch(sh, surf, half, v0, v1, step=0.055, course=0.36, lift=0.012, ledge=0.035, rough=0.014, seed=0.0, fringe=0.03):
+    """Reed thatch on a surface, for the look only: layers that thicken towards their cut lower edge, with streaks along the reed.
+    surf(u, v) -> (point, normal), v runs from the eaves (v0) up to the top (v1); half(v) is half the width at v."""
+    from mathutils import noise
+    n = max(1, round((v1 - v0) / course))
+    rows = []
+    for c in range(n):
+        for f, k in ((0.0, 1.0), (0.5, 0.55), (0.96, 0.08)):
+            rows.append((v0 + (v1 - v0) * (c + f) / n, k, c))
+    rows.append((v1, 0.0, n))
+    nu = max(2, round(2 * max(half(v0), half(v1)) / step))
+    grid = []
+    for v, k, c in rows:
+        hw = half(v)
+        row = []
+        for i in range(nu + 1):
+            u = -hw + 2 * hw * i / nu
+            t = noise.noise(Vector((u * 19 + seed, v * 1.7 + c * 3.1, seed * 0.7)))
+            dv = fringe * noise.noise(Vector((u * 31, c * 5.3, seed + 9))) if k == 1.0 else 0
+            p, m = surf(u, max(v0 - 0.02, v + dv))
+            row.append(p + m * (lift + ledge * k + rough * t))
+        grid.append(row)
+    vs = [[sh.bm.verts.new(p) for p in r] for r in grid]
+    want = surf(0, (v0 + v1) / 2)[1]
+    f = []
+    for a, b in zip(vs, vs[1:]):
+        for i in range(nu):
+            f.append(sh.bm.faces.new((a[i], a[i + 1], b[i + 1], b[i])))
+    # a skirt all the way round, down to the slab underneath
+    rim = [(0, i) for i in range(nu + 1)] + [(j, nu) for j in range(1, len(vs))] + [(len(vs) - 1, i) for i in range(nu - 1, -1, -1)] + [(j, 0) for j in range(len(vs) - 2, 0, -1)]
+    low = []
+    for j, i in rim:
+        v = rows[j][0]
+        hw = half(v)
+        p, m = surf(-hw + 2 * hw * i / nu, v)
+        low.append(sh.bm.verts.new(p - m * 0.02))
+    for k in range(len(rim)):
+        (j0, i0), (j1, i1) = rim[k], rim[(k + 1) % len(rim)]
+        f.append(sh.bm.faces.new((vs[j1][i1], vs[j0][i0], low[k], low[(k + 1) % len(rim)])))
+    for q in f:
+        q.smooth = True
+    g = f[nu * (len(vs) // 2) + nu // 2]
+    g.normal_update()
+    if g.normal.dot(want) < 0:
+        for q in f:
+            q.normal_flip()
+    return sh
+
+
+def spokes(sh, c, axis, r, n=4, w=0.075, h=0.07):
+    """n spokes of a wheel round axis, as bars straight through its middle."""
+    q = Vector(axis).normalized().to_track_quat('Z', 'Y')
+    for k in range(n // 2):
+        a = math.pi * k / (n // 2) + 0.3
+        d = q @ Vector((math.cos(a), math.sin(a), 0))
+        bar(sh, c - d * r, c + d * r, w, h, side=q @ Vector((-math.sin(a), math.cos(a), 0)))
+    return sh
+
+
+def figure(b, name, coat, c, h=0.72, legs='wood_b', arms=((-0.17, -0.06, 0.4), (0.17, -0.06, 0.4)), min_cx=0.0):
+    """A little person of height h standing at c, looking to the front (-y): a part of Build b, without screws or a hat.
+    It needs the materials 'skin' and 'black'; arms are the hands' places for h = 0.72."""
+    V = lambda x, y, z: Vector((x, y, z))  # noqa: E731
+    k = h / 0.72
+    f = Fine()
+    f.px.box(c + V(-0.18, -0.14, 0) * k, c + V(0.18, 0.14, 0.74) * k, 0)
+    f.look(lambda q: blend(q, [(c + V(0, 0, 0.36) * k, (0.125 * k, 0.1 * k, 0.17 * k)), (c + V(0, 0, 0.47) * k, (0.12 * k, 0.085 * k, 0.07 * k))] +
+                           [(c + (V(s * 0.13, 0, 0.47) * 0.5 + V(*a) * 0.5) * k, (0.05 * k, 0.05 * k, 0.1 * k)) for s, a in zip((-1, 1), arms)], 0.045))
+    p = b.part(name, coat, f, min_cx)
+    lg = Shape()
+    for s in (-1, 1):
+        lg.tube([c + V(s * 0.055, 0, 0.0) * k, c + V(s * 0.06, 0, 0.26) * k], [0.052 * k, 0.062 * k], seg=10)
+    b.deco(p, legs, lg)
+    sk = Shape().blob(c + V(0, -0.005, 0.62) * k, (0.078 * k, 0.08 * k, 0.088 * k), seg=16, rings=10)
+    for a in arms:
+        sk.blob(c + V(*a) * k, (0.032 * k,) * 3, seg=8, rings=6)
+    sk.blob(c + V(0, -0.085, 0.61) * k, (0.018 * k, 0.02 * k, 0.02 * k), seg=8, rings=5)
+    b.deco(p, 'skin', sk)
+    ey = Shape()
+    for s in (-1, 1):
+        ey.blob(c + V(s * 0.03, -0.074, 0.635) * k, (0.009 * k, 0.008 * k, 0.012 * k), seg=6, rings=4)
+    b.deco(p, 'black', ey)
+    return p
+
+
+def bend(sh, fn, start=0):
+    """Move every vertex of sh from index start on through fn(point) -> point: lettering wrapped round a tank.
+    Blender's letters are loose fronts, backs and sides; welded first, or some of them end up inside out."""
+    sh.bm.verts.ensure_lookup_table()
+    bmesh.ops.remove_doubles(sh.bm, verts=sh.bm.verts[start:], dist=1e-5)
+    sh.bm.verts.ensure_lookup_table()
+    for v in sh.bm.verts[start:]:
+        v.co = fn(v.co.copy())
+    return sh
+
+
 # ----- surface detail: hatches, vents, windows, lights -----
 class Details:
     """Small decoration on parts' surfaces, the detail that gives a model its scale: access hatches, vents, rows

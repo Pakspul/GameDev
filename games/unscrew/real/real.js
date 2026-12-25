@@ -15,7 +15,7 @@
 // screws: the most screws a level has on easy, normal, hard and expert (instead of the difficulty's cap in cfgFor()). Every part
 //   keeps at least one screw, so a model with more parts than that has more screws: keep the parts below these numbers.
 // view: where the camera starts, {az, pol} in radians (game.js, VIEW0), e.g. side-on for a long model.
-// look: its own light and backdrop (LOOKS in game.js): 'space' for ships, 'orbit' high above the earth. Without it, the studio of the 2D and 3D views.
+// look: its own light and backdrop (LOOKS in game.js): 'space' for ships, 'orbit' high above the earth, 'harbour', 'polder' and 'desert' for models on a slice of land, 'arcade' for a dim games hall. Without it, the studio of the 2D and 3D views.
 // Every realism model may use its bottom: finalize() keeps screws facing down (it drops them in 3D).
 const REAL_MODELS=[
   {name:'owl',cat:'animals',file:'real/owl.glb',palettes:[null,
@@ -62,7 +62,19 @@ const REAL_MODELS=[
   {name:'harbourcrane',cat:'industry',file:'real/harbourcrane.glb',screws:[140,175,210,240],view:{az:0.62,pol:1.18},look:'harbour',palettes:[null,
     {crane:'#2b6cb0',crane_b:'#22568d',hull:'#b8372f',boot:'#2f3a4a',truck:'#e08a2c',hatch:'#4f8f86',funnel:'#f4efe2',sea:'#2c8a86',sea_b:'#62bdb0'},
     {crane:'#f0b02e',crane_b:'#cf9220',hull:'#1f6b57',boot:'#8d3a34',yellow:'#e2574a',truck:'#c8433a',house:'#eef0ee',house_b:'#bfc6c8',hatch:'#b9674a',funnel:'#e2574a'},
-    {crane:'#2f9a8a',crane_b:'#247a6e',hull:'#4a3f78',boot:'#b4483f',truck:'#f0b02e',hatch:'#d9a13f',funnel:'#ef7f62',sea:'#3a7fb0',sea_b:'#74b2d8'}]}];
+    {crane:'#2f9a8a',crane_b:'#247a6e',hull:'#4a3f78',boot:'#b4483f',truck:'#f0b02e',hatch:'#d9a13f',funnel:'#ef7f62',sea:'#3a7fb0',sea_b:'#74b2d8'}]},
+  // The windmill, instead of the 3D view's: a Dutch corn mill on a slice of polder. Behind the thatch and the bricks are its wheels and
+  // millstones, the miller and a cat, and an owl in the attic. Grass, ditch and clay come apart too: screws all round, underneath too
+  {name:'mill',cat:'landmarks',file:'real/mill.glb',screws:[140,175,210,240],view:{az:0.55,pol:1.2},look:'polder',palettes:[null,
+    {brick:'#c9a06a',brick_b:'#a9804f',brick_c:'#dcb984',thatch:'#6f6a5c',thatch_cap:'#5c574b',ridge:'#474238',paint:'#b7372f',paint_b:'#2f6b4f',cloth:'#a5472f',cloth_b:'#7d3322',boat:'#2f6b4f',tulip_a:'#f28a2b',tulip_b:'#e2413f',tulip_c:'#f4efe2'},
+    {brick:'#8f4a3c',brick_b:'#743a30',brick_c:'#a8604a',thatch:'#b59a63',thatch_cap:'#a1864f',paint:'#2f5f9a',paint_b:'#2f5f9a',cloth:'#f7f3e8',boat:'#b7372f',tulip_a:'#8a4fb0',tulip_b:'#f4efe2',tulip_c:'#e2413f',smock:'#b7372f'},
+    {brick:'#b5b0a6',brick_b:'#97928a',brick_c:'#cbc6bb',mortar:'#8d8980',thatch:'#8a7a5a',paint:'#3d3f46',paint_b:'#d98b2b',cloth:'#d9a441',cloth_b:'#b07f2c',grass:'#a5a552',grass_b:'#8a8a3e',leaf:'#d9a441',leaf_b:'#c07a35',tulip_a:'#f6c531',tulip_b:'#e2413f',tulip_c:'#f6c531'}]},
+  // The water tower, instead of the 3D view's: a wooden tank on steel legs beside a desert railway. Somebody is swimming in it, the pump
+  // house has an engine, and the water main lies under the sand. Sand, clay and rock come apart too: screws all round, underneath too
+  {name:'watertower',cat:'industry',file:'real/watertower.glb',screws:[140,175,210,240],view:{az:0.55,pol:1.2},look:'desert',palettes:[null,
+    {steel:'#4f7f86',steel_b:'#3d666d',stave:'#c08a55',shingle:'#a5563f',shingle_b:'#bd6c50',shingle_c:'#84412f',sign:'#a5382f',trim:'#a5382f',house:'#f0e6cf',cart:'#f2efe4',coat:'#7d2f2b',saddle:'#2f6f8f'},
+    {steel:'#5a5f69',steel_b:'#454a53',stave:'#e6dcc3',stave_b:'#b9ab8d',hoop:'#8a3a30',shingle:'#5f7f78',shingle_b:'#76968d',shingle_c:'#4b6761',sign:'#2b2d33',trim:'#4f7a5a',house:'#c9b48a',cart:'#d9562f',horse:'#c9a77c',mane:'#6b4a34'},
+    {steel:'#c9942f',steel_b:'#a67722',stave:'#8a5a44',stave_b:'#6b4333',shingle:'#4a5568',shingle_b:'#5d6980',shingle_c:'#3a4354',sign:'#5b3b78',trim:'#5b3b78',sand:'#e8a77a',clay:'#a4553f',cart:'#f1ede2',horse:'#4a3a34',mane:'#1f1a18',saddle:'#d9a441'}]}];
 
 const REAL={parts:{},loads:{},has(name){return!!this.parts[name]},
   // One model, or every model without a name (the inspector and the scripts)

@@ -1,8 +1,8 @@
 # Unscrew: Blender + Claude for models
 
-*As of 24 December 2026.* Blender is used in two ways for Unscrew:
+*As of 25 December 2026.* Blender is used in two ways for Unscrew:
 
-- **Realism mode** (a trial, since 27 November 2026): finished models made in Blender go into the game as they are. How to make one look good (bevels, surface detail, baked shading, its own light) is in [UNSCREW-MODEL-QUALITY.md](UNSCREW-MODEL-QUALITY.md). It's a third view in the menu, next to 2D and 3D, and the [first section](#realism-mode-blender-models-in-the-game) below covers it. The models are an owl, a [medieval house](#the-medieval-house), a [corvette](#the-corvette), a spaceship that floats with screws on every side, an [alien carrier](#the-alien-carrier), the biggest one, with curved armour and craft in its hangars, a [bedroom](#the-bedroom), an [arcade cabinet](#the-arcade-cabinet), a [space shuttle](#the-space-shuttle) and a [harbour crane](#the-harbour-crane). Those last four are models of the 3D view made again: realism is going to replace the 3D view, one model at a time (the list and the rules are in [UNSCREW-MODELS.md](UNSCREW-MODELS.md#moving-to-realism)).
+- **Realism mode** (a trial, since 27 November 2026): finished models made in Blender go into the game as they are. How to make one look good (bevels, surface detail, baked shading, its own light) is in [UNSCREW-MODEL-QUALITY.md](UNSCREW-MODEL-QUALITY.md). It's a third view in the menu, next to 2D and 3D, and the [first section](#realism-mode-blender-models-in-the-game) below covers it. The models are an owl, a [medieval house](#the-medieval-house), a [corvette](#the-corvette), a spaceship that floats with screws on every side, an [alien carrier](#the-alien-carrier), the biggest one, with curved armour and craft in its hangars, a [bedroom](#the-bedroom), an [arcade cabinet](#the-arcade-cabinet), a [space shuttle](#the-space-shuttle), a [harbour crane](#the-harbour-crane), a [windmill](#the-windmill) and a [water tower](#the-water-tower). Those last six are models of the 3D view made again: realism is going to replace the 3D view, one model at a time, and is renamed "3D" once that's done (the list and the rules are in [UNSCREW-MODELS.md](UNSCREW-MODELS.md#moving-to-realism)).
 - **As a sketchpad** for the code-built 3D models: see [Blender as a sketchpad](#blender-as-a-sketchpad-for-3d-models).
 
 Claude can control Blender through MCP (Model Context Protocol) on your own computer, and it can also run Blender without a screen (the `bpy` Python module), for example in a cloud session. The owl and the house were built that way. The MCP setup was done on the laptop, but Blender is too heavy for it, so the hand work continues on the desktop PC.
@@ -46,12 +46,14 @@ Units are game units, and Blender's −Y is the front the camera starts at. Keep
 | `blender/unscrew/arcade.py`, `arcade.blend` | The arcade cabinet: the build script and its Blender file. |
 | `blender/unscrew/shuttle.py`, `shuttle.blend` | The space shuttle: the build script and its Blender file. |
 | `blender/unscrew/harbourcrane.py`, `harbourcrane.blend` | The harbour crane: the build script and its Blender file. |
+| `blender/unscrew/mill.py`, `mill.blend` | The windmill: the build script and its Blender file. |
+| `blender/unscrew/watertower.py`, `watertower.blend` | The water tower: the build script and its Blender file. |
 | `blender/unscrew/export.py` | Exports a `.blend` to `games/unscrew/real/<name>.glb`, with a few checks first. |
 | `blender/unscrew/render.py` | Renders a preview from the game's starting camera angle, without opening Blender. |
 | `games/unscrew/real/real.js` | The list of realism models (`REAL_MODELS`, with their palettes and look), loading, and the generator that turns a `.glb` into parts. |
 | `scripts/unscrew-shot.mjs` | `npm run unscrew:shot -- real:<name>`: screenshots of a model as the game draws it, into `shots/`. |
 | `scripts/unscrew-why.mjs` | `npm run unscrew:why -- <name>`: which parts and screws a model loses and what is in the way. |
-| `games/unscrew/real/owl.glb`, `house.glb`, `corvette.glb`, `carrier.glb`, `room.glb`, `arcade.glb`, `shuttle.glb`, `harbourcrane.glb` | The models as the game loads them. |
+| `games/unscrew/real/owl.glb`, `house.glb`, `corvette.glb`, `carrier.glb`, `room.glb`, `arcade.glb`, `shuttle.glb`, `harbourcrane.glb`, `mill.glb`, `watertower.glb` | The models as the game loads them. |
 | `shared/vendor/three/GLTFLoader.js` | three.js r128's glTF loader, unchanged. |
 
 A `.glb` loads the first time a level needs that model (`REAL.load(name)`, called by `whenReady()` in `game.js`), so nobody waits for models they aren't playing, and 2D and 3D players download none. Since 24 December 2026; before that, picking realism loaded them all, which grows with every model.
@@ -190,6 +192,35 @@ What it taught: a skin 0.16 thick on a tapering hull covers a hidden screw only 
 
 What it taught: a model on a base gets its 360 degrees by making the base part of the puzzle. Without a static ground, the underside can have screws. To avoid deadlocks, fix one rule for where screws may point before placing any (here: up, outwards, or down where nothing is below, and to the left between the legs), and write it at the top of the script. Too many anchors (`force`) push the visible screws out of the cap: one per part is enough, and force a few screws on the sides and the bottom instead.
 
+### The windmill
+
+`mill.py` takes the place of the 3D view's windmill: a Dutch corn mill, *De Ekster* (the magpie, 1783), on a slice of polder. No hand work yet, so running it again is safe. It has 130 parts, and with `screws:[140,175,210,240]` no part is left out at any level. Nothing is static: turf, clay and ditch come apart too, with 12 screws underneath.
+
+- **The mill:** a base of separate bricks, a gallery on braces, an eight-sided thatched body, a cap that turns on rollers, four sails with cloths, laths and wind boards, a hub with a star, a carved board with the name, and a tail pole with a winch.
+- **On the ground:** tulip beds, a bicycle, a cart and a boat with sacks, sheep, a pollard willow, reeds, ducks, and a magpie on the fence.
+- **To find inside:** the brake wheel and the wallower that turn the great spur wheel, the millstones with their hopper, sacks, the miller, a cat, and an owl up in the cap.
+- **How it comes apart:** sails and cap first, then the thatch, then the works floor by floor, then the gallery and the bricks, and the ground last. The thatch hides the screws of the frame, the bricks those of the ground floor.
+- **The look:** `look:'polder'`, a wide Dutch sky with mills and trees on the horizon.
+
+What it taught: straw and bricks don't need textures. `thatch` lays overlapping courses with a ragged edge, `slates` lays separate bricks and shingles with a little lean and colour difference, and baked shading does the rest.
+
+### The water tower
+
+`watertower.py` takes the place of the 3D view's water tower: a wooden tank on steel legs beside a desert railway, *Silver Creek*, where steam engines stopped for water. No hand work yet, so running it again is safe. It has 113 parts, and with `screws:[140,175,210,240]` no part is left out at any level. Nothing is static: sand, clay and rock come apart too, with 8 screws underneath.
+
+- **The tower:** concrete footings, riveted legs that lean in, lattice girders with crossed rods, a riser pipe with a valve wheel, a ladder with a cage, a platform with a railing, a tank of staves in iron bands, a curved sign, a shingled roof and a weather vane with a little steam engine.
+- **Around it:** a spout that swings over the track, a handcar, a stationmaster with a red flag, a saddled horse at a trough, cacti, barrels, a tumbleweed.
+- **To find inside:** somebody having a swim in the drinking water, with goldfish; a petrol engine, a pump and a tool chest in the pump house; the water main under the sand; and the bones of a dinosaur in the clay.
+- **How it comes apart:** from the top down: roof, rafters, swimmer, water, tank, platform, legs, footings, sand, clay, rock. The bands hide the staves' screws, the girders the legs'. The pump house has no screws towards the tower, so the two never hold each other.
+- **The look:** `look:'desert'`, a warm evening with table mountains on the horizon.
+
+What it taught:
+
+- **A cover needs room at an angle too.** The screw under the pump house's ridge failed because the ridge ended just past it: the line out of a sloping roof leaves the cover at its end, not at its top. Make covers on slopes half a unit wide on each side.
+- **Two crossing beams at the same height** make faces that coincide, and those confuse the inside test (`unscrew:why` then names a part far above the screw). Shift one by 0.002.
+- **Loose stones** cost a fifth of the file as flat-shaded lumps. Smooth, and without their undersides, twice as many take half the space.
+- **Bent lettering** has to be welded first, or some letters end up inside out and look dark. `bend` does that.
+
 ### Looking around a model
 
 Big and long models made the camera the problem: the house's fence and plants were hard to get into focus, and a long ship's ends are far from the point the view turns around. Since 29 November 2026 (in `game.js`, for the 3D view too):
@@ -216,10 +247,10 @@ How to move around a model is under [Looking around a model](#looking-around-a-m
 
 ### Known limits and next steps
 
-- **File size.** `owl.glb` is 1.3 MB and about 70,000 triangles; `house.glb` is 3.7 MB and about 74,000 triangles, mostly because flat-shaded boxes need their own vertices per face; `corvette.glb` is 1.0 MB and 20,000 triangles; `carrier.glb` is 5.1 MB and 117,000 triangles, mostly the finer curved panels, their bevels and the baked vertex colours (budgets in [UNSCREW-MODEL-QUALITY.md](UNSCREW-MODEL-QUALITY.md#budgets)). Mesh compression (meshopt or Draco, and a decoder in the game) would shrink both a lot. `room.glb` is 4.8 MB and 145,000 triangles, `arcade.glb` 3.4 MB and 86,000, `shuttle.glb` 5.2 MB and 145,000, `harbourcrane.glb` 4.8 MB and 116,000. Each loads the first time a level needs it.
+- **File size.** `owl.glb` is 1.3 MB and about 70,000 triangles; `house.glb` is 3.7 MB and about 74,000 triangles, mostly because flat-shaded boxes need their own vertices per face; `corvette.glb` is 1.0 MB and 20,000 triangles; `carrier.glb` is 5.1 MB and 117,000 triangles, mostly the finer curved panels, their bevels and the baked vertex colours (budgets in [UNSCREW-MODEL-QUALITY.md](UNSCREW-MODEL-QUALITY.md#budgets)). Mesh compression (meshopt or Draco, and a decoder in the game) would shrink both a lot. `room.glb` is 4.8 MB and 145,000 triangles, `arcade.glb` 3.4 MB and 86,000, `shuttle.glb` 5.2 MB and 145,000, `harbourcrane.glb` 4.8 MB and 116,000, `mill.glb` 5.1 MB and 111,000, `watertower.glb` 5.2 MB and 119,000. Each loads the first time a level needs it.
 - **Drawing the house is heavy.** With every screw in place it was about 1,950 draw calls (fewer now, with fewer parts and screws) and 700,000 triangles a frame (shadows included), against about 400 for the owl. Untested on a slow phone. Helpers if it stutters: draw only when something changes (the game draws every frame now), drop the screws' shadows, or merge each part's decoration into fewer meshes.
 - **Progress within a level isn't saved.** A house level takes a while; leaving the game halfway starts the level over.
-- **Look.** The game lights models with its own light (`LOOKS` in `game.js`: the studio, `look:'space'` for ships, `'arcade'`, `'orbit'` or `'harbour'`) and plain materials, with baked shading in the vertex colours where a model has it (`bake_shading`), so a model can look flatter in the game than in a Blender render. Textures aren't used yet: export leaves out texture coordinates.
+- **Look.** The game lights models with its own light (`LOOKS` in `game.js`: the studio, `look:'space'` for ships, `'arcade'`, `'orbit'`, `'harbour'`, `'polder'` or `'desert'`) and plain materials, with baked shading in the vertex colours where a model has it (`bake_shading`), so a model can look flatter in the game than in a Blender render. Textures aren't used yet: export leaves out texture coordinates.
 
 ## Blender MCP setup
 

@@ -19,6 +19,18 @@ Template: copy this to the top for a new day
 -
 -->
 
+## 2026-12-25
+
+**Done**
+- **Unscrew: a windmill and a water tower for realism mode**, in place of the 3D view's. The windmill *De Ekster* is a thatched Dutch corn mill in the polder: brick by brick, with tulips, a boat and a bicycle outside, and wheels, millstones, a miller and an owl inside. The water tower stands beside a desert railway, with somebody swimming in the tank, an engine in the pump house and dinosaur bones in the clay. Each has four colour schemes and its own backdrop, and no part loses its screws at any level. ([docs/UNSCREW-BLENDER.md](docs/UNSCREW-BLENDER.md#the-windmill))
+
+**Decided**
+- When the last 3D model of Unscrew has moved to realism, the 3D view goes and realism is renamed "3D". What that takes is written down in [docs/UNSCREW-MODELS.md](docs/UNSCREW-MODELS.md#moving-to-realism).
+- The old windmill and water tower left the 3D view at once, like the rocket and the harbour crane. The 20 others stay until they're made again.
+
+**Next**
+- Unscrew on a phone, realism, free play: do the windmill and the water tower run smoothly, and is there enough to unscrew on every side?
+
 ## 2026-12-24
 
 **Done**
