@@ -2,7 +2,7 @@
 
 *As of 25 December 2026.* Blender is used in two ways for Unscrew:
 
-- **Realism mode** (a trial, since 27 November 2026): finished models made in Blender go into the game as they are. How to make one look good (bevels, surface detail, baked shading, its own light) is in [UNSCREW-MODEL-QUALITY.md](UNSCREW-MODEL-QUALITY.md). It's a third view in the menu, next to 2D and 3D, and the [first section](#realism-mode-blender-models-in-the-game) below covers it. The models are an owl, a [medieval house](#the-medieval-house), a [corvette](#the-corvette), a spaceship that floats with screws on every side, an [alien carrier](#the-alien-carrier), the biggest one, with curved armour and craft in its hangars, a [bedroom](#the-bedroom), an [arcade cabinet](#the-arcade-cabinet), a [space shuttle](#the-space-shuttle), a [harbour crane](#the-harbour-crane), a [windmill](#the-windmill), a [water tower](#the-water-tower), a [castle](#the-castle), a [steam train](#the-steam-train), a [cottage](#the-cottage), a [villa](#the-villa), a [fire engine](#the-fire-engine), a row of [canal houses](#the-canal-houses), a [camper van](#the-camper-van), a [kitchen](#the-kitchen), a [wind turbine](#the-wind-turbine) and a [pagoda](#the-pagoda). Those last sixteen are models of the 3D view made again: realism is going to replace the 3D view, one model at a time, and is renamed "3D" once that's done (the list and the rules are in [UNSCREW-MODELS.md](UNSCREW-MODELS.md#moving-to-realism)).
+- **Realism mode** (a trial, since 27 November 2026): finished models made in Blender go into the game as they are. How to make one look good (bevels, surface detail, baked shading, its own light) is in [UNSCREW-MODEL-QUALITY.md](UNSCREW-MODEL-QUALITY.md). It's a third view in the menu, next to 2D and 3D, and the [first section](#realism-mode-blender-models-in-the-game) below covers it. The models are an owl, a [medieval house](#the-medieval-house), a [corvette](#the-corvette), a spaceship that floats with screws on every side, an [alien carrier](#the-alien-carrier), the biggest one, with curved armour and craft in its hangars, a [bedroom](#the-bedroom), an [arcade cabinet](#the-arcade-cabinet), a [space shuttle](#the-space-shuttle), a [harbour crane](#the-harbour-crane), a [windmill](#the-windmill), a [water tower](#the-water-tower), a [castle](#the-castle), a [steam train](#the-steam-train), a [cottage](#the-cottage), a [villa](#the-villa), a [fire engine](#the-fire-engine), a row of [canal houses](#the-canal-houses), a [camper van](#the-camper-van), a [kitchen](#the-kitchen), a [wind turbine](#the-wind-turbine), a [pagoda](#the-pagoda), a [layer cake](#the-layer-cake) and a [robot dog](#the-robot-dog). Those last eighteen are models of the 3D view made again: realism is going to replace the 3D view, one model at a time, and is renamed "3D" once that's done (the list and the rules are in [UNSCREW-MODELS.md](UNSCREW-MODELS.md#moving-to-realism)).
 - **As a sketchpad** for the code-built 3D models: see [Blender as a sketchpad](#blender-as-a-sketchpad-for-3d-models).
 
 Claude can control Blender through MCP (Model Context Protocol) on your own computer, and it can also run Blender without a screen (the `bpy` Python module), for example in a cloud session. The owl and the house were built that way. The MCP setup was done on the laptop, but Blender is too heavy for it, so the hand work continues on the desktop PC.
@@ -58,12 +58,14 @@ Units are game units, and Blender's −Y is the front the camera starts at. Keep
 | `blender/unscrew/kitchen.py`, `kitchen.blend` | The kitchen: the build script and its Blender file. |
 | `blender/unscrew/windturbine.py`, `windturbine.blend` | The wind turbine: the build script and its Blender file. |
 | `blender/unscrew/pagoda.py`, `pagoda.blend` | The pagoda: the build script and its Blender file. |
+| `blender/unscrew/cake.py`, `cake.blend` | The layer cake: the build script and its Blender file. |
+| `blender/unscrew/robotdog.py`, `robotdog.blend` | The robot dog: the build script and its Blender file. |
 | `blender/unscrew/export.py` | Exports a `.blend` to `games/unscrew/real/<name>.glb`, with a few checks first. |
 | `blender/unscrew/render.py` | Renders a preview from the game's starting camera angle, without opening Blender. |
 | `games/unscrew/real/real.js` | The list of realism models (`REAL_MODELS`, with their palettes and look), loading, and the generator that turns a `.glb` into parts. |
 | `scripts/unscrew-shot.mjs` | `npm run unscrew:shot -- real:<name>`: screenshots of a model as the game draws it, into `shots/`. |
 | `scripts/unscrew-why.mjs` | `npm run unscrew:why -- <name>`: which parts and screws a model loses and what is in the way. |
-| `games/unscrew/real/owl.glb`, `house.glb`, `corvette.glb`, `carrier.glb`, `room.glb`, `arcade.glb`, `shuttle.glb`, `harbourcrane.glb`, `mill.glb`, `watertower.glb`, `castle.glb`, `steamtrain.glb`, `cottage.glb`, `villa.glb`, `fireengine.glb`, `canalhouse.glb`, `camper.glb`, `kitchen.glb`, `windturbine.glb`, `pagoda.glb` | The models as the game loads them. |
+| `games/unscrew/real/owl.glb`, `house.glb`, `corvette.glb`, `carrier.glb`, `room.glb`, `arcade.glb`, `shuttle.glb`, `harbourcrane.glb`, `mill.glb`, `watertower.glb`, `castle.glb`, `steamtrain.glb`, `cottage.glb`, `villa.glb`, `fireengine.glb`, `canalhouse.glb`, `camper.glb`, `kitchen.glb`, `windturbine.glb`, `pagoda.glb`, `cake.glb`, `robotdog.glb` | The models as the game loads them. |
 | `shared/vendor/three/GLTFLoader.js` | three.js r128's glTF loader, unchanged. |
 
 A `.glb` loads the first time a level needs that model (`REAL.load(name)`, called by `whenReady()` in `game.js`), so nobody waits for models they aren't playing, and 2D and 3D players download none. Since 24 December 2026; before that, picking realism loaded them all, which grows with every model.
@@ -155,7 +157,7 @@ Ideas for later: crew figures, a bigger hangar opening in the belly, a damaged v
 
 ### The bedroom
 
-`room.py` is the bedroom of the 3D view (`genRoom` in `models/rooms.js`) made again: two walls and a plank floor on a tile, open at the front. No hand work yet, so running it again is safe. It has 88 parts, and with `screws:[120,150,180,210]` a level has 120, 150, 180 and about 200 screws, with 98% or more of the parts kept.
+`room.py` takes the place of the 3D view's bedroom: two walls and a plank floor on a tile, open at the front. No hand work yet, so running it again is safe. It has 88 parts, and with `screws:[120,150,180,210]` a level has 120, 150, 180 and about 200 screws, with 98% or more of the parts kept.
 
 - **Along the back:** a wardrobe with a suitcase and a hatbox on top and clothes behind its doors, a window between pleated curtains under a scalloped pelmet, a desk with a stack of books, a lamp and the computer with bunny ears, and three pictures over the bed.
 - **The bed:** a buttoned headboard, a quilted duvet that hangs over three sides, a knitted throw with a fringe, two pillows, a heart cushion and a teddy bear. A nightstand with a lamp beside it.
@@ -167,7 +169,7 @@ Ideas for later: crew figures, a bigger hangar opening in the belly, a damaged v
 
 ### The arcade cabinet
 
-`arcade.py` is the arcade cabinet of the 3D view (`genArcade` in `models/machines.js`) made again: an upright machine from the early eighties on a patterned carpet, with an original game, Nova Run, on its screen. No hand work yet, so running it again is safe. It has 42 parts, and with `screws:[63,81,99,105]` a level has 63, 81, about 99 and about 103 screws, with every part kept. It's one of the short levels between the big ones.
+`arcade.py` takes the place of the 3D view's arcade cabinet: an upright machine from the early eighties on a patterned carpet, with an original game, Nova Run, on its screen. No hand work yet, so running it again is safe. It has 42 parts, and with `screws:[63,81,99,105]` a level has 63, 81, about 99 and about 103 screws, with every part kept. It's one of the short levels between the big ones.
 
 - **The cabinet:** two sides cut to the classic outline (`SIDE`; every sloped panel is placed from it with `plane()`) with a coloured edge strip and painted art, a lit marquee, two speakers, a bezel, the screen, a control panel with a ball-top joystick and six buttons, an apron with start buttons, a coin door with two coin plates, two back doors with vents, and a neon star on top.
 - **Inside:** a wooden frame, a light box with two tubes, the picture tube with its copper coil, the game board with rows of chips on a bulkhead, a power supply, a transformer and a box full of coins.
@@ -388,6 +390,40 @@ What it taught:
 - **Give a screw room from the slope below it.** Its rays also start 0.15 lower, and there a roof that begins at the floor's edge already counts as a cover. The roofs start to slope a little inside the floor's edge.
 - **Seasons are palettes.** Snow is white grass, white tiles and white blossom: no extra parts needed.
 
+### The layer cake
+
+`cake.py` takes the place of the 3D view's layer cake: a wedding cake of four tiers on a marble worktop, still being built by bakers as big as your finger. No hand work yet, so running it again is safe. It has 132 parts, and with `screws:[150,180,205,230]` no part is left out at any level; expert has 228 screws. Nothing is static.
+
+- **The cake:** vanilla with raspberry, chocolate, red velvet and lemon, each tier with sponge in layers, icing in panels, a glaze that drips, and piped shells, swags, dots or pearls. Pillars with a chocolate fountain between them carry the top half, with the bride and groom under an arch of roses. One slice is out already, so you can see the layers.
+- **Around it:** a scaffold of breadsticks and wafers, a crane made of a candy cane with a strawberry on its hook, a ladder of pretzel sticks, the foreman with his drawing, two bakers carrying a macaron, a sign *TAART IN UITVOERING*, a sledge on a heap of sugar, a line of ants, and a cup of cocoa with somebody afloat on a marshmallow.
+- **To find inside:** somebody in the lowest tier who is waiting to jump out, a mouse asleep in the chocolate one, the ring in the red one. In the drawers the night shift sleeps in matchboxes, next to the tools and the stores.
+- **How it comes apart:** from the top down, tier by tier: what stands on a lid, the lid, the icing (outwards), the sponge, the plate. The worktop, the drawers and the plinth go last.
+- **The look:** `look:'patisserie'`, a pastry shop with striped wallpaper and a shelf of cakes and jars. The palettes are cream and pink with raspberry on a mint cupboard, pistachio with chocolate, blue with lemon, and chocolate with orange.
+
+What it taught:
+
+- **Too many hidden screws leave the outside bare.** The cap keeps hidden screws and removes visible ones first. With an anchor under everything that stood on the worktop, 116 of the 180 screws on normal were out of sight, and the underside had none at all. Give an anchor only to what has to wait (about 75 here), and count the screws per side at *every* difficulty, not only expert.
+- **Take seams from one list.** Icing, sponge and lid are each cut at their own angles, and `spot()` picks the angle for a screw that lies furthest from the seams of what covers it.
+- **Small round things cost the most triangles.** Drips with one skin, and fewer rings in rosettes and roses, save thousands without a visible difference.
+
+### The robot dog
+
+`robotdog.py` takes the place of the 3D view's robot dog: a tin dog as high as a house that gives a paw in somebody's front garden. It's a Trojan dog: the cats of the street built it, and they're inside. No hand work yet, so running it again is safe. It has 126 parts, and with `screws:[150,180,205,230]` no part is left out at any level; hard and expert both have about 200 screws, because that's all there is room for. Nothing is static.
+
+- **The dog:** riveted panels over ribs, legs with cogs and pistons, a tail in joints, a collar with a name tag, a head with a glass dome, and eyes in which the screw is the iris. One ear listens, the other has dozed off.
+- **Around it:** the kennel of FIKKIE, a real dog who is in love; a postman with his hands up; a letterbox, a hydrant, a bowl, a bone and a ball; a cat on a stepladder who is still painting, and a mechanic with a toolbox. Behind the dog a gnome, a lawnmower and somebody asleep in a deckchair.
+- **To find inside:** a mouse running in a wheel beside the boiler, with a stoker and the lever for the tail; two cats at cards, one asleep in a basket, tins of food; and the captain in the dome. A lookout sits in the crow's nest and one more cat climbs the rope ladder. Under the lawn the room where they thought of it, with a drawing of *PLAN B* and a model; what the real dog buried; and a mole with its jars of worms.
+- **How it comes apart:** the outside in any order you like: leg covers, legs, panels and the head from the dome down. Then the crew, the ribs, the deck, the lawn, and the soil last.
+- **The look:** `look:'suburb'`, a street of houses with red roofs behind a hedge. The palettes are orange with a teal collar, mint with a red one, steel blue with a yellow one, and pink with a purple one.
+
+What it taught:
+
+- **A body on legs can lock itself to the ground.** The lawn's hidden screws wait for the paws, and a belly screw that points down waits for the lawn. So the belly's screws sit far enough up its sides (52° from straight down) to aim past the edge of the lawn, the legs point outwards, and nothing with a screw on top stands under the body.
+- **A screw can be part of the face.** The eyes are dark discs with one screw in the middle: the iris. They look good with the screw in and still make sense without it.
+- **A glass dome needs a hollow collision shape.** As a solid one it swallows the screws of who sits in it.
+- **A burrow much wider than it is high needs `hollow(..., even=True)`.** Without it the mouth gets a toothed edge. It's off by default, so the older models stay the same when they're built again.
+- **Look at burrows and undersides from close by.** The thorns on the rims didn't show from the starting view.
+
 ### Looking around a model
 
 Big and long models made the camera the problem: the house's fence and plants were hard to get into focus, and a long ship's ends are far from the point the view turns around. Since 29 November 2026 (in `game.js`, for the 3D view too):
@@ -414,10 +450,10 @@ How to move around a model is under [Looking around a model](#looking-around-a-m
 
 ### Known limits and next steps
 
-- **File size.** `owl.glb` is 1.3 MB and about 70,000 triangles; `house.glb` is 3.7 MB and about 74,000 triangles, mostly because flat-shaded boxes need their own vertices per face; `corvette.glb` is 1.0 MB and 20,000 triangles; `carrier.glb` is 5.1 MB and 117,000 triangles, mostly the finer curved panels, their bevels and the baked vertex colours (budgets in [UNSCREW-MODEL-QUALITY.md](UNSCREW-MODEL-QUALITY.md#budgets)). Mesh compression (meshopt or Draco, and a decoder in the game) would shrink both a lot. `room.glb` is 4.8 MB and 145,000 triangles, `arcade.glb` 3.4 MB and 86,000, `shuttle.glb` 5.2 MB and 145,000, `harbourcrane.glb` 4.8 MB and 116,000, `mill.glb` 5.1 MB and 111,000, `watertower.glb` 5.2 MB and 119,000, `castle.glb` 6.2 MB and 132,000, `steamtrain.glb` 5.0 MB and 119,000, `cottage.glb` 5.9 MB and 138,000, `villa.glb` 3.9 MB and 96,000, `fireengine.glb` 4.5 MB and 111,000, `canalhouse.glb` 6.4 MB and 137,000, `camper.glb` 4.7 MB and 126,000, `kitchen.glb` 5.7 MB and 141,000, `windturbine.glb` 5.2 MB and 144,000, `pagoda.glb` 6.4 MB and 151,000. Since the castle, `export_glb` stores the baked shading in 8 bits instead of 16 (`slim`), which saves 4 bytes per vertex: about 0.7 MB for the castle. The older models get it the next time they're exported. Each loads the first time a level needs it.
+- **File size.** `owl.glb` is 1.3 MB and about 70,000 triangles; `house.glb` is 3.7 MB and about 74,000 triangles, mostly because flat-shaded boxes need their own vertices per face; `corvette.glb` is 1.0 MB and 20,000 triangles; `carrier.glb` is 5.1 MB and 117,000 triangles, mostly the finer curved panels, their bevels and the baked vertex colours (budgets in [UNSCREW-MODEL-QUALITY.md](UNSCREW-MODEL-QUALITY.md#budgets)). Mesh compression (meshopt or Draco, and a decoder in the game) would shrink both a lot. `room.glb` is 4.8 MB and 145,000 triangles, `arcade.glb` 3.4 MB and 86,000, `shuttle.glb` 5.2 MB and 145,000, `harbourcrane.glb` 4.8 MB and 116,000, `mill.glb` 5.1 MB and 111,000, `watertower.glb` 5.2 MB and 119,000, `castle.glb` 6.2 MB and 132,000, `steamtrain.glb` 5.0 MB and 119,000, `cottage.glb` 5.9 MB and 138,000, `villa.glb` 3.9 MB and 96,000, `fireengine.glb` 4.5 MB and 111,000, `canalhouse.glb` 6.4 MB and 137,000, `camper.glb` 4.7 MB and 126,000, `kitchen.glb` 5.7 MB and 141,000, `windturbine.glb` 5.2 MB and 144,000, `pagoda.glb` 6.4 MB and 151,000, `cake.glb` 5.4 MB and 160,000, `robotdog.glb` 5.4 MB and 140,000. Since the castle, `export_glb` stores the baked shading in 8 bits instead of 16 (`slim`), which saves 4 bytes per vertex: about 0.7 MB for the castle. The older models get it the next time they're exported. Each loads the first time a level needs it.
 - **Drawing the house is heavy.** With every screw in place it was about 1,950 draw calls (fewer now, with fewer parts and screws) and 700,000 triangles a frame (shadows included), against about 400 for the owl. Untested on a slow phone. Helpers if it stutters: draw only when something changes (the game draws every frame now), drop the screws' shadows, or merge each part's decoration into fewer meshes.
 - **Progress within a level isn't saved.** A house level takes a while; leaving the game halfway starts the level over.
-- **Look.** The game lights models with its own light (`LOOKS` in `game.js`: the studio, `look:'space'` for ships, `'arcade'`, `'orbit'`, `'harbour'`, `'polder'`, `'desert'`, `'valley'`, `'alps'`, `'woodland'`, `'riviera'`, `'city'`, `'canal'`, `'lakeside'`, `'home'`, `'offshore'` or `'temple'`) and plain materials, with baked shading in the vertex colours where a model has it (`bake_shading`), so a model can look flatter in the game than in a Blender render. Textures aren't used yet: export leaves out texture coordinates.
+- **Look.** The game lights models with its own light (`LOOKS` in `game.js`: the studio, `look:'space'` for ships, `'arcade'`, `'orbit'`, `'harbour'`, `'polder'`, `'desert'`, `'valley'`, `'alps'`, `'woodland'`, `'riviera'`, `'city'`, `'canal'`, `'lakeside'`, `'home'`, `'offshore'`, `'temple'`, `'patisserie'` or `'suburb'`) and plain materials, with baked shading in the vertex colours where a model has it (`bake_shading`), so a model can look flatter in the game than in a Blender render. Textures aren't used yet: export leaves out texture coordinates.
 
 ## Blender MCP setup
 

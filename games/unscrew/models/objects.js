@@ -2,35 +2,6 @@
 // Each generator builds one model from the building blocks in kit.js and registers it with model().
 // Catalogue, rules and recipe: docs/UNSCREW-MODELS.md. A new model also goes at the end of models/order.js.
 
-function genCake(R,cfg){
-  const cx=cfg.cx,y0=pad(R,4.6,R.pick(['#efe3cf','#f3d9d9','#dfe8f3'])),pal=R.pick(PALS),acc=R.pick(PALS.filter(p=>p!==pal));
-  const nT=2+(cx>0.35?1:0)+(cx>0.9?1:0),rt=[2.9,2.2,1.5,0.8],ht=[1.15,1.0,0.9,0.8];
-  // the cake board: its screws all sit under the first tier, so it is the last thing to come off
-  const board=cyl(3.4,0.16,'#d9dee6',V(0,y0+0.08,0),Q(),{side:false});
-  let y=y0+0.16;const tiers=[];
-  for(let i=0;i<nT;i++){const r=rt[i],h=ht[i],core=cyl(r,h,i%2?'#d9b88a':'#c9a173',V(0,y+h/2,0),Q(),{sideN:10});
-    const cols=i%2?[acc.light,acc.main]:[pal.light,pal.main],pn=cladCyl(core,10,{cols,phase:0});tiers.push({core,pn,r,h,y});
-    // fondant squares over one column of screws of some panels
-    if(cx>0.3+i*0.35)pn.forEach((p,k)=>{const cs=axisOffs(p.box.w);if(k%2===0)onFace(p,'+z',cs.length>1?cs[0]:0,0,0.6,0.9*Math.min(1,h/1.15),0.14,i%2?pal.dark:acc.dark)});
-    // a ring of icing dollops on the exposed part of the tier's top, each over one screw of the core
-    if(i<nT-1){const ring=r-0.1,nD=4+Math.round(cx*3)+i;
-      for(let k=0;k<nD;k++){const a=(k+0.5)/nD*Math.PI*2,x=Math.cos(a)*ring,z=Math.sin(a)*ring;addSlot(core,V(x,h/2,z),UPV);
-        cyl(0.19,0.14,'#fff6f0',V(x,y+h+0.07,z),Q(),{seg:6,side:false})}}
-    y+=h}
-  // sprinkles between the screws of the lowest tier
-  if(cx>0.6)for(const p of tiers[0].pn)for(let k=0;k<4;k++){const s=new THREE.Mesh(new THREE.BoxGeometry(0.1,0.04,0.03),partMat(R.pick(GLASS)));s.position.set(R.f(-0.15,0.15),R.f(-0.5,0.5),0.09);s.rotation.z=R.f(0,3);decor(p,s)}
-  // the top: a plate over the last tier's screws, candles standing on the plate's own screws, and a cherry
-  const top=tiers[nT-1],cap=cyl(top.r+PT,0.2,'#fff6f0',V(0,y+0.1,0),Q(),{side:false});
-  if(cx>0.1)for(let k=0;k<3;k++){const a=k/3*Math.PI*2+0.5,x=Math.cos(a)*(top.r+PT)*0.55,z=Math.sin(a)*(top.r+PT)*0.55;
-    const cd=cyl(0.2,0.55,R.pick(['#ff9fb2','#8be3ff','#ffd166']),V(x,y+0.2+0.275,z),Q(),{side:false});
-    const fl=new THREE.Mesh(new THREE.ConeGeometry(0.07,0.2,8),partMat('#ffb020',{emissive:srgb('#ff9a00'),emissiveIntensity:.7}));fl.position.y=0.4;decor(cd,fl)}
-  const ch=cyl(0.3,0.32,'#d63a5a',V(0,y+0.2+0.16,0),Q(),{side:false});
-  const stem=new THREE.Mesh(new THREE.CylinderGeometry(0.02,0.02,0.3,6),partMat('#4f7f3a'));stem.position.set(0.06,0.25,0);stem.rotation.z=-0.3;decor(ch,stem);
-  // berries on the table
-  for(const a of R.shuffle([20,75,140,200,260,320]).slice(0,2+Math.round(cx*2))){const t=a*Math.PI/180;blob(0.36,'#e03a5a',V(Math.cos(t)*4.0,y0+0.32,Math.sin(t)*4.0),R,3)}
-}
-model('cake','objects',genCake);
-
 function genBurger(R,cfg){
   const cx=cfg.cx,y0=pad(R,4.6,R.pick(['#efe3cf','#dfe8f3','#f3e2c7'])),pal=R.pick(PALS),acc=R.pick(PALS.filter(p=>p!==pal));
   const BUN=R.pick(['#e3a857','#dba04f','#e8b366']),BX=-0.9;
