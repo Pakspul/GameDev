@@ -15,7 +15,7 @@
 // screws: the most screws a level has on easy, normal, hard and expert (instead of the difficulty's cap in cfgFor()). Every part
 //   keeps at least one screw, so a model with more parts than that has more screws: keep the parts below these numbers.
 // view: where the camera starts, {az, pol} in radians (game.js, VIEW0), e.g. side-on for a long model.
-// look: its own light and backdrop (LOOKS in game.js): 'space' for ships, 'orbit' high above the earth, 'harbour', 'polder', 'desert', 'valley' and 'alps' for models on a slice of land, 'arcade' for a dim games hall. Without it, the studio of the 2D and 3D views.
+// look: its own light and backdrop (LOOKS in game.js): 'space' for ships, 'orbit' high above the earth, 'harbour', 'polder', 'desert', 'valley', 'alps', 'woodland' and 'riviera' for models on a slice of land, 'arcade' for a dim games hall. Without it, the studio of the 2D and 3D views.
 // Every realism model may use its bottom: finalize() keeps screws facing down (it drops them in 3D).
 const REAL_MODELS=[
   {name:'owl',cat:'animals',file:'real/owl.glb',palettes:[null,
@@ -86,7 +86,19 @@ const REAL_MODELS=[
   {name:'steamtrain',cat:'vehicles',file:'real/steamtrain.glb',screws:[145,175,210,240],view:{az:0.5,pol:1.2},look:'alps',palettes:[null,
     {livery:'#1f5fa8',livery_b:'#174679',coach:'#1f5fa8',coach_b:'#f6ecd2',wheel:'#d8433a',frame:'#b5352d',velvet:'#c58a2f',smoke:'#2b2f38',dress:'#c9493f',signal:'#e23b30'},
     {livery:'#a62f35',livery_b:'#7a2027',coach:'#7d2430',coach_b:'#f0dcb4',wheel:'#33363d',frame:'#33363d',velvet:'#2f6b5f',smoke:'#2a2b30',roof:'#8f9aa3',roof_b:'#737e88',fir:'#4f7f4a',fir_b:'#6a9a5a'},
-    {livery:'#33363d',livery_b:'#24262b',coach:'#5b3f86',coach_b:'#e9e2f0',wheel:'#d98b2b',frame:'#b56d1f',lining:'#f0c04e',velvet:'#3f7f9a',smoke:'#23252a',grass:'#b5a552',grass_b:'#96853c',fir:'#4a7a5f',stone:'#b8a58a',stone_b:'#a08c70'}]}];
+    {livery:'#33363d',livery_b:'#24262b',coach:'#5b3f86',coach_b:'#e9e2f0',wheel:'#d98b2b',frame:'#b56d1f',lining:'#f0c04e',velvet:'#3f7f9a',smoke:'#23252a',grass:'#b5a552',grass_b:'#96853c',fir:'#4a7a5f',stone:'#b8a58a',stone_b:'#a08c70'}]},
+  // The cottage, instead of the 3D view's: Grandmother's, thatched, at the edge of the wood. The wolf is in her bed, she is in the
+  // wardrobe and Little Red Riding Hood is at the gate; mice in the cellar, rabbits under the carrots, a mole under the tree
+  {name:'cottage',cat:'houses',file:'real/cottage.glb',screws:[150,180,210,240],view:{az:0.4,pol:1.15},look:'woodland',palettes:[null,
+    {mortar:'#d9d3c6',stone:'#cfc6b6',stone_b:'#b9ae9c',trim:'#f4f0e6',thatch:'#9a8862',ridge:'#b39f73',straw_b:'#76653f',paint:'#5c86b4',paint_b:'#41678f',rose:'#f4ead2',rose_b:'#ffd98a',blossom:'#fbf3ee',blossom_b:'#ffffff',chair:'#c27a4e'},
+    {mortar:'#f0e6d6',stone:'#f8f1e4',stone_b:'#efe3cf',trim:'#c98f6b',thatch:'#a8824e',ridge:'#c2995c',straw_b:'#7d5c33',paint:'#b8453f',paint_b:'#8f322f',rose:'#f08a3c',rose_b:'#ffc46b',blossom:'#e8893a',blossom_b:'#f4b64a',leaf:'#b5813a',leaf_b:'#d3a043',grass:'#a3ad55',grass_b:'#858f3f',fir:'#4c7350',tile:'#a85a40',chair:'#8a5a7c'},
+    {mortar:'#c98f7a',stone:'#c5705a',stone_b:'#ad5a47',trim:'#ecdcc0',thatch:'#c0a467',ridge:'#d9bd7c',straw_b:'#94783f',paint:'#8a6bb0',paint_b:'#6a4d90',rose:'#a65fc4',rose_b:'#d9b0ea',blossom:'#d3b4ee',blossom_b:'#f0e2fa',chair:'#d59a3f'}]},
+  // The villa, instead of the 3D view's: white and modern, above the sea, with an infinity pool and a hot tub on the roof terrace.
+  // The owner used to be a secret agent: a red roadster in the garage, and a yellow submarine in the sea cave under the living room
+  {name:'villa',cat:'houses',file:'real/villa.glb',screws:[130,160,190,220],view:{az:-0.45,pol:1.12},look:'riviera',palettes:[null,
+    {white:'#f3e4cf',plaster:'#ecd3b4',stone:'#d99b72',stone_b:'#c58459',wood:'#7d4b34',wood_b:'#633826',deck:'#a4694a',rock:'#c98a62',rock_b:'#ad6f4b',rock_c:'#dda47c',paving:'#f0d9bd',car:'#e9e4d8',vespa:'#f0b63c',cushion:'#c9433f',cushion_b:'#e0a22f',throw:'#c9433f',bloom:'#f08a2c',bloom_b:'#ffc05a'},
+    {white:'#f4f8fa',plaster:'#dbe7ec',stone:'#9fb0b8',stone_b:'#879aa4',wood:'#6f8fa6',wood_b:'#587890',deck:'#b9a88f',rock:'#b9b3a8',rock_b:'#9c958a',rock_c:'#d0cabf',paving:'#e9ecec',car:'#1f6fb5',vespa:'#f27f6b',cushion:'#1f6fb5',cushion_b:'#f27f6b',throw:'#1f6fb5',towel:'#f27f6b',bloom:'#6a5fd0',bloom_b:'#a79bf0',sub:'#f0643c',sub_b:'#f4f1e8'},
+    {white:'#4a5058',plaster:'#c9c2b6',stone:'#8a7f73',stone_b:'#73695f',wood:'#d39a5a',wood_b:'#bd8446',frame:'#24272c',deck:'#c79a68',rock:'#a99e90',rock_b:'#8c8174',rock_c:'#c4b9a9',paving:'#cfc8bc',car:'#f2b42a',vespa:'#c9433f',cushion:'#f2b42a',cushion_b:'#6d8f5a',throw:'#6d8f5a',bloom:'#f4f1ea',bloom_b:'#ffe3ea',sub:'#3fb8a8',sub_b:'#f2b42a'}]}];
 
 const REAL={parts:{},loads:{},has(name){return!!this.parts[name]},
   // One model, or every model without a name (the inspector and the scripts)
@@ -124,10 +136,10 @@ function realGen(m){return(R,cfg)=>{
   const pal=m.palettes?R.pick(m.palettes):null,keep=o=>!(+o.userData.minCx>cfg.cx);BLD.cap=m.screws||null;BLD.view=m.view||null;BLD.look=m.look||null;
   for(const t of parts){if(t.minCx>cfg.cx)continue;
     const mesh=new THREE.Mesh(t.geo,paintMat(t.mat,pal));mesh.position.copy(t.pos);mesh.quaternion.copy(t.quat);mesh.scale.copy(t.scale);mesh.name=t.name;
-    const p=regPart(mesh,t.proxy||t.geo,{static:t.static});p.label=t.name;
+    const p=regPart(mesh,t.proxy||t.geo,{static:t.static});p.label=t.name;if(mesh.material.transparent)mesh.castShadow=false; // glass
     for(const s of t.slots)if(s.minCx<=cfg.cx)addSlot(p,s.p,s.n,s.force);
     for(const d of t.decor){if(!keep(d))continue;const c=d.clone(true),drop=[];
-      c.traverse(o=>{if(o!==c&&!keep(o))drop.push(o);if(o.isMesh){o.material=paintMat(o.material,pal);o.castShadow=o.receiveShadow=true}});
+      c.traverse(o=>{if(o!==c&&!keep(o))drop.push(o);if(o.isMesh){o.material=paintMat(o.material,pal);o.receiveShadow=true;o.castShadow=!o.material.transparent}});
       drop.forEach(o=>o.parent&&o.parent.remove(o));mesh.add(c)}
     mesh.updateMatrixWorld(true)}}}
 

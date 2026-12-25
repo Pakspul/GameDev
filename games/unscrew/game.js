@@ -187,7 +187,9 @@ const LOOKS={studio:{env:0.45,hemi:0.2,sun:0.9,rim:0.15,sunC:'#fff4e6',rimC:'#db
   polder:{env:0.46,hemi:0.26,sun:1.0,rim:0.35,sunC:'#fff0d2',rimC:'#cfe6ff',room:'#c6cdc9',ground:false,under:0.75},
   desert:{env:0.42,hemi:0.2,sun:1.12,rim:0.45,sunC:'#ffdcae',rimC:'#c9d6ff',room:'#d0bfae',ground:false,under:0.8},
   valley:{env:0.44,hemi:0.24,sun:1.05,rim:0.42,sunC:'#ffe9c4',rimC:'#c4dcff',room:'#c6cbcf',ground:false,under:0.78},
-  alps:{env:0.45,hemi:0.24,sun:1.08,rim:0.45,sunC:'#fff1da',rimC:'#c4dcff',room:'#c5ccd4',ground:false,under:0.78}};
+  alps:{env:0.45,hemi:0.24,sun:1.08,rim:0.45,sunC:'#fff1da',rimC:'#c4dcff',room:'#c5ccd4',ground:false,under:0.78},
+  woodland:{env:0.45,hemi:0.26,sun:1.04,rim:0.4,sunC:'#fff0cf',rimC:'#cfe8e0',room:'#c8cfc6',ground:false,under:0.78},
+  riviera:{env:0.46,hemi:0.24,sun:1.08,rim:0.5,sunC:'#ffe2b4',rimC:'#bfe4ff',room:'#cfd0cd',ground:false,under:0.8}};
 let LOOK=LOOKS.studio;
 // A photo studio as a scene, after three.js's RoomEnvironment (MIT): a grey room lit by glowing panels, warm on the sun's
 // side and cool on the other. PMREMGenerator blurs it once at startup into light and reflections for every material
