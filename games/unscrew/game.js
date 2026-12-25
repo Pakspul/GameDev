@@ -178,7 +178,7 @@ const sfx={unscrew(){for(let i=0;i<4;i++)tick(i*0.06,0.28,2600+i*400);tone(420,0
 // A realism model can bring its own (look in real.js): 'space' is a dark sky without a ground, dim reflections, and a strong
 // key light with a cool rim light from behind, so a ship reads as a big object in space and its lights stand out. 'arcade' is
 // a dim games hall, where screens and signs glow. 'orbit' is the edge of space, with the blue earth below.
-// 'harbour', 'polder', 'desert', 'valley', 'alps', 'woodland', 'riviera', 'city', 'canal', 'lakeside', 'offshore' and 'temple' are outdoors: a sky with a horizon. 'home' is a light room. dark: text on the backdrop turns light (body.look-dark in style.css).
+// 'harbour', 'polder', 'desert', 'valley', 'alps', 'woodland', 'riviera', 'city', 'canal', 'lakeside', 'offshore', 'temple' and 'suburb' are outdoors: a sky with a horizon. 'home' is a light room, 'patisserie' a pastry shop. dark: text on the backdrop turns light (body.look-dark in style.css).
 const LOOKS={studio:{env:0.45,hemi:0.2,sun:0.9,rim:0.15,sunC:'#fff4e6',rimC:'#dbe8ff',room:'#c9c4bd',ground:true,under:0.45},
   space:{env:0.2,hemi:0.06,sun:1.4,rim:1.2,sunC:'#fff0da',rimC:'#8fb8ff',room:'#262c3a',ground:false,under:0.9,dark:true},
   arcade:{env:0.32,hemi:0.16,sun:0.95,rim:1.0,sunC:'#ffeedd',rimC:'#ff9ad8',room:'#4a3f6b',ground:true,under:0.7,dark:true},
@@ -194,6 +194,8 @@ const LOOKS={studio:{env:0.45,hemi:0.2,sun:0.9,rim:0.15,sunC:'#fff4e6',rimC:'#db
   canal:{env:0.46,hemi:0.25,sun:1.03,rim:0.42,sunC:'#ffecc8',rimC:'#c6ddf2',room:'#cbcac4',ground:false,under:0.8},
   lakeside:{env:0.45,hemi:0.25,sun:1.08,rim:0.48,sunC:'#ffe6bd',rimC:'#c2dcff',room:'#cbcdca',ground:false,under:0.8},
   offshore:{env:0.46,hemi:0.24,sun:1.05,rim:0.5,sunC:'#ffefd2',rimC:'#bfdcff',room:'#c6ced4',ground:false,under:0.85},
+  patisserie:{env:0.46,hemi:0.22,sun:0.95,rim:0.35,sunC:'#fff0dc',rimC:'#ffd9e6',room:'#e0cfcb',ground:false,under:0.7},
+  suburb:{env:0.45,hemi:0.25,sun:1.08,rim:0.45,sunC:'#fff1d6',rimC:'#c8e0ff',room:'#c9cdcb',ground:false,under:0.8},
   temple:{env:0.45,hemi:0.25,sun:1.05,rim:0.45,sunC:'#ffe3c2',rimC:'#d9d2ff',room:'#d0cac8',ground:false,under:0.8},
   home:{env:0.48,hemi:0.24,sun:1.02,rim:0.32,sunC:'#fff0d8',rimC:'#d6e4ff',room:'#d2cbc0',ground:false,under:0.8}};
 let LOOK=LOOKS.studio;
