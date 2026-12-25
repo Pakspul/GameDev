@@ -12,4 +12,4 @@ Most work happens in Claude Code cloud sessions, from a phone: Claude codes, tes
 
 ## Blender for Unscrew models
 
-Claude can control Blender through MCP to sketch Unscrew models, which are then written as generators in `games/unscrew/models/`. The setup has to be done on each computer. Steps, workflow and troubleshooting are in [docs/UNSCREW-BLENDER.md](docs/UNSCREW-BLENDER.md).
+Unscrew's 3D models are made in Blender, by a Python build script per model in `blender/unscrew/`, and loaded by the game as `.glb` files. In a cloud session Claude runs Blender without a screen (`bpy`); on a computer it can also control Blender through MCP, which has to be set up on each one. Steps, workflow and troubleshooting are in [docs/UNSCREW-BLENDER.md](docs/UNSCREW-BLENDER.md).

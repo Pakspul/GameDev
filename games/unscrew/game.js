@@ -14,10 +14,9 @@ function cfgFor(diff,level){
   return{...D,diff,C:Math.min(D.Cmax,D.C0+Math.floor((level-1)/3)),cx:Math.min(1.6,D.cx0+(level-1)/12)};
 }
 
-/* ----- 3D: the models live in models/ (kit.js, one file per category, order.js builds GENS3D) ----- */
+/* ----- 3D: the Blender models in real/ (real.js), which must be loaded first (whenReady) ----- */
+// The mode is called 'real' in the code and in saves: until December 2026 there was a '3d' view as well, with models built in code
 function pickFrom(list,tag,diff,level,salt){const n=list.length,cyc=Math.floor((level-1)/n);const ord=rng(`${tag}|${diff}|${cyc}|${salt}`).shuffle([...Array(n).keys()]);return list[ord[(level-1)%n]]}
-function pick3D(diff,level,salt){return pickFrom(GENS3D,'cyc',diff,level,salt)}
-// realism: the Blender models in real/ (real.js), which must be loaded first (whenReady)
 function pickReal(diff,level,salt){return pickFrom(GENS_REAL,'real',diff,level,salt)}
 
 /* ----- 2D generator: opaque plates stacked flush ----- */
@@ -43,7 +42,7 @@ function makePlate(pl,y,col,t){
   pl.slots.forEach(([a,b])=>addSlot(p,V(a,t/2,-b),UPV))}
 function gen2D(R,cfg){
   const BW=7.2,BH=9.8,t=0.2;
-  const board=box(BW+0.7,0.3,BH+0.7,'#d7b37c',V(0,-0.15,0),Q(),{static:true,r:0.12});
+  const board=addPart(roundedBoxGeo(BW+0.7,0.3,BH+0.7,0.12),'#d7b37c',V(0,-0.15,0),Q(),{static:true,proxy:new THREE.BoxGeometry(BW+0.7,0.3,BH+0.7)});
   const hg=new THREE.CircleGeometry(0.07,10);hg.rotateX(-Math.PI/2);const pts=[];
   for(let x=-BW/2+0.3;x<=BW/2-0.29;x+=0.6)for(let z=-BH/2+0.2;z<=BH/2-0.19;z+=0.6)pts.push([x,z]);
   const im=new THREE.InstancedMesh(hg,new THREE.MeshBasicMaterial({color:srgb('#9a7445')}),pts.length);const mm=new THREE.Matrix4();
@@ -83,7 +82,7 @@ function finalize(R,cfg,mode){
   for(const p of R.shuffle(rem.slice())){
     const others=all.filter(m=>m!==p.ray),vs=[];
     for(const s of p.slots){const wp=p.mesh.localToWorld(s.p.clone()),wn=s.n.clone().applyQuaternion(p.mesh.quaternion).normalize();
-      if((mode!=='real'&&wn.y<-0.3)||wp.y<0.1)continue;/* realism uses the bottom too: screws facing down */const[t1,t2]=basis(wn);let state=null,ok=true;
+      if(wp.y<0.1)continue;const[t1,t2]=basis(wn);let state=null,ok=true;
       for(const[a,b]of[[0,0],[rr,0],[-rr,0],[0,rr],[0,-rr]]){
         o.copy(wp).addScaledVector(wn,h0).addScaledVector(t1,a).addScaledVector(t2,b);rc.set(o,wn);rc.near=0;rc.far=1000;
         const hits=rc.intersectObjects(others,false),c0=new Map(),c1=new Map();let near=false,stat=false;
@@ -97,7 +96,7 @@ function finalize(R,cfg,mode){
     for(const s of vs.filter(s=>s.force).concat(rest)){if(!s.force&&mine.length>=k)break;if(close(s.p,s.n))continue;
       const sc={part:p,p:s.p,n:s.n,scale:S,force:s.force,hid:s.hid};mine.push(sc);chosen.push(sc)}
     p.screws=mine}
-  let total=chosen.length;const cap=BLD.cap?BLD.cap[['easy','normal','hard','expert'].indexOf(cfg.diff)]:cfg.cap; // a realism model sets its own (screws in real.js)
+  let total=chosen.length;const cap=BLD.cap?BLD.cap[['easy','normal','hard','expert'].indexOf(cfg.diff)]:cfg.cap; // a 3D model sets its own (screws in real.js)
   if(total>cap){const pool=R.shuffle(chosen.slice()).sort((a,b)=>(a.force+a.hid*2)-(b.force+b.hid*2));
     for(const c of pool){if(total<=cap)break;if(c.part.screws.length<=1)continue;c.part.screws.splice(c.part.screws.indexOf(c),1);total--}}
   const kill=p=>{if(p.dead)return;p.dead=true;BLD.group.remove(p.mesh);disposeTree(p.mesh)};
@@ -127,11 +126,11 @@ function finalize(R,cfg,mode){
   const sph=bb.getBoundingSphere(new THREE.Sphere());
   return{group:BLD.group,parts:liveParts,screws:order,queue,center:sph.center,radius:sph.radius,bbox:bb,mode,S,bounds:BLD.bounds,view:BLD.view||VIEW0,look:BLD.look||'studio'}}
 // model: a model's name, to build that one instead of the one the level number picks (free play)
-function modelGen(mode,name){const m=(mode==='real'?GENS_REAL:GENS3D).find(g=>g[0]===name);if(!m)throw new Error(`Unscrew: no ${mode} model "${name}"`);return m}
+function modelGen(name){const m=GENS_REAL.find(g=>g[0]===name);if(!m)throw new Error(`Unscrew: no 3D model "${name}"`);return m}
 function buildLevel(mode,diff,level,cfg,salt='',model=null){
   for(let attempt=0;attempt<10;attempt++){
     const R=rng(`${mode}|${diff}|${level}|${salt}|${attempt}`);BLD={group:new THREE.Group(),parts:[]};let name='plates';
-    if(mode==='2d')gen2D(R,cfg);else{const[nm,fn]=model?modelGen(mode,model):mode==='real'?pickReal(diff,level,salt):pick3D(diff,level,salt);name=nm;fn(R,cfg)}
+    if(mode==='2d')gen2D(R,cfg);else{const[nm,fn]=model?modelGen(model):pickReal(diff,level,salt);name=nm;fn(R,cfg)}
     const res=finalize(R,cfg,mode);if(res){res.name=name;return res}disposeTree(BLD.group)}
   throw new Error('Level generation failed')}
 /*GEN-END*/
@@ -142,7 +141,10 @@ const _t=I18n.t;
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const SKEY='unscrew.v2';
 let save={};try{save=JSON.parse(localStorage.getItem(SKEY))||{}}catch(e){}
-save={best:{},runs:{},stars:{},sound:true,sel:{mode:'3d',diff:'normal'},coins:ECO.start,inv:{},free:{mode:'3d',name:MODEL_ORDER[0],diff:null},...save};
+save={best:{},runs:{},stars:{},sound:true,sel:{mode:'real',diff:'normal'},coins:ECO.start,inv:{},free:{name:REAL_MODELS[0].name,diff:null},...save};
+// The old 3D view made way for the Blender models, which are the 3D view now. Its stars, runs and best scores ('3d-…') stay
+// in the save, unused: they belong to other levels.
+if(save.sel.mode==='3d')save.sel.mode='real';
 // Tools used to be bought ahead and stocked. Now you pay when you use one, at the price of the
 // difficulty you're playing (docs/ECONOMY.md), so any stocked tools are refunded once.
 for(const id in save.inv){save.coins+=(save.inv[id]||0)*(LEGACY_TOOL_PRICE[id]||0)}save.inv={};
@@ -175,7 +177,7 @@ const sfx={unscrew(){for(let i=0;i<4;i++)tick(i*0.06,0.28,2600+i*400);tone(420,0
 
 /* --- three setup --- */
 // Lighting balance. The studio environment gives soft light from every side and the reflections; the sun adds shape and shadows.
-// A realism model can bring its own (look in real.js): 'space' is a dark sky without a ground, dim reflections, and a strong
+// A 3D model can bring its own (look in real.js): 'space' is a dark sky without a ground, dim reflections, and a strong
 // key light with a cool rim light from behind, so a ship reads as a big object in space and its lights stand out. 'arcade' is
 // a dim games hall, where screens and signs glow. 'orbit' is the edge of space, with the blue earth below.
 // 'harbour', 'polder', 'desert', 'valley', 'alps', 'woodland', 'riviera', 'city', 'canal', 'lakeside', 'offshore', 'temple', 'suburb', 'savanna', 'picnic', 'mars', 'nightcoast' (after dark) and 'derby' are outdoors: a sky with a horizon. 'home' is a light room, 'patisserie' a pastry shop, 'workshop' a brick workshop with tall windows. dark: text on the backdrop turns light (body.look-dark in style.css).
@@ -249,7 +251,7 @@ const SG=(()=>{const head=new THREE.LatheGeometry([[0,0],[0.205,0],[0.21,0.035],
   const sh=new THREE.CylinderGeometry(0.06,0.045,0.4,10);sh.translate(0,-0.2,0);
   const dark=mergeGeos([c1,c2,sh]),hit=new THREE.SphereGeometry(0.31,10,8);hit.translate(0,0.05,0);
   [head,dark,hit].forEach(g=>g.userData.shared=true);return{head,dark,hit}})();
-// Realism mode's screw: a domed head with a deep cross recess, and a threaded shank that shows while it turns out.
+// The 3D view's screw: a domed head with a deep cross recess, and a threaded shank that shows while it turns out.
 // Head and recess are one mesh. Vertex colours darken the recess the deeper it goes, and its reflections with it
 // (realMats), standing in for the shadow inside, so it reads as a hole and not as a cross painted on top.
 const SGR=(()=>{
@@ -305,7 +307,7 @@ const dimSpecular=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <ao
 const realMats=SCREW_COLORS.map(c=>{const m=new THREE.MeshStandardMaterial({color:srgb(c.hex),roughness:.3,metalness:.18,vertexColors:true});m.onBeforeCompile=dimSpecular;return shared(m)});
 const ghostRealMats=SCREW_COLORS.map(c=>shared(new THREE.MeshBasicMaterial({color:srgb(c.hex),vertexColors:true,transparent:true,opacity:.9,depthTest:false})));
 const shankMat=shared(new THREE.MeshStandardMaterial({color:srgb('#b4bcc6'),roughness:.3,metalness:.85}));
-// Paints a screw in its colour, or as a ghost seen through the model (x-ray): its head and its cross (a realism head has both)
+// Paints a screw in its colour, or as a ghost seen through the model (x-ray): its head and its cross (a 3D head has both)
 function screwLook(s,ghost){const[h,d]=s.group.children;h.castShadow=!ghost;h.renderOrder=d.renderOrder=ghost?30:0;
   if(s.real){h.material=(ghost?ghostRealMats:realMats)[s.color];return}
   h.material=(ghost?ghostMats:headMats)[s.color];d.material=ghost?ghostDark:darkMat}
@@ -314,7 +316,7 @@ let CUR=null,LS=null,state='menu',anims=[];
 // replay: a single cleared level played again for more stars, outside the run (no lives, score or run saved)
 // free: free play, {name, salt}: one model of your choice on a difficulty of your choice (always with replay:true too).
 //   Nothing is saved: no stars, no coins, no run. salt makes a fresh layout each time; Restart keeps it.
-const G={mode:'3d',diff:'normal',level:1,score:0,hearts:3,replay:false,free:null};
+const G={mode:'real',diff:'normal',level:1,score:0,hearts:3,replay:false,free:null};
 // The camera orbits the object all the way round: az horizontally, pol from straight above (0) to straight below (PI).
 // The model itself never turns, so screw positions, raycasts and the sun's shadows stay in world space.
 // fit: the distance that frames the model from its starting view; far: the one that frames it from every side.
@@ -353,7 +355,7 @@ function look(s){if(s.state!=='in')return;const g=s.group,xr=LS&&LS.xrayUntil>pe
 function spawnScrews(lv){const meshes=lv.parts.filter(p=>!p.static).map(p=>p.ray);
   const real=lv.mode==='real';
   lv.screws.forEach(s=>{const g=new THREE.Group(),h=new THREE.Mesh(real?SGR.head:SG.head,headMats[s.color]),d=new THREE.Mesh(real?SGR.shank:SG.dark,real?shankMat:darkMat),hit=new THREE.Mesh(SG.hit,hitMat);
-    s.real=real;if(real)d.visible=false; // a realism screw's shank only shows while it turns out
+    s.real=real;if(real)d.visible=false; // a 3D screw's shank only shows while it turns out
     if(lv.mode==='2d')hit.scale.setScalar(1.1);g.add(h,d,hit);g.position.copy(s.p);g.quaternion.setFromUnitVectors(UPV,s.n);g.rotateY(Math.random()*Math.PI);
     g.scale.setScalar(s.scale);s.baseQ=g.quaternion.clone();s.group=g;s.hit=hit;hit.userData.screw=s;s.state='in';lv.group.add(g);
     s.blocker=firstBlocker(s,meshes);look(s)});return meshes}
@@ -469,7 +471,7 @@ function renderTools(){const el=$('#tools');if(!el.children.length){el.innerHTML
 function nextBox(){return LS.qi<LS.queue.length?{c:LS.queue[LS.qi++],n:0,arrived:0,state:'ready'}:null}
 const bestBox=c=>bestBoxOf(LS.boxes.filter(b=>b&&b.state==='ready'),c);
 const key=(m=G.mode,d=G.diff)=>m+'-'+d;
-// A realism model loads the first time a level shows it; everything else is ready at once. The same arguments as buildLevel()
+// A 3D model loads the first time a level shows it; 2D is ready at once. The same arguments as buildLevel()
 const whenReady=(mode,diff,level,salt='',model=null)=>mode==='real'?REAL.load(model||pickReal(diff,level,salt)[0]):Promise.resolve();
 let startTk=0;
 function startLevel(){
@@ -483,7 +485,7 @@ function startLevel(){
     for(let i=0;i<cfg.K;i++)LS.boxes.push(nextBox());
     renderTop();renderBoxes();renderRail();renderTools();$('#loading').hidden=true;orbit.auto=false;orbit.tw=null;
     requestAnimationFrame(()=>fitCamera(true));
-    // Realism models use their undersides too: say so once, the first time a level has a screw facing down
+    // 3D models use their undersides too: say so once, the first time a level has a screw facing down
     if(!save.tipBottom&&lv.screws.some(s=>s.n.y<-0.3)){save.tipBottom=true;persist();setTimeout(()=>{if(LS&&LS.lv===lv)toast(_t('tip.bottom'),4500)},900)}
     if(!G.replay){save.runs[key()]={level:G.level,score:G.score,hearts:G.hearts};persist()}},30),
     ()=>{if(tk!==startTk||state!=='play')return;toast(_t('real.fail'),3000);showMenu()})}
@@ -638,16 +640,14 @@ function gameOver(){const b=save.best[key()]||{score:0,level:0};const reached=G.
 /* --- free play: one model of your choice on a difficulty of your choice, next to the run --- */
 // The whole model (complexity at its top, so every detail is there) with the difficulty's boxes, holes and colours of level 1.
 const freeCfg=diff=>({...cfgFor(diff,1),cx:1.6});
-const FREE_MODES=['3d','real'];
-const freeList=mode=>(mode==='real'?GENS_REAL:GENS3D).map(g=>g[0]);
-// The choice is kept in save.free; a model that's gone (or a mode without models) falls back to the first one
-function freeSel(){const f=save.free;if(!FREE_MODES.includes(f.mode))f.mode='3d';if(!freeList(f.mode).includes(f.name))f.name=freeList(f.mode)[0];
+const FREE_MODE='real',freeList=GENS_REAL.map(g=>g[0]);
+// The choice is kept in save.free; a model that's gone falls back to the first one
+function freeSel(){const f=save.free;if(!freeList.includes(f.name))f.name=freeList[0];
   if(!DIFFS.includes(f.diff))f.diff=save.sel.diff;return f}
 let menuView='lobby';
 function playFree(){ensureAudio();const f=freeSel();
-  Object.assign(G,{mode:f.mode,diff:f.diff,level:1,score:0,hearts:3,replay:true,free:{name:f.name,salt:Math.random().toString(36).slice(2,10)}});startLevel()}
-function openFree(){ensureAudio();const f=save.free;if(FREE_MODES.includes(save.sel.mode)&&f.mode!==save.sel.mode&&!f.diff){f.mode=save.sel.mode;f.name=null}
-  freeSel();persist();menuView='free';renderMenu();buildDemo()}
+  Object.assign(G,{mode:FREE_MODE,diff:f.diff,level:1,score:0,hearts:3,replay:true,free:{name:f.name,salt:Math.random().toString(36).slice(2,10)}});startLevel()}
+function openFree(){ensureAudio();freeSel();persist();menuView='free';renderMenu();buildDemo()}
 function closeFree(){menuView='lobby';renderMenu();buildDemo()}
 // Taken apart: the stars are shown for how well it went, but nothing is kept or paid
 function freeComplete(){LS.done=true;const secs=(performance.now()-LS.start)/1000,m=LS.cfg.mult,slow=secs>LS.total*4;
@@ -658,24 +658,23 @@ function freeComplete(){LS.done=true;const secs=(performance.now()-LS.start)/100
   const starRow=`<div class="wstars" role="img" aria-label="${_t('win.stars',{n:stars})}">${[0,1,2].map(i=>`<span class="${i<stars?'':'off'}">★</span>`).join('')}</div>`;
   setTimeout(()=>modal(_t('free.done',{name:_t('obj.'+G.free.name)}),`${starRow}<div class="rows"><div><span>${_t('win.screws')}</span><span>${fmt(base)}</span></div><div><span>${_t('win.time',{t:mm+':'+ss})}</span><span>+${fmt(time)}</span></div><div class="tot"><span>${_t('win.total')}</span><span>${fmt(base+time)}</span></div></div><p class="wnote">${notes.join(' ')}</p>`,
     [[_t('free.again'),()=>playFree(),'primary'],[_t('free.other'),()=>showMenu()]]),reduceMotion?50:650)}
-// The free-play screen in the menu card: the difficulty, the model (3D and realism in one strip), and Play.
+// The free-play screen in the menu card: the difficulty, the model, and Play.
 // It's kept short (no title, no how-to) so the chosen model can turn above it on a phone.
 function renderFree(){const f=freeSel();nav.setBack(closeFree,_t('free.back'));
   const pick=(patch)=>{Object.assign(f,patch);freeSel();persist();renderMenu();buildDemo()};
   const strip=document.createElement('div');strip.className='free-models';strip.setAttribute('role','radiogroup');strip.setAttribute('aria-label',_t('free.model'));
   let chosen=null;
-  FREE_MODES.flatMap(mode=>freeList(mode).map(name=>({mode,name,label:_t('obj.'+name)}))).sort((a,b)=>a.label.localeCompare(b.label,I18n.lang)).forEach(o=>{
-    const b=document.createElement('button'),on=o.mode===f.mode&&o.name===f.name;b.type='button';b.className='free-model';b.dataset.model=o.name;b.dataset.mode=o.mode;
-    b.innerHTML=o.mode==='real'?`${o.label} <small>${modeName('real')}</small>`:o.label;
+  freeList.map(name=>({name,label:_t('obj.'+name)})).sort((a,b)=>a.label.localeCompare(b.label,I18n.lang)).forEach(o=>{
+    const b=document.createElement('button'),on=o.name===f.name;b.type='button';b.className='free-model';b.dataset.model=o.name;b.textContent=o.label;
     b.setAttribute('role','radio');b.setAttribute('aria-checked',String(on));if(on)chosen=b;
-    b.onclick=()=>{if(!on)pick({mode:o.mode,name:o.name})};strip.appendChild(b)});
+    b.onclick=()=>{if(!on)pick({name:o.name})};strip.appendChild(b)});
   const label=Object.assign(document.createElement('p'),{className:'free-label',textContent:_t('free.model')});
   const box=document.createElement('div');box.className='free-pick';box.append(label,strip);
   $('#lobby').replaceChildren(
     GameLobby.tabs({label:_t('menu.difficulty'),value:f.diff,options:DIFFS.map(id=>{const c=freeCfg(id);return{value:id,label:_t('diff.'+id),note:_t('free.diffInfo',{k:c.K,b:c.B,c:c.C})}}),
       onChoose:id=>pick({diff:id})}),
     box,
-    GameLobby.play({eyebrow:_t('menu.free')+' · '+modeName(f.mode)+' · '+_t('diff.'+f.diff),title:_t('obj.'+f.name),text:_t('free.rules'),
+    GameLobby.play({eyebrow:_t('menu.free')+' · '+_t('diff.'+f.diff),title:_t('obj.'+f.name),text:_t('free.rules'),
       action:{label:_t('free.play'),onClick:playFree},more:[{label:_t('free.back'),onClick:closeFree}]}));
   // Keep the chosen model in sight in the strip, which scrolls sideways
   if(chosen)requestAnimationFrame(()=>{strip.scrollLeft=chosen.offsetLeft-(strip.clientWidth-chosen.offsetWidth)/2})}
@@ -685,10 +684,9 @@ function newRun(){Object.assign(G,{mode:save.sel.mode,diff:save.sel.diff,level:1
 // The menu is the lobby (shared/js/gamelobby.js): 2D or 3D, the difficulty, your run, and every level's stars.
 // Levels come one after the other in a run: the run's own level continues the run, any level you've cleared
 // can be replayed on its own for more stars (replayLevel), and a button under the grid picks the next one to perfect.
-const MODE_ICON={'2d':'<svg viewBox="0 0 34 34" aria-hidden="true"><rect x="3" y="5" width="20" height="9" rx="4.5" fill="#8fd3ff"/><rect x="11" y="10" width="9" height="20" rx="4.5" fill="#ffcf70"/><rect x="15" y="16" width="16" height="9" rx="4.5" transform="rotate(-30 23 20)" fill="#b8a4ff"/><circle cx="8" cy="9.5" r="2.4" fill="#ff3d9a"/><circle cx="15.5" cy="25" r="2.4" fill="#1f7bff"/><circle cx="26" cy="17" r="2.4" fill="#8fd61f"/></svg>','3d':'<svg viewBox="0 0 34 34" aria-hidden="true"><path d="M17 3l12 7v14l-12 7-12-7V10z" fill="#7cc68d"/><path d="M17 17l12-7v14l-12 7z" fill="#4f9e64"/><path d="M17 17L5 10l12-7 12 7z" fill="#b8e3b5"/><circle cx="17" cy="10" r="2.4" fill="#ff3d9a"/><circle cx="23" cy="21" r="2.4" fill="#ffcc1a"/><circle cx="10.5" cy="20" r="2.4" fill="#7b4dff"/></svg>'};
-MODE_ICON.real='<svg viewBox="0 0 34 34" aria-hidden="true"><path d="M8 10l1-7 5 5h6l5-5 1 7c2 3 3 6 3 9 0 7-5 12-12 12S5 26 5 19c0-3 1-6 3-9z" fill="#b98a5e"/><circle cx="12" cy="15.5" r="5" fill="#f8ecd8"/><circle cx="22" cy="15.5" r="5" fill="#f8ecd8"/><circle cx="12" cy="15.5" r="2.7" fill="#ffb21e"/><circle cx="22" cy="15.5" r="2.7" fill="#ffb21e"/><circle cx="12" cy="15.5" r="1.2" fill="#231914"/><circle cx="22" cy="15.5" r="1.2" fill="#231914"/><path d="M15.3 20h3.4L17 23.6z" fill="#f0962e"/><path d="M11.5 26.5c1.8 1 3.6 1.4 5.5 1.4s3.7-.4 5.5-1.4" stroke="#f1dfc0" stroke-width="2" fill="none" stroke-linecap="round"/></svg>';
-// The views in the menu. Realism is a trial of models made in Blender (real/real.js); it may replace 3D later
-const MODES=['2d','3d','real'],modeName=m=>_t('mode.'+m);
+const MODE_ICON={'2d':'<svg viewBox="0 0 34 34" aria-hidden="true"><rect x="3" y="5" width="20" height="9" rx="4.5" fill="#8fd3ff"/><rect x="11" y="10" width="9" height="20" rx="4.5" fill="#ffcf70"/><rect x="15" y="16" width="16" height="9" rx="4.5" transform="rotate(-30 23 20)" fill="#b8a4ff"/><circle cx="8" cy="9.5" r="2.4" fill="#ff3d9a"/><circle cx="15.5" cy="25" r="2.4" fill="#1f7bff"/><circle cx="26" cy="17" r="2.4" fill="#8fd61f"/></svg>','real':'<svg viewBox="0 0 34 34" aria-hidden="true"><path d="M17 3l12 7v14l-12 7-12-7V10z" fill="#7cc68d"/><path d="M17 17l12-7v14l-12 7z" fill="#4f9e64"/><path d="M17 17L5 10l12-7 12 7z" fill="#b8e3b5"/><circle cx="17" cy="10" r="2.4" fill="#ff3d9a"/><circle cx="23" cy="21" r="2.4" fill="#ffcc1a"/><circle cx="10.5" cy="20" r="2.4" fill="#7b4dff"/></svg>'};
+// The views in the menu: flat plates, and the models made in Blender (real/real.js)
+const MODES=['2d','real'],modeName=m=>_t('mode.'+m);
 let wallet=null;
 function renderMenu(){const sel=save.sel,k=key(sel.mode,sel.diff),r=save.runs[k],b=save.best[k],st=save.stars[k]||{};
   const reached=Math.max(1,b&&b.level||0,r?r.level:0,...Object.keys(st).map(Number)),sv=Object.values(st).filter(Boolean);
@@ -720,9 +718,10 @@ function renderMenu(){const sel=save.sel,k=key(sel.mode,sel.diff),r=save.runs[k]
 function freeButton(){const b=document.createElement('button');b.className='btn free';b.type='button';
   b.innerHTML=`<span>${_t('menu.free')}</span><small>${_t('menu.freeNote')}</small>`;b.onclick=openFree;return b}
 let demoTk=0;
-// Behind the menu: a model of the chosen mode turning, or in free play the chosen model as you'd play it
-function buildDemo(){const fr=menuView==='free'&&freeSel(),m=fr?fr.mode:save.sel.mode,tk=++demoTk;
-  const args=fr?[m,fr.diff,1,freeCfg(fr.diff),'demo',fr.name]:[m,'normal',m==='2d'?6:1,cfgFor('normal',3),'demo'];
+// Behind the menu: a model of the chosen mode turning, or in free play the chosen model as you'd play it.
+// In 3D that's the owl: a small file, so the menu has its model soon, also on a slow connection
+function buildDemo(){const fr=menuView==='free'&&freeSel(),m=fr?FREE_MODE:save.sel.mode,tk=++demoTk;
+  const args=fr?[m,fr.diff,1,freeCfg(fr.diff),'demo',fr.name]:[m,'normal',m==='2d'?6:1,cfgFor('normal',3),'demo',m==='2d'?null:'owl'];
   const go=()=>{if(tk!==demoTk||state!=='menu')return;const lv=buildLevel(...args);setCurrent(lv);spawnScrews(lv);
     orbit.auto=m!=='2d'&&!reduceMotion;requestAnimationFrame(()=>fitCamera(true))};
   whenReady(m,args[1],args[2],args[4],args[5]).then(go,()=>{if(tk===demoTk)toast(_t('real.fail'),3000)})}

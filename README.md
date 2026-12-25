@@ -80,7 +80,7 @@ docs/               guides
 - [docs/BACKLOG.md](docs/BACKLOG.md): the next games: ten puzzle games and one chaotic action game
 - [docs/HIDDEN-OBJECTS.md](docs/HIDDEN-OBJECTS.md): Nook & Cranny, the hidden-object game: how its scenes are built from a kit of Blender objects, what the first test asks, and the plan
 - [docs/ISSUES.md](docs/ISSUES.md): issues and player feedback, per game
-- [docs/UNSCREW-MODELS.md](docs/UNSCREW-MODELS.md): Unscrew's 3D models by category, ideas for new ones, and a recipe for adding one
+- [docs/UNSCREW-MODELS.md](docs/UNSCREW-MODELS.md): Unscrew's 3D models by category, ideas for new ones, and what makes one a good puzzle
 - [docs/NAMING.md](docs/NAMING.md): notes for choosing the final name ("Honest Arcade" is a working title)
 - [PRIVACY.md](PRIVACY.md): privacy policy (short version: we collect nothing)
 

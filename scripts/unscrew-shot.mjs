@@ -1,6 +1,6 @@
 // Screenshots of an Unscrew model as the game draws it, for judging how a model looks (docs/UNSCREW-MODEL-QUALITY.md).
-//   npm run unscrew:shot -- real:carrier                 levels 1 to 4 (different palettes), no screws, into shots/
-//   npm run unscrew:shot -- real:carrier --screws --levels 1,7 --zoom --out /tmp/x
+//   npm run unscrew:shot -- carrier                      levels 1 to 4 (different palettes), no screws, into shots/
+//   npm run unscrew:shot -- carrier --screws --levels 1,7 --zoom --out /tmp/x
 // It opens the model inspector in a headless browser on its own server, so `npm run dev` needn't be running.
 // --zoom also takes a closer shot of each level; --phone takes one level as a phone shows it, HUD and all.
 import { createRequire } from "node:module";
@@ -16,9 +16,9 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
 const flag = (f) => args.includes(f);
 const opt = (f, d) => (args.includes(f) ? args[args.indexOf(f) + 1] : d);
-const model = args.find((a) => !a.startsWith("--") && !args[args.indexOf(a) - 1]?.match(/^--(levels|out)$/));
+const model = args.find((a) => !a.startsWith("--") && !args[args.indexOf(a) - 1]?.match(/^--(levels|out)$/))?.replace(/^real:/, ""); // "real:carrier" works too
 if (!model) {
-  console.log("usage: npm run unscrew:shot -- <model, e.g. real:carrier> [--levels 1,2,3,4] [--screws] [--zoom] [--phone] [--out dir]");
+  console.log("usage: npm run unscrew:shot -- <model, e.g. carrier> [--levels 1,2,3,4] [--screws] [--zoom] [--phone] [--out dir]");
   process.exit(1);
 }
 const levels = opt("--levels", "1,2,3,4").split(",");
@@ -34,7 +34,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
   page.on("pageerror", (e) => console.log("page error:", e.message));
   await page.goto(url);
-  await page.waitForTimeout(9000); // realism models load on first use
+  await page.waitForTimeout(9000); // models load on first use
   if (!flag("--screws")) await page.getByLabel("Screws").uncheck();
   const clip = { x: 330, y: 120, width: 1060, height: 820 }; // the model, beside the inspector's panel
   for (const lv of levels) {

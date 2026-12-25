@@ -56,7 +56,7 @@ for (const entry of INCLUDE) {
 // Development-only tools never ship in a release build: their folder is removed and the
 // `// <debug> … // </debug>` block that loads them is cut out of the game's script.
 //   slots:   the debug menu and its forcing code, ?debug (TOOL-03)
-//   unscrew: the model inspector, ?models (docs/UNSCREW-MODELS.md)
+//   unscrew: the model inspector, ?models (docs/UNSCREW-BLENDER.md)
 for (const [game, dir, needle] of [["crystal-reels", "src/debug", "debug"], ["unscrew", "dev", "inspector"]]) {
   const gameJs = join(DIST, "games", game, "game.js");
   if (!(await stat(gameJs).catch(() => null))) continue; // not in this build (--game)

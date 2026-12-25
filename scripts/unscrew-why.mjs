@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Why a realism model loses screws or parts. For one model in games/unscrew/real/, over four difficulties at levels 1, 8 and 20:
+// Why a 3D model loses screws or parts. For one model in games/unscrew/real/, over four difficulties at levels 1, 8 and 20:
 //   - the parts that end up without a screw, and so are left out, with the levels where that happens;
 //   - every slot that can never be a screw, and what is in the way: the five rays the game casts (finalize() in game.js),
 //     with the parts close by and the distance. A * marks an anchor;
@@ -16,13 +16,13 @@ import { startServer } from "./serve.mjs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 const model = process.argv[2];
-if (!model) { console.error("usage: npm run unscrew:why -- <realism model>"); process.exit(1); }
+if (!model) { console.error("usage: npm run unscrew:why -- <model>"); process.exit(1); }
 const server = await startServer({ dir: join(dirname(fileURLToPath(import.meta.url)), ".."), port: 0, host: "127.0.0.1" });
 const b = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
 const p = await b.newPage();
 await p.goto(`http://127.0.0.1:${server.address().port}/games/unscrew/index.html`);
 await p.waitForFunction(() => typeof REAL !== "undefined");
-if (!await p.evaluate(m => REAL_MODELS.some(r => r.name === m), model)) { console.error(`no realism model "${model}"`); process.exit(1); }
+if (!await p.evaluate(m => REAL_MODELS.some(r => r.name === m), model)) { console.error(`no 3D model "${model}"`); process.exit(1); }
 await p.evaluate(m => REAL.load(m), model);
 const out=await p.evaluate((model)=>{
   const g=GENS_REAL.find(g=>g[0]===model)[1],lost={},counts={};let n=0;

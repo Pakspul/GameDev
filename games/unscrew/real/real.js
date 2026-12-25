@@ -1,4 +1,5 @@
-// Unscrew's realism mode: finished models made in Blender and loaded as glTF (.glb) files, next to 2D and 3D.
+// Unscrew's 3D models: made in Blender and loaded as glTF (.glb) files. The view is called 'real' in the code and in saves
+// (it began as "realism", next to 3D models built in code; they are all gone).
 // How to make one: docs/UNSCREW-BLENDER.md; the Blender side is in blender/unscrew/.
 // What a .glb must look like (blender/unscrew/unscrew_kit.py says the same from Blender's side):
 //   - every top-level object is a part: one mesh with one material; custom property static=1 for the ground
@@ -7,7 +8,7 @@
 //   - minCx on a part, decoration or slot leaves it out below that complexity (cfgFor() in game.js)
 //   - material names are palette keys, so a level can recolour them
 // A model still changes from level to level: finalize() picks the screws and their colours and proves the level
-// solvable as for any 3D model, minCx adds detail as the difficulty goes up, and palettes recolour it.
+// solvable, minCx adds detail as the difficulty goes up, and palettes recolour it.
 // A model's file loads the first time that model is shown (REAL.load(name)), so nobody downloads a model they don't see.
 
 // Append new models at the end and never reorder: the position decides which model each level shows.
@@ -16,7 +17,7 @@
 //   keeps at least one screw, so a model with more parts than that has more screws: keep the parts below these numbers.
 // view: where the camera starts, {az, pol} in radians (game.js, VIEW0), e.g. side-on for a long model.
 // look: its own light and backdrop (LOOKS in game.js): 'space' for ships, 'orbit' high above the earth, 'harbour', 'polder', 'desert', 'valley', 'alps', 'woodland', 'riviera', 'city', 'canal', 'lakeside', 'offshore', 'temple' and 'suburb' for models on a slice of land or sea, 'home' for a room indoors, 'patisserie' for a pastry shop, 'picnic' for a park, 'mars' for the red planet, 'arcade' for a dim games hall. Without it, the studio of the 2D and 3D views.
-// Every realism model may use its bottom: finalize() keeps screws facing down (it drops them in 3D).
+// Every model may use its bottom: screws may face down.
 const REAL_MODELS=[
   {name:'owl',cat:'animals',file:'real/owl.glb',palettes:[null,
     {owl_main:'#efe9df',owl_dark:'#8c8378',owl_light:'#ffffff',owl_face:'#ffffff',owl_eye:'#ffd23f'},
@@ -179,7 +180,7 @@ const REAL={parts:{},loads:{},has(name){return!!this.parts[name]},
   load(name){
     if(!name)return Promise.all(REAL_MODELS.map(m=>this.load(m.name)));
     if(this.loads[name])return this.loads[name];
-    const m=REAL_MODELS.find(m=>m.name===name);if(!m)return Promise.reject(new Error(`Unscrew: no realism model "${name}"`));
+    const m=REAL_MODELS.find(m=>m.name===name);if(!m)return Promise.reject(new Error(`Unscrew: no 3D model "${name}"`));
     const p=this.loads[name]=new Promise((res,rej)=>new THREE.GLTFLoader().load(m.file,g=>{try{this.parts[name]=prepReal(g.scene,m.file);res()}catch(e){rej(e)}},undefined,
       e=>rej(new Error(`Unscrew: couldn't load ${m.file} (${e&&e.message||e})`))));
     p.catch(e=>{console.error(e);if(this.loads[name]===p)delete this.loads[name]}); // a later call tries again
@@ -204,7 +205,7 @@ function prepReal(scene,file){
 // A glowing material (emission in Blender) glows in its own colour, so a palette recolours the glow too
 function paintMat(m,pal){const c=m.clone();if(pal&&pal[m.name]){c.color.copy(srgb(pal[m.name]));if(c.emissive&&c.emissive.getHex())c.emissive.copy(c.color)}return c}
 
-// The generator for a realism model, called like any 3D generator: gen(R, cfg) fills BLD
+// The generator for a model: gen(R, cfg) fills BLD (kit.js) with its parts
 function realGen(m){return(R,cfg)=>{
   const parts=REAL.parts[m.name];if(!parts)throw new Error(`Unscrew: ${m.file} isn't loaded yet (REAL.load('${m.name}'))`);
   const pal=m.palettes?R.pick(m.palettes):null,keep=o=>!(+o.userData.minCx>cfg.cx);BLD.cap=m.screws||null;BLD.view=m.view||null;BLD.look=m.look||null;

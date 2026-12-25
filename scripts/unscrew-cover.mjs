@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Unscrew's card in the hub: a still from the game itself, with the realism house as the star. The medieval house
+// Unscrew's card in the hub: a still from the game itself, with the 3D house as the star. The medieval house
 // (games/unscrew/real/house.glb) in free play, drawn by the real game in a headless browser, big on the right of
 // the card, while a few screws on the roof turn out. Rerun it when the house or the screws change
 // (docs/UNSCREW-BLENDER.md, "The hub's card").
