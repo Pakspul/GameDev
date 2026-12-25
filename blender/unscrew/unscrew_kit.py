@@ -746,6 +746,108 @@ def slab_into(bm, outer, inner, smooth=True):
     return bm
 
 
+# ----- curved shells: hull panels, tanks, nozzles (shuttle.py) -----
+class Curve:
+    """A smooth line through rows (x, v1, v2, ...) in order of x: curve(x) -> (v1, v2, ...). A monotone cubic, so it never
+    overshoots a point and is flat at every bump and dip. For the size of a hull along its length."""
+
+    def __init__(self, rows):
+        self.x = [r[0] for r in rows]
+        self.v = [[r[k] for r in rows] for k in range(1, len(rows[0]))]
+        self.m = [self._tangents(self.x, vs) for vs in self.v]
+
+    @staticmethod
+    def _tangents(xs, vs):
+        n = len(xs)
+        d = [(vs[i + 1] - vs[i]) / (xs[i + 1] - xs[i]) for i in range(n - 1)]
+        m = [d[0]] + [0.0 if d[i - 1] * d[i] <= 0 else (d[i - 1] + d[i]) / 2 for i in range(1, n - 1)] + [d[-1]]
+        for i in range(n - 1):
+            if d[i] == 0:
+                m[i] = m[i + 1] = 0.0
+                continue
+            a, b = m[i] / d[i], m[i + 1] / d[i]
+            s = a * a + b * b
+            if s > 9:
+                k = 3 / math.sqrt(s)
+                m[i], m[i + 1] = k * a * d[i], k * b * d[i]
+        return m
+
+    def __call__(self, x):
+        x = min(max(x, self.x[0]), self.x[-1])
+        i = 0
+        while i < len(self.x) - 2 and self.x[i + 1] <= x:
+            i += 1
+        h = self.x[i + 1] - self.x[i]
+        s = (x - self.x[i]) / h
+        h00, h10, h01, h11 = 2 * s ** 3 - 3 * s ** 2 + 1, s ** 3 - 2 * s ** 2 + s, -2 * s ** 3 + 3 * s ** 2, s ** 3 - s ** 2
+        return tuple(h00 * v[i] + h10 * h * m[i] + h01 * v[i + 1] + h11 * h * m[i + 1] for v, m in zip(self.v, self.m))
+
+
+def shell(sh, outer, inner, a, b, fine, coarse=None):
+    """A closed curved slab between two surfaces, outer(a, b) and inner(a, b) -> point, over a = (a0, a1) and b = (b0, b1).
+    fine = (na, nb) cuts for the look; coarse the same for the collision shape of a Fine (default: a third of fine)."""
+    def add(bm, n):
+        A = [a[0] + (a[1] - a[0]) * k / n[0] for k in range(n[0] + 1)]
+        B = [b[0] + (b[1] - b[0]) * k / n[1] for k in range(n[1] + 1)]
+        slab_into(bm, [[outer(p, q) for q in B] for p in A], [[inner(p, q) for q in B] for p in A])
+    add(sh.bm, fine)
+    if getattr(sh, 'px', None) is not None:
+        add(sh.px.bm, coarse or (max(1, math.ceil(fine[0] / 3)), max(1, math.ceil(fine[1] / 3))))
+    return sh
+
+
+def hoop(sh, loop, center=(0, 0, 0), axis=(0, 0, 1), seg=36, coarse=18):
+    """Revolve a closed loop [(r, z), ...] that stays clear of the axis: a sleeve, a rocket nozzle, a tyre. Hollow, and closed."""
+    q = Vector(axis).normalized().to_track_quat('Z', 'Y')
+    c = Vector(center)
+
+    def add(bm, n):
+        rings = [[bm.verts.new(c + q @ Vector((r * math.cos(2 * math.pi * k / n), r * math.sin(2 * math.pi * k / n), z))) for k in range(n)]
+                 for r, z in loop]
+        for a, b in zip(rings, rings[1:] + rings[:1]):
+            for k in range(n):
+                bm.faces.new((a[k], a[(k + 1) % n], b[(k + 1) % n], b[k])).smooth = True
+    add(sh.bm, seg)
+    if getattr(sh, 'px', None) is not None:
+        add(sh.px.bm, coarse)
+    return sh
+
+
+def turned(sh, profile, center=(0, 0, 0), axis=(0, 0, 1), seg=36, coarse=18):
+    """Revolve [(r, z), ...] around axis, closed at both ends: tanks, domes, cones. Like Shape.lathe, in any direction."""
+    q = Vector(axis).normalized().to_track_quat('Z', 'Y')
+    c = Vector(center)
+
+    def add(bm, n):
+        rings = [[bm.verts.new(c + q @ Vector((max(r, 0.004) * math.cos(2 * math.pi * k / n), max(r, 0.004) * math.sin(2 * math.pi * k / n), z)))
+                  for k in range(n)] for r, z in profile]
+        for a, b in zip(rings, rings[1:]):
+            for k in range(n):
+                bm.faces.new((a[k], a[(k + 1) % n], b[(k + 1) % n], b[k])).smooth = True
+        bm.faces.new(list(reversed(rings[0])))
+        bm.faces.new(rings[-1])
+    add(sh.bm, seg)
+    if getattr(sh, 'px', None) is not None:
+        add(sh.px.bm, coarse)
+    return sh
+
+
+def skin(sh, surf, a, b, n=(1, 1), lift=0.006):
+    """Paint: one thin sheet a hair above surf(a, b) -> (point, normal). Open underneath, so for decoration only: tiles, stripes,
+    markings. Two triangles per cell, against twelve or more for Details.patch()."""
+    A = [a[0] + (a[1] - a[0]) * k / n[0] for k in range(n[0] + 1)]
+    B = [b[0] + (b[1] - b[0]) * k / n[1] for k in range(n[1] + 1)]
+    P = [[surf(p, q) for q in B] for p in A]
+    vs = [[sh.bm.verts.new(p + m * lift) for p, m in row] for row in P]
+    for i in range(n[0]):
+        for j in range(n[1]):
+            f = sh.bm.faces.new((vs[i][j], vs[i + 1][j], vs[i + 1][j + 1], vs[i][j + 1]))
+            f.normal_update()
+            if f.normal.dot(P[i][j][1]) < 0:
+                f.normal_flip()
+    return sh
+
+
 # ----- surface detail: hatches, vents, windows, lights -----
 class Details:
     """Small decoration on parts' surfaces, the detail that gives a model its scale: access hatches, vents, rows

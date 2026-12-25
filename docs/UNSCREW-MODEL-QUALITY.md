@@ -86,13 +86,15 @@ Rooms need shapes that boxes can't give. These are in `unscrew_kit.py` since the
 | `sheet` | Cloth from a grid of points: a duvet, a throw, a curtain |
 | `pillow`, `torus`, `blend` | A cushion, a ring, and round lumps melted into one body (animals) |
 | `letters` | Raised text in Blender's own font |
+| `Curve`, `shell`, `hoop`, `turned` | For hulls and round machines: a smooth line through a few measurements, a curved slab between two surfaces, a hollow ring (nozzle, tyre) and a solid turned shape, in any direction |
+| `skin` | Paint: a sheet of two triangles per cell just above a surface, for tiles, stripes and markings. Much cheaper than `Details.patch` |
 | `Build` | The bookkeeping of a build script: materials, names, `part`, `deco`, `scr`, `anchor` and `save` |
 
 Cloth looks right when its normals follow the fall of the cloth: over a corner, a duvet is one round skirt, not two sides that meet in a crumpled point.
 
 ### 8. The light: `look` in `real.js`
 
-A realism model can bring its own light and backdrop: `look:'space'` (the carrier and the corvette) gives a starry sky without a ground, darker reflections, a stronger warm key light, a cool rim light from behind, and more light from below when the camera is underneath. Without `look`, a model gets the studio of the 2D and 3D views. The looks are in `LOOKS` in `game.js`. `look:'arcade'` is a dim games hall with neon in the background, where a screen and a sign can glow. A new one (a forest floor, a workshop) is a new entry there and, for its backdrop, a `body.look-<name>` rule in `style.css`. Text that sits on the backdrop itself (level, score, progress) must stay readable on it: give a dark look `dark:true` and that text turns light (`body.look-dark`).
+A realism model can bring its own light and backdrop: `look:'space'` (the carrier and the corvette) gives a starry sky without a ground, darker reflections, a stronger warm key light, a cool rim light from behind, and more light from below when the camera is underneath. Without `look`, a model gets the studio of the 2D and 3D views. The looks are in `LOOKS` in `game.js`. `look:'arcade'` is a dim games hall with neon in the background, where a screen and a sign can glow; `look:'orbit'` (the shuttle) has the stars with the curve of the earth below; `look:'harbour'` (the crane) is a hazy afternoon sky over water. A new one (a forest floor, a workshop) is a new entry there and, for its backdrop, a `body.look-<name>` rule in `style.css`. Text that sits on the backdrop itself (level, score, progress) must stay readable on it: give a dark look `dark:true` and that text turns light (`body.look-dark`).
 
 Not done yet: tone mapping (three.js r128 doesn't recompile shared materials when it changes, so switching it per level needs care) and bloom (a glow that spills).
 
@@ -106,7 +108,7 @@ Per model, loaded the first time a level needs it:
 | Triangles | at most about 120,000 | 70,000 | 117,000 |
 | Meshes (draw calls before screws) | at most about 400 | 371 | 398 |
 
-The bedroom is over the triangle aim, with 145,000 in 233 meshes and 4.8 MB: cloth, wicker and leaves cost triangles, but it has far fewer meshes than the carrier. The arcade cabinet has 86,000 in 151 meshes, 3.4 MB. Look at both on a slow phone before making the aim higher.
+The bedroom is over the triangle aim, with 145,000 in 233 meshes and 4.8 MB: cloth, wicker and leaves cost triangles, but it has far fewer meshes than the carrier. The arcade cabinet has 86,000 in 151 meshes, 3.4 MB. The shuttle has 145,000 in 377 meshes, 5.2 MB; the harbour crane 116,000 in 516 meshes, 4.8 MB, so it's over on draw calls: many small details in many colours. Look at these on a slow phone before making the aim higher.
 
 The vertex colours and the finer panels are most of the carrier's growth. Mesh compression (meshopt, with its decoder in the game) would shrink files a lot; `bpy` doesn't include it, so it would be a separate step after export.
 

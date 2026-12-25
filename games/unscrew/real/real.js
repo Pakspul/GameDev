@@ -15,7 +15,7 @@
 // screws: the most screws a level has on easy, normal, hard and expert (instead of the difficulty's cap in cfgFor()). Every part
 //   keeps at least one screw, so a model with more parts than that has more screws: keep the parts below these numbers.
 // view: where the camera starts, {az, pol} in radians (game.js, VIEW0), e.g. side-on for a long model.
-// look: its own light and backdrop (LOOKS in game.js): 'space' for ships. Without it, the studio of the 2D and 3D views.
+// look: its own light and backdrop (LOOKS in game.js): 'space' for ships, 'orbit' high above the earth. Without it, the studio of the 2D and 3D views.
 // Every realism model may use its bottom: finalize() keeps screws facing down (it drops them in 3D).
 const REAL_MODELS=[
   {name:'owl',cat:'animals',file:'real/owl.glb',palettes:[null,
@@ -50,7 +50,19 @@ const REAL_MODELS=[
   {name:'arcade',cat:'machines',file:'real/arcade.glb',screws:[63,81,99,105],view:{az:0.55,pol:1.15},look:'arcade',palettes:[null,
     {side:'#c9333f',molding:'#fff1d6',art_a:'#ffb03c',art_c:'#27357d',art_d:'#4a1330',marquee:'#2f55d8',vinyl:'#2f7fd8',carpet:'#1b2747'},
     {side:'#12958a',molding:'#ff8d4c',art_a:'#ffd15a',art_b:'#fff1c4',art_c:'#ff7a59',art_d:'#0b4750',marquee:'#8a3fd0',vinyl:'#ff8d4c',carpet:'#2e2050'},
-    {side:'#7c3cc4',molding:'#56e0cf',art_a:'#ff6fb0',art_b:'#ffd15a',art_c:'#36b8e0',art_d:'#33145e',marquee:'#e2378f',vinyl:'#37b9dc',carpet:'#14264a'}]}];
+    {side:'#7c3cc4',molding:'#56e0cf',art_a:'#ff6fb0',art_b:'#ffd15a',art_c:'#36b8e0',art_d:'#33145e',marquee:'#e2378f',vinyl:'#37b9dc',carpet:'#14264a'}]},
+  // The space shuttle, instead of the 3D view's rocket: the whole launch stack in flight. Two astronauts in the cabin, a telescope
+  // and a robot arm under the payload doors, fuel tanks under the foam. It flies, so it has screws all round, underneath too
+  {name:'shuttle',cat:'space',file:'real/shuttle.glb',screws:[140,170,200,230],view:{az:0.6,pol:1.2},look:'orbit',palettes:[null,
+    {tank:'#e9e4d8',tank_b:'#d3ccbc',accent:'#0f8a8a',accent_b:'#f08a24',booster:'#f4f2ec',tank_in:'#9fc3c9'},
+    {tank:'#a8452f',tank_b:'#8d3524',accent:'#f0a51f',accent_b:'#7d2f8f',white:'#f6ecd9',blanket:'#e8dcc4',tile_w:'#e3d5ba',booster:'#f6ecd9',booster_b:'#d9c7a4'},
+    {tank:'#3f5f94',tank_b:'#314c7a',accent:'#e2378f',accent_b:'#2fb7c9',white:'#e6ebf2',blanket:'#cfd8e4',booster:'#e6ebf2',booster_b:'#a9b7ca',tank_in:'#d8c79a'}]},
+  // The harbour crane, instead of the 3D view's: it unloads a small ship. Winches in the machinery house, a captain in the wheelhouse,
+  // containers under the hatches, rubber ducks on the lorry. Quay, water and sea bed come apart too: screws all round, underneath too
+  {name:'harbourcrane',cat:'industry',file:'real/harbourcrane.glb',screws:[140,175,210,240],view:{az:0.62,pol:1.18},look:'harbour',palettes:[null,
+    {crane:'#2b6cb0',crane_b:'#22568d',hull:'#b8372f',boot:'#2f3a4a',truck:'#e08a2c',hatch:'#4f8f86',funnel:'#f4efe2',sea:'#2c8a86',sea_b:'#62bdb0'},
+    {crane:'#f0b02e',crane_b:'#cf9220',hull:'#1f6b57',boot:'#8d3a34',yellow:'#e2574a',truck:'#c8433a',house:'#eef0ee',house_b:'#bfc6c8',hatch:'#b9674a',funnel:'#e2574a'},
+    {crane:'#2f9a8a',crane_b:'#247a6e',hull:'#4a3f78',boot:'#b4483f',truck:'#f0b02e',hatch:'#d9a13f',funnel:'#ef7f62',sea:'#3a7fb0',sea_b:'#74b2d8'}]}];
 
 const REAL={parts:{},loads:{},has(name){return!!this.parts[name]},
   // One model, or every model without a name (the inspector and the scripts)
