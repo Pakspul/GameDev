@@ -11,9 +11,9 @@
 // test-results/unscrew-models/, to check by eye.
 //
 //   node scripts/unscrew-models.mjs                    every model
-//   node scripts/unscrew-models.mjs turtle,giraffe     only these
-//   node scripts/unscrew-models.mjs giraffe --drops    plus the parts that were dropped
-//   node scripts/unscrew-models.mjs giraffe --shots    plus screenshots
+//   node scripts/unscrew-models.mjs turtle,burger      only these
+//   node scripts/unscrew-models.mjs turtle --drops     plus the parts that were dropped
+//   node scripts/unscrew-models.mjs turtle --shots     plus screenshots
 //   node scripts/unscrew-models.mjs real:house         a realism model (real/real.js); ms = time to build a level
 import { createRequire } from "node:module";
 import { mkdir } from "node:fs/promises";

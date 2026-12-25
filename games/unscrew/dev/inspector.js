@@ -1,5 +1,5 @@
 // Unscrew's model inspector, for development only: open games/unscrew/index.html?models with `npm run dev`
-// (or ?models=giraffe, ?models=real:owl to start on one model). Pick any 3D or realism model, difficulty, level and variant, and see how it
+// (or ?models=turtle, ?models=real:owl to start on one model). Pick any 3D or realism model, difficulty, level and variant, and see how it
 // is built: the parts finalize() dropped, the slots that didn't become screws, the hidden screws, which parts
 // hold which, and the order it comes apart in. "Play this level" starts a real level of that model.
 // game.js loads this file only with ?models, and scripts/build.mjs leaves both out of release builds.

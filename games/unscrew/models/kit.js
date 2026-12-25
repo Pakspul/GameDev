@@ -89,11 +89,6 @@ function plankFace(host,f,o={}){
     out.push(onFace(host,f,dir==='h'?0:off,dir==='h'?off:0,dir==='h'?L:pw-0.035,dir==='h'?pw-0.035:L,t,cols[i%cols.length],{noAnchor:true,gap:o.gap||0,r:0.035,faces:[f]}));
     if(!o.gap&&pw>0.33)for(const a of axisOffs(L-(o.ext||0)))faceSlot(host,f,dir==='h'?a:off,dir==='h'?off:a)}
   return out}
-function cladBox(core,faces,o={}){
-  faces.forEach(f=>plankFace(core,f,{...o,dir:(o.dirs&&o.dirs[f])||o.dir||'h'}));
-  if(o.posts===false)return;const{w,h,d}=core.box,t=o.t||PT;
-  for(const[f1,f2,sx,sz]of[['+z','+x',1,1],['+x','-z',1,-1],['-z','-x',-1,-1],['-x','+z',-1,1]])
-    if(faces.includes(f1)&&faces.includes(f2))box(0.3,h,0.3,o.postColor||shade(o.color||o.cols[0],0.8),core.mesh.localToWorld(V(sx*(w/2+t/2),0,sz*(d/2+t/2))),core.mesh.quaternion.clone(),{faces:[f1,f2],r:0.04})}
 function cladCyl(core,n,o={}){
   const{r,h}=core.cyl,t=o.t||PT,w=2*r*Math.tan(Math.PI/n)+t*0.5,ph=o.phase||0,cols=o.cols||[o.color],out=[];
   for(let k=0;k<n;k++){const a=ph+k/n*Math.PI*2;const lp=V(Math.cos(a)*(r+t/2),0,Math.sin(a)*(r+t/2));
@@ -112,17 +107,6 @@ function win(host,f,a,b,w,h,gap,pal,o={}){
 function deck(R,w,d){const n=Math.round(w/0.9),pw=w/n;for(let i=0;i<n;i++)box(pw-0.05,0.24,d-(i%2?0.24:0),WOOD[i%3],V(-w/2+pw*(i+0.5),0.12,i%2?0.12:0),Q(),{static:true,r:0.04});return 0.24}
 function pad(R,r,col){const p=cyl(r,0.3,col,V(0,0.15,0),Q(),{static:true,seg:64});
   const ring=new THREE.Mesh(new THREE.CylinderGeometry(r+0.14,r+0.22,0.14,64),partMat(shade(col,0.82)));ring.position.y=-0.08;decor(p,ring);return 0.3}
-function props(R,cx,spots,y0){
-  for(const[px,pz,sz]of spots){const kind=R.pick(['crate','barrel','tree','crate','bush']);
-    if(kind==='crate'){const s=R.f(0.85,1.1),c=box(s,s,s,R.pick(WOOD),V(px,y0+s/2,pz),eul(0,R.f(-0.35,0.35),0),{faces:['+y','+x','-x','+z','-z']});
-      if(cx>0.3)for(const v of[-s*0.22,s*0.22])onFace(c,sz>0?'+z':'-z',0,v,s*0.92,0.4,0.14,shade(WOOD[1],0.72),{noAnchor:true});
-      if(cx>0.6)onFace(c,'+y',0,0,s*0.7,s*0.7,0.14,shade(WOOD[0],0.85))}
-    else if(kind==='barrel'){const bb=cyl(0.44,1.0,'#c58a55',V(px,y0+0.5,pz),eul(0,R.f(0,6),0),{sideN:5});
-      for(const yy of[-0.34,0.34]){const r=new THREE.Mesh(new THREE.CylinderGeometry(0.455,0.455,0.07,32,1,true),partMat('#6b5440',{metalness:.3,side:THREE.DoubleSide}));r.position.y=yy;decor(bb,r)}
-      if(cx>0.5)cyl(0.36,0.14,'#a8744a',V(px,y0+1.07,pz),Q(),{side:false})}
-    else if(kind==='tree'){cyl(0.3,1.7,'#8a5a3b',V(px,y0+0.85,pz),Q(),{sideN:3});blob(1.0,'#6cbf6a',V(px,y0+2.45,pz),R,6);if(cx>0.4)blob(0.66,'#86d07a',V(px+0.5,y0+3.15,pz-0.2),R,4)}
-    else{blob(0.62,'#79c46f',V(px,y0+0.5,pz),R,4);if(cx>0.5)blob(0.45,'#9ad88a',V(px+0.55,y0+0.38,pz+0.2),R,3)}}}
-
 /* ----- registry ----- */
 // Every category file registers its models here. models/order.js then fixes their order for the level picker.
 const MODELS3D=[];
