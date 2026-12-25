@@ -113,10 +113,6 @@ function win(host,f,a,b,w,h,gap,pal,o={}){
 function deck(R,w,d){const n=Math.round(w/0.9),pw=w/n;for(let i=0;i<n;i++)box(pw-0.05,0.24,d-(i%2?0.24:0),WOOD[i%3],V(-w/2+pw*(i+0.5),0.12,i%2?0.12:0),Q(),{static:true,r:0.04});return 0.24}
 function pad(R,r,col){const p=cyl(r,0.3,col,V(0,0.15,0),Q(),{static:true,seg:64});
   const ring=new THREE.Mesh(new THREE.CylinderGeometry(r+0.14,r+0.22,0.14,64),partMat(shade(col,0.82)));ring.position.y=-0.08;decor(p,ring);return 0.3}
-function fenceLine(A,B,y0,col,step=0.55){const dx=B[0]-A[0],dz=B[1]-A[1],L=Math.hypot(dx,dz);if(L<1.2)return;const th=Math.atan2(-dz,dx),q=eul(0,th,0);
-  const dirv=V(dx/L,0,dz/L),nrm=V(0,0,1).applyQuaternion(q),mid=V((A[0]+B[0])/2,0,(A[1]+B[1])/2);
-  for(const y of[0.3,0.78])box(L,0.3,0.14,shade(col,0.82),mid.clone().add(V(0,y0+y,0)),q,{faces:['+z']});
-  const m=Math.floor((L-0.2)/step);for(let i=0;i<m;i++){const t=-(m-1)*step/2+i*step;box(0.34,1.0,0.14,col,mid.clone().addScaledVector(dirv,t).addScaledVector(nrm,0.14).add(V(0,y0+0.5,0)),q,{faces:['+z']})}}
 function prismX(b,hA,L){const sh=new THREE.Shape();sh.moveTo(-b/2,0);sh.lineTo(b/2,0);sh.lineTo(0,hA);sh.lineTo(-b/2,0);
   const g=new THREE.ExtrudeGeometry(sh,{depth:L,bevelEnabled:false});g.translate(0,0,-L/2);g.rotateY(Math.PI/2);return g}
 function props(R,cx,spots,y0){

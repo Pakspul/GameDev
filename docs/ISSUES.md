@@ -66,8 +66,8 @@ _No issues yet._
 
 - **Status:** open
 - **Source:** found while building the villa and the giraffe (U-1), 6 November 2026
-- **What was noticed:** `finalize()` drops every part that ends up without a screw. The new report (`npm run unscrew:models`) shows the older models keep only 55–96% of the parts they build: the castle about 55–73%, the cottage and the robot about 68–72%. Some of that is harmless (a hidden core under cladding), but some is visible: the cottage's front wall shows a gap where a plank went missing. (The castle has since been made again for realism, where it keeps every part.)
-- **Likely causes** (see the rules in [UNSCREW-MODELS.md](UNSCREW-MODELS.md#2-know-the-rules-of-the-screws)): planks closer together than the 0.52 minimum screw spacing (the cottage uses 0.36–0.46 planks), fence rails whose screws are only valid where a picket covers them, and parts that block each other so the solver breaks the deadlock by deleting screws.
+- **What was noticed:** `finalize()` drops every part that ends up without a screw. The new report (`npm run unscrew:models`) shows the older models keep only 55–96% of the parts they build: the castle about 55–73%, the cottage and the robot about 68–72%. Some of that is harmless (a hidden core under cladding), but some is visible: the cottage's front wall shows a gap where a plank went missing. (The castle and the cottage have since been made again for realism, where they keep every part.)
+- **Likely causes** (see the rules in [UNSCREW-MODELS.md](UNSCREW-MODELS.md#2-know-the-rules-of-the-screws)): planks closer together than the 0.52 minimum screw spacing (the old cottage used 0.36–0.46 planks), fence rails whose screws are only valid where a picket covers them, and parts that block each other so the solver breaks the deadlock by deleting screws.
 - **Proposal:** go through the models one by one with `npm run unscrew:models -- <name> --shots`, fix the visible drops, and aim for 90% kept. This changes the levels (fine, see the note under U-1).
 - *20 November 2026:* the bedroom was rebuilt for U-3 and now keeps 96–98% of its parts (it was 70–81%). The two parts it still drops are hidden behind the walls.
 
@@ -84,6 +84,7 @@ _No issues yet._
      - *24 December 2026, later:* the rocket (now a space shuttle) and the harbour crane, both gone from the 3D view at once. That leaves 22 models there, and 8 in realism.
      - *25 December 2026:* the windmill and the water tower, both gone from the 3D view at once. That leaves 20 models there, and 10 in realism. When none are left, realism is renamed "3D".
      - *25 December 2026, later:* the castle and the steam train, both gone from the 3D view at once. That leaves 18 models there, and 12 in realism.
+     - *25 December 2026, evening:* the cottage and the villa, both gone from the 3D view at once. That leaves 16 models there, and 14 in realism.
   5. *To decide:* **Blender for some props** (below).
 - **Option: Blender.** Code gets us far, but some things are much easier to model by hand: faces and animals (the cat), sculpted soft shapes, and baked ambient occlusion (the soft darkening in corners that makes the reference look so smooth). The idea: model a handful of "hero" props in Blender, export them as glTF (`.glb`), and keep everything else (walls, floor, furniture, layout, colours) in code.
   - *How it would fit:* three.js r128 ships a non-module `GLTFLoader` (`examples/js/loaders/GLTFLoader.js`) that can be vendored next to `three.min.js`. Each asset still needs a simple proxy (box or cylinder) and slot positions for the screw rules: for example empty objects named `slot` in the Blender file, or a small JSON file next to it. Material slots stay recolourable, so themes still work.

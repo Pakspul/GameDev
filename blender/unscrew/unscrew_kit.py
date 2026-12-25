@@ -55,9 +55,10 @@ def srgb_to_linear(c):
 _MATS = {}
 
 
-def mat(name, hex_color, rough=0.55, metal=0.0, emit=0.0):
+def mat(name, hex_color, rough=0.55, metal=0.0, emit=0.0, alpha=1.0):
     """One material per palette key. Blender stores linear colour; the hex is sRGB, like the game's palettes.
-    emit > 0 makes it glow in its own colour (fire, candle flames)."""
+    emit > 0 makes it glow in its own colour (fire, candle flames). alpha < 1 is see-through glass: the game sees the room
+    behind it and gives it no shadow, and it darkens nothing in bake_shading()."""
     if name in _MATS:
         return _MATS[name]
     m = bpy.data.materials.new(name)
@@ -71,7 +72,10 @@ def mat(name, hex_color, rough=0.55, metal=0.0, emit=0.0):
     if emit:
         bsdf.inputs['Emission Color'].default_value = (*rgb, 1)
         bsdf.inputs['Emission Strength'].default_value = emit
-    m.diffuse_color = (*rgb, 1)
+    if alpha < 1:
+        bsdf.inputs['Alpha'].default_value = alpha
+        m.surface_render_method = 'BLENDED'
+    m.diffuse_color = (*rgb, alpha)
     _MATS[name] = m
     return m
 
@@ -1131,6 +1135,214 @@ def bend(sh, fn, start=0):
     return sh
 
 
+# ----- houses and gardens: plots of land, plants, people (cottage.py, villa.py) -----
+def sb(sh, x0, x1, y0, y1, z0, z1, bev=0.0, fr=None):
+    """A plain box for the look or for decoration, in the axes of fr."""
+    return Shape.box(sh, Vector((x0, y0, z0)), Vector((x1, y1, z1)), bev, fr)
+
+
+def bx(x0, x1, y0, y1, z0, z1, step=0.4, sh=None, bev=0.0, fr=None):
+    """A box for a part: its look cut into a grid, and the plain box as its collision shape."""
+    return (sh or Fine()).box(Vector((x0, y0, z0)), Vector((x1, y1, z1)), bev, fr, step=step)
+
+
+def solid(lo, hi, *looks):
+    """A Fine whose collision shape is one plain box, drawn by looks: functions that add to a Shape."""
+    f = Fine()
+    f.px.box(Vector(lo), Vector(hi), 0)
+    for fn in looks:
+        f.look(fn)
+    return f
+
+
+def decal(o):
+    """Paint: it darkens nothing around it in bake_shading()."""
+    o['decal'] = 1
+    return o
+
+
+def soft(t):
+    """Smoothly from 0 to 1."""
+    t = min(1.0, max(0.0, t))
+    return t * t * (3 - 2 * t)
+
+
+def flat(o, ex, d=0.0):
+    """The surface of an upright wall through o, ex to the right as you look at it: surf(u, z) -> (point, normal)."""
+    ex = Vector(ex)
+    n = ex.cross(UP)
+    return lambda u, z: (Vector(o) + ex * u + UP * z + n * d, n)
+
+
+def person(b, name, coat, c, h=0.72, dress=None, turn=0.0, legs='wood_b', arms=((-0.17, -0.06, 0.4), (0.17, -0.06, 0.4)), min_cx=0.0, top=0.74, force=True):
+    """figure() with one screw on the head, looking to the front and then turned by turn degrees. dress(part, k) adds hats, hair
+    and clothes as decoration, at the origin and k = h / 0.72 big."""
+    p = figure(b, name, coat, Vector((0, 0, 0)), h, legs, arms, min_cx, half=(0.17, 0.165))
+    if dress:
+        dress(p, h / 0.72)
+    b.scr(p, Vector((0, 0, top * h / 0.72)), UP, force, min_cx)
+    bpy.context.view_layer.update()
+    p.matrix_world = Matrix.Translation(Vector(c)) @ Matrix.Rotation(math.radians(turn), 4, 'Z') @ p.matrix_world
+    bpy.context.view_layer.update()
+    return p
+
+
+def leaf(sh, o, d, s, fold=0.0, n=None):
+    """One leaf or petal: a diamond around o, d its half length, s its half width; fold lifts its sides along n."""
+    f = n * fold if n is not None else Vector((0, 0, 0))
+    return sh.bm.faces.new([sh.bm.verts.new(v) for v in (o - d, o + s + f, o + d, o - s + f)])
+
+
+def foliage(shapes, balls, count, size, rng, weights=None, droop=0.2, core=None):
+    """Leaves all over a few balls [(centre, (rx, ry, rz)), ...], shared out over shapes (one per colour): a crown, a hedge, a bush.
+    core: a Shape that gets the balls themselves, a little smaller, so that you can't look through it."""
+    vol = [r[0] * r[1] + r[1] * r[2] + r[0] * r[2] for _, r in balls]
+    for c, r in balls:
+        if core is not None:
+            core.blob(c, [x * 0.86 for x in r], seg=12, rings=8)
+    for (c, r), v in zip(balls, vol):
+        c = Vector(c)
+        for _ in range(round(count * v / sum(vol))):
+            n = Vector((rng.gauss(0, 1), rng.gauss(0, 1), rng.gauss(0.12, 1))).normalized()
+            p = c + Vector((n.x * r[0], n.y * r[1], n.z * r[2])) * rng.uniform(0.86, 1.04)
+            if any(((p - Vector(c2)).x / r2[0]) ** 2 + ((p - Vector(c2)).y / r2[1]) ** 2 + ((p - Vector(c2)).z / r2[2]) ** 2 < 0.7 for c2, r2 in balls if c2 is not c):
+                continue
+            t = n.orthogonal().normalized()
+            a = rng.uniform(0, 2 * math.pi)
+            d = (t * math.cos(a) + n.cross(t) * math.sin(a) + n * rng.uniform(0.0, 0.5) - UP * droop).normalized()
+            s = d.cross(n)
+            if s.length < 1e-3:
+                continue
+            k = size * rng.uniform(0.75, 1.25)
+            leaf(rng.choices(shapes, weights)[0], p, d * k, s.normalized() * k * 0.55, k * 0.2, n)
+    return shapes
+
+
+def climber(b, host, surf, stems, leaves, blooms=(), stem='bark', count=60, size=0.05, rng=None, bloom=0.03, share=0.25, min_cx=0.0):
+    """Ivy, roses or wisteria up a wall. stems: (u, v0, v1, spread) on surf(u, v) -> (point, normal); leaves and blooms: material
+    names; a share of the leaves carry a flower of radius bloom."""
+    lf, st, fl = [Shape() for _ in leaves], Shape(), [Shape() for _ in blooms]
+    for u0, v0, v1, sp in stems:
+        at = lambda t: u0 + 0.3 * sp * math.sin(t * 5 + u0 * 3)  # noqa: B023, E731
+        pts = []
+        for k in range(7):
+            p, n = surf(at(k / 6), v0 + (v1 - v0) * k / 6)
+            pts.append(p + n * 0.02)
+        st.tube(pts, [0.014 * (1 - 0.6 * k / 6) for k in range(7)], seg=4)
+        for _ in range(count):
+            t = rng.random() ** 1.25
+            p, n = surf(at(t) + rng.gauss(0, sp * 0.4 * (1.15 - t)), v0 + (v1 - v0) * t)
+            ex = UP.cross(n)
+            ex = ex.normalized() if ex.length > 1e-3 else n.orthogonal().normalized()
+            up = n.cross(ex)
+            a = rng.uniform(-0.9, 0.9) - math.pi / 2
+            d = ex * math.cos(a) + up * math.sin(a)
+            o = p + n * rng.uniform(0.022, 0.05)
+            leaf(rng.choice(lf), o, d * size * rng.uniform(0.55, 0.9), n.cross(d) * size * rng.uniform(0.4, 0.6), 0.012, n)
+            if blooms and rng.random() < share:
+                r = bloom * rng.uniform(0.7, 1.15)
+                rng.choice(fl).blob(o + n * r * 0.6 + ex * rng.uniform(-0.03, 0.03), (r, r, r), seg=6, rings=4)
+    b.deco(host, stem, st, min_cx)
+    for m, q in list(zip(leaves, lf)) + list(zip(blooms, fl)):
+        if q.bm.faces:
+            decal(b.deco(host, m, q, min_cx))
+        else:
+            q.bm.free()
+
+
+def tufts(sh, spots, rng, h=(0.07, 0.16), blades=5, w=0.013, spread=0.04):
+    """Tussocks of long grass at spots, as single triangles."""
+    for p in spots:
+        for _ in range(blades):
+            k, a = rng.uniform(*h), rng.uniform(0, 6.28)
+            o = Vector(p) + Vector((rng.uniform(-spread, spread), rng.uniform(-spread, spread), -0.01))
+            s = Vector((-math.sin(a), math.cos(a), 0)) * w
+            sh.bm.faces.new([sh.bm.verts.new(v) for v in (o - s, o + s, o + Vector((math.cos(a) * k * 0.4, math.sin(a) * k * 0.4, k)))])
+    return sh
+
+
+def strata(sh, o, ex, length, n, z0, z1, wave=0.035):
+    """A wavy band of another colour on an upright cut face from o along ex: layers in the soil. Paint, so mark it as a decal."""
+    N = max(6, round(length / 0.16))
+    vs = []
+    for k in range(N + 1):
+        p = Vector(o) + ex * (0.03 + (length - 0.06) * k / N) + n * 0.004
+        q = p.x + p.y
+        a = wave * math.sin(q * 2.3 + z0 * 20) + wave * 0.6 * math.sin(q * 6.1 + z0 * 9)
+        vs.append((sh.bm.verts.new(p + UP * (z0 + a)), sh.bm.verts.new(p + UP * (z1 + a * 0.6 + 0.012 * math.sin(q * 11)))))
+    for e, f in zip(vs, vs[1:]):
+        sh.bm.faces.new((e[0], f[0], f[1], e[1]))
+    return sh
+
+
+def slab(sh, outline, z0, z1, bev=0.0):
+    """An upright prism on a ground plan [(x, y), ...]; it may have inner corners, like an L."""
+    return sh.prism([Vector((x, y, z0)) for x, y in outline], UP * (z1 - z0), bev)
+
+
+def hollow(f, outline, side, z0, z1, u0, u1, v0, v1, depth, step=0.06):
+    """A block of ground on a plan outline, with a burrow in the upright face over its edge number side: u0..u1 along that edge,
+    v0..v1 high and depth deep, rounded in the look and square in the collision shape of the Fine f. The two corners of the edge
+    must be right angles and the ground behind it deeper than depth. Returns the frame of the burrow's back wall: x to the right
+    as you look in, y up, z out."""
+    pts = [Vector((x, y, 0)) for x, y in outline]
+    n = len(pts)
+    area = sum(pts[i].x * pts[(i + 1) % n].y - pts[(i + 1) % n].x * pts[i].y for i in range(n))
+    if area < 0:
+        pts.reverse()
+        side = (n - 2 - side) % n
+        L = (pts[(side + 1) % n] - pts[side]).length
+        u0, u1 = L - u1, L - u0
+    a, b = pts[side], pts[(side + 1) % n]
+    L = (b - a).length
+    ex = (b - a) / L
+    out = ex.cross(UP)
+    # the look: every face but the burrow's, which is a grid pushed in where the burrow is
+    g = Shape()
+    lo = [g.bm.verts.new(p + UP * z0) for p in pts]
+    hi = [g.bm.verts.new(p + UP * z1) for p in pts]
+    fs = [g.bm.faces.new(list(reversed(lo))), g.bm.faces.new(hi)]
+    for i in range(n):
+        if i != side:
+            j = (i + 1) % n
+            fs.append(g.bm.faces.new((lo[i], lo[j], hi[j], hi[i])))
+    nu, nv = max(2, round(L / step)), max(2, round((z1 - z0) / step))
+    um, vm, hu, hv = (u0 + u1) / 2, (v0 + v1) / 2, (u1 - u0) / 2, (v1 - v0) / 2
+
+    def at(i, j):
+        u, z = L * i / nu, z0 + (z1 - z0) * j / nv
+        q = (abs((u - um) / hu) ** 3 + abs((z - vm) / hv) ** 3) ** (1 / 3)
+        d = 0.0
+        if 0 < i < nu and 0 < j < nv and q > 0:
+            if abs(1 - 1 / q) * math.hypot(u - um, z - vm) < 0.56 * step:     # near the rim: onto it, for a smooth mouth
+                u, z = um + (u - um) / q, vm + (z - vm) / q
+            elif q < 1:
+                d = depth * 1.02 * soft((1 - q) / 0.2 + 0.4)
+        return a + ex * u + UP * z - out * d
+    P = [[g.bm.verts.new(at(i, j)) for j in range(nv + 1)] for i in range(nu + 1)]
+    for i in range(nu):
+        for j in range(nv):
+            q = g.bm.faces.new((P[i][j], P[i + 1][j], P[i + 1][j + 1], P[i][j + 1]))
+            q.normal_update()
+            q.smooth = abs(q.normal.dot(out)) < 0.97
+    me = bpy.data.meshes.new('tmp')
+    g.bm.to_mesh(me)
+    g.bm.free()
+    f.bm.from_mesh(me)
+    bpy.data.meshes.remove(me)
+    # what screws and rays see: the ground behind the burrow, and four blocks round its mouth
+    back = [p.copy() for p in pts]
+    back[side] -= out * depth
+    back[(side + 1) % n] -= out * depth
+    f.px.prism([p + UP * z0 for p in back], UP * (z1 - z0))
+    fr = frame(a, ex, UP, out)
+    e = 0.004
+    for x0, x1, y0, y1 in ((0.0, u0, z0, z1), (u1, L, z0, z1), (u0 - e, u1 + e, z0, v0), (u0 - e, u1 + e, v1, z1)):
+        if x1 - x0 > 0.02 and y1 - y0 > 0.01:
+            f.px.box(Vector((x0, y0, -depth - e)), Vector((x1, y1, 0)), 0, fr)
+    return frame(a + ex * um + UP * vm - out * depth, ex, UP, out)
+
+
 # ----- surface detail: hatches, vents, windows, lights -----
 class Details:
     """Small decoration on parts' surfaces, the detail that gives a model its scale: access hatches, vents, rows
@@ -1277,6 +1489,13 @@ def _glows(obj):
     return b is not None and b.inputs['Emission Strength'].default_value > 0
 
 
+def _clear(obj):
+    """Whether obj is see-through (alpha in mat())."""
+    m = obj.active_material
+    b = m.node_tree.nodes.get('Principled BSDF') if m is not None and m.use_nodes else None
+    return b is not None and b.inputs['Alpha'].default_value < 1
+
+
 def _hemisphere(n):
     """n directions spread evenly over the half sphere around +Z, denser towards +Z (cosine weighted)."""
     golden = math.pi * (3 - math.sqrt(5))
@@ -1325,7 +1544,7 @@ def bake_shading(ao_dist=0.32, ao_rays=20, ao=0.6, edge=0.16, grime=0.14, grime_
             o = o.parent
         return False
     opt = {o.name for o in meshes if optional(o)}
-    decals = {o.name for o in meshes if o.pop('decal', None)}
+    decals = {o.name for o in meshes if o.pop('decal', None) or _clear(o)}
 
     def ray_tree(objs):
         verts, polys = [], []
