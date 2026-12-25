@@ -1733,6 +1733,30 @@ def looped(sh, loops, smooth=False):
     return sh
 
 
+def sweep(f, loop, a0, a1, at, st=0.12, warp=None, px=None, px_st=0.14):
+    """A piece of something round, between two angles: loop [(r, z), ...] is its cross-section, a closed outline, at(a, r, z) -> point.
+    st is the cut in units along the rim; warp(p, a, r, z) -> p roughens the look only. px: a simpler outline for the collision shape of
+    the Fine f (default: the same one). Buns, patties, domes."""
+    def add(bm, lp, n, w):
+        rows = []
+        for i in range(n + 1):
+            a = a0 + (a1 - a0) * i / n
+            rows.append([bm.verts.new(w(at(a, r, z), a, r, z) if w else at(a, r, z)) for r, z in lp])
+        m = len(lp)
+        fs = []
+        for p, q in zip(rows, rows[1:]):
+            for j in range(m):
+                fs.append(bm.faces.new((p[j], q[j], q[(j + 1) % m], p[(j + 1) % m])))
+                fs[-1].smooth = True
+        fs += [bm.faces.new(list(reversed(rows[0]))), bm.faces.new(rows[-1])]
+        bmesh.ops.recalc_face_normals(bm, faces=fs)
+    big = max(r for r, _ in loop)
+    add(f.bm, loop, max(2, math.ceil((a1 - a0) * big / st)), warp)
+    if getattr(f, 'px', None) is not None:
+        add(f.px.bm, px or loop, max(2, math.ceil((a1 - a0) / px_st)), None)
+    return f
+
+
 def gear(sh, c, axis, r, n, h, tooth=0.05):
     """A cog wheel round c."""
     fr = Matrix.Translation(Vector(c)) @ frame_at(Vector(c), Vector(axis)).to_3x3().to_4x4()
@@ -2126,6 +2150,22 @@ def bake_shading(ao_dist=0.32, ao_rays=20, ao=0.6, edge=0.16, grime=0.14, grime_
                 cache[key] = (k, k, k, 1.0)
             attr.data[li].color = cache[key]
         me.color_attributes.active_color = attr
+
+
+def tint(obj, fn):
+    """Colour on top of the baked shading: multiplies every corner's colour by fn(point, normal) -> (r, g, b), 0 to 1, in world space.
+    For what no single material can do: a crust that browns towards the top, a leaf that is paler at its rib, dust on a wheel.
+    Call it after bake_shading(). It works in every palette, because the game multiplies it with the material's colour."""
+    attr = obj.data.color_attributes.get(SHADE)
+    if attr is None:
+        return obj
+    mw, nm = obj.matrix_world, obj.matrix_world.to_3x3().inverted().transposed()
+    cn = obj.data.corner_normals
+    for li, loop in enumerate(obj.data.loops):
+        k = fn(mw @ obj.data.vertices[loop.vertex_index].co, (nm @ cn[li].vector).normalized())
+        c = attr.data[li].color
+        attr.data[li].color = (c[0] * k[0], c[1] * k[1], c[2] * k[2], 1.0)
+    return obj
 
 
 # ----- export -----

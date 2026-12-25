@@ -20,7 +20,6 @@ const PALS=[
   {main:'#e8a3b7',dark:'#c97790',light:'#f5cfda',trim:'#9e5068',accent:'#fff0f4'},
   {main:'#e6d17a',dark:'#c4ab4c',light:'#f3e7b3',trim:'#8e7a2e',accent:'#fffbe8'},
   {main:'#a6d8d4',dark:'#6fb5af',light:'#d3efec',trim:'#3f8a84',accent:'#f2fffd'}];
-const WOOD=['#e2c08f','#d6b07c','#e8c99d'];
 
 /* ----- builder ----- */
 const FACES={
@@ -104,7 +103,6 @@ function win(host,f,a,b,w,h,gap,pal,o={}){
   if(o.flowers){const fb=onFace(host,f,a,b-h/2-0.18,w+0.1,0.32,0.36,o.flowers,{gap,noAnchor:true,faces:[f]}),u=V(...FACES[f].u);
     for(let i=0;i<4;i++){const fl=new THREE.Mesh(new THREE.SphereGeometry(0.11,10,8),partMat(['#ff5d8f','#ffd23f','#ff8a3d','#c77dff'][i]));fl.position.copy(u.clone().multiplyScalar((i-1.5)*w/4.2)).add(V(0,0.24,0));decor(fb,fl)}}
   return fr}
-function deck(R,w,d){const n=Math.round(w/0.9),pw=w/n;for(let i=0;i<n;i++)box(pw-0.05,0.24,d-(i%2?0.24:0),WOOD[i%3],V(-w/2+pw*(i+0.5),0.12,i%2?0.12:0),Q(),{static:true,r:0.04});return 0.24}
 function pad(R,r,col){const p=cyl(r,0.3,col,V(0,0.15,0),Q(),{static:true,seg:64});
   const ring=new THREE.Mesh(new THREE.CylinderGeometry(r+0.14,r+0.22,0.14,64),partMat(shade(col,0.82)));ring.position.y=-0.08;decor(p,ring);return 0.3}
 /* ----- registry ----- */
