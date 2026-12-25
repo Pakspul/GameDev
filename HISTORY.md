@@ -19,6 +19,18 @@ Template: copy this to the top for a new day
 -
 -->
 
+## 2026-12-25
+
+**Done**
+- **Lie Low got a town two and a half times as big**, after playing: the board game felt bigger. You now step from spot to spot along the streets, 156 of them with an address, and have 15 moves. The map zooms: near you on the run, the whole town with one button, or drag and pinch. New from the board game: false clues, which keep the officers off one spot for a night, and two break-ins in night 3, where they don't know which one you left last. One officer more per level, and the odds are back where they were: being sly wins 38% on Normal, running home 8%. ([docs/LIE-LOW.md](docs/LIE-LOW.md))
+
+**Decided**
+- A false clue works as in the board game: no asking and no raiding on that spot. A witness who lies is an idea for later.
+- Everybody knows where a false clue lies, and in night 3 which two break-ins there were; the officers still never cheat.
+
+**Next**
+- Play Lie Low on a phone again: does the town feel big enough, do you zoom, and do you use the false clues?
+
 ## 2026-12-24
 
 **Done**

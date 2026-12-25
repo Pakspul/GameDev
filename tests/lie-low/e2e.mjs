@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Lie Low end to end, in a headless phone-sized Chromium, through real taps: the lobby, choosing a hideout and a
-// break-in, walking, a cab and a back yard, what the officers think, leaving and resuming (also after a reload),
+// break-in, walking, zooming and looking around, a cab, a back yard and a false clue, the night with two break-ins, what the officers think, leaving and resuming (also after a reload),
 // getting home, the result, watching it back, the daily, and every panel fitting on a small phone in both
 // languages. Serves dist/ (run `npm run build` first; `npm test` does it), or the source with --src.
 //
@@ -45,15 +45,23 @@ async function check(name, fn) {
   catch (e) { failures++; console.log("✗ " + name + "\n    " + (e && e.message)); }
 }
 function ok(v, msg) { if (!v) throw new Error(msg); }
-const tap = async (p, i) => { const [x, y] = await p.evaluate((i) => LieLow.point(i), i); await p.touchscreen.tap(x, y); };
+const still = (p) => p.waitForFunction(() => !LieLow.gliding);
+const tap = async (p, i) => { await still(p); const [x, y] = await p.evaluate((i) => LieLow.point(i), i); await p.touchscreen.tap(x, y); };
+/** The whole town in view, so every spot can be tapped. */
+const whole = async (p) => { await still(p); if (await p.evaluate(() => LieLow.zoom > 1)) await p.click("#zoom"); await still(p); };
 const idle = (p) => p.waitForFunction(() => !LieLow.busy);
 const get = (p) => p.evaluate(() => { const g = LieLow.game; return { status: g.status, night: g.night, turn: g.turn, at: g.at, home: g.home, officers: g.officers, cabs: g.cabs, yards: g.yards, log: g.log.length, walk: g.options("walk"), cab: g.options("cab"), yard: g.options("yard") }; });
 
-// A game to load: on the way in night 3, with traces found and a cab and a yard left; and one that is won.
-let busy, won;
-for (let s = 1; !busy; s++) for (let k = 14; k < 26; k++) {
-  const g = autoplay(new Game(s, "normal"), "sly", k);
-  if (g.status === "run" && g.night === 3 && g.turn >= 3 && g.cabs && g.yards && g.options("walk").length > 1 && g.now.asks.filter((q) => q.yes).length >= 2) { busy = g; break; }
+// Games to load: on the way in night 3 with traces found and a cab, a yard and a false clue left; the evening of
+// night 3; and one that is won.
+let busy, pair, won;
+for (let s = 1; !busy; s++) {
+  const g = new Game(s, "normal");
+  while (!["won", "lost"].includes(g.status) && g.night < 4 && !busy) {
+    autoplay(g, "sly", g.log.length + 1);
+    if (g.night === 3 && g.status === "job") pair ??= Game.load(g.toJSON());
+    if (g.status === "run" && g.night === 3 && g.turn >= 3 && g.turn < 9 && g.cabs && g.yards && g.fakes && g.options("walk").length > 1 && g.now.asks.filter((q) => q.yes).length >= 2) busy = Game.load(g.toJSON());
+  }
 }
 for (let s = 1; !won; s++) { const g = autoplay(new Game(s, "easy"), "sly"); if (g.status === "won") won = g; }
 
@@ -71,6 +79,7 @@ await check("choose a hideout and a break-in on the map; one close to home isn't
   await page.evaluate(() => LieLow.startNew("normal", 1));
   const [job, near] = await page.evaluate(() => { const g = LieLow.game, j = g.map.nights[0][0]; return [j, g.map.next[j][0]]; });
   await tap(page, near);
+  await page.waitForTimeout(100);
   await page.screenshot({ path: join(OUT, "lie-low-hide.png") });
   await page.click("#go");
   ok((await get(page)).home === near, "another hideout");
@@ -84,10 +93,12 @@ await check("choose a hideout and a break-in on the map; one close to home isn't
   ok(g.status === "run" && g.at === far, JSON.stringify(g));
 });
 
-await check("walk with a tap and Go, or two taps; a street that isn't lit does nothing", async () => {
+await check("walk with a tap and Go, or two taps; a spot that isn't lit does nothing", async () => {
   const a = await get(page), dark = await page.evaluate(() => { const g = LieLow.game; return g.map.steps[g.at].findIndex((d) => d === 5); });
+  await whole(page);
   await tap(page, dark);
-  ok(await page.isDisabled("#go"), "a street far away is offered");
+  ok(await page.isDisabled("#go"), "a spot far away is offered");
+  await page.click("#zoom");
   await tap(page, a.walk[0]);
   await page.click("#go");
   await idle(page);
@@ -99,13 +110,70 @@ await check("walk with a tap and Go, or two taps; a street that isn't lit does n
   ok((await get(page)).log === b.log + 1, "two taps don't go");
 });
 
-await check("a cab, a back yard, and what they think", async () => {
+await check("the view: near you on the run, the whole town with one button, dragging and pinching, and it follows you", async () => {
+  await still(page);
+  const zoom = () => page.evaluate(() => LieLow.zoom), at = async () => page.evaluate(() => LieLow.point(LieLow.game.at)), here = await get(page);
+  const near = await zoom();
+  ok(near > 1.3, "not zoomed in on the run: " + near);
+  const box = await page.locator("#cv").boundingBox(), inView = ([x, y]) => x > box.x && x < box.x + box.width && y > box.y && y < box.y + box.height;
+  ok(inView(await at()), "you're not in view");
+  for (const s of here.walk) ok(inView(await page.evaluate((i) => LieLow.point(i), s)), "a lit spot out of view");
+  const cdp = await page.context().newCDPSession(page), mx = box.x + box.width / 2, my = box.y + box.height / 2;
+  const touch = (type, ...pts) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
+  // Drag towards the middle of the town, whichever side that is.
+  const a = await at(), mid = await page.evaluate(() => { const m = LieLow.game.map, p = m.spots[LieLow.game.at]; return [p.x < m.w / 2 ? -1 : 1, p.y < m.h / 2 ? -1 : 1]; });
+  await touch("touchStart", [mx, my]);
+  for (let k = 1; k <= 4; k++) await touch("touchMove", [mx + mid[0] * k * 15, my + mid[1] * k * 15]);
+  await touch("touchEnd");
+  const b = await at();
+  ok(Math.hypot(b[0] - a[0], b[1] - a[1]) > 30, `dragging doesn't move the town: ${a} ${b}`);
+  ok((await get(page)).log === here.log, "dragging made a move");
+  await touch("touchStart", [mx - 40, my], [mx + 40, my]);
+  for (let k = 1; k <= 4; k++) await touch("touchMove", [mx - 40 - k * 10, my], [mx + 40 + k * 10, my]);
+  await touch("touchEnd");
+  ok(await zoom() > near * 1.4, `pinching doesn't zoom: ${near} ${await zoom()}`);
+  await page.screenshot({ path: join(OUT, "lie-low-close.png") });
+  await page.click("#zoom"); await still(page);
+  ok(await zoom() === 1, "no way back to the whole town");
+  await page.screenshot({ path: join(OUT, "lie-low-whole.png") });
+  await page.click("#zoom"); await still(page);
+  ok(Math.abs(await zoom() - near) < 0.01 && inView(await at()), "not back near you");
+});
+
+await check("night 3: two bags, in your order", async () => {
+  const p = await open(PHONE, { run: pair.toJSON(), tips: 3 });
+  await p.click(".lob-play .lob-go");
+  const [a, b] = pair.jobs();
+  await tap(p, a);
+  ok(await p.isDisabled("#go"), "one break-in is enough");
+  await tap(p, b);
+  await p.waitForTimeout(100);
+  await p.screenshot({ path: join(OUT, "lie-low-two.png") });
+  await p.click("#go");
+  const g = await get(p);
+  ok(g.status === "run" && g.at === b, "not at the second one");
+  await still(p); await p.waitForTimeout(100);
+  await p.screenshot({ path: join(OUT, "lie-low-two-run.png") });
+  await p.close();
+});
+
+await check("a false clue, a cab, a back yard, and what they think", async () => {
   const p = await open(PHONE, { run: busy.toJSON(), tips: 3 });
   await p.click(".lob-play .lob-go");
+  await p.waitForTimeout(100);
   await p.screenshot({ path: join(OUT, "lie-low-play.png") });
+  const was = await get(p);
+  await p.click("[data-way=fake]");
+  await tap(p, was.walk[0]);
+  await p.click("#go");
+  const now = await get(p);
+  ok(now.log === was.log + 1 && now.turn === was.turn && await p.evaluate((s) => LieLow.game.now.fakes.some((q) => q.s === s), was.walk[0]), "no false clue");
   await p.click("#eye");
   ok(await p.getAttribute("#eye", "aria-pressed") === "true", "the eye doesn't open");
+  await p.waitForTimeout(100);
   await p.screenshot({ path: join(OUT, "lie-low-eye.png") });
+  await whole(p); await p.waitForTimeout(100);
+  await p.screenshot({ path: join(OUT, "lie-low-eye-whole.png") });
   for (const way of ["yard", "cab"]) {
     const g = await get(p);
     if (g.status !== "run") break;
@@ -181,12 +249,30 @@ await check("every panel fits on a small phone, in English and Dutch", async () 
     await p.click(".lob-play .lob-go"); await fits("run");
     const g = await get(p);
     await tap(p, g.walk[0]); await fits("walk");
-    for (const w of ["cab", "yard"]) { await p.click(`[data-way=${w}]`); await fits(w); await tap(p, g[w][0]); await fits(w + "-go"); }
+    await whole(p);
+    for (const w of ["cab", "yard", "fake"]) { await p.click(`[data-way=${w}]`); await fits(w); await tap(p, (g[w] || g.walk)[0]); await fits(w + "-go"); }
     await p.evaluate(() => LieLow.startNew("normal", 1)); await fits("hide");
     await p.click("#any"); await fits("hide-go");
     await p.click("#go"); await fits("job");
     await tap(p, await p.evaluate(() => LieLow.game.jobs()[0])); await fits("job-go");
     await p.click("#go"); await fits("tip");
+    // Every message during a whole game, at its longest; then the evening with two break-ins.
+    const long = await p.evaluate(async (runs) => {
+      const { autoplay } = await import("./src/bot.js"), { Game } = await import("./src/core.js"), P = document.getElementById("panel");
+      let most = 0, text = "";
+      for (const seed of runs) for (let k = 3; k < 60; k += 1) {
+        const g = autoplay(new Game(seed, "hard"), "sly", k);
+        if (g.status === "won" || g.status === "lost") break;
+        LieLow.show(g);
+        const o = P.scrollHeight - P.clientHeight;
+        if (o > most) { most = o; text = P.textContent; }
+      }
+      return [most, text];
+    }, [1, 2, 3, 4, 5, 6]);
+    ok(long[0] <= 1, `a message (${lang}) sticks out ${long[0]}px: ${long[1]}`);
+    await p.evaluate((o) => LieLow.show(o), pair.toJSON()); await fits("two");
+    await tap(p, pair.jobs()[0]); await fits("two-first"); await tap(p, pair.jobs()[1]); await fits("two-go");
+    await p.click("#go"); await fits("two-tip");
     // The morning after, and every move of a whole game watched back: the longest stories there are.
     await p.evaluate((s) => { localStorage.setItem("lie-low.v2", JSON.stringify(s)); }, { run: { ...won.toJSON(), log: won.log.slice(0, won.log.findIndex((a, i) => i > 1 && a.do === "job")) }, last: won.toJSON(), tips: 3 });
     await p.reload(); await p.click(".lob-play .lob-go"); await fits("morning");
