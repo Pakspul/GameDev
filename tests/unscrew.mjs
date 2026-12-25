@@ -16,7 +16,7 @@ import vm from "node:vm";
 
 const GAME = join(dirname(fileURLToPath(import.meta.url)), "..", "games", "unscrew");
 // MODEL_ORDER as it stands. Appending to MODEL_ORDER needs no change here; reordering it would reshuffle every level.
-const FIXED = ["turtle", "lighthouse", "rover"];
+const FIXED = ["turtle", "lighthouse"];
 
 let failures = 0;
 const fail = (m) => { failures++; console.log(`✗ ${m}`); };

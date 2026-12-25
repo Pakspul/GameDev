@@ -11,7 +11,7 @@
 // test-results/unscrew-models/, to check by eye.
 //
 //   node scripts/unscrew-models.mjs                    every model
-//   node scripts/unscrew-models.mjs turtle,burger      only these
+//   node scripts/unscrew-models.mjs turtle,lighthouse only these
 //   node scripts/unscrew-models.mjs turtle --drops     plus the parts that were dropped
 //   node scripts/unscrew-models.mjs turtle --shots     plus screenshots
 //   node scripts/unscrew-models.mjs real:house         a realism model (real/real.js); ms = time to build a level
