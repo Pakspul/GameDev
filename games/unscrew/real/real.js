@@ -15,7 +15,7 @@
 // screws: the most screws a level has on easy, normal, hard and expert (instead of the difficulty's cap in cfgFor()). Every part
 //   keeps at least one screw, so a model with more parts than that has more screws: keep the parts below these numbers.
 // view: where the camera starts, {az, pol} in radians (game.js, VIEW0), e.g. side-on for a long model.
-// look: its own light and backdrop (LOOKS in game.js): 'space' for ships, 'orbit' high above the earth, 'harbour', 'polder', 'desert', 'valley', 'alps', 'woodland' and 'riviera' for models on a slice of land, 'arcade' for a dim games hall. Without it, the studio of the 2D and 3D views.
+// look: its own light and backdrop (LOOKS in game.js): 'space' for ships, 'orbit' high above the earth, 'harbour', 'polder', 'desert', 'valley', 'alps', 'woodland', 'riviera', 'city' and 'canal' for models on a slice of land, 'arcade' for a dim games hall. Without it, the studio of the 2D and 3D views.
 // Every realism model may use its bottom: finalize() keeps screws facing down (it drops them in 3D).
 const REAL_MODELS=[
   {name:'owl',cat:'animals',file:'real/owl.glb',palettes:[null,
@@ -98,7 +98,17 @@ const REAL_MODELS=[
   {name:'villa',cat:'houses',file:'real/villa.glb',screws:[130,160,190,220],view:{az:-0.45,pol:1.12},look:'riviera',palettes:[null,
     {white:'#f3e4cf',plaster:'#ecd3b4',stone:'#d99b72',stone_b:'#c58459',wood:'#7d4b34',wood_b:'#633826',deck:'#a4694a',rock:'#c98a62',rock_b:'#ad6f4b',rock_c:'#dda47c',paving:'#f0d9bd',car:'#e9e4d8',vespa:'#f0b63c',cushion:'#c9433f',cushion_b:'#e0a22f',throw:'#c9433f',bloom:'#f08a2c',bloom_b:'#ffc05a'},
     {white:'#f4f8fa',plaster:'#dbe7ec',stone:'#9fb0b8',stone_b:'#879aa4',wood:'#6f8fa6',wood_b:'#587890',deck:'#b9a88f',rock:'#b9b3a8',rock_b:'#9c958a',rock_c:'#d0cabf',paving:'#e9ecec',car:'#1f6fb5',vespa:'#f27f6b',cushion:'#1f6fb5',cushion_b:'#f27f6b',throw:'#1f6fb5',towel:'#f27f6b',bloom:'#6a5fd0',bloom_b:'#a79bf0',sub:'#f0643c',sub_b:'#f4f1e8'},
-    {white:'#4a5058',plaster:'#c9c2b6',stone:'#8a7f73',stone_b:'#73695f',wood:'#d39a5a',wood_b:'#bd8446',frame:'#24272c',deck:'#c79a68',rock:'#a99e90',rock_b:'#8c8174',rock_c:'#c4b9a9',paving:'#cfc8bc',car:'#f2b42a',vespa:'#c9433f',cushion:'#f2b42a',cushion_b:'#6d8f5a',throw:'#6d8f5a',bloom:'#f4f1ea',bloom_b:'#ffe3ea',sub:'#3fb8a8',sub_b:'#f2b42a'}]}];
+    {white:'#4a5058',plaster:'#c9c2b6',stone:'#8a7f73',stone_b:'#73695f',wood:'#d39a5a',wood_b:'#bd8446',frame:'#24272c',deck:'#c79a68',rock:'#a99e90',rock_b:'#8c8174',rock_c:'#c4b9a9',paving:'#cfc8bc',car:'#f2b42a',vespa:'#c9433f',cushion:'#f2b42a',cushion_b:'#6d8f5a',throw:'#6d8f5a',bloom:'#f4f1ea',bloom_b:'#ffe3ea',sub:'#3fb8a8',sub_b:'#f2b42a'}]},
+  // The fire engine: a Dutch ladder truck, number 112, out for a cat in a tree. Under the shutters the gear, under the road a sewer with a crocodile
+  {name:'fireengine',cat:'vehicles',file:'real/fireengine.glb',screws:[145,170,200,230],view:{az:0.62,pol:1.13},look:'city',palettes:[null,
+    {red:'#f2c21f',red_b:'#c9971a',band:'#ffffff',band_b:'#c9362c',helmet:'#f2f0e8',leaf:'#d98f3a',leaf_b:'#ebb14c',leaf_c:'#bd6a2c',trim:'#33383f',cat:'#8f8a84'},
+    {red:'#9fbf2f',red_b:'#7d9a24',hi:'#ff8a3a',band_b:'#2d6d5a',helmet:'#ff7f3a',leaf:'#eda3bd',leaf_b:'#f8cfdc',leaf_c:'#d97d9f',cat:'#f3efe6',cat_b:'#8a8178',tile:'#c9a08a',tile_b:'#ab8069'},
+    {red:'#2d62b3',red_b:'#234c8c',band_b:'#d8392f',hi:'#ffd83a',helmet:'#ef5a3a',leaf:'#4f8f6a',leaf_b:'#6bab82',leaf_c:'#3a7355',cat:'#4a4643',cat_b:'#e08a3c',asphalt:'#8a7f78',asphalt_b:'#756b65'}]},
+  // The canal houses: three gables on an Amsterdam canal on moving day, a piano on the hoisting beam, a cheese shop, a studio, somebody in the bath
+  {name:'canalhouse',cat:'houses',file:'real/canalhouse.glb',screws:[160,185,215,240],view:{az:0.48,pol:1.2},look:'canal',palettes:[null,
+    {red:'#c9a25e',red_b:'#b58c4a',red_c:'#dab878',brown:'#4f5a60',brown_b:'#434d52',brown_c:'#626d73',stucco:'#a9c8d8',tile:'#5f6873',tile_b:'#4e5661',slate:'#a4553a',slate_b:'#8c452f',door:'#8a2f2f',shutter:'#2f6b57',door_b:'#e0a22f',boat:'#8a2f2f',ghost:'#3f5f86',bloom:'#f08a2c',bloom_c:'#8a62c8',bike:'#2d8a7a'},
+    {red:'#d9d2c4',red_b:'#c6bdac',red_c:'#e8e2d6',brown:'#a34a36',brown_b:'#8d3d2c',brown_c:'#b86049',stucco:'#b9cba6',mortar_b:'#c3b5a0',tile:'#7a5a48',tile_b:'#67493a',door:'#24476f',shutter:'#26536b',door_b:'#2c5a45',boat:'#24476f',leaf:'#d98f3a',leaf_b:'#ebb14c',leaf_c:'#bd6a2c',grass:'#a5b04c',ghost:'#5c6f52',sofa:'#c9713c'},
+    {red:'#5b6e86',red_b:'#4d5f76',red_c:'#6f8298',brown:'#c78f52',brown_b:'#b07a42',brown_c:'#d6a56c',stucco:'#efb3a0',mortar_b:'#d8c8ad',tile:'#8c3f35',tile_b:'#76332b',slate:'#6b5a52',slate_b:'#594a43',door:'#1f6a70',shutter:'#4a7a3a',door_b:'#a83a32',boat:'#d9a23a',boat_b:'#fbf7ea',leaf:'#eda3bd',leaf_b:'#f8cfdc',leaf_c:'#6f9a45',cobble:'#9a9388',cobble_b:'#877f74',joint:'#6e675d',ghost:'#8a4a5a',sofa:'#7a5ab0'}]}];
 
 const REAL={parts:{},loads:{},has(name){return!!this.parts[name]},
   // One model, or every model without a name (the inspector and the scripts)

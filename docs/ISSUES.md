@@ -85,6 +85,7 @@ _No issues yet._
      - *25 December 2026:* the windmill and the water tower, both gone from the 3D view at once. That leaves 20 models there, and 10 in realism. When none are left, realism is renamed "3D".
      - *25 December 2026, later:* the castle and the steam train, both gone from the 3D view at once. That leaves 18 models there, and 12 in realism.
      - *25 December 2026, evening:* the cottage and the villa, both gone from the 3D view at once. That leaves 16 models there, and 14 in realism.
+     - *25 December 2026, late:* the fire engine and the canal houses, both gone from the 3D view at once. That leaves 14 models there, and 16 in realism, so realism is the bigger collection now.
   5. *To decide:* **Blender for some props** (below).
 - **Option: Blender.** Code gets us far, but some things are much easier to model by hand: faces and animals (the cat), sculpted soft shapes, and baked ambient occlusion (the soft darkening in corners that makes the reference look so smooth). The idea: model a handful of "hero" props in Blender, export them as glTF (`.glb`), and keep everything else (walls, floor, furniture, layout, colours) in code.
   - *How it would fit:* three.js r128 ships a non-module `GLTFLoader` (`examples/js/loaders/GLTFLoader.js`) that can be vendored next to `three.min.js`. Each asset still needs a simple proxy (box or cylinder) and slot positions for the screw rules: for example empty objects named `slot` in the Blender file, or a small JSON file next to it. Material slots stay recolourable, so themes still work.

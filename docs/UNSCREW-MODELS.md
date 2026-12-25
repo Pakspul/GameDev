@@ -4,13 +4,13 @@ Unscrew's 3D mode lives on the variety of its objects. This page is the **catalo
 
 ## The catalogue
 
-Every model is a generator function (`genCanalHouse`, `genRoom`, …) in [`games/unscrew/models/`](../games/unscrew/models/), in the file of its category (the file name is under each heading below). A generator builds a different variant every time: sizes, colours and details come from a seeded random generator, and the amount of detail grows with difficulty.
+Every model is a generator function (`genPagoda`, `genRoom`, …) in [`games/unscrew/models/`](../games/unscrew/models/), in the file of its category (the file name is under each heading below). A generator builds a different variant every time: sizes, colours and details come from a seeded random generator, and the amount of detail grows with difficulty.
 
 ```
 games/unscrew/models/
   kit.js        the building blocks every model uses (boxes, cylinders, cladding, windows, scenery) and model()
-  houses.js     one file per category; each generator ends with model('name','category',genName)
-  …           (houses, rooms, animals, vehicles, machines, industry, landmarks, space, objects)
+  rooms.js      one file per category; each generator ends with model('name','category',genName)
+  …           (rooms, animals, vehicles, machines, industry, landmarks, space, objects)
   order.js      MODEL_ORDER: the fixed order of all models in the level shuffle; it builds GENS3D for game.js
 ```
 
@@ -25,29 +25,29 @@ Since 24 December 2026 the models of the 3D view are being made again in Blender
 How one moves:
 
 1. **Make it again** in Blender, as something better and not a copy: same subject, real details, more to find inside. The steps are in [UNSCREW-BLENDER.md](UNSCREW-BLENDER.md#adding-a-realism-model) and [UNSCREW-MODEL-QUALITY.md](UNSCREW-MODEL-QUALITY.md). It keeps the old one's name (`room`, `arcade`), so its label is there already.
-2. **Both stay for a while.** The old one still plays in the 3D view, so you can compare them. (The rocket, the harbour crane, the windmill, the water tower, the castle, the steam train, the cottage and the villa went at once, because that was asked for.)
+2. **Both stay for a while.** The old one still plays in the 3D view, so you can compare them. (The rocket, the harbour crane, the windmill, the water tower, the castle, the steam train, the cottage, the villa, the fire engine and the canal houses went at once, because that was asked for.)
 3. **Approved on the phone?** Then the old one goes: its generator, its name in `MODEL_ORDER`, its place in the fixed list in `tests/unscrew.mjs`, and helpers in `kit.js` that nothing uses any more. Taking a name out changes which model each 3D level shows, so take out several at once.
-4. **When none are left,** the 3D button goes, with `models/`, and **realism takes its place and is renamed "3D"**: players then choose between 2D and 3D, and the word realism disappears. That means the button and texts in `strings.js`, the mode `real` in the code, and existing saves: a run, stars or a free-play choice in `real` have to come along, and what's saved under the old `3d` must not land on the new models by accident. Before that: enough models that levels don't repeat (now 14, against 16 in 3D), a good frame rate on a slow phone, and an answer for the download size (`npm run build` prints it; about 4 to 6 MB per model).
+4. **When none are left,** the 3D button goes, with `models/`, and **realism takes its place and is renamed "3D"**: players then choose between 2D and 3D, and the word realism disappears. That means the button and texts in `strings.js`, the mode `real` in the code, and existing saves: a run, stars or a free-play choice in `real` have to come along, and what's saved under the old `3d` must not land on the new models by accident. Before that: enough models that levels don't repeat (now 16, against 14 in 3D), a good frame rate on a slow phone, and an answer for the download size (`npm run build` prints it; about 4 to 6 MB per model).
 
 | | Model | State |
 |---|---|---|
 | Remade | Bedroom, arcade cabinet | in realism since 24 December 2026, to be approved on the phone |
 | Remade, and gone from 3D | Rocket (now a space shuttle), harbour crane | in realism since 24 December 2026, to be looked at on the phone |
-| Remade, and gone from 3D | Windmill, water tower, castle, steam train, cottage, villa | in realism since 25 December 2026, to be looked at on the phone |
+| Remade, and gone from 3D | Windmill, water tower, castle, steam train, cottage, villa, fire engine, canal houses | in realism since 25 December 2026, to be looked at on the phone |
 | Next, because rooms and machines gain most | Kitchen, camper van, robot | |
-| Then | Canal house, lighthouse, pagoda | the medieval house has the timber and tile work they need, the windmill the bricks, the castle the stone walls and round roofs, the cottage the garden, the villa glass and water |
+| Then | Lighthouse, pagoda | the medieval house has the timber and tile work they need, the castle the stone walls and round roofs, the villa glass, the canal houses bricks and water |
 | Then | Giraffe, turtle, robot dog, cake, burger | the owl and the bedroom have the soft shapes |
-| Then | Rover, wind turbine, fire engine | the shuttle, the crane and the water tower have the metalwork |
+| Then | Rover, wind turbine | the shuttle, the crane and the fire engine have the metalwork and the wheels |
 
 The order is a proposal; any model can go first.
 
-### 1. Houses (`houses.js`)
+### 1. Houses (realism only)
 
 | Model | Status | Idea / what to unscrew |
 |---|---|---|
 | Cottage | realism | Made in Blender ([the cottage](UNSCREW-BLENDER.md#the-cottage)): Little Red Riding Hood's grandmother's house in a clearing, with the wolf in the bed and Granny in the wardrobe. It replaced a code-built one with planked walls on 25 December 2026 |
 | Villa | realism | Made in Blender ([the villa](UNSCREW-BLENDER.md#the-villa)): a white modern house above the sea with a pool, a hot tub on the roof terrace, a roadster in the garage and a submarine in a cave under the living room. It replaced a code-built one on 25 December 2026 |
-| Dutch canal house | ✅ | A row of one to three tall, narrow houses on a canal: brick courses, stepped gables, hoist beams, pairs of sash windows, a moored boat |
+| Dutch canal houses | realism | Made in Blender ([the canal houses](UNSCREW-BLENDER.md#the-canal-houses)): three old houses on an Amsterdam canal on moving day, with a piano on the hoisting beam, a cheese shop, a painter and a removal barge. They replaced a code-built row on 25 December 2026 |
 | Medieval house | realism | Made in Blender for realism mode ([UNSCREW-BLENDER.md](UNSCREW-BLENDER.md#the-medieval-house)): a timber-framed house of three storeys and an attic, every room furnished (kitchen with hearth, living room, bedroom, a bathroom with a bucket shower, a children's room, a study, a loft), in a garden with a tree, a well and a vegetable bed. About 300 parts and 400 to 500 screws |
 | Farmhouse with barn | | House plus a barn with big doors, a silo (cylinder plus cladding), hay bales (boxes) |
 | Log cabin | | Walls of horizontal round logs (cylinders lying down), a stone chimney, a porch |
@@ -84,7 +84,7 @@ The order is a proposal; any model can go first.
 |---|---|---|
 | Camper van | ✅ | Ties in with Camper Crew: two-tone panels, a sliding door, a spare wheel, a roof box and rails, an awning, a camping table |
 | Tractor | | Big rear wheels, a cab, a trailer with hay bales |
-| Fire engine | ✅ | A cab and a rear body clad in red and white panels, window and door plates, roller shutters with handle plates over the equipment lockers, a rack plate on the roof under a two-rail ladder, a light bar with a lamp over each screw, a hose reel, bumpers, hydrants |
+| Fire engine | realism | [The fire engine](UNSCREW-BLENDER.md#the-fire-engine): a Dutch ladder truck that has come out for a cat in a tree, with a crew, lockers full of gear and a crocodile in the sewer. Not in the 3D view any more |
 | Steam train | realism | [The steam train](UNSCREW-BLENDER.md#the-steam-train): a mountain engine with its tender and a first-class carriage on a viaduct in the Alps, with fire tubes in the boiler, travellers and a sleeping bear. Not in the 3D view any more |
 | Sailboat | | A hull, a mast, sails as plates, on water |
 | Propeller plane | | Wings, a tail, a propeller, on a small runway |
@@ -140,7 +140,6 @@ The order is a proposal; any model can go first.
 | Layer cake | ✅ | Two to four tiers of clad cylinders on a board (the board's screws all sit under the first tier), fondant squares, rings of icing dollops that each hide a screw, a top plate with candles and a cherry, berries |
 | Burger | 15-57, 100% | 45-66, 100% | 69-75, 100% | 72-78, 100% |
 | Pagoda | 66-126, 98% | 120-138, 100% | 189, 100% | 219-240, 100% |
-| Fire engine | 60-78, 100% | 87-99, 100% | 108-114, 98% | 111-117, 100% |
 | Robot dog | 30-60, 100% | 54-66, 100% | 66-69, 100% | 66-72, 100% |
 | Kitchen | 78-81, 95% | 123-138, 96% | 159-162, 97% | 144-168, 97% |
 | Burger | ✅ | A plate, a bun in a paper wrapper, lettuce with a ring of onion dots, patties, cheese, bacon, tomato and onion (the harder the level, the more layers), a top bun whose screws are under sesame seeds, a flag plate; fries and a cup with a lid on the side |
@@ -150,7 +149,7 @@ The order is a proposal; any model can go first.
 
 ### What to build next
 
-1. ~~Fill the empty categories first~~ *(done: camper van, water tower, which moved to realism since)*, ~~a second animal and the Dutch canal house~~ *(done: turtle, canal house)*, ~~a second model in the thinnest categories: space, machines, vehicles, industry, and the first everyday object~~ *(done: Mars rover, arcade cabinet, steam train, which moved to realism since, wind turbine, layer cake; plus a lighthouse)*. Then six more, spread over six categories: ~~burger, pagoda, harbour crane, fire engine, robot dog, kitchen~~ *(done)*.
+1. ~~Fill the empty categories first~~ *(done: camper van, water tower, which moved to realism since)*, ~~a second animal and the Dutch canal house~~ *(done: turtle, canal house, which moved to realism since)*, ~~a second model in the thinnest categories: space, machines, vehicles, industry, and the first everyday object~~ *(done: Mars rover, arcade cabinet, steam train, which moved to realism since, wind turbine, layer cake; plus a lighthouse)*. Then six more, spread over six categories: ~~burger, pagoda, harbour crane, fire engine, robot dog, kitchen~~ *(done)*.
 2. **Make the level picker aware of categories** (issue U-1, step 3), each `GENS3D` entry already carries its category (`[name, generator, category]`), so `pick3D` can avoid two models of one category in a row. This reshuffles the levels once, like adding a model.
 3. Then more depth in the older models (issue [U-2](ISSUES.md#u-2-older-models-silently-lose-parts)), and the next ideas: a living room, a workshop, a tractor, an excavator, a space station, a Greek temple, a clock tower.
 4. **Screws on the bottom.** *Realism mode does this since 29 November 2026* (its models use their undersides by default, the corvette floats with screws all round, and there's a flip button and a one-time hint; see [UNSCREW-BLENDER.md](UNSCREW-BLENDER.md#realism-mode-blender-models-in-the-game)). The 3D view still drops downward screws so its levels don't change. The camera orbits all the way under a model (`POL_MIN`/`POL_MAX` in game.js) and the static base fades out from below (`fadeBase`), so the view is ready. What is still needed for the 3D view:
@@ -164,7 +163,7 @@ The order is a proposal; any model can go first.
 
 ### 1. Learn the building blocks
 
-The building blocks are in [`models/kit.js`](../games/unscrew/models/kit.js). Read two or three existing generators first: `genCanalHouse` in `houses.js` (boxes, cladding, windows), `genGiraffe` or `genTurtle` in `animals.js` (an animal from boxes, cylinders and cover plates), and `genCamper` in `vehicles.js` (windows and lights placed on the screw grid of the panels).
+The building blocks are in [`models/kit.js`](../games/unscrew/models/kit.js). Read two or three existing generators first: `genPagoda` in `landmarks.js` (boxes, cladding, windows), `genGiraffe` or `genTurtle` in `animals.js` (an animal from boxes, cylinders and cover plates), and `genCamper` in `vehicles.js` (windows and lights placed on the screw grid of the panels).
 
 | Helper | What it makes |
 |---|---|
@@ -272,7 +271,7 @@ Done means:
 
 ## Report at the time of writing
 
-Output of `npm run unscrew:models` on 6 November 2026, after the lighthouse, Mars rover, wind turbine, arcade cabinet, layer cake, burger, pagoda, harbour crane, fire engine, robot dog and kitchen were added, without the models that left since (screws per level, lowest share of parts kept):
+Output of `npm run unscrew:models` on 6 November 2026, after the lighthouse, Mars rover, wind turbine, arcade cabinet, layer cake, burger, pagoda, harbour crane, robot dog and kitchen were added, without the models that left since (screws per level, lowest share of parts kept):
 
 | Model | Easy | Normal | Hard | Master |
 |---|---|---|---|---|
@@ -281,13 +280,12 @@ Output of `npm run unscrew:models` on 6 November 2026, after the lighthouse, Mar
 | Giraffe | 33–63, 100% | 48–66, 100% | 63–72, 100% | 66–72, 100% |
 | Camper van | 48–66, 98% | 66–75, 98% | 81–87, 100% | 84–90, 98% |
 | Turtle | 39–51, 100% | 45–54, 100% | 54–60, 100% | 57–60, 100% |
-| Canal house | 30–105, 98% | 117–138, 100% | 189, 100% | 216–231, 100% |
 | Lighthouse | 69–84, 100% | 126–138, 100% | 147–168, 100% | 171–177, 100% |
 | Mars rover | 24–54, 100% | 39–60, 100% | 57–63, 100% | 60–63, 100% |
 | Wind turbine | 75–78, 100% | 87–114, 98% | 129–132, 100% | 129–138, 98% |
 | Arcade cabinet | 39–60, 92% | 54–63, 94% | 66–72, 95% | 69–75, 95% |
 | Layer cake | 45–102, 97% | 90–135, 98% | 105–147, 98% | 135–147, 97% |
 
-The older models drop a lot of parts. Part of that is harmless (hidden cores under cladding), part of it is visible: see issue [U-2](ISSUES.md#u-2-older-models-silently-lose-parts). The giraffe, the turtle and the Mars rover are the lightest models: short levels between long ones. The lighthouse is the heaviest of the new ones, and its screw count grows the most with difficulty (it gets a fourth tower segment from `cx` 0.9). The canal house grows from one house (easy, level 1) to a row of three; at hard it always reaches the screw cap of that difficulty (190).
+The older models drop a lot of parts. Part of that is harmless (hidden cores under cladding), part of it is visible: see issue [U-2](ISSUES.md#u-2-older-models-silently-lose-parts). The giraffe, the turtle and the Mars rover are the lightest models: short levels between long ones. The lighthouse is the heaviest of the new ones, and its screw count grows the most with difficulty (it gets a fourth tower segment from `cx` 0.9).
 
-The six newest models all keep 95% or more of their parts. The kitchen's few drops are floor planks and a wall panel hidden under the wall and the units. The pagoda reaches the screw cap of its difficulty (190 at hard, 240 at master) once it has four or five floors. The burger is the lightest of them (15 screws on level 1); the pagoda and the kitchen are the heaviest.
+The newest models all keep 95% or more of their parts. The kitchen's few drops are floor planks and a wall panel hidden under the wall and the units. The pagoda reaches the screw cap of its difficulty (190 at hard, 240 at master) once it has four or five floors. The burger is the lightest of them (15 screws on level 1); the pagoda and the kitchen are the heaviest.

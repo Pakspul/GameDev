@@ -178,7 +178,7 @@ const sfx={unscrew(){for(let i=0;i<4;i++)tick(i*0.06,0.28,2600+i*400);tone(420,0
 // A realism model can bring its own (look in real.js): 'space' is a dark sky without a ground, dim reflections, and a strong
 // key light with a cool rim light from behind, so a ship reads as a big object in space and its lights stand out. 'arcade' is
 // a dim games hall, where screens and signs glow. 'orbit' is the edge of space, with the blue earth below.
-// 'harbour', 'polder', 'desert', 'valley' and 'alps' are outdoors: a sky with a horizon. dark: text on the backdrop turns light (body.look-dark in style.css).
+// 'harbour', 'polder', 'desert', 'valley', 'alps', 'woodland', 'riviera', 'city' and 'canal' are outdoors: a sky with a horizon. dark: text on the backdrop turns light (body.look-dark in style.css).
 const LOOKS={studio:{env:0.45,hemi:0.2,sun:0.9,rim:0.15,sunC:'#fff4e6',rimC:'#dbe8ff',room:'#c9c4bd',ground:true,under:0.45},
   space:{env:0.2,hemi:0.06,sun:1.4,rim:1.2,sunC:'#fff0da',rimC:'#8fb8ff',room:'#262c3a',ground:false,under:0.9,dark:true},
   arcade:{env:0.32,hemi:0.16,sun:0.95,rim:1.0,sunC:'#ffeedd',rimC:'#ff9ad8',room:'#4a3f6b',ground:true,under:0.7,dark:true},
@@ -189,7 +189,9 @@ const LOOKS={studio:{env:0.45,hemi:0.2,sun:0.9,rim:0.15,sunC:'#fff4e6',rimC:'#db
   valley:{env:0.44,hemi:0.24,sun:1.05,rim:0.42,sunC:'#ffe9c4',rimC:'#c4dcff',room:'#c6cbcf',ground:false,under:0.78},
   alps:{env:0.45,hemi:0.24,sun:1.08,rim:0.45,sunC:'#fff1da',rimC:'#c4dcff',room:'#c5ccd4',ground:false,under:0.78},
   woodland:{env:0.45,hemi:0.26,sun:1.04,rim:0.4,sunC:'#fff0cf',rimC:'#cfe8e0',room:'#c8cfc6',ground:false,under:0.78},
-  riviera:{env:0.46,hemi:0.24,sun:1.08,rim:0.5,sunC:'#ffe2b4',rimC:'#bfe4ff',room:'#cfd0cd',ground:false,under:0.8}};
+  riviera:{env:0.46,hemi:0.24,sun:1.08,rim:0.5,sunC:'#ffe2b4',rimC:'#bfe4ff',room:'#cfd0cd',ground:false,under:0.8},
+  city:{env:0.45,hemi:0.25,sun:1.05,rim:0.42,sunC:'#fff0d6',rimC:'#c8dcff',room:'#c8cace',ground:false,under:0.8},
+  canal:{env:0.46,hemi:0.25,sun:1.03,rim:0.42,sunC:'#ffecc8',rimC:'#c6ddf2',room:'#cbcac4',ground:false,under:0.8}};
 let LOOK=LOOKS.studio;
 // A photo studio as a scene, after three.js's RoomEnvironment (MIT): a grey room lit by glowing panels, warm on the sun's
 // side and cool on the other. PMREMGenerator blurs it once at startup into light and reflections for every material

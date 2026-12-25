@@ -116,11 +116,22 @@ Since the cottage and the villa the kit also has (the section "houses and garden
 - `slab`, `strata`, `hollow`: a piece of land with any outline, layers in its cut face, and a burrow in it;
 - `flat(o, ex)`: an upright wall as a surface for `slates` and `climber`.
 
+### Streets, vehicles and people
+
+Since the fire engine and the canal houses the kit also has (the section "streets, vehicles and who's in them" in `unscrew_kit.py`):
+
+- `folk(...)`: a passer-by in one line: coat, trousers, height, hair (`'short'`, `'long'`, `'tails'` or `'bun'`) and where the hands are; `human(...)` is a figure as decoration, for a driver or somebody in the bath;
+- `cat(...)` and `bicycle(...)`: a cat in several poses, and a bicycle with a crate;
+- `text(...)`: lettering on any surface; `stripes(...)`: slanted warning stripes; `joints(...)`: the joints between paving stones;
+- `at_`, `facing`, `place`: put a shape somewhere, turned or facing a direction.
+
+`figure()` draws a forearm by itself when a hand is far from the shoulder, so hands don't float.
+
 **Glass:** a fifth number in a material's entry is its opacity: `'glass': ('#bfe3ea', 0.06, 0.1, 0, 0.24)`. The game sees through it, it casts no shadow, and it darkens nothing in the bake. Use it as decoration on a part with a frame. Windows with nothing behind them stay solid, in a dark blue-grey.
 
 ### 8. The light: `look` in `real.js`
 
-A realism model can bring its own light and backdrop: `look:'space'` (the carrier and the corvette) gives a starry sky without a ground, darker reflections, a stronger warm key light, a cool rim light from behind, and more light from below when the camera is underneath. Without `look`, a model gets the studio of the 2D and 3D views. The looks are in `LOOKS` in `game.js`. `look:'arcade'` is a dim games hall with neon in the background, where a screen and a sign can glow; `look:'orbit'` (the shuttle) has the stars with the curve of the earth below; `look:'harbour'` (the crane) is a hazy afternoon sky over water; `look:'polder'` (the windmill) is a wide Dutch sky over green land, `look:'desert'` (the water tower) a warm evening over sand, `look:'valley'` (the castle) a misty morning between wooded hills, `look:'alps'` (the steam train) a clear day with snowy mountains, `look:'woodland'` (the cottage) a misty wood of firs, and `look:'riviera'` (the villa) late sun over the sea. A new one (a forest floor, a workshop) is a new entry there and, for its backdrop, a `body.look-<name>` rule in `style.css`. Text that sits on the backdrop itself (level, score, progress) must stay readable on it: give a dark look `dark:true` and that text turns light (`body.look-dark`).
+A realism model can bring its own light and backdrop: `look:'space'` (the carrier and the corvette) gives a starry sky without a ground, darker reflections, a stronger warm key light, a cool rim light from behind, and more light from below when the camera is underneath. Without `look`, a model gets the studio of the 2D and 3D views. The looks are in `LOOKS` in `game.js`. `look:'arcade'` is a dim games hall with neon in the background, where a screen and a sign can glow; `look:'orbit'` (the shuttle) has the stars with the curve of the earth below; `look:'harbour'` (the crane) is a hazy afternoon sky over water; `look:'polder'` (the windmill) is a wide Dutch sky over green land, `look:'desert'` (the water tower) a warm evening over sand, `look:'valley'` (the castle) a misty morning between wooded hills, `look:'alps'` (the steam train) a clear day with snowy mountains, `look:'woodland'` (the cottage) a misty wood of firs, `look:'riviera'` (the villa) late sun over the sea, `look:'city'` (the fire engine) a clear morning in town, and `look:'canal'` (the canal houses) a row of gables across the water. A new one (a forest floor, a workshop) is a new entry there and, for its backdrop, a `body.look-<name>` rule in `style.css`. Text that sits on the backdrop itself (level, score, progress) must stay readable on it: give a dark look `dark:true` and that text turns light (`body.look-dark`).
 
 Not done yet: tone mapping (three.js r128 doesn't recompile shared materials when it changes, so switching it per level needs care) and bloom (a glow that spills).
 
@@ -134,7 +145,7 @@ Per model, loaded the first time a level needs it:
 | Triangles | at most about 120,000 | 70,000 | 117,000 |
 | Meshes (draw calls before screws) | at most about 400 | 371 | 398 |
 
-The bedroom is over the triangle aim, with 145,000 in 233 meshes and 4.8 MB: cloth, wicker and leaves cost triangles, but it has far fewer meshes than the carrier. The arcade cabinet has 86,000 in 151 meshes, 3.4 MB. The shuttle has 145,000 in 377 meshes, 5.2 MB; the harbour crane 116,000 in 516 meshes, 4.8 MB, so it's over on draw calls: many small details in many colours. The windmill has 111,000 in 373 meshes, 5.1 MB, and the water tower 119,000 in 317 meshes, 5.2 MB: both within the aims. The steam train has 119,000 in 386 meshes, 5.0 MB, also within them. The castle is the heaviest: 132,000 in 539 meshes, 6.2 MB, over all three. The cottage is next, with 138,000 in 518 meshes, 5.9 MB, also over all three; the villa has 96,000 in 429 meshes, 3.9 MB, only just over on meshes. Look at these on a slow phone before making the aim higher.
+The bedroom is over the triangle aim, with 145,000 in 233 meshes and 4.8 MB: cloth, wicker and leaves cost triangles, but it has far fewer meshes than the carrier. The arcade cabinet has 86,000 in 151 meshes, 3.4 MB. The shuttle has 145,000 in 377 meshes, 5.2 MB; the harbour crane 116,000 in 516 meshes, 4.8 MB, so it's over on draw calls: many small details in many colours. The windmill has 111,000 in 373 meshes, 5.1 MB, and the water tower 119,000 in 317 meshes, 5.2 MB: both within the aims. The steam train has 119,000 in 386 meshes, 5.0 MB, also within them. The canal houses are the heaviest: 137,000 in 541 meshes, 6.4 MB, over all three, because three houses full of furniture come in many colours. The castle is next, with 132,000 in 539 meshes, 6.2 MB, then the cottage, with 138,000 in 518 meshes, 5.9 MB, both also over all three; the villa has 96,000 in 429 meshes, 3.9 MB, and the fire engine 111,000 in 423 meshes, 4.5 MB, both only just over on meshes. Look at these on a slow phone before making the aim higher.
 
 The vertex colours and the finer panels are most of the carrier's growth. Mesh compression (meshopt, with its decoder in the game) would shrink files a lot; `bpy` doesn't include it, so it would be a separate step after export.
 
