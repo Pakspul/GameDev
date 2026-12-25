@@ -42,6 +42,7 @@ export class Sound {
       case "walk": for (let k = 0; k < 4; k++) this.noise(0.05, { gain: 0.07, freq: k % 2 ? 900 : 700, delay: k * 0.12 }); break;
       case "cab": T(311, 0.14, { type: "square", gain: 0.03 }); T(311, 0.2, { type: "square", gain: 0.03, delay: 0.2 }); this.noise(0.6, { gain: 0.07, freq: 260, delay: 0.1 }); break;
       case "yard": for (let k = 0; k < 3; k++) this.noise(0.09, { gain: 0.1, freq: 420 - k * 60, delay: k * 0.13 }); break;
+      case "fake": this.noise(0.14, { gain: 0.08, freq: 600 }); T(523, 0.1, { type: "triangle", gain: 0.06, delay: 0.08 }); T(494, 0.1, { type: "triangle", gain: 0.06, delay: 0.18 }); T(622, 0.22, { type: "triangle", gain: 0.06, delay: 0.28 }); break;
       case "job": for (let k = 0; k < 6; k++) T(1800 + ((k * 733) % 1500), 0.1, { type: "triangle", gain: 0.04, delay: k * 0.03 }); this.noise(0.25, { gain: 0.1, freq: 4200 }); break;
       case "none": T(330, 0.05, { type: "triangle", gain: 0.04 }); break;
       case "trace": T(392, 0.12, { type: "triangle", gain: 0.08 }); T(277, 0.25, { type: "triangle", gain: 0.08, delay: 0.1 }); break;

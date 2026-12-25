@@ -28,14 +28,16 @@ const clip = await page.evaluate(async ([W, H]) => {
   search: for (let s = 1; ; s++) for (let k = 5; k < 30; k++) {
     g = autoplay(new Game(s, "hard"), "sly", k);
     if (g.status !== "run") continue;
-    const me = g.map.streets[g.at], close = g.officers.filter((o) => g.map.to[o][g.at] <= 2).length;
-    if (g.turn >= 4 && me.x > 58 && me.x < 80 && me.y > 35 && me.y < 95 && close >= 2 && g.now.asks.filter((q) => q.yes).length >= 2) break search;
+    const me = g.map.spots[g.at], close = g.officers.filter((o) => g.map.to[o][g.at] <= 2).length;
+    if (g.turn >= 4 && me.x > 80 && me.x < 125 && me.y > 60 && me.y < 145 && close >= 2 && g.now.asks.filter((q) => q.yes).length >= 2) break search;
   }
   document.body.innerHTML = '<main id="mapBox" style="position:fixed;inset:0"><canvas id="still" style="width:100%;height:100%;display:block"></canvas></main>';
   const R = new Renderer(document.getElementById("still"));
   R.setMap(g.map); R.layout();
-  const streets = g.options("walk"), recs = g.history.filter((r) => r.night === g.night);
-  R.draw({ time: 0, sel: -1, home: g.home, streets, you: R.mid(g.at), officers: g.officers.map((c) => ({ p: R.corner(c) })), asks: g.now.asks.filter((q) => q.yes || q.t >= g.turn - 1),
+  const me = g.map.spots[g.at];
+  R.go(me.x, me.y, R.near * 0.62, true);
+  const spots = g.options("walk"), recs = g.history.filter((r) => r.night === g.night);
+  R.draw({ time: 0, sel: -1, home: -1, spots, ways: spots.map((s) => R.track("walk", g.at, s)), fakes: g.now.fakes, you: R.mid(g.at), officers: g.officers.map((c) => ({ p: R.corner(c) })), asks: g.now.asks.filter((q) => q.yes || q.t >= g.turn - 1),
     trail: recs.flatMap((r, i) => { const p = R.track(r.kind, r.from, r.to); return i ? p.slice(1) : p; }) });
   const [x, y] = R.mid(g.at);
   return { x: Math.max(0, Math.min(600 - W, x - W * 0.7)), y: Math.max(0, Math.min(720 - H, y - H * 0.5)), width: W, height: H };

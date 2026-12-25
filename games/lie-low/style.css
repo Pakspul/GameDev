@@ -38,12 +38,16 @@ button:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
 .have { align-items: flex-end; gap: 4px; }
 .have b { font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .pips { display: flex; gap: 2px; }
-.pips i { width: 7px; height: 11px; border-radius: 2px; background: rgba(255, 255, 255, .22); }
+.pips i { width: 5px; height: 11px; border-radius: 2px; background: rgba(255, 255, 255, .22); }
 .pips i.on { background: var(--yellow); }
 .pips.low i.on { background: #ff8a6b; }
 
 #mapBox { flex: 1; min-height: 0; position: relative; }
 #cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+
+#zoom { position: absolute; right: 8px; bottom: 8px; width: 46px; height: 46px; padding: 11px; border: 0; border-radius: 50%; background: rgba(246, 241, 230, .94); color: var(--ink); box-shadow: 0 2px 8px rgba(0, 0, 0, .45); }
+#zoom svg { display: block; width: 24px; height: 24px; }
+.state-menu #zoom, .state-over #zoom { visibility: hidden; }
 
 /* ---------- Bottom: what you can do ---------- */
 #panel {
@@ -56,11 +60,11 @@ button:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
 .news { margin: 0; font-size: 16px; line-height: 1.25; }
 .news .bad { color: var(--red); font-weight: 600; }
 .news .good { color: #1d6b36; font-weight: 600; }
-.ways { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: auto; }
-.way { min-height: 44px; padding: 4px 6px; border: 0; border-radius: 9px; background: #e4ddcc; color: var(--ink); font-size: 16px; font-weight: 700; line-height: 1.1; }
+.ways { display: grid; grid-template-columns: .8fr .8fr 1.1fr 1.2fr; gap: 6px; margin-top: auto; }
+.way { min-height: 46px; padding: 4px 2px; border: 0; border-radius: 9px; background: #e4ddcc; color: var(--ink); font-size: 15.5px; font-weight: 700; line-height: 1.1; }
 .way[aria-pressed="true"] { background: var(--blue); color: #fff; }
 .way:disabled { color: #6b6a66; background: #ece7db; font-weight: 500; }
-.way small { font-size: 14px; font-weight: 600; opacity: .85; }
+.way small { display: block; font-size: 14px; font-weight: 600; opacity: .85; }
 .last { display: flex; gap: 8px; }
 .ways + .last { margin-top: 0; } .last { margin-top: auto; }
 .go {
