@@ -1056,6 +1056,10 @@ def figure(b, name, coat, c, h=0.72, legs='wood_b', arms=((-0.17, -0.06, 0.4), (
     f.px.box(c + V(-hx, -hy, 0), c + V(hx, hy, 0.74 * k), 0)
     f.look(lambda q: blend(q, [(c + V(0, 0, 0.36) * k, (0.125 * k, 0.1 * k, 0.17 * k)), (c + V(0, 0, 0.47) * k, (0.12 * k, 0.085 * k, 0.07 * k))] +
                            [(c + (V(s * 0.13, 0, 0.47) * 0.5 + V(*a) * 0.5) * k, (0.05 * k, 0.05 * k, 0.1 * k)) for s, a in zip((-1, 1), arms)], 0.045))
+    for s, a in zip((-1, 1), arms):    # an arm that reaches far gets a forearm, so that its hand doesn't float
+        u, v = V(s * 0.1, 0, 0.46), V(*a)
+        if (v - u).length > 0.21:
+            f.look(lambda q: q.tube([c + u * k, c + (u * 0.15 + v * 0.85) * k, c + (u * 0.02 + v * 0.98) * k], [0.045 * k, 0.034 * k, 0.03 * k], seg=8))  # noqa: B023
     p = b.part(name, coat, f, min_cx)
     lg = Shape()
     for s in (-1, 1):
@@ -1341,6 +1345,207 @@ def hollow(f, outline, side, z0, z1, u0, u1, v0, v1, depth, step=0.06):
         if x1 - x0 > 0.02 and y1 - y0 > 0.01:
             f.px.box(Vector((x0, y0, -depth - e)), Vector((x1, y1, 0)), 0, fr)
     return frame(a + ex * um + UP * vm - out * depth, ex, UP, out)
+
+
+# ----- streets, vehicles and who's in them (fireengine.py, canalhouse.py) -----
+def place(sh, fr):
+    """Moves everything in a Shape by a matrix."""
+    bmesh.ops.transform(sh.bm, matrix=fr, verts=list(sh.bm.verts))
+    return sh
+
+
+def at_(c, turn=0.0, size=1.0):
+    """A place to build something at: c, turned by turn degrees and size times as big."""
+    return Matrix.Translation(Vector(c)) @ Matrix.Rotation(math.radians(turn), 4, 'Z') @ Matrix.Scale(size, 4)
+
+
+def facing(o, d):
+    """The frame of an upright face through o that looks along d (level): x to the right as you look at it, y up, z out."""
+    d = Vector(d).normalized()
+    return frame(o, UP.cross(d), UP, d)
+
+
+def text(b, host, m, s, fr, h, depth=0.012, fat=0.003, spacing=1.05, min_cx=0.0):
+    """Lettering on a face with frame fr (facing()), centred on its origin."""
+    return decal(b.deco(host, m, letters(Shape(), s, fr, h, depth, fat, spacing), min_cx))
+
+
+def joints(sh, x0, x1, y0, y1, z, dx, dy, w=0.005, bond=False):
+    """The joints of paving or a floor as flat paint: every dx and dy. bond staggers the short ones, for bricks and boards along x."""
+    def quad(a, b, c, d):
+        sh.bm.faces.new([sh.bm.verts.new((p, q, z + 0.0025)) for p, q in ((a, c), (b, c), (b, d), (a, d))])
+    nx, ny = max(1, round((x1 - x0) / dx)), max(1, round((y1 - y0) / dy))
+    for k in range(1, ny):
+        y = y0 + (y1 - y0) * k / ny
+        quad(x0, x1, y - w, y + w)
+    if not bond:
+        for k in range(1, nx):
+            x = x0 + (x1 - x0) * k / nx
+            quad(x - w, x + w, y0, y1)
+        return sh
+    for r in range(ny):
+        for k in range(nx + r % 2):
+            x = x0 + (x1 - x0) * (k + (0 if r % 2 else 0.5)) / nx
+            if x0 + 0.02 < x < x1 - 0.02:
+                quad(x - w, x + w, y0 + (y1 - y0) * r / ny, y0 + (y1 - y0) * (r + 1) / ny)
+    return sh
+
+
+def stripes(sh, fr, w, h, step, lean=1.0, share=0.5, lift=0.004):
+    """Slanting stripes on a w by h rectangle centred on fr's origin, cut off at its edges: paint, so mark it as a decal."""
+    def clip(poly, ax, lim, keep):
+        out = []
+        for p, q in zip(poly, poly[1:] + poly[:1]):
+            a, b = keep * (p[ax] - lim) >= 0, keep * (q[ax] - lim) >= 0
+            if a:
+                out.append(p)
+            if a != b:
+                t = (lim - p[ax]) / (q[ax] - p[ax])
+                out.append((p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t))
+        return out
+    k = -math.ceil((w + abs(lean) * h) / step)
+    while k * step < w + abs(lean) * h:
+        x = -w / 2 + k * step
+        poly = [(x, -h / 2), (x + step * share, -h / 2), (x + step * share + lean * h, h / 2), (x + lean * h, h / 2)]
+        for lim, keep in ((-w / 2, 1), (w / 2, -1)):
+            poly = clip(poly, 0, lim, keep) if poly else poly
+        if len(poly) > 2 and max(p[0] for p in poly) - min(p[0] for p in poly) > 1e-3:
+            sh.bm.faces.new([sh.bm.verts.new(fr @ Vector((p[0], p[1], lift))) for p in poly])
+        k += 1
+    return sh
+
+
+def human(b, host, fr, coat, legs='down', lean=0.0, trousers='denim', hair='hair', skin='skin', arms=((-0.16, -0.16, 0.12), (0.16, -0.16, 0.12)), style='short', feet='black', nod=0.0):
+    """Someone who doesn't stand up straight, as decoration on a part: fr puts the hips, looking to -y. legs: 'down' for sitting,
+    'out' for lying, None for in the bath. lean tips the upper body back, in degrees; nod the head forward. arms: where the hands are.
+    0.47 high above the hips; scale fr for someone bigger (at_). Returns the frame of the upper body, to put a hat in (head at z 0.4)."""
+    V = lambda x, y, z: Vector((x, y, z))  # noqa: E731
+    up = fr @ Matrix.Rotation(math.radians(-lean), 4, 'X')
+    c = Shape()
+    blend(c, [(V(0, 0, 0.12), (0.115, 0.09, 0.15)), (V(0, 0, 0.24), (0.12, 0.08, 0.07))], 0.045)
+    for s, h in zip((-1, 1), arms):
+        c.tube([V(s * 0.11, 0, 0.255), V(s * 0.155, h[1] * 0.4, (0.25 + h[2]) / 2 - 0.02)], [0.042, 0.036], seg=7)
+    head = Matrix.Translation((0, 0, 0.32)) @ Matrix.Rotation(math.radians(nod), 4, 'X') @ Matrix.Translation((0, 0, -0.32))
+    fc = Shape().blob(V(0, -0.005, 0.395), (0.078, 0.08, 0.088), seg=14, rings=9).blob(V(0, -0.085, 0.385), (0.018, 0.02, 0.02), seg=7, rings=5)
+    sk = Shape().cyl(V(0, 0, 0.3), 0.034, 0.08, seg=8)
+    for s, h in zip((-1, 1), arms):
+        sk.tube([V(s * 0.155, h[1] * 0.4, (0.25 + h[2]) / 2 - 0.02), V(*h)], [0.03, 0.026], seg=7).blob(V(*h), (0.032,) * 3, seg=7, rings=5)
+    bk = Shape()
+    for s in (-1, 1):
+        bk.blob(V(s * 0.03, -0.074, 0.41), (0.009, 0.008, 0.012), seg=6, rings=4)
+    b.deco(host, coat, place(c, up))
+    b.deco(host, skin, place(sk, up))
+    b.deco(host, skin, place(fc, up @ head))
+    b.deco(host, 'black', place(bk, up @ head))
+    if hair:
+        hr = Shape().blob(V(0, 0.016, 0.425), (0.085, 0.078, 0.07), seg=12, rings=7)
+        if style == 'long':
+            hr.blob(V(0, 0.05, 0.35), (0.075, 0.045, 0.11), seg=10, rings=7)
+        if style == 'bun':
+            hr.blob(V(0, 0.04, 0.51), (0.04, 0.04, 0.036), seg=9, rings=6)
+        b.deco(host, hair, place(hr, up @ head))
+    if legs:
+        lg, ft = Shape(), Shape()
+        for s in (-1, 1):
+            if legs == 'down':
+                lg.tube([V(s * 0.055, 0.02, 0.05), V(s * 0.06, -0.2, 0.06), V(s * 0.06, -0.23, 0.03), V(s * 0.06, -0.235, -0.19)], [0.062, 0.055, 0.052, 0.045], seg=8)
+                ft.blob(V(s * 0.06, -0.265, -0.2), (0.04, 0.07, 0.03), seg=8, rings=5)
+            else:
+                lg.tube([V(s * 0.055, 0.02, 0.05), V(s * 0.062, -0.22, 0.075), V(s * 0.058, -0.46, 0.035)], [0.06, 0.05, 0.036], seg=8)
+                ft.blob(V(s * 0.058, -0.49, 0.06), (0.032, 0.03, 0.055), seg=8, rings=5)
+        b.deco(host, trousers, place(lg, fr))
+        b.deco(host, feet, place(ft, fr))
+    return up @ head
+
+
+def cat(b, name, c, turn=0.0, m='cat', m2='white', pose='sit', size=1.0, min_cx=0.0, force=True):
+    """A cat at c, looking to the front and then turned: a part of Build b with one screw on its back. pose: 'sit' or 'curl'
+    (asleep). It needs 'black', and is about 0.36 high sitting (0.2 asleep) for size 1."""
+    V = lambda x, y, z: Vector((x, y, z))  # noqa: E731
+    g = at_(c, turn, size)
+    f, w, k = Fine(), Shape(), Shape()
+    if pose == 'sit':
+        f.px.box(V(-0.16, -0.16, 0), V(0.16, 0.18, 0.3), 0)
+        f.look(lambda q: blend(q, [(V(0, 0.05, 0.1), (0.095, 0.115, 0.1)), (V(0, -0.01, 0.18), (0.068, 0.075, 0.1)), (V(0, -0.05, 0.31), (0.068, 0.062, 0.058))], 0.035))
+        f.look(lambda q: [q.tube([V(s * 0.04, -0.06, 0.2), V(s * 0.042, -0.09, 0.02)], [0.03, 0.022], seg=7) for s in (-1, 1)])
+        f.look(lambda q: q.tube([V(0.05, 0.13, 0.03), V(0.15, 0.1, 0.03), V(0.16, -0.02, 0.03), V(0.1, -0.09, 0.03)], [0.024, 0.024, 0.022, 0.012], seg=7))
+        h, up = V(0, -0.05, 0.31), 0.0
+        w.blob(V(0, -0.065, 0.19), (0.04, 0.034, 0.07), seg=8, rings=6)
+        for s in (-1, 1):
+            w.blob(V(s * 0.042, -0.1, 0.018), (0.024, 0.03, 0.017), seg=7, rings=4)
+        top, n = V(0, 0.13, 0.17), V(0, 0.75, 0.66)
+    else:
+        f.px.box(V(-0.19, -0.17, 0), V(0.19, 0.17, 0.17), 0)
+        f.look(lambda q: blend(q, [(V(-0.05, 0.03, 0.08), (0.12, 0.12, 0.08)), (V(0.06, 0.02, 0.085), (0.11, 0.12, 0.085)), (V(0.09, -0.07, 0.09), (0.066, 0.06, 0.055))], 0.035))
+        f.look(lambda q: q.tube([V(-0.13, 0.08, 0.04), V(-0.18, -0.03, 0.035), V(-0.1, -0.13, 0.035), V(0.02, -0.14, 0.035)], [0.028, 0.027, 0.026, 0.014], seg=7))
+        h, up = V(0.09, -0.07, 0.09), 1.0
+        w.blob(h + V(0, -0.052, -0.012), (0.028, 0.018, 0.02), seg=7, rings=5)
+        top, n = V(-0.02, 0.03, 0.17), V(0, 0, 1)
+    f.look(lambda q: [q.cyl(h + V(s * 0.04, 0.0, 0.062), 0.026, 0.05, axis=V(s * 0.25, 0, 1), r2=0.003, seg=6) for s in (-1, 1)])
+    for s in (-1, 1):
+        k.blob(h + V(s * 0.026, -0.056, 0.01), (0.009, 0.006, 0.012 if not up else 0.003), seg=6, rings=4)
+    k.blob(h + V(0, -0.064, -0.008), (0.007, 0.005, 0.005), seg=6, rings=4)
+    place(f.px, g)
+    place(f, g)
+    p = b.part(name, m, f, min_cx)
+    b.deco(p, m2, place(w, g))
+    b.deco(p, 'black', place(k, g))
+    b.scr(p, g @ top, g.to_3x3() @ n, force, min_cx)
+    return p
+
+
+def folk(b, name, coat, legs, c, turn, h, hair, style, arms, extra=None, min_cx=0.0):
+    """Somebody in the street or at home: person() with shoes and hair. style: 'short', 'long', 'tails' or 'bun'; extra(part, k) adds
+    clothes and what they hold, like person()'s dress. It needs 'skin', 'black' and the hair's material."""
+    V = lambda x, y, z: Vector((x, y, z))  # noqa: E731
+
+    def dress(p, k):
+        hr = Shape().blob(V(0, 0.018, 0.655) * k, (0.086 * k, 0.08 * k, 0.072 * k), seg=12, rings=7)
+        if style == 'tails':
+            for s in (-1, 1):
+                hr.tube([V(s * 0.08, 0.03, 0.66) * k, V(s * 0.125, 0.04, 0.62) * k, V(s * 0.12, 0.05, 0.53) * k], [0.022 * k, 0.03 * k, 0.008 * k], seg=7)
+        if style == 'long':
+            hr.blob(V(0, 0.05, 0.57) * k, (0.08 * k, 0.05 * k, 0.12 * k), seg=10, rings=7)
+        if style == 'bun':
+            hr.blob(V(0, 0.05, 0.735) * k, (0.042 * k, 0.042 * k, 0.038 * k), seg=9, rings=6)
+        b.deco(p, hair, hr)
+        b.deco(p, 'black', Shape().blob(V(-0.056, -0.025, 0.022) * k, (0.05 * k, 0.08 * k, 0.03 * k), seg=8, rings=5).blob(V(0.056, -0.025, 0.022) * k, (0.05 * k, 0.08 * k, 0.03 * k), seg=8, rings=5))
+        if extra:
+            extra(p, k)
+    return person(b, name, coat, c, h, dress, turn, legs, arms, min_cx, top=0.745)
+
+
+def bicycle(b, name, c, d, m, min_cx=0.0, crate='wood'):
+    """A bicycle standing at c and pointing along d, with a crate over the front wheel that takes its screw: a part of Build b, 1.2 long
+    and 0.33 wide to the screws. It needs 'black', 'steel' and 'rubber'."""
+    V = lambda x, y, z: Vector((x, y, z))  # noqa: E731
+    d = Vector(d).normalized()
+    c = Vector(c) + UP * 0.24
+    o = V(-d.y, d.x, 0)
+    if o.x < 0:
+        o = -o
+    fr = frame(c, d, UP.cross(d), UP)
+    f = Fine()
+    f.px.box(V(-0.6, -0.165, -0.236), V(0.62, 0.165, 0.5), 0, fr)
+
+    def look(q):
+        for a, e in ((V(-0.36, 0, 0), V(0.05, 0, -0.02)), (V(-0.36, 0, 0), V(-0.12, 0, 0.27)), (V(0.05, 0, -0.02), V(-0.14, 0, 0.36)), (V(0.05, 0, -0.02), V(0.27, 0, 0.26)), (V(-0.12, 0, 0.27), V(0.26, 0, 0.32)), (V(0.38, 0, 0), V(0.24, 0, 0.42))):
+            bar(q, c + d * a.x + UP * a.z, c + d * e.x + UP * e.z, 0.03, side=o)
+    f.look(look)
+    p = b.part(name, m, f, min_cx)
+    ty, sp, st = Shape(), Shape(), Shape()
+    for x in (-0.36, 0.38):
+        torus(ty, c + d * x, 0.21, 0.02, axis=o, seg=26, ring=6)
+        spokes(sp, c + d * x, o, 0.2, 10, 0.007, 0.007)
+    torus(sp, c + d * 0.05 - UP * 0.02, 0.05, 0.01, axis=o, seg=14, ring=5)
+    st.blob(c - d * 0.15 + UP * 0.39, (0.06, 0.09, 0.03), seg=10, rings=6)
+    st.tube([c + d * 0.19 + UP * 0.42 - o * 0.17, c + d * 0.24 + UP * 0.43, c + d * 0.19 + UP * 0.42 + o * 0.17], [0.014, 0.012, 0.014], seg=6)
+    b.deco(p, 'black', ty)
+    b.deco(p, 'steel', sp)
+    b.deco(p, 'rubber', st)
+    b.deco(p, crate, Shape().box(V(0.3, -0.16, 0.22), V(0.58, 0.16, 0.42), 0.012, fr))
+    b.scr(p, fr @ V(0.44, 0, 0.42), UP, True, min_cx)
+    return p
 
 
 # ----- surface detail: hatches, vents, windows, lights -----

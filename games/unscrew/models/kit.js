@@ -50,7 +50,6 @@ function regPart(mesh,proxy,o={}){
   const p={id:BLD.parts.length,mesh,ray:pr,static:!!o.static,slots:[],screws:[],color:o.color,dead:false,alive:true,left:0};
   mesh.userData.part=p;pr.userData.part=p;BLD.parts.push(p);return p}
 function addSlot(p,lp,ln,force=false){p.slots.push({p:lp.clone(),n:ln.clone().normalize(),force})}
-function anchorWorld(host,wp,wn){host.mesh.updateMatrixWorld(true);addSlot(host,host.mesh.worldToLocal(wp.clone()),wn.clone().applyQuaternion(host.mesh.quaternion.clone().invert()),true)}
 function decor(p,m){m.castShadow=true;m.receiveShadow=true;p.mesh.add(m);return m}
 function faceFrame(p,f){const F=FACES[f];return{n:V(...F.n),u:V(...F.u),v:V(...F.v),Lu:p.box[F.L[0]],Lv:p.box[F.L[1]],half:p.box[F.half]/2}}
 function faceSlot(p,f,a,b,force=false){const fr=faceFrame(p,f);addSlot(p,fr.n.clone().multiplyScalar(fr.half).addScaledVector(fr.u,a).addScaledVector(fr.v,b),fr.n,force)}
@@ -113,8 +112,6 @@ function win(host,f,a,b,w,h,gap,pal,o={}){
 function deck(R,w,d){const n=Math.round(w/0.9),pw=w/n;for(let i=0;i<n;i++)box(pw-0.05,0.24,d-(i%2?0.24:0),WOOD[i%3],V(-w/2+pw*(i+0.5),0.12,i%2?0.12:0),Q(),{static:true,r:0.04});return 0.24}
 function pad(R,r,col){const p=cyl(r,0.3,col,V(0,0.15,0),Q(),{static:true,seg:64});
   const ring=new THREE.Mesh(new THREE.CylinderGeometry(r+0.14,r+0.22,0.14,64),partMat(shade(col,0.82)));ring.position.y=-0.08;decor(p,ring);return 0.3}
-function prismX(b,hA,L){const sh=new THREE.Shape();sh.moveTo(-b/2,0);sh.lineTo(b/2,0);sh.lineTo(0,hA);sh.lineTo(-b/2,0);
-  const g=new THREE.ExtrudeGeometry(sh,{depth:L,bevelEnabled:false});g.translate(0,0,-L/2);g.rotateY(Math.PI/2);return g}
 function props(R,cx,spots,y0){
   for(const[px,pz,sz]of spots){const kind=R.pick(['crate','barrel','tree','crate','bush']);
     if(kind==='crate'){const s=R.f(0.85,1.1),c=box(s,s,s,R.pick(WOOD),V(px,y0+s/2,pz),eul(0,R.f(-0.35,0.35),0),{faces:['+y','+x','-x','+z','-z']});

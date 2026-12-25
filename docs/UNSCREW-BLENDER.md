@@ -2,7 +2,7 @@
 
 *As of 25 December 2026.* Blender is used in two ways for Unscrew:
 
-- **Realism mode** (a trial, since 27 November 2026): finished models made in Blender go into the game as they are. How to make one look good (bevels, surface detail, baked shading, its own light) is in [UNSCREW-MODEL-QUALITY.md](UNSCREW-MODEL-QUALITY.md). It's a third view in the menu, next to 2D and 3D, and the [first section](#realism-mode-blender-models-in-the-game) below covers it. The models are an owl, a [medieval house](#the-medieval-house), a [corvette](#the-corvette), a spaceship that floats with screws on every side, an [alien carrier](#the-alien-carrier), the biggest one, with curved armour and craft in its hangars, a [bedroom](#the-bedroom), an [arcade cabinet](#the-arcade-cabinet), a [space shuttle](#the-space-shuttle), a [harbour crane](#the-harbour-crane), a [windmill](#the-windmill), a [water tower](#the-water-tower), a [castle](#the-castle), a [steam train](#the-steam-train), a [cottage](#the-cottage) and a [villa](#the-villa). Those last ten are models of the 3D view made again: realism is going to replace the 3D view, one model at a time, and is renamed "3D" once that's done (the list and the rules are in [UNSCREW-MODELS.md](UNSCREW-MODELS.md#moving-to-realism)).
+- **Realism mode** (a trial, since 27 November 2026): finished models made in Blender go into the game as they are. How to make one look good (bevels, surface detail, baked shading, its own light) is in [UNSCREW-MODEL-QUALITY.md](UNSCREW-MODEL-QUALITY.md). It's a third view in the menu, next to 2D and 3D, and the [first section](#realism-mode-blender-models-in-the-game) below covers it. The models are an owl, a [medieval house](#the-medieval-house), a [corvette](#the-corvette), a spaceship that floats with screws on every side, an [alien carrier](#the-alien-carrier), the biggest one, with curved armour and craft in its hangars, a [bedroom](#the-bedroom), an [arcade cabinet](#the-arcade-cabinet), a [space shuttle](#the-space-shuttle), a [harbour crane](#the-harbour-crane), a [windmill](#the-windmill), a [water tower](#the-water-tower), a [castle](#the-castle), a [steam train](#the-steam-train), a [cottage](#the-cottage), a [villa](#the-villa), a [fire engine](#the-fire-engine) and a row of [canal houses](#the-canal-houses). Those last twelve are models of the 3D view made again: realism is going to replace the 3D view, one model at a time, and is renamed "3D" once that's done (the list and the rules are in [UNSCREW-MODELS.md](UNSCREW-MODELS.md#moving-to-realism)).
 - **As a sketchpad** for the code-built 3D models: see [Blender as a sketchpad](#blender-as-a-sketchpad-for-3d-models).
 
 Claude can control Blender through MCP (Model Context Protocol) on your own computer, and it can also run Blender without a screen (the `bpy` Python module), for example in a cloud session. The owl and the house were built that way. The MCP setup was done on the laptop, but Blender is too heavy for it, so the hand work continues on the desktop PC.
@@ -52,12 +52,14 @@ Units are game units, and Blender's −Y is the front the camera starts at. Keep
 | `blender/unscrew/steamtrain.py`, `steamtrain.blend` | The steam train: the build script and its Blender file. |
 | `blender/unscrew/cottage.py`, `cottage.blend` | The cottage: the build script and its Blender file. |
 | `blender/unscrew/villa.py`, `villa.blend` | The villa: the build script and its Blender file. |
+| `blender/unscrew/fireengine.py`, `fireengine.blend` | The fire engine: the build script and its Blender file. |
+| `blender/unscrew/canalhouse.py`, `canalhouse.blend` | The canal houses: the build script and their Blender file. |
 | `blender/unscrew/export.py` | Exports a `.blend` to `games/unscrew/real/<name>.glb`, with a few checks first. |
 | `blender/unscrew/render.py` | Renders a preview from the game's starting camera angle, without opening Blender. |
 | `games/unscrew/real/real.js` | The list of realism models (`REAL_MODELS`, with their palettes and look), loading, and the generator that turns a `.glb` into parts. |
 | `scripts/unscrew-shot.mjs` | `npm run unscrew:shot -- real:<name>`: screenshots of a model as the game draws it, into `shots/`. |
 | `scripts/unscrew-why.mjs` | `npm run unscrew:why -- <name>`: which parts and screws a model loses and what is in the way. |
-| `games/unscrew/real/owl.glb`, `house.glb`, `corvette.glb`, `carrier.glb`, `room.glb`, `arcade.glb`, `shuttle.glb`, `harbourcrane.glb`, `mill.glb`, `watertower.glb`, `castle.glb`, `steamtrain.glb`, `cottage.glb`, `villa.glb` | The models as the game loads them. |
+| `games/unscrew/real/owl.glb`, `house.glb`, `corvette.glb`, `carrier.glb`, `room.glb`, `arcade.glb`, `shuttle.glb`, `harbourcrane.glb`, `mill.glb`, `watertower.glb`, `castle.glb`, `steamtrain.glb`, `cottage.glb`, `villa.glb`, `fireengine.glb`, `canalhouse.glb` | The models as the game loads them. |
 | `shared/vendor/three/GLTFLoader.js` | three.js r128's glTF loader, unchanged. |
 
 A `.glb` loads the first time a level needs that model (`REAL.load(name)`, called by `whenReady()` in `game.js`), so nobody waits for models they aren't playing, and 2D and 3D players download none. Since 24 December 2026; before that, picking realism loaded them all, which grows with every model.
@@ -287,6 +289,38 @@ What it taught:
 - **Modern is light.** Smooth walls instead of stones and thatch: 96,000 triangles and 3.9 MB, the lightest of the big models.
 - **Water is a part like any other.** It hides the screws of the pool floor, and whoever floats in it hides the screws of the water.
 
+### The fire engine
+
+`fireengine.py` takes the place of the 3D view's fire engine: a Dutch ladder truck, number 112, that has come out for a cat in a tree. No hand work yet, so running it again is safe. It has 117 parts, and with `screws:[145,170,200,230]` no part is left out at any level; expert has about 200 screws. Nothing is static: the road, the soil and the sewer come apart too, with screws underneath.
+
+- **The truck:** a red cab with see-through windows, roller shutters, blue lights, outriggers on their pads, and a ladder on a turntable that reaches into the tree, with a firefighter in the cage and the cat just out of reach.
+- **Around it:** a hydrant with its hose, a bench, an ice cream, a bicycle, and neighbours who came to look.
+- **To find inside:** the driver, a colleague and a Dalmatian in the cab, with the diesel under its floor; behind every shutter a locker full of gear, one with a cat asleep on the hoses and one with tins of cat food; the water tank, pump and hose reel; and a crocodile in the sewer.
+- **How it comes apart:** the ladder, turntable and roofs come off upwards; doors, shutters, wheels and what's in the lockers come off sideways; the road, the sewer and the bedrock go last.
+- **The look:** `look:'city'`, a clear morning in town. The palettes are red, yellow, lime with a tree in blossom, and blue.
+
+What it taught:
+
+- **A collision shape must be one closed shape without overlaps where it covers a screw.** The rays count how often they go in and out. A wheel made of two overlapping cylinders came out as "outside" in the middle, so its screw underneath wasn't hidden. One prism with a flat foot fixed it.
+- **A ladder needs only a few parts.** Rungs, rails and trusses are decoration on one part per section; the screws go on small plates.
+
+### The canal houses
+
+`canalhouse.py` takes the place of the 3D view's canal house: three narrow houses on an Amsterdam canal, on moving day. A piano hangs from the hoisting beam, because it doesn't go up the stairs. No hand work yet, so running it again is safe. It has 124 parts, and with `screws:[160,185,215,240]` no part is left out at any level; expert has about 215 screws. Nothing is static.
+
+- **The houses:** a stepped gable, a neck gable and a bell gable, brick by brick, with sash windows you can look through, stoops, painted adverts on the side walls and gardens behind.
+- **On the quay and the water:** the movers pulling the rope, a tourist, a heron, an elm, a removal barge with a wardrobe and an armchair, a swan with her young, and bicycles and a pike under water.
+- **To find inside:** on the left a cheese shop, a painter with a model who wears a pearl earring, and cheese ripening under the roof; in the middle boxes, a sofa, a cat in a box, and somebody waiting for the piano; on the right a kitchen with pancakes, a bath in use, and somebody reading in bed. In the soil the wooden piles, and rats with a piece of cheese.
+- **How it comes apart:** fronts come off towards the canal, backs towards the garden; indoors everything points up, so a house empties from the roof down. The middle roof goes first, because the walls between the houses have their screws under it.
+- **The look:** `look:'canal'`, the other side of the canal in soft light. The palettes are red and brown brick, yellow with grey, white with red in autumn, and blue with orange and blossom.
+
+What it taught:
+
+- **Something that stands on a screw may float at most 0.012 above its host.** Every room stood 0.014 up, which left the screws under the furniture neither free nor covered, and the plinths under all three houses were left out. 0.007 is a good distance: it covers, and nothing flickers.
+- **Bricks are cheap when they're flat.** Five faces per brick, no bevel and no back, and larger bricks at the back of the house than at the front.
+- **`pillow()` takes its place from `center` only;** its frame just turns it. Two cushions sat at the origin, and one stuck out of the underside: always look at a new model from below.
+- **Lettering takes the colour of its sign into account.** Gold letters vanished on a yellow sign in one of the palettes: look at the text in every palette.
+
 ### Looking around a model
 
 Big and long models made the camera the problem: the house's fence and plants were hard to get into focus, and a long ship's ends are far from the point the view turns around. Since 29 November 2026 (in `game.js`, for the 3D view too):
@@ -313,10 +347,10 @@ How to move around a model is under [Looking around a model](#looking-around-a-m
 
 ### Known limits and next steps
 
-- **File size.** `owl.glb` is 1.3 MB and about 70,000 triangles; `house.glb` is 3.7 MB and about 74,000 triangles, mostly because flat-shaded boxes need their own vertices per face; `corvette.glb` is 1.0 MB and 20,000 triangles; `carrier.glb` is 5.1 MB and 117,000 triangles, mostly the finer curved panels, their bevels and the baked vertex colours (budgets in [UNSCREW-MODEL-QUALITY.md](UNSCREW-MODEL-QUALITY.md#budgets)). Mesh compression (meshopt or Draco, and a decoder in the game) would shrink both a lot. `room.glb` is 4.8 MB and 145,000 triangles, `arcade.glb` 3.4 MB and 86,000, `shuttle.glb` 5.2 MB and 145,000, `harbourcrane.glb` 4.8 MB and 116,000, `mill.glb` 5.1 MB and 111,000, `watertower.glb` 5.2 MB and 119,000, `castle.glb` 6.2 MB and 132,000, `steamtrain.glb` 5.0 MB and 119,000, `cottage.glb` 5.9 MB and 138,000, `villa.glb` 3.9 MB and 96,000. Since the castle, `export_glb` stores the baked shading in 8 bits instead of 16 (`slim`), which saves 4 bytes per vertex: about 0.7 MB for the castle. The older models get it the next time they're exported. Each loads the first time a level needs it.
+- **File size.** `owl.glb` is 1.3 MB and about 70,000 triangles; `house.glb` is 3.7 MB and about 74,000 triangles, mostly because flat-shaded boxes need their own vertices per face; `corvette.glb` is 1.0 MB and 20,000 triangles; `carrier.glb` is 5.1 MB and 117,000 triangles, mostly the finer curved panels, their bevels and the baked vertex colours (budgets in [UNSCREW-MODEL-QUALITY.md](UNSCREW-MODEL-QUALITY.md#budgets)). Mesh compression (meshopt or Draco, and a decoder in the game) would shrink both a lot. `room.glb` is 4.8 MB and 145,000 triangles, `arcade.glb` 3.4 MB and 86,000, `shuttle.glb` 5.2 MB and 145,000, `harbourcrane.glb` 4.8 MB and 116,000, `mill.glb` 5.1 MB and 111,000, `watertower.glb` 5.2 MB and 119,000, `castle.glb` 6.2 MB and 132,000, `steamtrain.glb` 5.0 MB and 119,000, `cottage.glb` 5.9 MB and 138,000, `villa.glb` 3.9 MB and 96,000, `fireengine.glb` 4.5 MB and 111,000, `canalhouse.glb` 6.4 MB and 137,000. Since the castle, `export_glb` stores the baked shading in 8 bits instead of 16 (`slim`), which saves 4 bytes per vertex: about 0.7 MB for the castle. The older models get it the next time they're exported. Each loads the first time a level needs it.
 - **Drawing the house is heavy.** With every screw in place it was about 1,950 draw calls (fewer now, with fewer parts and screws) and 700,000 triangles a frame (shadows included), against about 400 for the owl. Untested on a slow phone. Helpers if it stutters: draw only when something changes (the game draws every frame now), drop the screws' shadows, or merge each part's decoration into fewer meshes.
 - **Progress within a level isn't saved.** A house level takes a while; leaving the game halfway starts the level over.
-- **Look.** The game lights models with its own light (`LOOKS` in `game.js`: the studio, `look:'space'` for ships, `'arcade'`, `'orbit'`, `'harbour'`, `'polder'`, `'desert'`, `'valley'`, `'alps'`, `'woodland'` or `'riviera'`) and plain materials, with baked shading in the vertex colours where a model has it (`bake_shading`), so a model can look flatter in the game than in a Blender render. Textures aren't used yet: export leaves out texture coordinates.
+- **Look.** The game lights models with its own light (`LOOKS` in `game.js`: the studio, `look:'space'` for ships, `'arcade'`, `'orbit'`, `'harbour'`, `'polder'`, `'desert'`, `'valley'`, `'alps'`, `'woodland'`, `'riviera'`, `'city'` or `'canal'`) and plain materials, with baked shading in the vertex colours where a model has it (`bake_shading`), so a model can look flatter in the game than in a Blender render. Textures aren't used yet: export leaves out texture coordinates.
 
 ## Blender MCP setup
 
