@@ -15,7 +15,7 @@
 // screws: the most screws a level has on easy, normal, hard and expert (instead of the difficulty's cap in cfgFor()). Every part
 //   keeps at least one screw, so a model with more parts than that has more screws: keep the parts below these numbers.
 // view: where the camera starts, {az, pol} in radians (game.js, VIEW0), e.g. side-on for a long model.
-// look: its own light and backdrop (LOOKS in game.js): 'space' for ships, 'orbit' high above the earth, 'harbour', 'polder', 'desert', 'valley', 'alps', 'woodland', 'riviera', 'city', 'canal' and 'lakeside' for models on a slice of land, 'home' for a room indoors, 'arcade' for a dim games hall. Without it, the studio of the 2D and 3D views.
+// look: its own light and backdrop (LOOKS in game.js): 'space' for ships, 'orbit' high above the earth, 'harbour', 'polder', 'desert', 'valley', 'alps', 'woodland', 'riviera', 'city', 'canal', 'lakeside', 'offshore' and 'temple' for models on a slice of land or sea, 'home' for a room indoors, 'arcade' for a dim games hall. Without it, the studio of the 2D and 3D views.
 // Every realism model may use its bottom: finalize() keeps screws facing down (it drops them in 3D).
 const REAL_MODELS=[
   {name:'owl',cat:'animals',file:'real/owl.glb',palettes:[null,
@@ -118,7 +118,12 @@ const REAL_MODELS=[
   {name:'kitchen',cat:'rooms',file:'real/kitchen.glb',screws:[150,175,205,235],view:{az:0.5,pol:1.05},look:'home',palettes:[null,
     {paint:'#34507c',paint_b:'#2a4166',enamel:'#e8a33a',floor_b:'#4f5f78',cloth:'#4f86c4',wall:'#e9ecea',brick:'#8f8a86',brick_b:'#7b7672',brick_c:'#a39d97',terra:'#6f93b5',blue:'#d9772f',steel:'#c9ced3'},
     {paint:'#d9826a',paint_b:'#bd6a54',enamel:'#7fb8ae',floor_b:'#c98f77',floor:'#f7eadc',cloth:'#5fa093',wall:'#f7e3da',brick:'#d9b48f',brick_b:'#c79f79',brick_c:'#e6c8a6',oak:'#c98f5c',oak_b:'#9c6a3f',blue:'#4f9a94',pink:'#f2c14e'},
-    {paint:'#f0c54e',paint_b:'#d1a436',enamel:'#4fa8a6',floor_b:'#3f474f',floor:'#fbf8f0',cloth:'#e0503f',wall:'#dcecea',brick:'#f0eadf',brick_b:'#ded6c8',brick_c:'#fbf7ef',mortar:'#b9b1a3',oak:'#b98553',oak_b:'#8d6038',blue:'#d9584a',cream:'#fbf5e8'}]}];
+    {paint:'#f0c54e',paint_b:'#d1a436',enamel:'#4fa8a6',floor_b:'#3f474f',floor:'#fbf8f0',cloth:'#e0503f',wall:'#dcecea',brick:'#f0eadf',brick_b:'#ded6c8',brick_c:'#fbf7ef',mortar:'#b9b1a3',oak:'#b98553',oak_b:'#8d6038',blue:'#d9584a',cream:'#fbf5e8'}]},
+  // the wind turbine's foundation, blade tips and crew boat, and the colour of the sea: yellow with an orange boat, red with a blue one in a green sea, blue with a yellow one in tropical water, orange with a green one in a grey sea
+  {name:'windturbine',cat:'industry',file:'real/windturbine.glb',screws:[155,180,205,230],view:{az:0.5,pol:1.2},look:'offshore',palettes:[null,
+    {tp:'#d8432f',tp_b:'#b23525',rail:'#e8584a',accent:'#2c4f8f',tip:'#2c5fb0',boat:'#2f6fb8',keel:'#c9402f',gunwale:'#f3f1ea',hoist:'#f2c02f',cast:'#7d8f5a',cast_b:'#67784a',spar:'#c9b48c',suit:'#d9e04a',suit_b:'#c9402f',case:'#e0a030',water:'#2f8f74',coral:'#f2a83f',coral_b:'#f7dc8a',octopus:'#e0703a',octopus_b:'#f7c79a',tail:'#7a62c4',cloth:'#e59aa8'},
+    {tp:'#2f8fc4',tp_b:'#2474a3',rail:'#f3f6f7',accent:'#e0702f',tip:'#f08a2c',boat:'#f2c02f',keel:'#2c4a68',gunwale:'#2f6f8f',hoist:'#2f8fc4',cast:'#a8563f',cast_b:'#8c4533',spar:'#9fc4d6',suit:'#ef5b8a',suit_b:'#3a9a72',case:'#c9402f',water:'#22b0b8',sand:'#f3e3bd',sand_b:'#e2cc9c',sand_c:'#cfb684',coral:'#e0508a',coral_b:'#b58ae0',octopus:'#8a5fd0',octopus_b:'#cdb4f2',fish:'#3f7fe0',tail:'#ef8a5a',red:'#2f6fb0',cloth:'#f2d36a'},
+    {tp:'#f07f2a',tp_b:'#cf661a',rail:'#f59a4a',accent:'#4a5a6e',tip:'#d8432f',nacelle:'#dfe6ea',boat:'#3a8a5f',keel:'#2f3a40',gunwale:'#e8e2d2',hoist:'#3a8a5f',cast:'#5a6a86',cast_b:'#48566f',spar:'#d6b06a',suit:'#f2c02f',suit_b:'#7a5ab0',case:'#d8584a',water:'#3f6f8c',sand:'#cdbf9f',sand_b:'#b5a684',sand_c:'#9c8d6e',coral:'#c9584a',octopus:'#d8504a',octopus_b:'#f2a99a',fish:'#f2d04a',tail:'#3f7fc0'}]}];
 
 const REAL={parts:{},loads:{},has(name){return!!this.parts[name]},
   // One model, or every model without a name (the inspector and the scripts)
