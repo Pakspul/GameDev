@@ -22,6 +22,7 @@ Template: copy this to the top for a new day
 ## 2026-12-25
 
 **Done**
+- **New: Wildpost** (working title, prototype), a deck-building race for 2 to 4, you against the computer. Couriers bring a letter to the lighthouse with a team of animals, over a route of 3 to 10 hex tiles that's new every time. The idea came from liking The Quest for El Dorado; the name, animals, map, numbers and look are its own, and so are trails, weather and the camp that moves on. See [docs/WILDPOST.md](docs/WILDPOST.md).
 - **Unscrew: a fire engine and a row of canal houses for realism mode**, in place of the 3D view's. The fire engine is a Dutch ladder truck that has come out for a cat in a tree: a crew and a Dalmatian in the cab, a locker full of gear behind every shutter, the diesel, tank and pump inside, and a crocodile in the sewer under the road. The canal houses are three old Amsterdam ones on moving day, with a piano hanging from the hoisting beam: a cheese shop with a painter above it, new neighbours among their boxes, somebody in the bath, a removal barge, and bicycles at the bottom of the canal. Each has four colour schemes and its own backdrop, and no part loses its screws at any level. ([docs/UNSCREW-BLENDER.md](docs/UNSCREW-BLENDER.md#the-fire-engine))
 - **Unscrew: a cottage and a villa for realism mode**, in place of the 3D view's. The cottage is Granny's house in the woods: Little Red Riding Hood is outside, the wolf is in the bed, Granny is in the wardrobe, and rabbits live under the vegetables. The villa stands above the sea, with a pool, a hot tub on the roof terrace, a red roadster in the garage and a yellow submarine in a cave under the living room. Each has four colour schemes and its own backdrop, and no part loses its screws at any level. ([docs/UNSCREW-BLENDER.md](docs/UNSCREW-BLENDER.md#the-cottage))
 - Realism models can have see-through glass now, so you can look into the villa before you take it apart.
@@ -37,6 +38,7 @@ Template: copy this to the top for a new day
 - Everybody knows where a false clue lies, and in night 3 which two break-ins there were; the officers still never cheat.
 
 **Next**
+- Play Wildpost on a phone: is Normal a fair fight, is 5 tiles the right length, and are the others' turns quick enough to watch?
 - Unscrew on a phone, realism, free play: do the windmill, the water tower, the castle, the steam train, the cottage and the villa run smoothly (the castle is the heaviest so far), and is there enough to unscrew on every side?
 - Play Lie Low on a phone again: does the town feel big enough, do you zoom, and do you use the false clues?
 

@@ -24,6 +24,7 @@
 @font-face{font-family:"Barlow Semi Condensed";font-weight:800;font-display:swap;src:url(games/freightown/fonts/barlow-semi-condensed-800-latin.woff2) format("woff2")}
 @font-face{font-family:"Fredoka";font-weight:700;font-display:swap;src:url(games/gates/fonts/fredoka-latin.woff2) format("woff2")}
 @font-face{font-family:"Sniglet";font-weight:800;font-display:swap;src:url(games/lasso/fonts/sniglet-800-latin.woff2) format("woff2")}
+@font-face{font-family:"Zilla Slab";font-weight:700;font-display:swap;src:url(games/wildpost/fonts/zilla-slab-700-latin.woff2) format("woff2")}
 @font-face{font-family:"Fraunces";font-weight:600 800;font-display:swap;src:url(games/graphite/fonts/fraunces-latin.woff2) format("woff2")}
 
 :root{
@@ -129,6 +130,10 @@ header p{margin:0;color:var(--muted);max-width:34em}
   --c-art:linear-gradient(90deg,rgba(20,23,60,.92),rgba(20,23,60,.6) 44%,rgba(20,23,60,0) 72%),linear-gradient(to top,rgba(20,23,60,.74),rgba(20,23,60,.18) 50%,transparent 70%),url(games/goldseam/cover.webp) right center/cover no-repeat}
 /* Goldseam's card is a photograph of the game's own pots in its workshop, by Blender (npm run goldseam:cover) */
 .g-gold h2,.g-gold p{text-shadow:0 1px 3px rgba(6,8,30,.85)}
+.g-wild{--c-bg:#20304f;--c-ink:#ffffff;--c-accent:#d8412f;--c-accent-ink:#ffffff;--c-font:700 2.5rem/1 "Zilla Slab",Rockwell,Georgia,serif;--c-track:-.01em;
+  --c-art:linear-gradient(90deg,rgba(32,48,79,.96),rgba(32,48,79,.72) 44%,rgba(32,48,79,0) 74%),linear-gradient(to top,rgba(32,48,79,.88),rgba(32,48,79,.25) 50%,transparent 70%),url(games/wildpost/cover.webp) right center/cover no-repeat}
+/* Wildpost's card is a still from a race (npm run wildpost:cover) */
+.g-wild h2,.g-wild p{text-shadow:0 1px 3px rgba(14,22,42,.8)}
 .g-lie{--c-bg:#141b30;--c-ink:#ffffff;--c-accent:#ffd257;--c-accent-ink:#1b2030;--c-font:800 2.3rem/1 "Barlow Semi Condensed",system-ui,sans-serif;--c-track:0;
   --c-art:linear-gradient(90deg,rgba(16,24,48,.95),rgba(16,24,48,.7) 44%,rgba(16,24,48,0) 74%),linear-gradient(to top,rgba(16,24,48,.85),rgba(16,24,48,.25) 50%,transparent 70%),url(games/lie-low/cover.webp) right center/cover no-repeat}
 /* Lie Low's card is a still from a game (npm run lie-low:cover) */
@@ -229,6 +234,12 @@ dialog form button{font:inherit;font-weight:700;color:var(--bg);background:var(-
   </header>
 
   <nav class="games" data-i18n-attr="aria-label:hub.games">
+    <a class="card g-wild" href="games/wildpost/index.html">
+      <span class="play" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M4 2.5v11l9-5.5z" fill="currentColor"/></svg></span>
+      <div class="meta"><span>2D</span><span data-i18n="tag.board"></span><span data-i18n="tag.new"></span><span data-i18n="tag.prototype"></span></div>
+      <h2>Wildpost</h2>
+      <p data-i18n="wild.blurb"></p>
+    </a>
     <a class="card g-lie" href="games/lie-low/index.html">
       <span class="play" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M4 2.5v11l9-5.5z" fill="currentColor"/></svg></span>
       <div class="meta"><span>2D</span><span data-i18n="tag.chase"></span><span data-i18n="tag.new"></span><span data-i18n="tag.prototype"></span></div>
@@ -498,6 +509,7 @@ I18n.add({
     "tag.mending": "Mending",
     "tag.seek": "Hidden objects",
     "tag.chase": "Chase",
+    "tag.board": "Board game",
     "jade.blurb": "Clear the lantern-lit table by matching pairs of free tiles.",
     "sortery.blurb": "Give every colour a home of its own: screw nuts from bolt to bolt, or pour coloured water from bottle to bottle.",
     "out.blurb": "Every arrow leaves the way it points. Find the order that clears the board.",
@@ -515,6 +527,7 @@ I18n.add({
     "gates.blurb": "Slide blocks out of a wooden tray through the gate of their colour. Some stand in the way, some only slide one way, some are frozen: find the order.",
     "freight.blurb": "Build a city that runs on freight, from the first street to skyscrapers and a metro, and keep cargo moving from forest and mine to factory and shop.",
     "mine.blurb": "Run a mining company: choose where to dig, put workers and excavators on the job and keep the wash plants out of the way. Holes grow, deepen and merge.",
+    "wild.blurb": "Bring a letter across the wilds before the others do. Gather a team of animals, each good at woods, water or rock, on a route that's new every time.",
     "lie.blurb": "Four nights, four break-ins, one hideout. The police only find out where you've been. Get home without your route giving it away.",
     "lasso.blurb": "Join dots of one colour. Close a loop and it lassoes everything inside: other dots, and the fireflies that wander between them.",
     "block.blurb": "Drag blocks onto the board and fill rows and columns to make them burst. Endless Classic for a high score, or gem levels where you hunt for rubies, sapphires and more.",
@@ -581,6 +594,7 @@ I18n.add({
     "tag.mending": "Lijmen",
     "tag.seek": "Zoekplaat",
     "tag.chase": "Achtervolging",
+    "tag.board": "Bordspel",
     "jade.blurb": "Maak de tafel bij lantaarnlicht leeg door paren vrije stenen te combineren.",
     "sortery.blurb": "Geef elke kleur een eigen plek: draai moeren van bout naar bout, of schenk gekleurd water van fles naar fles.",
     "out.blurb": "Elke pijl vertrekt de kant op die hij wijst. Vind de volgorde die het bord leegmaakt.",
@@ -598,6 +612,7 @@ I18n.add({
     "gates.blurb": "Schuif blokken een houten bakje uit door het poortje van hun kleur. Sommige staan in de weg, sommige schuiven maar één kant op, sommige zijn bevroren: zoek de volgorde.",
     "freight.blurb": "Bouw een stad die draait op vracht, van de eerste straat tot wolkenkrabbers en een metro, en houd de vracht in beweging van bos en mijn naar fabriek en winkel.",
     "mine.blurb": "Run een mijnbedrijf: kies waar je graaft, zet arbeiders en graafmachines aan het werk en houd de wasinstallaties uit de weg. Gaten groeien, worden dieper en groeien samen.",
+    "wild.blurb": "Breng een brief door de wildernis, sneller dan de anderen. Verzamel een team van dieren voor bos, water en rots, op een route die elke keer nieuw is.",
     "lie.blurb": "Vier nachten, vier inbraken, één schuilplaats. De politie ontdekt alleen waar je geweest bent. Kom thuis zonder dat je route het verraadt.",
     "lasso.blurb": "Verbind stippen van één kleur. Maak een lus en je vangt alles wat erin zit: andere stippen, en de vuurvliegjes die ertussen rondvliegen.",
     "block.blurb": "Sleep blokken op het bord en maak rijen en kolommen vol om ze weg te laten springen. Eindeloos Klassiek voor een topscore, of edelsteenlevels waarin je robijnen, saffieren en meer zoekt.",
