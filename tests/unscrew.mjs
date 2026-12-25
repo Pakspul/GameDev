@@ -2,7 +2,7 @@
 // Checks the wiring of Unscrew's 3D models (games/unscrew/models/, see docs/UNSCREW-MODELS.md) without a browser:
 //   1. index.html loads three.js, then models/kit.js, every category file, models/order.js, then game.js;
 //   2. every registered model is in MODEL_ORDER exactly once, and every name in MODEL_ORDER is registered;
-//   3. a model is registered under the category of its file (vehicles.js registers 'vehicles');
+//   3. a model is registered under the category of its file (animals.js registers 'animals');
 //   4. MODEL_ORDER only ever grows at the end: the level shuffle depends on the position of each model;
 //   5. every model has a name ("obj.<name>") in every language;
 //   6. realism mode (real/real.js, docs/UNSCREW-BLENDER.md): GLTFLoader and real.js load in the right place, every
@@ -16,7 +16,7 @@ import vm from "node:vm";
 
 const GAME = join(dirname(fileURLToPath(import.meta.url)), "..", "games", "unscrew");
 // MODEL_ORDER as it stands. Appending to MODEL_ORDER needs no change here; reordering it would reshuffle every level.
-const FIXED = ["room", "robot", "giraffe", "camper", "turtle"];
+const FIXED = ["room", "robot", "giraffe", "turtle"];
 
 let failures = 0;
 const fail = (m) => { failures++; console.log(`✗ ${m}`); };

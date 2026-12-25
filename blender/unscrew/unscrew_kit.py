@@ -1077,6 +1077,20 @@ def figure(b, name, coat, c, h=0.72, legs='wood_b', arms=((-0.17, -0.06, 0.4), (
     return p
 
 
+def apron(b, host, m, k=1.0, strings=None):
+    """An apron on somebody of figure(), person() or folk() (dress/extra give the k), that follows the belly. strings: a material."""
+    def at(a, z):
+        w = max((1 - max(0.0, z - 0.36) ** 2 / 0.17 ** 2) ** 0.5, (max(0.0, 1 - (z - 0.47) ** 2 / 0.07 ** 2)) ** 0.5 * 0.93)
+        g = 0.02 + 0.03 * soft((0.36 - z) / 0.2)
+        return Vector(((0.125 * w + g) * math.sin(a), -(0.1 * w + g) * math.cos(a), z)) * k
+    half = lambda z: 1.25 - 0.62 * soft((z - 0.3) / 0.09)  # noqa: E731
+    zs = [0.15 + 0.33 * j / 12 for j in range(13)]
+    b.deco(host, m, sheet(Shape(), [[at(half(z) * (-1 + 2 * i / 16), z) for z in zs] for i in range(17)], 0.008 * k))
+    if strings:
+        b.deco(host, strings, Shape().tube([at(math.pi * (-1 + 2 * i / 24), 0.315) * 1.0 for i in range(25)], [0.008 * k] * 25, seg=5))
+    return host
+
+
 def horse(b, name, c, turn=0.0, m='horse', min_cx=0.0, saddle='saddle'):
     """A horse standing at c, looking along +x (turned by turn), saddled: a part of Build b, with one screw on the saddle.
     It needs the materials 'mane', 'black' and 'wood_b', besides its own."""
@@ -1545,6 +1559,138 @@ def bicycle(b, name, c, d, m, min_cx=0.0, crate='wood'):
     b.deco(p, 'rubber', st)
     b.deco(p, crate, Shape().box(V(0.3, -0.16, 0.22), V(0.58, 0.16, 0.42), 0.012, fr))
     b.scr(p, fr @ V(0.44, 0, 0.42), UP, True, min_cx)
+    return p
+
+
+# ----- things that stand around, and bodywork (camper.py, kitchen.py) -----
+def thing(b, name, m, c, half, h, look, host=None, turn=0.0, mc=0.0, at=None, n=UP, gap=0.006, more=()):
+    """Something that stands at c, turned by turn degrees: a part of Build b with one screw, and a hidden one under it in host.
+    look(shape) draws it around the origin, looking to -y. To the screws it is a box, half = (hx, hy) wide and h high: at least 0.165 each
+    way if it hides one. The screw sits at at (default: the middle of the top; False: only what you put on it hides screws) and points along n; more holds others: (at, n, minCx).
+    Returns the part and deco(material, look, paint=False, min_cx=0) for the rest of it, drawn around the origin as well."""
+    hx, hy = (max(x, 0.165) for x in half) if host is not None else half
+    g = at_(c, turn)
+    r = g.to_3x3()
+
+    def put(q, fn):
+        fn(q)
+        place(q, g)
+    f = Fine()
+    f.px.box(Vector((-hx, -hy, 0)), Vector((hx, hy, h)), 0, g)
+    f.look(lambda q: put(q, look))
+    p = b.part(name, m, f, mc)
+    if at is not False:
+        b.scr(p, g @ Vector(at or (0, 0, h)), r @ Vector(n), True, mc)
+    for a, k, x in more:
+        b.scr(p, g @ Vector(a), r @ Vector(k), False, max(mc, x))
+    if host is not None:
+        b.anchor(host, Vector(c) - UP * gap, UP, mc)
+
+    def deco(m2, fn, paint=False, min_cx=0.0):
+        q = Shape()
+        put(q, fn)
+        o = b.deco(p, m2, q, min_cx)
+        return decal(o) if paint else o
+    return p, deco
+
+
+def strip(sh, F, us, lo, hi, nz, th, d=0.0):
+    """A curved panel on a surface F(u, z, d) -> (point, normal), between the heights lo(u) and hi(u): us are its places along u, nz the cuts
+    in height, th its thickness inwards, d how far it stands off the surface. lo can follow a wheel arch."""
+    rows = [[(u, lo(u) + (hi(u) - lo(u)) * j / nz) for j in range(nz + 1)] for u in us]
+    slab_into(sh.bm, [[F(u, z, d)[0] for u, z in r] for r in rows], [[F(u, z, d - th)[0] for u, z in r] for r in rows])
+    return sh
+
+
+def ringed(sh, F, rect, hole, th, n=48, m=3, power=4.5, d=0.0):
+    """A curved panel with a round-cornered opening, on the same kind of surface. rect = (u0, u1, z0, z1); hole = (u, z, half width, half
+    height); power 2 makes the opening an ellipse, more a rounder and rounder rectangle."""
+    u0, u1, z0, z1 = rect
+    hu, hz, a, b = hole
+    pw = lambda x: math.copysign(abs(x) ** (2 / power), x)  # noqa: E731
+    rings = []
+    for r in range(m + 1):
+        row = []
+        for k in range(n):
+            t = 2 * math.pi * k / n
+            c, s = math.cos(t), math.sin(t)
+            q = max(abs(c), abs(s))
+            ou, oz = u0 + (u1 - u0) * (c / q + 1) / 2, z0 + (z1 - z0) * (s / q + 1) / 2
+            iu, iz = hu + a * pw(c), hz + b * pw(s)
+            row.append((iu + (ou - iu) * r / m, iz + (oz - iz) * r / m))
+        rings.append(row)
+    O = [[sh.bm.verts.new(F(u, z, d)[0]) for u, z in r] for r in rings]
+    I = [[sh.bm.verts.new(F(u, z, d - th)[0]) for u, z in r] for r in rings]
+    fs = []
+    for r in range(m):
+        for k in range(n):
+            j = (k + 1) % n
+            for q in ((O[r][k], O[r + 1][k], O[r + 1][j], O[r][j]), (I[r][k], I[r][j], I[r + 1][j], I[r + 1][k])):
+                fs.append(sh.bm.faces.new(q))
+                fs[-1].smooth = True
+    for k in range(n):
+        j = (k + 1) % n
+        fs.append(sh.bm.faces.new((O[0][k], O[0][j], I[0][j], I[0][k])))
+        fs.append(sh.bm.faces.new((O[m][k], I[m][k], I[m][j], O[m][j])))
+    bmesh.ops.recalc_face_normals(sh.bm, faces=fs)
+    return sh
+
+
+def soil_face(b, host, o, ex, ln, n, z0, z1, rng, skip=None, mats=('soil_b', 'soil_c'), stones=('rock', 'rock_b')):
+    """The cut face of a block of soil: two wavy layers and stones. skip(u, z) keeps the stones out of a burrow; with one, the layers go."""
+    o, ex = Vector(o), Vector(ex)
+    if skip is None:
+        for m, a, c, w in ((mats[0], 0.2, 0.34, 0.035), (mats[1], 0.5, 0.56, 0.025)):
+            decal(b.deco(host, m, strata(Shape(), o, ex, ln, Vector(n), z0 + a, z0 + c, w)))
+    q = [Shape() for _ in stones]
+    for i in range(round(ln * 3)):
+        u, z, r = rng.uniform(0.12, ln - 0.12), rng.uniform(z0 + 0.08, z1 - 0.12), rng.uniform(0.03, 0.085)
+        if skip and skip(u, z):
+            continue
+        d = (0.3, 1.0) if abs(ex.y) > 0.5 else (1.0, 0.3)
+        q[i % len(q)].blob(o + ex * u + UP * z, (r * d[0], r * d[1], r * 0.7), seg=7, rings=5)
+    for m, s in zip(stones, q):
+        if s.bm.faces:
+            b.deco(host, m, s)
+        else:
+            s.bm.free()
+
+
+def fir_tree(b, c, h, host, mc=0.0, seed=0.0, r=0.21, tiers=6, m=('fir', 'fir_b'), points=22, gap=0.006):
+    """A fir: ragged tiers of branches round a trunk, one part with its screw at the tip. It needs the material 'bark'."""
+    c = Vector(c)
+    r *= h
+    f = Fine()
+    f.px.cyl(c + UP * (h * 0.09), max(0.18, h * 0.05), h * 0.18, seg=8)
+    f.px.cyl(c + UP * (h * 0.59), r * 0.95, h * 0.82, r2=0.03, seg=10)
+
+    def tier(q, k, lift, trim):
+        t = k / (tiers - 1)
+        z0 = h * (0.15 + 0.63 * t)
+        rr = r * (1 - 0.74 * t)
+        hh = h * (0.29 - 0.075 * t)
+        rot = seed + k * 1.3
+        lo = []
+        for i in range(points):
+            a = 2 * math.pi * i / points + rot
+            w = (1.0 if i % 2 else 0.74) * (1 + 0.1 * math.sin(i * 2.7 + k))
+            lo.append(q.bm.verts.new(c + Vector((math.cos(a) * rr * w * trim, math.sin(a) * rr * w * trim, z0 - (0.03 * h * (1 - 0.6 * t) if i % 2 else 0) + lift + (1 - trim) * hh * 0.8))))
+        top = q.bm.verts.new(c + UP * (z0 + hh + lift))
+        bot = q.bm.verts.new(c + UP * (z0 + h * 0.05 + lift))
+        for i in range(points):
+            j = (i + 1) % points
+            q.bm.faces.new((lo[i], lo[j], top))
+            q.bm.faces.new((lo[j], lo[i], bot))
+    f.look(lambda q: [tier(q, k, 0, 1) for k in range(tiers)])
+    p = b.part('fir', m[0], f, mc)
+    b.deco(p, 'bark', Shape().cyl(c + UP * h * 0.1, h * 0.032, h * 0.22, r2=h * 0.024, seg=9))
+    if len(m) > 1:
+        s = Shape()
+        for k in range(tiers):
+            tier(s, k, 0.01, 0.6)
+        decal(b.deco(p, m[1], s))
+    b.scr(p, c + UP * (h + 0.005), UP, True, mc)
+    b.anchor(host, c - UP * gap, UP, mc)
     return p
 
 

@@ -15,7 +15,7 @@
 // screws: the most screws a level has on easy, normal, hard and expert (instead of the difficulty's cap in cfgFor()). Every part
 //   keeps at least one screw, so a model with more parts than that has more screws: keep the parts below these numbers.
 // view: where the camera starts, {az, pol} in radians (game.js, VIEW0), e.g. side-on for a long model.
-// look: its own light and backdrop (LOOKS in game.js): 'space' for ships, 'orbit' high above the earth, 'harbour', 'polder', 'desert', 'valley', 'alps', 'woodland', 'riviera', 'city' and 'canal' for models on a slice of land, 'arcade' for a dim games hall. Without it, the studio of the 2D and 3D views.
+// look: its own light and backdrop (LOOKS in game.js): 'space' for ships, 'orbit' high above the earth, 'harbour', 'polder', 'desert', 'valley', 'alps', 'woodland', 'riviera', 'city', 'canal' and 'lakeside' for models on a slice of land, 'home' for a room indoors, 'arcade' for a dim games hall. Without it, the studio of the 2D and 3D views.
 // Every realism model may use its bottom: finalize() keeps screws facing down (it drops them in 3D).
 const REAL_MODELS=[
   {name:'owl',cat:'animals',file:'real/owl.glb',palettes:[null,
@@ -108,7 +108,17 @@ const REAL_MODELS=[
   {name:'canalhouse',cat:'houses',file:'real/canalhouse.glb',screws:[160,185,215,240],view:{az:0.48,pol:1.2},look:'canal',palettes:[null,
     {red:'#c9a25e',red_b:'#b58c4a',red_c:'#dab878',brown:'#4f5a60',brown_b:'#434d52',brown_c:'#626d73',stucco:'#a9c8d8',tile:'#5f6873',tile_b:'#4e5661',slate:'#a4553a',slate_b:'#8c452f',door:'#8a2f2f',shutter:'#2f6b57',door_b:'#e0a22f',boat:'#8a2f2f',ghost:'#3f5f86',bloom:'#f08a2c',bloom_c:'#8a62c8',bike:'#2d8a7a'},
     {red:'#d9d2c4',red_b:'#c6bdac',red_c:'#e8e2d6',brown:'#a34a36',brown_b:'#8d3d2c',brown_c:'#b86049',stucco:'#b9cba6',mortar_b:'#c3b5a0',tile:'#7a5a48',tile_b:'#67493a',door:'#24476f',shutter:'#26536b',door_b:'#2c5a45',boat:'#24476f',leaf:'#d98f3a',leaf_b:'#ebb14c',leaf_c:'#bd6a2c',grass:'#a5b04c',ghost:'#5c6f52',sofa:'#c9713c'},
-    {red:'#5b6e86',red_b:'#4d5f76',red_c:'#6f8298',brown:'#c78f52',brown_b:'#b07a42',brown_c:'#d6a56c',stucco:'#efb3a0',mortar_b:'#d8c8ad',tile:'#8c3f35',tile_b:'#76332b',slate:'#6b5a52',slate_b:'#594a43',door:'#1f6a70',shutter:'#4a7a3a',door_b:'#a83a32',boat:'#d9a23a',boat_b:'#fbf7ea',leaf:'#eda3bd',leaf_b:'#f8cfdc',leaf_c:'#6f9a45',cobble:'#9a9388',cobble_b:'#877f74',joint:'#6e675d',ghost:'#8a4a5a',sofa:'#7a5ab0'}]}];
+    {red:'#5b6e86',red_b:'#4d5f76',red_c:'#6f8298',brown:'#c78f52',brown_b:'#b07a42',brown_c:'#d6a56c',stucco:'#efb3a0',mortar_b:'#d8c8ad',tile:'#8c3f35',tile_b:'#76332b',slate:'#6b5a52',slate_b:'#594a43',door:'#1f6a70',shutter:'#4a7a3a',door_b:'#a83a32',boat:'#d9a23a',boat_b:'#fbf7ea',leaf:'#eda3bd',leaf_b:'#f8cfdc',leaf_c:'#6f9a45',cobble:'#9a9388',cobble_b:'#877f74',joint:'#6e675d',ghost:'#8a4a5a',sofa:'#7a5ab0'}]},
+  // the camper van's paint, canvas and awning, and the time of year: a teal van in summer, a red one by a deep blue lake, a yellow one in autumn, a blue one with pink canvas in spring
+  {name:'camper',cat:'vehicles',file:'real/camper.glb',screws:[140,155,170,180],view:{az:0.5,pol:1.12},look:'lakeside',palettes:[null,
+    {paint:'#c9402f',paint_b:'#a33024',cream:'#fbf3e2',canvas_b:'#3f8fa8',awn_b:'#2f86a0',seat:'#4f9fb0',seat_b:'#37798a',fridge:'#8cc4b8',tent:'#5fa8c0',tent_b:'#4788a0',quilt:'#3f7fa8',canoe:'#2f8a72',cooler:'#d8584a',coat_b:'#2f7f96'},
+    {paint:'#e3a52b',paint_b:'#bd8420',cream:'#fdf6e6',canvas_b:'#6a9a4c',awn_b:'#4f8a4a',seat:'#7fa85a',seat_b:'#5f8540',fridge:'#e07a4a',tent:'#d8654a',tent_b:'#b84f38',quilt:'#7d9a48',grass:'#a8a94e',grass_b:'#8c8a3c',grass_c:'#c4b75c',fir:'#4a7a4a',fir_b:'#d0953a',bloom:'#e88a3a',bloom_b:'#c9502f',canoe:'#3f7fb5'},
+    {paint:'#4a86c8',paint_b:'#376aa3',cream:'#f6f6f2',canvas:'#fbeef0',canvas_b:'#e07f9c',awn_b:'#e0708f',seat:'#e58fa6',seat_b:'#c26a84',fridge:'#f3a7b8',tent:'#8fbf6a',tent_b:'#74a350',quilt:'#c86a94',grass:'#84b45a',grass_b:'#689a42',grass_c:'#a3c76e',bloom_b:'#f48fb4',canoe:'#e0a030'}]},
+  // the kitchen's cupboards, tiles and enamel: sage green with brass, dark blue with copper lamps, terracotta and pink, a yellow one from the fifties
+  {name:'kitchen',cat:'rooms',file:'real/kitchen.glb',screws:[150,175,205,235],view:{az:0.5,pol:1.05},look:'home',palettes:[null,
+    {paint:'#34507c',paint_b:'#2a4166',enamel:'#e8a33a',floor_b:'#4f5f78',cloth:'#4f86c4',wall:'#e9ecea',brick:'#8f8a86',brick_b:'#7b7672',brick_c:'#a39d97',terra:'#6f93b5',blue:'#d9772f',steel:'#c9ced3'},
+    {paint:'#d9826a',paint_b:'#bd6a54',enamel:'#7fb8ae',floor_b:'#c98f77',floor:'#f7eadc',cloth:'#5fa093',wall:'#f7e3da',brick:'#d9b48f',brick_b:'#c79f79',brick_c:'#e6c8a6',oak:'#c98f5c',oak_b:'#9c6a3f',blue:'#4f9a94',pink:'#f2c14e'},
+    {paint:'#f0c54e',paint_b:'#d1a436',enamel:'#4fa8a6',floor_b:'#3f474f',floor:'#fbf8f0',cloth:'#e0503f',wall:'#dcecea',brick:'#f0eadf',brick_b:'#ded6c8',brick_c:'#fbf7ef',mortar:'#b9b1a3',oak:'#b98553',oak_b:'#8d6038',blue:'#d9584a',cream:'#fbf5e8'}]}];
 
 const REAL={parts:{},loads:{},has(name){return!!this.parts[name]},
   // One model, or every model without a name (the inspector and the scripts)
