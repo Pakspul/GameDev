@@ -36,7 +36,7 @@ The concrete next steps, roughly in order. Tick a box when it's done (`- [x]`), 
 - [ ] Loopline: playtest Orbit on a phone (frame rate on Hard, readability of the sides, critters per level)
 - [ ] Loopline V2: Depot in 3D (Diorama)
 - [ ] Unscrew: more 3D models, one category at a time (issue U-1; catalogue in [docs/UNSCREW-MODELS.md](docs/UNSCREW-MODELS.md), how to make one in [docs/UNSCREW-BLENDER.md](docs/UNSCREW-BLENDER.md))
-- [ ] Unscrew: look at the new 3D view on a slow phone: frame rate (the lighthouse and the castle are the heaviest) and waiting time on mobile data (4 to 6.5 MB per model); mesh compression if it's too much
+- [ ] Unscrew: look at the new 3D view on a slow phone: frame rate (the lighthouse, the castle and the airport are the heaviest) and waiting time on mobile data (4 to 6.5 MB per model); mesh compression if it's too much
 - [ ] Battery: pause rendering when nothing moves or the app is in the background
 - [ ] Optional cleanup: remove the `window.claude` leftovers from the artifact days
 - [ ] Graphite: play every type and tier on the phone. Are the tiers well spaced? Is Star Battle Expert (10×10, 2 stars) quick enough to generate on an older phone?

@@ -16,7 +16,7 @@
 // screws: the most screws a level has on easy, normal, hard and expert (instead of the difficulty's cap in cfgFor()). Every part
 //   keeps at least one screw, so a model with more parts than that has more screws: keep the parts below these numbers.
 // view: where the camera starts, {az, pol} in radians (game.js, VIEW0), e.g. side-on for a long model.
-// look: its own light and backdrop (LOOKS in game.js): 'space' for ships, 'orbit' high above the earth, 'harbour', 'polder', 'desert', 'valley', 'alps', 'woodland', 'riviera', 'city', 'canal', 'lakeside', 'offshore', 'temple' and 'suburb' for models on a slice of land or sea, 'home' for a room indoors, 'patisserie' for a pastry shop, 'picnic' for a park, 'mars' for the red planet, 'arcade' for a dim games hall. Without it, the studio of the 2D and 3D views.
+// look: its own light and backdrop (LOOKS in game.js): 'space' for ships, 'orbit' high above the earth, 'harbour', 'airport', 'polder', 'desert', 'valley', 'alps', 'woodland', 'riviera', 'city', 'canal', 'lakeside', 'offshore', 'temple' and 'suburb' for models on a slice of land or sea, 'home' for a room indoors, 'patisserie' for a pastry shop, 'picnic' for a park, 'mars' for the red planet, 'arcade' for a dim games hall. Without it, the studio of the 2D and 3D views.
 // Every model may use its bottom: screws may face down.
 const REAL_MODELS=[
   {name:'owl',cat:'animals',file:'real/owl.glb',palettes:[null,
@@ -173,7 +173,14 @@ const REAL_MODELS=[
   {name:'turtle',cat:'animals',file:'real/turtle.glb',screws:[125,140,152,162],view:{az:0.4,pol:1.15},look:'derby',palettes:[null,
     {scute:'#3f7a4a',star:'#d8e88a',rim:'#4f8f58',hide:'#c9a36a',hide_b:'#a07d48',hide_c:'#e6cc98',plate:'#efdca0',plate_b:'#cdb06c',ribbon:'#f08a2c',banner:'#ef7f28',cloth:'#c9504a',plush:'#4a8fa8',green:'#b0603f',hare:'#a3a7ad',hare_b:'#eef0f2',cap:'#e8903a',snail_b:'#5a8fc9',snail_c:'#d95a7a',track:'#c98f6a',turf:'#8dbb4e',turf_b:'#abd168',soil:'#7d5a48',soil_b:'#69493a',soil_c:'#97705a',bug:'#f0a22c'},
     {scute:'#4a5f80',star:'#a9d8e8',rim:'#587094',hide:'#8fae9a',hide_b:'#6a8c78',hide_c:'#bcd4c2',plate:'#e8dcc4',plate_b:'#c4b393',ribbon:'#8a55b8',banner:'#7d4bb0',cloth:'#e0a03a',cloth_b:'#f7efe0',plush:'#d9704a',green:'#5a6fb0',hare:'#efe9df',hare_b:'#ffffff',cap:'#a85ac0',snail_b:'#e2b23c',snail_c:'#3f9a8a',track:'#d8b48a',turf:'#6fae62',turf_b:'#8ec67c',soil:'#8d6a50',soil_b:'#775640',soil_c:'#a8826a',sloth:'#b98f5e',sloth_b:'#f0dcb4'},
-    {scute:'#9a4a34',star:'#ffc98a',rim:'#ab5c40',hide:'#7f9a8a',hide_b:'#5f7a6c',hide_c:'#aec4b4',plate:'#f0d7a8',plate_b:'#cfa873',ribbon:'#1f9a98',banner:'#1d8f92',cloth:'#e6c04a',cloth_b:'#fdf8ea',plush:'#6a5aa8',green:'#c9803a',hare:'#8a6248',hare_b:'#e8cfae',cap:'#d85a7a',snail_b:'#7ab04a',snail_c:'#e07a3a',track:'#cfa05a',turf:'#93b04c',turf_b:'#b2c964',soil:'#94603a',soil_b:'#7c4e2e',soil_c:'#b07a4e',yolk:'#ff9f45'}]}];
+    {scute:'#9a4a34',star:'#ffc98a',rim:'#ab5c40',hide:'#7f9a8a',hide_b:'#5f7a6c',hide_c:'#aec4b4',plate:'#f0d7a8',plate_b:'#cfa873',ribbon:'#1f9a98',banner:'#1d8f92',cloth:'#e6c04a',cloth_b:'#fdf8ea',plush:'#6a5aa8',green:'#c9803a',hare:'#8a6248',hare_b:'#e8cfae',cap:'#d85a7a',snail_b:'#7ab04a',snail_c:'#e07a3a',track:'#cfa05a',turf:'#93b04c',turf_b:'#b2c964',soil:'#94603a',soil_b:'#7c4e2e',soil_c:'#b07a4e',yolk:'#ff9f45'}]},
+  // The airport, the harbour crane's sister: the Gierzwaluw at gate 7. Passengers under the plane's crown, a hold with ducks, engines under
+  // their cowls, a terminal and a control tower to look into, a baggage basement and moles with ear defenders. Screws all round, underneath too
+  // the plane's colours, the terminal's frames, tower and vehicles: blue and orange; green and yellow; red and grey-blue; violet and teal
+  {name:'airport',cat:'industry',file:'real/airport.glb',screws:[150,185,220,255],view:{az:0.62,pol:1.08},look:'airport',palettes:[null,
+    {livery:'#1f7a5c',livery_b:'#f2c230',seat:'#3f8f6a',carpet:'#5b5a4a',frame:'#7a4a34',tower_b:'#2f7f8c',roof:'#a08f7c',truck:'#2f6cb3',van:'#c9503f',tug:'#e9e4d4'},
+    {livery:'#b8322f',livery_b:'#4f7f9f',seat:'#a8433c',carpet:'#6a6f78',frame:'#34507a',tower_b:'#b8322f',wall:'#e4e9ec',wall_b:'#bcc7cf',tower:'#eef0f0',truck:'#f0b02e',van:'#2f6cb3',tug:'#6fae62'},
+    {livery:'#5a4596',livery_b:'#27a69a',seat:'#6a55a6',carpet:'#4a4660',frame:'#5a4a72',tower_b:'#27a69a',wall:'#f3dfc4',wall_b:'#d8b48f',roof:'#7f7a90',truck:'#ef7f62',van:'#5a4596',tug:'#f0b02e'}]}];
 
 const REAL={parts:{},loads:{},has(name){return!!this.parts[name]},
   // One model, or every model without a name (the inspector and the scripts)
