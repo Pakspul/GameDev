@@ -2,37 +2,6 @@
 // Each generator builds one model from the building blocks in kit.js and registers it with model().
 // Catalogue, rules and recipe: docs/UNSCREW-MODELS.md. A new model also goes at the end of models/order.js.
 
-function genMill(R,cfg){
-  const cx=cfg.cx,y0=pad(R,4.0,'#bfe0a0'),ph=Math.PI/2;
-  const r0=1.55,h0=1.7,base=cyl(r0,h0,'#7a4636',V(0,y0+h0/2,0),Q(),{sideN:8,phase:ph,top:false});
-  const bp=cladCyl(base,8,{cols:['#a65a46','#b8644d'],phase:ph});
-  onFace(bp[0],'+z',0,-h0/2+0.62,0.62,1.2,0.14,'#5b3f2e');
-  for(const k of[2,6])win(bp[k],'+z',0,0.2,0.62,0.62,0,{accent:'#f4efe6'});
-  const dTop=y0+h0+0.18,gR=r0+PT+0.95;
-  const disc=cyl(gR,0.18,WOOD[1],V(0,y0+h0+0.09,0),Q(),{top:false,side:false});
-  for(let k=0;k<8;k++){const a=ph+(k+0.5)/8*Math.PI*2;addSlot(disc,V(Math.cos(a)*(r0+PT+0.45),0.09,Math.sin(a)*(r0+PT+0.45)),UPV)}
-  if(cx>0.25){const pr=gR-0.12;for(let k=0;k<8;k++){const a=ph+k/8*Math.PI*2;box(0.3,0.75,0.3,'#6b4a35',V(Math.cos(a)*pr,dTop+0.375,Math.sin(a)*pr),eul(0,Math.PI/2-a,0),{faces:['+z']})}
-    for(let k=0;k<8;k++){const am=ph+(k+0.5)/8*Math.PI*2,rr=pr*Math.cos(Math.PI/8),len=2*pr*Math.sin(Math.PI/8)+0.3;
-      box(len,0.16,0.3,'#8a5a3b',V(Math.cos(am)*rr,dTop+0.83,Math.sin(am)*rr),eul(0,-am-Math.PI/2,0),{faces:['+y']})}}
-  const r1=1.2,h1=R.f(2.2,2.6),t1=cyl(r1,h1,'#4d5a3f',V(0,dTop+h1/2,0),Q(),{sideN:8,phase:ph,top:false});
-  const tp1=cladCyl(t1,8,{cols:['#6f7d55','#7d8b60'],phase:ph});
-  win(tp1[0],'+z',0,0.3,0.6,0.6,0,{accent:'#f4efe6'});if(cx>0.5)win(tp1[4],'+z',0,0.3,0.6,0.6,0,{accent:'#f4efe6'});
-  let topY=dTop+h1,rTop=r1;
-  if(cx>0.35){const r2=0.95,h2=1.3,t2=cyl(r2,h2,'#4d5a3f',V(0,topY+h2/2,0),Q(),{sideN:8,phase:ph,top:false});cladCyl(t2,8,{cols:['#7d8b60','#6f7d55'],phase:ph});topY+=h2;rTop=r2}
-  const capH=1.5;const cap=cone(rTop+PT+0.3,capH,'#3f4a3a',V(0,topY+capH/2,0),Q(),{n:6});
-  const knob=new THREE.Mesh(new THREE.SphereGeometry(0.16,12,10),partMat('#f2d16b'));knob.position.y=capH/2;decor(cap,knob);
-  const ay=topY+0.55;cyl(0.24,1.5,'#6b5440',V(0,ay,1.25),new THREE.Quaternion().setFromUnitVectors(UPV,V(0,0,1)),{side:false});
-  box(0.72,0.72,0.5,'#5b3f2e',V(0,ay,2.25),Q(),{faces:['+z']});
-  const O=V(0,ay,2.5),ns=cx>0.4?4:3;
-  for(let k=0;k<4;k++){const q=eul(0,0,Math.PI/4+k*Math.PI/2),P=(x,y,z)=>O.clone().add(V(x,y,z).applyQuaternion(q));
-    box(1.0,2.6,0.1,'#f4efe6',P(0.68,2.05,0.05),q,{faces:['+z','-z']});
-    box(0.32,3.5,0.2,'#8a5a3b',P(0,2.0,0.1),q,{faces:['+z','-z']});
-    for(let i=0;i<ns;i++)box(1.36,0.38,0.14,'#6b4a35',P(0.52,1.0+i*(2.4/(ns-1)),0.27),q,{faces:['+z']})}
-  const tul=['#ff4d6d','#ffd23f','#ff8a3d','#ffffff','#c77dff'];
-  for(let k=0;k<26;k++){const a=k/26*Math.PI*2,rr=R.f(3.1,3.7),fl=new THREE.Mesh(new THREE.ConeGeometry(0.1,0.22,8),partMat(tul[k%tul.length]));fl.rotation.x=Math.PI;fl.position.set(Math.cos(a)*rr,0.32,Math.sin(a)*rr);decor(BLD.parts[0],fl)}
-}
-model('mill','landmarks',genMill);
-
 function genCastle(R,cfg){
   const cx=cfg.cx,Ls=R.f(5.2,5.9),y0=0.3;
   box(Ls+3.2,0.3,Ls+3.2,'#a8c98d',V(0,0.15,0),Q(),{static:true,r:0.06});
