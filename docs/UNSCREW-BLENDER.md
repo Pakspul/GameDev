@@ -1,17 +1,14 @@
 # Unscrew: Blender + Claude for models
 
-*As of 25 December 2026.* Blender is used in two ways for Unscrew:
-
-- **Realism mode** (a trial, since 27 November 2026): finished models made in Blender go into the game as they are. How to make one look good (bevels, surface detail, baked shading, its own light) is in [UNSCREW-MODEL-QUALITY.md](UNSCREW-MODEL-QUALITY.md). It's a third view in the menu, next to 2D and 3D, and the [first section](#realism-mode-blender-models-in-the-game) below covers it. The models are an owl, a [medieval house](#the-medieval-house), a [corvette](#the-corvette), a spaceship that floats with screws on every side, an [alien carrier](#the-alien-carrier), the biggest one, with curved armour and craft in its hangars, a [bedroom](#the-bedroom), an [arcade cabinet](#the-arcade-cabinet), a [space shuttle](#the-space-shuttle), a [harbour crane](#the-harbour-crane), a [windmill](#the-windmill), a [water tower](#the-water-tower), a [castle](#the-castle), a [steam train](#the-steam-train), a [cottage](#the-cottage), a [villa](#the-villa), a [fire engine](#the-fire-engine), a row of [canal houses](#the-canal-houses), a [camper van](#the-camper-van), a [kitchen](#the-kitchen), a [wind turbine](#the-wind-turbine), a [pagoda](#the-pagoda), a [layer cake](#the-layer-cake), a [robot dog](#the-robot-dog), a [robot](#the-robot), a [giraffe](#the-giraffe), a [burger](#the-burger) and a [Mars rover](#the-rover). Those last twenty-two are models of the 3D view made again: realism is going to replace the 3D view, one model at a time, and is renamed "3D" once that's done (the list and the rules are in [UNSCREW-MODELS.md](UNSCREW-MODELS.md#moving-to-realism)).
-- **As a sketchpad** for the code-built 3D models: see [Blender as a sketchpad](#blender-as-a-sketchpad-for-3d-models).
+*As of 25 December 2026.* All of Unscrew's 3D models are made in Blender and go into the game as they are. (Until 25 December 2026 this was a trial called *realism*, next to 3D models built in code; how that went is in [UNSCREW-MODELS.md](UNSCREW-MODELS.md#where-the-3d-view-comes-from).) How to make one look good (bevels, surface detail, baked shading, its own light) is in [UNSCREW-MODEL-QUALITY.md](UNSCREW-MODEL-QUALITY.md). They are an owl, a [medieval house](#the-medieval-house), a [corvette](#the-corvette), a spaceship that floats with screws on every side, an [alien carrier](#the-alien-carrier), the biggest one, with curved armour and craft in its hangars, a [bedroom](#the-bedroom), an [arcade cabinet](#the-arcade-cabinet), a [space shuttle](#the-space-shuttle), a [harbour crane](#the-harbour-crane), a [windmill](#the-windmill), a [water tower](#the-water-tower), a [castle](#the-castle), a [steam train](#the-steam-train), a [cottage](#the-cottage), a [villa](#the-villa), a [fire engine](#the-fire-engine), a row of [canal houses](#the-canal-houses), a [camper van](#the-camper-van), a [kitchen](#the-kitchen), a [wind turbine](#the-wind-turbine), a [pagoda](#the-pagoda), a [layer cake](#the-layer-cake), a [robot dog](#the-robot-dog), a [robot](#the-robot), a [giraffe](#the-giraffe), a [burger](#the-burger), a [Mars rover](#the-rover), a [lighthouse](#the-lighthouse) and a [tortoise](#the-turtle).
 
 Claude can control Blender through MCP (Model Context Protocol) on your own computer, and it can also run Blender without a screen (the `bpy` Python module), for example in a cloud session. The owl and the house were built that way. The MCP setup was done on the laptop, but Blender is too heavy for it, so the hand work continues on the desktop PC.
 
-## Realism mode: Blender models in the game
+## Blender models in the game
 
 ### How it works
 
-A model is a Blender scene that follows a few rules. The game loads it as a `.glb` file and turns it into a puzzle with the same code as every 3D model (`finalize()` in `game.js`):
+A model is a Blender scene that follows a few rules. The game loads it as a `.glb` file and turns it into a puzzle with `finalize()` in `game.js`, which also makes the 2D levels:
 
 | In Blender | In the game |
 |---|---|
@@ -26,9 +23,9 @@ A model is a Blender scene that follows a few rules. The game loads it as a `.gl
 
 A model still changes from level to level. `finalize()` picks which slots get screws and what colour each screw is, and proves the level can be solved. Spare slots are fine: it drops the ones that are blocked or too close to something. `minCx` adds parts as the difficulty goes up. A palette is picked per level: the owl comes in tawny, snowy, grey and lavender, the house with white, ochre, pink or blue plaster, red tiles or slate, and an autumn tree, the corvette in grey with red, white with blue, sand, or gunmetal with orange, the carrier in violet, bone and gold, emerald, or crimson. A palette recolours glowing materials too (their emission follows the new colour).
 
-**Every side counts, the bottom too.** In realism mode `finalize()` keeps screws that face down (the 3D view still drops them, so its levels don't change). The camera goes all the way round and under a model, the first level with a screw underneath says so once, and a button flips the view to the underside (see [Looking around](#looking-around-a-model)). Put screws on the bottom of every new model where nothing is below: a floating model's belly, overhangs, a vehicle's underside. Over a static ground they're blocked and dropped anyway.
+**Every side counts, the bottom too.** Screws may face down. The camera goes all the way round and under a model, the first level with a screw underneath says so once, and a button flips the view to the underside (see [Looking around](#looking-around-a-model)). Put screws on the bottom of every new model where nothing is below: a floating model's belly, overhangs, a vehicle's underside. Over a static ground they're blocked and dropped anyway.
 
-**About 200 screws.** The house had 400 to 500 screws, which made a level a chore. A realism model now sets its own number of screws per difficulty with `screws:[easy, normal, hard, expert]` in `real.js` (the house, the corvette and the carrier aim at about 170, 200, 230 and 260). It's a cap: `finalize()` removes screws down to it, but every part keeps at least one, so **keep a model below about 200 parts**, and use `minCx` so easy levels have fewer parts than expert ones. Fewer, bigger parts read better too: a strip of roof tiles instead of single tiles, shutters as part of their window.
+**About 200 screws.** The house had 400 to 500 screws, which made a level a chore. A model now sets its own number of screws per difficulty with `screws:[easy, normal, hard, expert]` in `real.js` (the house, the corvette and the carrier aim at about 170, 200, 230 and 260). It's a cap: `finalize()` removes screws down to it, but every part keeps at least one, so **keep a model below about 200 parts**, and use `minCx` so easy levels have fewer parts than expert ones. Fewer, bigger parts read better too: a strip of roof tiles instead of single tiles, shutters as part of their window.
 
 Units are game units, and Blender's −Y is the front the camera starts at. Keep a model within about 10 × 10 units of ground and 8 high.
 
@@ -64,22 +61,24 @@ Units are game units, and Blender's −Y is the front the camera starts at. Keep
 | `blender/unscrew/giraffe.py`, `giraffe.blend` | The giraffe: the build script and its Blender file. |
 | `blender/unscrew/burger.py`, `burger.blend` | The burger: the build script and its Blender file. |
 | `blender/unscrew/rover.py`, `rover.blend` | The Mars rover: the build script and its Blender file. |
+| `blender/unscrew/lighthouse.py`, `lighthouse.blend` | The lighthouse: the build script and its Blender file. |
+| `blender/unscrew/turtle.py`, `turtle.blend` | The tortoise and the hare: the build script and its Blender file. |
 | `blender/unscrew/export.py` | Exports a `.blend` to `games/unscrew/real/<name>.glb`, with a few checks first. |
 | `blender/unscrew/render.py` | Renders a preview from the game's starting camera angle, without opening Blender. |
-| `games/unscrew/real/real.js` | The list of realism models (`REAL_MODELS`, with their palettes and look), loading, and the generator that turns a `.glb` into parts. |
-| `scripts/unscrew-shot.mjs` | `npm run unscrew:shot -- real:<name>`: screenshots of a model as the game draws it, into `shots/`. |
-| `scripts/unscrew-why.mjs` | `npm run unscrew:why -- <name>`: which parts and screws a model loses and what is in the way. |
-| `games/unscrew/real/owl.glb`, `house.glb`, `corvette.glb`, `carrier.glb`, `room.glb`, `arcade.glb`, `shuttle.glb`, `harbourcrane.glb`, `mill.glb`, `watertower.glb`, `castle.glb`, `steamtrain.glb`, `cottage.glb`, `villa.glb`, `fireengine.glb`, `canalhouse.glb`, `camper.glb`, `kitchen.glb`, `windturbine.glb`, `pagoda.glb`, `cake.glb`, `robotdog.glb`, `robot.glb`, `giraffe.glb`, `burger.glb`, `rover.glb` | The models as the game loads them. |
+| `games/unscrew/real/real.js` | The list of models (`REAL_MODELS`, with their palettes and look), loading, and the generator that turns a `.glb` into parts. |
+| `scripts/unscrew-shot.mjs` | `npm run unscrew:shot -- <name>`: screenshots of a model as the game draws it, into `shots/`. |
+| `scripts/unscrew-why.mjs` | `npm run unscrew:why -- <name>`: which parts and screws a model loses and what is in the way, and which parts wait for each other (a knot that never comes apart). |
+| `games/unscrew/real/owl.glb`, `house.glb`, `corvette.glb`, `carrier.glb`, `room.glb`, `arcade.glb`, `shuttle.glb`, `harbourcrane.glb`, `mill.glb`, `watertower.glb`, `castle.glb`, `steamtrain.glb`, `cottage.glb`, `villa.glb`, `fireengine.glb`, `canalhouse.glb`, `camper.glb`, `kitchen.glb`, `windturbine.glb`, `pagoda.glb`, `cake.glb`, `robotdog.glb`, `robot.glb`, `giraffe.glb`, `burger.glb`, `rover.glb`, `lighthouse.glb`, `turtle.glb` | The models as the game loads them. |
 | `shared/vendor/three/GLTFLoader.js` | three.js r128's glTF loader, unchanged. |
 
-A `.glb` loads the first time a level needs that model (`REAL.load(name)`, called by `whenReady()` in `game.js`), so nobody waits for models they aren't playing, and 2D and 3D players download none. Since 24 December 2026; before that, picking realism loaded them all, which grows with every model.
+A `.glb` loads the first time a level needs that model (`REAL.load(name)`, called by `whenReady()` in `game.js`), so nobody waits for models they aren't playing, and 2D players download none. Behind the menu turns the owl, because its file is small (1.3 MB).
 
 ### Working on the owl by hand (desktop, with Blender MCP)
 
 1. Open `blender/unscrew/owl.blend` in Blender and start the MCP server (see [Desktop setup](#desktop-setup)).
 2. Shape it by hand, or ask Claude: *"Make the owl's wings bigger and give the stump more bark plates. Follow the rules in blender/unscrew/unscrew_kit.py."* Claude can import `unscrew_kit` over MCP and use its helpers (`plate`, `screw_on`, `anchor_under`, `scatter_screws`).
 3. Save, then run `blender/unscrew/export.py` (Scripting tab, Run). From then on, `owl.blend` is the source. Running `owl.py` again would overwrite your hand work.
-4. Check it: `node tests/unscrew.mjs`, then the inspector at `games/unscrew/index.html?models=real:owl` (`npm run dev`). Turn on *Unused slots* and *Dropped parts* to see which screws didn't count and which parts got no screw.
+4. Check it: `node tests/unscrew.mjs`, then the inspector at `games/unscrew/index.html?models=owl` (`npm run dev`). Turn on *Unused slots* and *Dropped parts* to see which screws didn't count and which parts got no screw.
 
 ### Building with Blender's Python, without a screen
 
@@ -93,24 +92,24 @@ python3 -m venv .blender-venv && .blender-venv/bin/pip install bpy==5.3.0   # ne
 
 The last argument of `render.py` turns the camera around the model in degrees. Renders take about 5 seconds. `UNSCREW_DRAFT=1` in front of a build bakes the shading with few rays: faster and grainier, for trying things. `NOBAKE=1` skips the shading (the shuttle and the crane), for when you only move screws. Build without either before you commit. Draco and meshopt compression aren't in the `bpy` package, so files from it are uncompressed.
 
-### Adding a realism model
+### Adding a model
 
 1. Build it with the helpers, as `owl.py` does, or by hand in Blender. Save it as `blender/unscrew/<name>.blend` and export it.
 2. Add it at the end of `REAL_MODELS` in `games/unscrew/real/real.js`, with its category and palettes. Never reorder that list: the position decides which model each level shows. A big model sets `screws:[easy, normal, hard, expert]`, its most screws per difficulty (otherwise the difficulty's cap in `cfgFor()` applies: 80, 140, 190 and 240). A long model can set `view:{az, pol}`, the camera's starting angle in radians (the default is `{az:0.75, pol:1.02}`).
 3. Name it in `games/unscrew/strings.js` (`obj.<name>`, in every language).
-4. Run `node tests/unscrew.mjs` and look at it in the inspector, at every difficulty. Go through the checklist in [UNSCREW-MODEL-QUALITY.md](UNSCREW-MODEL-QUALITY.md#checking-it), with `npm run unscrew:shot -- real:<name>`. A model in space gets `look:'space'`. If it replaces a model of the 3D view, update the list in [UNSCREW-MODELS.md](UNSCREW-MODELS.md#moving-to-realism).
-5. Run `npm run unscrew:models -- real:<name> --drops`: screws per level, the share of parts kept (aim for 97% or more), the slowest build, and every dropped part. While you build, `npm run unscrew:why -- <name>` says in a few seconds why a slot doesn't count: which part is in the way, and how far off.
+4. Run `node tests/unscrew.mjs` and look at it in the inspector, at every difficulty. Go through the checklist in [UNSCREW-MODEL-QUALITY.md](UNSCREW-MODEL-QUALITY.md#checking-it), with `npm run unscrew:shot -- <name>`. A model in space gets `look:'space'`. Tick it in the catalogue in [UNSCREW-MODELS.md](UNSCREW-MODELS.md#the-catalogue).
+5. Run `npm run unscrew:models -- <name> --drops`: screws per level, the share of parts kept (aim for 97% or more), the slowest build, and every dropped part. While you build, `npm run unscrew:why -- <name>` says in a few seconds why a slot doesn't count: which part is in the way, and how far off. It also lists *parts that wait for each other*: a circle of parts that each block the next, which `finalize()` can only break by dropping some.
 
 ### What makes a model play well
 
 These come from the owl and from the checks in `finalize()`:
 
 - **Cover plates hide screws only when they're thick enough.** A plate over a hidden screw must reach at least 0.125 above the surface, sit less than 0.02 below it, and stay that thick 0.15 to every side of the screw. `plate()` makes 0.16 thick plates with a full-thickness middle. Thin chevrons and the edges of rounded shapes don't count.
-- **Screws facing down are fine in realism mode** (the 3D view drops them), as long as nothing is below them. Screws within 0.13 of another part are dropped.
+- **Screws facing down are fine**, as long as nothing is below them. Screws within 0.13 of another part are dropped.
 - **Stacked pieces over a hidden screw: overlap them, and above the cover only from 0.125 up.** A cover counts as thick enough when a ray from the hidden screw crosses its surface an odd number of times, both from the start and beyond 0.125. Two pieces of one part that touch face to face (a cab on a body) count as one crossing, and a piece nested inside another near the screw (a seat's post in its base, a stalk sunk into a mast's foot) makes the count even: the screw is dropped. Let pieces overlap a little, start whatever stands on a cover at least 0.125 above the hidden screw, and make a cover that's a single box where the screw is.
 - **A hidden screw needs its cover 0.15 to every side.** A cover only 0.3 deep can't sit exactly over it: make it a little bigger, or the rays on the edge start outside it. The same goes for open screws: keep them 0.15 from the edge of anything standing next to them (a locker beside a bench, a pilot seat in front of a console).
 - **One material per part.** Eyes, dots and stems are child objects (decoration).
-- **More parts mean more screws.** A 3D model has about 120 screws on normal. The owl has about 50 on normal and 85 on expert, from 72 parts. The house has about 220 parts and 180 to 250 screws; the corvette 110 parts and 170 to 250 screws; the carrier 123 parts and 170 to 260 screws.
+- **More parts mean more screws.** The owl has about 50 on normal and 85 on expert, from 72 parts. The house has about 220 parts and 180 to 250 screws; the corvette 110 parts and 170 to 250 screws; the carrier 123 parts and 170 to 260 screws.
 - **Screws need room from each other.** `finalize()` skips a screw within 0.52 of a chosen one on the same plane (0.42 when they face different ways, so two screws back to back on a thin wall clash). A part whose every slot clashes gets no screw and is dropped. Space a part's own screws 0.55 apart, and keep them 0.55 from the neighbours' screws.
 - **Leave 0.15 around a screw clear of overhangs.** The check casts five rays: from the screw and from 0.15 to each side. A ray that starts inside an overhang (a floor that juts out, the eaves, a window sill) or within 0.13 of one drops the slot. On the house that meant moving the beam screws down and raising the eaves.
 - **Don't let two parts wait for each other.** A screw is free when nothing is in front of it, however far away. If a garden part's screws face the house and the house's screws face it, neither comes off first and `finalize()` drops one. Point screws away from what's beside them: the tree's crown has no screws on the side facing the house.
@@ -122,7 +121,7 @@ These come from the owl and from the checks in `finalize()`:
 
 ### The medieval house
 
-`house.py` builds a timber-framed house on a garden plot, with no hand work yet, so running it again is safe. It's the big puzzle of realism mode: 223 parts and 457 screw slots. It used to have 300 parts and up to 500 screws, which was too many to be fun (each roof tile had two screws), so since 29 November 2026 the shutters, head beams and sill beams are part of their window or wall, the roof has one strip of tiles per row and half, and there are fewer apples and fence panels. With `screws:[180,200,225,250]` a level now has about 180 screws on easy, 200 on normal, 225 on hard and 250 on expert (a bit more on later levels, as more garden detail joins in). Nothing is hard about it: there are always lots of free screws.
+`house.py` builds a timber-framed house on a garden plot, with no hand work yet, so running it again is safe. It's the big puzzle of the collection: 223 parts and 457 screw slots. It used to have 300 parts and up to 500 screws, which was too many to be fun (each roof tile had two screws), so since 29 November 2026 the shutters, head beams and sill beams are part of their window or wall, the roof has one strip of tiles per row and half, and there are fewer apples and fence panels. With `screws:[180,200,225,250]` a level now has about 180 screws on easy, 200 on normal, 225 on hard and 250 on expert (a bit more on later levels, as more garden detail joins in). Nothing is hard about it: there are always lots of free screws.
 
 - **Outside:** a stone ground floor with the front door, two timber-framed storeys that jut out over the one below, and gables. Posts, window frames, shutters, flower boxes and the door hide the screws of the walls behind them.
 - **The roof:** a strip of pantiles per row and half hides the screws of the roof boards, then the ridge, the chimney and its cap.
@@ -146,7 +145,7 @@ Ideas for later: a shuttle in the cargo hold, a sloped bow, crew figures, more v
 
 ### The alien carrier
 
-`carrier.py` builds a big warship of an alien fleet, an original design: a long hull with a bulbous head, a pinched neck and a rounded stern, swept crescent wings and a dorsal crest, in violet with cyan and purple light. It's the pilot of [UNSCREW-MODEL-QUALITY.md](UNSCREW-MODEL-QUALITY.md) (29 November 2026): bevelled armour panels with grooves between them, hatches, vents and rows of small windows, baked shading, and the space look. At about 14 by 11 units it's the biggest realism model (the corvette is about 10 long), so there's room for more detail, inside and out. It floats like the corvette: every one of its 123 parts comes off. No hand work yet, so running it again is safe. With `screws:[170,200,230,260]`, the same as the corvette, a level has 168, 198, 228 and 258 screws from easy to expert, with every part kept.
+`carrier.py` builds a big warship of an alien fleet, an original design: a long hull with a bulbous head, a pinched neck and a rounded stern, swept crescent wings and a dorsal crest, in violet with cyan and purple light. It's the pilot of [UNSCREW-MODEL-QUALITY.md](UNSCREW-MODEL-QUALITY.md) (29 November 2026): bevelled armour panels with grooves between them, hatches, vents and rows of small windows, baked shading, and the space look. At about 14 by 11 units it's the biggest of the ships (the corvette is about 10 long), so there's room for more detail, inside and out. It floats like the corvette: every one of its 123 parts comes off. No hand work yet, so running it again is safe. With `screws:[170,200,230,260]`, the same as the corvette, a level has 168, 198, 228 and 258 screws from easy to expert, with every part kept.
 
 - **The hull** is a superellipse in cross-section whose width and height change along the ship (`PROF`, a smooth curve through a dozen points, rounder on top than underneath). It's split into six sections along the ship and each section into six curved armour panels: the top, two upper sides, two lower sides and the bottom (four on the engine). A rib ring sits under the back of every section and the panels hide its screws. The panels have rounded rims and a gap between them, so every seam is a groove. Armour blisters, rows of window slits, two long glowing viewports on the head (its eyes), and the details from `details()` (clustered hatches and vents, two rows of small windows per side, a flap line on each wing) are decoration on the panels, kept clear of the screws.
 - **On the hull:** a thick nose cap with a glowing lens over the front of the head; a dorsal crest with glowing slits along the middle; a plasma turret on a level platform with a mount and a hatch on the fore and the stern sections; a spray of sensor spines; a keel lance with a glowing edge under the head; the gravity lift's emitter under the hangar; two belly cannons; two tail fins on the engine; and the engine's back plate with three thrusters. Each sits on its panel and hides some of its screws.
@@ -494,9 +493,41 @@ What it taught:
 - **`frame_at()` only turns.** It has no place in it: put `Matrix.Translation(p) @` in front, or the thing ends up at the origin, out of sight inside the model.
 - **A figure in a burrow needs something round in front for its screw**: a belly, an apron, a shield. Keep it under the mouth, or the face is gone.
 
+### The lighthouse
+
+`lighthouse.py` takes the place of the last code-built landmark: the night its lamp went out. No hand work yet, so running it again is safe. It has 117 parts, and with `screws:[150,175,198,215]` no part is left out at any level. Nothing is static.
+
+- **The tower:** striped walls of separate stones, brass portholes, a door with stone round it, a gallery with a railing, a glass lantern room with a Fresnel lens under a dome, and a weather vane with a ship. The old bulb, which is sad about it, hangs from the hoist.
+- **Who does something about it:** the keeper catches fireflies in a net for the jar in the lens, and the new bulb waits on a hand truck in the workshop. Moths with sunglasses and signs want the light back. Below, a ship full of bulbs has run aground and its skipper holds up a candle.
+- **To find inside:** a bunk room with a radio, the workshop, and a kitchen lit by candles; in the house beside it somebody sleeps through it all. Under water a crab interviews candidates for the job: an anglerfish with its CV, a jellyfish and an electric eel. In the rock are smugglers with their barrels, two bats upside down, and at the back the reason for it all: a mouse has pulled out the plug, for its television and its Christmas tree.
+- **How it comes apart:** dome, lens, gallery, then the walls ring by ring with a room in each; the roof of the house, then its walls; the ship, the water, what's on the sea bed, the sand. The caves go in any order, then the turf, the rock and the bed under it.
+- **The look:** `look:'nightcoast'`, a clear night with a moon and stars, a sleeping village and another lighthouse that does work. The palettes are red and white with a dark blue ship, blue and white with a yellow one, black and white with brass, and green and white under a copper dome.
+
+What it taught:
+
+- **An anchor that points down over the land makes a knot.** The hoist's first anchor faced down, and the ray from a screw has no end: the turf far below was in its way, and the turf waited for the tower. Now a pulley covers an anchor that points sideways. `unscrew:why` finds these knots since then.
+- **Somebody in a cave** is a `den()` in the kit: the screw in front in something round, at least 0.17 above the cave's floor, the hidden one at the back, and 0.55 between neighbours.
+
+### The turtle
+
+`turtle.py` takes the place of the last code-built animal, and with it of the whole old 3D view: the tortoise and the hare, the rematch. No hand work yet, so running it again is safe. It has 99 parts, and with `screws:[125,140,152,162]` no part is left out at any level. Nothing is static.
+
+- **The tortoise** walks through the finish with number 1 on its side and the ribbon round its neck. Its shell is made of 25 scutes and rim plates, each with its growth rings and a star, over three ribs. Under it are four belly plates, two bridges, legs with scales and claws, and a tail.
+- **To find inside:** its home. A reading chair, a stove, a bookcase of diaries, two dormice in bed, and on a table the answer to how it won: the hare's alarm clock, with the hare on its label.
+- **Around it:** the hare asleep in a deck chair with number 2, beside a table with only a note (a clock and a question mark); a sloth that keeps the time, a hedgehog that takes the picture, a snail that comes third and one that rode along, ladybirds on toadstools, grandchildren with a sign, a lettuce for a prize and the score board.
+- **Under the ground:** a mole takes bets (one mouse is rich now), two others dig a short cut in the wrong direction, the hare's family sleeps as well, and two worms run a race of their own.
+- **How it comes apart:** the snail, the scutes, the ribs, the furniture, the floor; the legs from the hip down; the arch from the top. The belly plates point down and wait for the turf under them, and the turf waits for what stands on it.
+- **The look:** `look:'derby'`, race day in the hills, with bunting, a white fence and the public behind it. The palettes are brown and yellow with red, green with orange and a grey hare, slate blue with violet and a white hare, and red-brown with teal.
+
+What it taught:
+
+- **Draw a dome's plates on a flat map.** `S()` turns a point on a disc into a place on the shell with its normal; the scutes are polygons on that disc, and `scute()` makes a closed slab of each, with joints of the same width everywhere.
+- **Nothing may point up at a plate that points down.** The belly plates wait for the ground, so the ground's own anchors under the soil's turf had to move out from below them.
+- **`flowing()`** in the kit bends a tube softly through a few points (tails, cables, ears); with only the points it has a kink at each.
+
 ### Looking around a model
 
-Big and long models made the camera the problem: the house's fence and plants were hard to get into focus, and a long ship's ends are far from the point the view turns around. Since 29 November 2026 (in `game.js`, for the 3D view too):
+Big and long models made the camera the problem: the house's fence and plants were hard to get into focus, and a long ship's ends are far from the point the view turns around. Since 29 November 2026 (in `game.js`):
 
 - **Double-tap** the model: the view turns around that spot and comes closer (`focusAt`). Double-tap beside the model to see all of it again. A tap on a screw still just unscrews it.
 - **Pinch and the mouse wheel zoom towards** the fingers or the pointer (`zoomAt`), not the middle, and you can zoom in closer than before (to about 4 units).
@@ -504,26 +535,26 @@ Big and long models made the camera the problem: the house's fence and plants we
 - **The view button** goes back to the starting view and frames what's left of the model (`resetView`), so the last parts aren't small in a corner. **The flip button** above it looks from below, and back.
 - **The starting view** frames the boxes of the parts instead of one sphere around everything (`frameDist`), so long models fill more of the screen; a model can set its own starting angle (`view` in `real.js`).
 
-### Realism screws
+### The screws
 
-Realism mode has its own screw (`SGR` in `game.js`): a domed head with a deep Phillips recess, and a threaded steel shank that shows while it turns out. Head and recess are one mesh. Its vertex colours darken the recess towards the bottom and dim the reflections there too (`dimSpecular`), standing in for the shadow inside. The 2D and 3D views keep their flat, cartoon screw.
+The 3D view has its own screw (`SGR` in `game.js`): a domed head with a deep Phillips recess, and a threaded steel shank that shows while it turns out. Head and recess are one mesh. Its vertex colours darken the recess towards the bottom and dim the reflections there too (`dimSpecular`), standing in for the shadow inside. The 2D view keeps its flat, cartoon screw.
 
 How to move around a model is under [Looking around a model](#looking-around-a-model).
 
 ### The hub's card
 
-*Built 2026-12-05.* Unscrew's card in the hub is a still from realism mode, because the house is what sells the game: `games/unscrew/cover.webp` (1080 × 540, 52 KB), the medieval house big on the right with a roof strip just lifting off, under two light gradients so the card's dark text stays readable (`.g-uns` in the hub's `index.html`; it shows the picture from `right 25%`, so a wide card crops the garden rather than the chimney).
+*Built 2026-12-05.* Unscrew's card in the hub is a still from the 3D view, because the house is what sells the game: `games/unscrew/cover.webp` (1080 × 540, 52 KB), the medieval house big on the right with a roof strip just lifting off, under two light gradients so the card's dark text stays readable (`.g-uns` in the hub's `index.html`; it shows the picture from `right 25%`, so a wide card crops the garden rather than the chimney).
 
 `npm run unscrew:cover` (`scripts/unscrew-cover.mjs`) loads the real game in a headless browser and plays the house in free play (normal, salt `cover`, which gives Blender's own colours), with the HUD hidden and the game's `availRect()` pointed at the right 64% of a 540 × 270 page at 2×. The camera is turned a little from the start view, brought in to 0.62 of the game's fit and aimed 0.7 above the model's middle, so the garden's front runs off the bottom. It then taps four free screws on the roof, in four colours, 90 ms apart; the first strip they held lifts off. The page's clock is Playwright's (paused, stepped frame by frame) and Math.random is seeded (it turns the screws), so a run gives the same 36 candidates, 16 ms apart, into `test-results/unscrew-cover/` with a `sheet.html`; `--pick <n>` makes candidate n the cover (now 20).
 
-**Rerun it** when the house, the realism screws or the studio light change, and look whether 20 is still the best. A change to `finalize()` or free play's settings moves the screws: then look through the sheet again.
+**Rerun it** when the house, the screws or the studio light change, and look whether 20 is still the best. A change to `finalize()` or free play's settings moves the screws: then look through the sheet again.
 
 ### Known limits and next steps
 
-- **File size.** `owl.glb` is 1.3 MB and about 70,000 triangles; `house.glb` is 3.7 MB and about 74,000 triangles, mostly because flat-shaded boxes need their own vertices per face; `corvette.glb` is 1.0 MB and 20,000 triangles; `carrier.glb` is 5.1 MB and 117,000 triangles, mostly the finer curved panels, their bevels and the baked vertex colours (budgets in [UNSCREW-MODEL-QUALITY.md](UNSCREW-MODEL-QUALITY.md#budgets)). Mesh compression (meshopt or Draco, and a decoder in the game) would shrink both a lot. `room.glb` is 4.8 MB and 145,000 triangles, `arcade.glb` 3.4 MB and 86,000, `shuttle.glb` 5.2 MB and 145,000, `harbourcrane.glb` 4.8 MB and 116,000, `mill.glb` 5.1 MB and 111,000, `watertower.glb` 5.2 MB and 119,000, `castle.glb` 6.2 MB and 132,000, `steamtrain.glb` 5.0 MB and 119,000, `cottage.glb` 5.9 MB and 138,000, `villa.glb` 3.9 MB and 96,000, `fireengine.glb` 4.5 MB and 111,000, `canalhouse.glb` 6.4 MB and 137,000, `camper.glb` 4.7 MB and 126,000, `kitchen.glb` 5.7 MB and 141,000, `windturbine.glb` 5.2 MB and 144,000, `pagoda.glb` 6.4 MB and 151,000, `cake.glb` 5.4 MB and 160,000, `robotdog.glb` 5.4 MB and 140,000, `robot.glb` 5.2 MB and 130,000, `giraffe.glb` 5.6 MB and 168,000, `burger.glb` 5.5 MB and 168,000, `rover.glb` 5.0 MB and 148,000. Since the castle, `export_glb` stores the baked shading in 8 bits instead of 16 (`slim`), which saves 4 bytes per vertex: about 0.7 MB for the castle. The older models get it the next time they're exported. Each loads the first time a level needs it.
+- **File size.** `owl.glb` is 1.3 MB and about 70,000 triangles; `house.glb` is 3.7 MB and about 74,000 triangles, mostly because flat-shaded boxes need their own vertices per face; `corvette.glb` is 1.0 MB and 20,000 triangles; `carrier.glb` is 5.1 MB and 117,000 triangles, mostly the finer curved panels, their bevels and the baked vertex colours (budgets in [UNSCREW-MODEL-QUALITY.md](UNSCREW-MODEL-QUALITY.md#budgets)). Mesh compression (meshopt or Draco, and a decoder in the game) would shrink both a lot. `room.glb` is 4.8 MB and 145,000 triangles, `arcade.glb` 3.4 MB and 86,000, `shuttle.glb` 5.2 MB and 145,000, `harbourcrane.glb` 4.8 MB and 116,000, `mill.glb` 5.1 MB and 111,000, `watertower.glb` 5.2 MB and 119,000, `castle.glb` 6.2 MB and 132,000, `steamtrain.glb` 5.0 MB and 119,000, `cottage.glb` 5.9 MB and 138,000, `villa.glb` 3.9 MB and 96,000, `fireengine.glb` 4.5 MB and 111,000, `canalhouse.glb` 6.4 MB and 137,000, `camper.glb` 4.7 MB and 126,000, `kitchen.glb` 5.7 MB and 141,000, `windturbine.glb` 5.2 MB and 144,000, `pagoda.glb` 6.4 MB and 151,000, `cake.glb` 5.4 MB and 160,000, `robotdog.glb` 5.4 MB and 140,000, `robot.glb` 5.2 MB and 130,000, `giraffe.glb` 5.6 MB and 168,000, `burger.glb` 5.5 MB and 168,000, `rover.glb` 5.0 MB and 148,000, `lighthouse.glb` 6.5 MB and 170,000, `turtle.glb` 5.4 MB and 147,000. Since the castle, `export_glb` stores the baked shading in 8 bits instead of 16 (`slim`), which saves 4 bytes per vertex: about 0.7 MB for the castle. The older models get it the next time they're exported. Each loads the first time a level needs it.
 - **Drawing the house is heavy.** With every screw in place it was about 1,950 draw calls (fewer now, with fewer parts and screws) and 700,000 triangles a frame (shadows included), against about 400 for the owl. Untested on a slow phone. Helpers if it stutters: draw only when something changes (the game draws every frame now), drop the screws' shadows, or merge each part's decoration into fewer meshes.
 - **Progress within a level isn't saved.** A house level takes a while; leaving the game halfway starts the level over.
-- **Look.** The game lights models with its own light (`LOOKS` in `game.js`: the studio, `look:'space'` for ships, `'arcade'`, `'orbit'`, `'harbour'`, `'polder'`, `'desert'`, `'valley'`, `'alps'`, `'woodland'`, `'riviera'`, `'city'`, `'canal'`, `'lakeside'`, `'home'`, `'offshore'`, `'temple'`, `'patisserie'`, `'suburb'`, `'workshop'`, `'savanna'`, `'picnic'` or `'mars'`) and plain materials, with baked shading in the vertex colours where a model has it (`bake_shading`), so a model can look flatter in the game than in a Blender render. Textures aren't used yet: export leaves out texture coordinates.
+- **Look.** The game lights models with its own light (`LOOKS` in `game.js`: the studio, `look:'space'` for ships, `'arcade'`, `'orbit'`, `'harbour'`, `'polder'`, `'desert'`, `'valley'`, `'alps'`, `'woodland'`, `'riviera'`, `'city'`, `'canal'`, `'lakeside'`, `'home'`, `'offshore'`, `'temple'`, `'patisserie'`, `'suburb'`, `'workshop'`, `'savanna'`, `'picnic'`, `'mars'`, `'nightcoast'` or `'derby'`) and plain materials, with baked shading in the vertex colours where a model has it (`bake_shading`), so a model can look flatter in the game than in a Blender render. Textures aren't used yet: export leaves out texture coordinates.
 
 ## Blender MCP setup
 
@@ -552,22 +583,6 @@ The quickest route is to install Blender yourself, then open Claude Code in this
 
 Save your Blender file before each session. The add-on runs any Python that Claude sends.
 
-## Blender as a sketchpad for 3D models
-
-Use Blender as a sketchpad, then have Claude rewrite the result as a generator in code. Unscrew loads no model files. Every model is a generator function in `games/unscrew/models/<category>.js`, built from the parts in [`kit.js`](../games/unscrew/models/kit.js) (`box`, `cyl`, `onFace`, `cladBox`, `win`, …). Each level builds a new seeded variant, with more detail as difficulty (`cx`) goes up. A mesh exported from Blender would lose its screw slots, its variation and its difficulty steps.
-
-The workflow:
-
-1. Pick an idea from the catalogue in [UNSCREW-MODELS.md](UNSCREW-MODELS.md) (for example the tractor, the owl or the log cabin).
-2. Ask Claude to block it out in Blender from simple boxes and cylinders at Unscrew's scale: at most about 10 × 10 units of ground and 8 high. Name each object after the part it will become.
-3. Shape it together: move, resize and recolour things by hand, or tell Claude what to change. Look at it from all sides.
-4. Ask Claude to read the blockout over MCP (object names, sizes, positions, colours) and write `genName` with the kit's parts, following the [recipe](UNSCREW-MODELS.md#recipe-adding-a-model): the screw rules, the `cx` steps, and registering it in `order.js` and `strings.js`.
-5. Check it in the game and the inspector the usual way. Blender only gives the proportions. Screws, cover plates and depth are designed in code.
-
-A prompt to start with: *"Block out a tractor for Unscrew in Blender: big rear wheels, a cab, a trailer with hay bales, within 10 × 10 × 8. Use boxes and cylinders named after their parts."*
-
-For a finished model instead of a sketch, see [Realism mode](#realism-mode-blender-models-in-the-game).
-
 ## Troubleshooting
 
 | Problem | Fix |
@@ -578,7 +593,7 @@ For a finished model instead of a sketch, see [Realism mode](#realism-mode-blend
 | `/mcp` shows Blender, but every tool call fails | Blender isn't running, or its server isn't started. Click **Start MCP Server** in the N panel (port 9876). |
 | No Blender tools in Claude Code | MCP servers load when a session starts. Restart VS Code and start a new conversation. |
 | `pip install bpy` finds no version | `bpy` only exists for one Python version per Blender release: 5.3 needs Python 3.13. |
-| A realism model shows no screws on some parts | Open the inspector (`?models=real:<name>`) and turn on *Unused slots*. Usually the slots face down, sit too close to another part, or the cover over them is too thin. |
+| A model shows no screws on some parts | Open the inspector (`?models=<name>`) and turn on *Unused slots*. Usually the slots face down, sit too close to another part, or the cover over them is too thin. |
 | You want to check scripts before they run | Add `BLENDER_MCP_SAFE_MODE=1` to the server: `claude mcp add --scope user blender -e BLENDER_MCP_SAFE_MODE=1 -- uvx mcp-for-blender` (remove the old one first with `claude mcp remove blender -s user`). |
 
 There's also an official Blender Lab add-on, the one behind Anthropic's Blender connector. It installs from [blender.org/lab/mcp-server](https://www.blender.org/lab/mcp-server/), but there are no documented setup steps for it in Claude Code, so this doc uses the community add-on.

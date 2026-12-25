@@ -8,7 +8,7 @@
 //   - a missing translation (every page runs once per language; see shared/js/i18n.js)
 //   - a game without the shared back button and menu (shared/js/gamenav.js), or without its keep-screen-on switch
 //   - every variant page of a game with variants (games/<game>/<variant>/index.html)
-//   - Unscrew's realism mode not loading its Blender models, or not starting a level; free play not starting the chosen model
+//   - Unscrew's 3D view not loading its Blender models, or not starting a level; free play not starting the chosen model
 // Screenshots land in test-results/ so you can eyeball every game in a few seconds.
 //
 //   npm test            tests dist/ (run `npm run build` first; `npm test` does it for you)
@@ -121,14 +121,14 @@ for (const lang of LANGS) for (const { name, path } of pages) {
     // A tap in the middle of the screen: whatever it hits, it must not throw.
     await page.touchscreen.tap(206, 460);
     await page.waitForTimeout(600);
-    // Unscrew's realism mode loads its Blender models (.glb) on first use: pick it, and start a level of it.
+    // Unscrew's 3D view loads its Blender models (.glb) on first use: pick it, and start a level of it.
     if (name === "unscrew") {
-      await page.click(`.lob-choice [role=radio]:has-text("${lang === "nl" ? "Realisme" : "Realism"}")`);
-      await page.waitForFunction(() => CUR && CUR.mode === "real", null, { timeout: 15000 }).catch(() => problems.push("realism mode shows no model in the menu"));
+      await page.click('.lob-choice [role=radio]:has-text("3D")');
+      await page.waitForFunction(() => CUR && CUR.mode === "real", null, { timeout: 15000 }).catch(() => problems.push("the 3D view shows no model in the menu"));
       await page.click(".lob-play .lob-go");
-      await page.waitForFunction(() => LS && LS.lv.mode === "real", null, { timeout: 15000 }).catch(() => problems.push("a realism level doesn't start"));
+      await page.waitForFunction(() => LS && LS.lv.mode === "real", null, { timeout: 15000 }).catch(() => problems.push("a 3D level doesn't start"));
       const lv = await page.evaluate(() => LS && { total: LS.total, name: LS.lv.name });
-      if (lv && !(lv.total >= 9)) problems.push(`realism level "${lv.name}" has ${lv.total} screws`);
+      if (lv && !(lv.total >= 9)) problems.push(`3D level "${lv.name}" has ${lv.total} screws`);
       await page.screenshot({ path: join(OUT, `unscrew-real-${lang}.png`) });
       // Free play: pick a model and a difficulty in the menu, and that model is the level; nothing is saved.
       await page.evaluate(() => showMenu());
@@ -137,8 +137,14 @@ for (const lang of LANGS) for (const { name, path } of pages) {
       await page.waitForFunction(() => CUR && CUR.name === "turtle", null, { timeout: 15000 }).catch(() => problems.push("free play doesn't show the chosen model in the menu"));
       await page.click(".lob-play .lob-go");
       await page.waitForFunction(() => LS && LS.lv.name === "turtle" && G.free, null, { timeout: 15000 }).catch(() => problems.push("free play doesn't start the chosen model"));
-      const kept = await page.evaluate(() => { LS.levelScore = 100; levelComplete(); return Object.keys(save.stars["3d-" + G.diff] || {}).length; });
+      const kept = await page.evaluate(() => { LS.levelScore = 100; levelComplete(); return Object.keys(save.stars["real-" + G.diff] || {}).length; });
       if (kept) problems.push("free play saved stars");
+      // A save from when the 3D models were built in code ('3d') opens on the 3D view of today, with its coins.
+      await page.evaluate(() => { localStorage.setItem("unscrew.v2", JSON.stringify({ sel: { mode: "3d", diff: "hard" }, free: { mode: "3d", name: "turtle", diff: "easy" }, stars: { "3d-hard": { 1: 3 } }, runs: { "3d-hard": { level: 2, score: 50, hearts: 3 } }, coins: 77 })); persist = () => {}; });
+      await page.reload();
+      await page.waitForFunction(() => CUR && CUR.mode === "real", null, { timeout: 15000 }).catch(() => problems.push("a save from the old 3D view shows no model in the menu"));
+      const old = await page.evaluate(() => ({ mode: save.sel.mode, diff: save.sel.diff, coins: save.coins, free: freeSel().name, kept: save.stars["3d-hard"][1], picked: document.querySelector(".lob-choice [aria-checked=true]")?.textContent }));
+      if (!(old.mode === "real" && old.diff === "hard" && old.coins === 77 && old.free === "turtle" && old.kept === 3 && /3D/.test(old.picked))) problems.push(`a save from the old 3D view opens wrong: ${JSON.stringify(old)}`);
       await page.evaluate(() => { localStorage.removeItem("unscrew.v2"); });
     }
   }

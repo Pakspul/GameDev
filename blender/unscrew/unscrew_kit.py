@@ -1605,6 +1605,31 @@ def thing(b, name, m, c, half, h, look, host=None, turn=0.0, mc=0.0, at=None, n=
     return p, deco
 
 
+def into(sh, fn, m):
+    """Draws with fn(shape) into sh, and moves only that by the matrix m."""
+    t = Shape()
+    fn(t)
+    place(t, m)
+    me = bpy.data.meshes.new('tmp')
+    t.bm.to_mesh(me)
+    t.bm.free()
+    sh.bm.from_mesh(me)
+    bpy.data.meshes.remove(me)
+    return sh
+
+
+def den(b, host, name, m, c, hx, z, look, turn=0.0, h=0.56, gap=0.007):
+    """Somebody in a burrow or a cave (hollow()), a thing() drawn around c and looking out of it along -y. The screw is in front, z high (0.17
+    or more, or the floor is in its way): draw something round there. The hidden one is at the back, out of its way, on host's floor.
+    c lies 0.24 in from the face, and the hole must be 0.7 deep. Returns the part, its frame for human() and the like, and deco()."""
+    V = lambda x, y, w: Vector((x, y, w))  # noqa: E731
+    g = at_(c, turn)
+    back = Matrix.Translation(V(0, -0.12, 0))
+    p, d = thing(b, name, m, g @ V(0, 0.12, 0), (hx, 0.302), h, lambda q: into(q, look, back), None, turn, 0.0, (0, -0.305, z), V(0, -1, 0), gap)
+    b.anchor(host, g @ V(0, 0.24, 0) - UP * gap, UP)
+    return p, g, lambda m2, fn, paint=False: d(m2, lambda q: into(q, fn, back), paint)
+
+
 def strip(sh, F, us, lo, hi, nz, th, d=0.0):
     """A curved panel on a surface F(u, z, d) -> (point, normal), between the heights lo(u) and hi(u): us are its places along u, nz the cuts
     in height, th its thickness inwards, d how far it stands off the surface. lo can follow a wheel arch."""
@@ -1721,6 +1746,21 @@ def loft(sh, rings, smooth=True, ends=False):
     sh.bm.faces.new(list(reversed(vs[0]))).smooth = ends
     sh.bm.faces.new(vs[-1]).smooth = ends
     return sh
+
+
+def flowing(points, radii, n=4):
+    """A line through points with n steps between each two, bending softly (Catmull-Rom), with its radii: for Shape.tube(*flowing(...)).
+    Cables, tails, eels: with only the points themselves a tube has a kink at each of them."""
+    p = [Vector(q) for q in points]
+    r = list(radii) if isinstance(radii, (list, tuple)) else [radii] * len(p)
+    pts, rs = [], []
+    for i in range(len(p) - 1):
+        a, b, c, d = p[max(i - 1, 0)], p[i], p[i + 1], p[min(i + 2, len(p) - 1)]
+        for k in range(n):
+            t = k / n
+            pts.append(0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3))
+            rs.append(r[i] + (r[i + 1] - r[i]) * t)
+    return pts + [p[-1]], rs + [r[-1]]
 
 
 def looped(sh, loops, smooth=False):

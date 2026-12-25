@@ -1,5 +1,5 @@
 // Unscrew's model inspector, for development only: open games/unscrew/index.html?models with `npm run dev`
-// (or ?models=turtle, ?models=real:owl to start on one model). Pick any 3D or realism model, difficulty, level and variant, and see how it
+// (or ?models=turtle to start on one model). Pick any 3D model, difficulty, level and variant, and see how it
 // is built: the parts finalize() dropped, the slots that didn't become screws, the hidden screws, which parts
 // hold which, and the order it comes apart in. "Play this level" starts a real level of that model.
 // game.js loads this file only with ?models, and scripts/build.mjs leaves both out of release builds.
@@ -8,11 +8,11 @@
 (()=>{
 const SKEY_I='unscrew.inspector';
 let pref={};try{pref=JSON.parse(localStorage.getItem(SKEY_I))||{}}catch(e){}
-// Every model: the 3D generators, then the realism models made in Blender (real/real.js; keys start with "real:")
-const ENTRIES=[...GENS3D.map(([n,gen,cat])=>({key:n,name:n,gen,cat,mode:'3d'})),...GENS_REAL.map(([n,gen,cat])=>({key:'real:'+n,name:n,gen,cat:'realism · '+cat,mode:'real'}))];
-const entryOf=k=>ENTRIES.find(e=>e.key===k);
+// Every model made in Blender (real/real.js). "real:turtle", as the scripts and older notes write it, works as well as "turtle"
+const ENTRIES=GENS_REAL.map(([n,gen,cat])=>({key:n,name:n,gen,cat,mode:'real'}));
+const entryOf=k=>ENTRIES.find(e=>e.key===String(k).replace(/^real:/,''));
 const I={name:ENTRIES[0].key,diff:'normal',level:1,variant:0,screws:true,xray:false,dropped:true,slots:false,spin:false,...pref,explode:0,sel:null,timer:0};
-const asked=new URLSearchParams(location.search).get('models');if(asked&&entryOf(asked))I.name=asked;if(!entryOf(I.name))I.name=ENTRIES[0].key;
+const asked=new URLSearchParams(location.search).get('models');if(asked&&entryOf(asked))I.name=asked;I.name=(entryOf(I.name)||ENTRIES[0]).key;
 const remember=()=>{try{localStorage.setItem(SKEY_I,JSON.stringify({name:I.name,diff:I.diff,level:I.level,variant:I.variant,screws:I.screws,xray:I.xray,dropped:I.dropped,slots:I.slots,spin:I.spin}))}catch(e){}};
 persist=()=>{};save.coins=99999; // in memory only: tools are free to try while playing from here
 
@@ -83,11 +83,11 @@ const SLOT_GEO=new THREE.CylinderGeometry(0.035,0.035,0.18,6);SLOT_GEO.translate
 const SLOT_MAT=shared(new THREE.MeshBasicMaterial({color:srgb('#5b6270')})),ANCHOR_MAT=shared(new THREE.MeshBasicMaterial({color:srgb('#e8283a')}));
 let B=null; // what's on screen: {lv, cfg, seed, tries, built, dead, ghosts, slots, failed}
 const f2=n=>n.toFixed(2);
-const describe=p=>`${p.label?`"${p.label}"`:p.box?`box ${f2(p.box.w)} × ${f2(p.box.h)} × ${f2(p.box.d)}`:p.cyl?`cylinder r ${f2(p.cyl.r)} h ${f2(p.cyl.h)}`:p.mesh.geometry.type.replace('Geometry','').replace('Buffer','').toLowerCase()} at (${f2(p.base.x)}, ${f2(p.base.y)}, ${f2(p.base.z)})`;
+const describe=p=>`${p.label?`"${p.label}"`:p.mesh.geometry.type.replace('Geometry','').replace('Buffer','').toLowerCase()} at (${f2(p.base.x)}, ${f2(p.base.y)}, ${f2(p.base.z)})`;
 
 function build(){
   stopRun();select(null);
-  let entry=entryOf(I.name)||ENTRIES[0];if(entry.mode==='real'&&!REAL.has(entry.name)){ // its .glb loads first; build() comes back when it's there
+  let entry=entryOf(I.name)||ENTRIES[0];if(!REAL.has(entry.name)){ // its .glb loads first; build() comes back when it's there
     const key=I.name;REAL.load(entry.name).then(()=>{if(I.name===key)build()},()=>{if(I.name===key){I.name=ENTRIES[0].key;build()}});return}
   const{name,gen,mode}=entry,cfg=cfgFor(I.diff,I.level),salt=I.variant?'v'+I.variant:'';
   let lv=null,raw=null,seed='',tries=0;
@@ -184,10 +184,9 @@ function stopRun(){clearInterval(I.timer);I.timer=0;el('iRun').textContent='Take
 function run(){if(I.timer)return stopRun();el('iRun').textContent='Pause';I.timer=setInterval(()=>{if(!step())stopRun()},reduceMotion?60:140)}
 
 /* ----- playing the model for real ----- */
-const gamePick=pick3D,gamePickReal=pickReal,gameBuild=buildLevel;
-buildLevel=(mode,diff,level,cfg,salt='')=>gameBuild(mode,diff,level,cfg,salt||(state==='play'&&I.variant?'v'+I.variant:''));
-function play(){stopRun();const e=entryOf(I.name)||ENTRIES[0],entry=[e.name,e.gen,e.cat];pick3D=(d,l,salt)=>salt==='demo'?gamePick(d,l,salt):entry;
-  pickReal=(d,l,salt)=>salt==='demo'?gamePickReal(d,l,salt):entry;
+const gamePick=pickReal,gameBuild=buildLevel;
+buildLevel=(mode,diff,level,cfg,salt='',model=null)=>gameBuild(mode,diff,level,cfg,salt||(state==='play'&&I.variant?'v'+I.variant:''),model);
+function play(){stopRun();const e=entryOf(I.name)||ENTRIES[0],entry=[e.name,e.gen,e.cat];pickReal=(d,l,salt)=>salt==='demo'?gamePick(d,l,salt):entry;
   Object.assign(G,{mode:e.mode,diff:I.diff,level:I.level,score:0,hearts:3});panel.hidden=true;back.hidden=false;startLevel()}
 function open(){stopRun();state='inspect';LS=null;closeModal();
   ['#hud','#tools','#viewBtn','#flipBtn','#menu','#loading'].forEach(s=>$(s).hidden=true);$('#fx').innerHTML='';

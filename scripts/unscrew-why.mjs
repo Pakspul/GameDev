@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// Why a realism model loses screws or parts. For one model in games/unscrew/real/, over four difficulties at levels 1, 8 and 20:
+// Why a 3D model loses screws or parts. For one model in games/unscrew/real/, over four difficulties at levels 1, 8 and 20:
 //   - the parts that end up without a screw, and so are left out, with the levels where that happens;
 //   - every slot that can never be a screw, and what is in the way: the five rays the game casts (finalize() in game.js),
 //     with the parts close by and the distance. A * marks an anchor;
 //   - pairs of slots on different parts that are too close together, so only one of them can be used;
+//   - parts that wait for each other, so that none of them can come off (a deadlock): the game drops screws at random to get out of it;
 //   - on expert, level 20: how many screws there are, facing down and up, hidden, free at the start, and per side.
 // Use it while building a model (docs/UNSCREW-BLENDER.md). `npm run unscrew:models` then plays the levels.
 //
@@ -15,13 +16,13 @@ import { startServer } from "./serve.mjs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 const model = process.argv[2];
-if (!model) { console.error("usage: npm run unscrew:why -- <realism model>"); process.exit(1); }
+if (!model) { console.error("usage: npm run unscrew:why -- <model>"); process.exit(1); }
 const server = await startServer({ dir: join(dirname(fileURLToPath(import.meta.url)), ".."), port: 0, host: "127.0.0.1" });
 const b = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
 const p = await b.newPage();
 await p.goto(`http://127.0.0.1:${server.address().port}/games/unscrew/index.html`);
 await p.waitForFunction(() => typeof REAL !== "undefined");
-if (!await p.evaluate(m => REAL_MODELS.some(r => r.name === m), model)) { console.error(`no realism model "${model}"`); process.exit(1); }
+if (!await p.evaluate(m => REAL_MODELS.some(r => r.name === m), model)) { console.error(`no 3D model "${model}"`); process.exit(1); }
 await p.evaluate(m => REAL.load(m), model);
 const out=await p.evaluate((model)=>{
   const g=GENS_REAL.find(g=>g[0]===model)[1],lost={},counts={};let n=0;
@@ -41,9 +42,14 @@ const out=await p.evaluate((model)=>{
       const i0=[...c0].filter(e=>e[1]%2).map(e=>e[0].label),i1=[...c1].filter(e=>e[1]%2).map(e=>e[0].label);let st;
       if(!i0.length&&!i1.length)st=near?"x":"open";else if(i0.length===1&&i1.length===1&&i0[0]===i1[0])st="under "+i0[0];else st="x";
       if(stat&&!a&&!bb)r="points at static";else if(st==="x")r=`ray(${a},${bb}) near[${near}] in0[${i0}] in1[${i1}]`;else if(st0&&st!==st0)r=`mixed ${st0} / ${st}`;st0=st}
-    if(r)bad.push(`${p.label}#${i}${s.force?"*":""}: ${r}`);else ok.push({l:p.label,i,p:wp,n:wn,f:s.force,st:st0})});
+    if(r)bad.push(`${p.label}#${i}${s.force?"*":""}: ${r}`);else ok.push({part:p,l:p.label,i,p:wp,n:wn,f:s.force,st:st0})});
   const near=[];for(const a of ok)for(const c of ok)if(a!==c&&a.l!==c.l){const d=a.p.clone().sub(c.p);const hit=c.n.dot(a.n)<.8?d.length()<.42:(Math.abs(d.dot(a.n))<.1&&d.addScaledVector(a.n,-d.dot(a.n)).length()<.52);if(hit&&a.l<c.l)near.push(`${a.l}#${a.i} ~ ${c.l}#${c.i}`)}
-  return{lost,n,bad,near,counts}},model);
+  // parts that wait for each other: take away whatever can come off with every slot in use, and look at what is left
+  PROXY_MAT.side=THREE.FrontSide;let left=BLD.parts.slice();const slots=new Map(left.map(q=>[q,ok.filter(a=>a.part===q)])),waits=q=>[...new Set(slots.get(q).map(a=>firstBlocker({part:q,p:a.p,n:a.n},left.map(m=>m.ray))).filter(Boolean))];
+  for(let go=true;go;){go=false;for(const q of left.slice())if(!waits(q).length){left=left.filter(m=>m!==q);go=true}}
+  const on=new Map(left.map(q=>[q,waits(q)]));for(let go=true;go;){go=false;for(const q of [...on.keys()])if(![...on.values()].some(w=>w.includes(q))){on.delete(q);go=true}} // only the knot itself
+  const knot=[...on].map(([q,w])=>`${q.label} waits for ${w.map(m=>m.label).join(", ")}`);
+  return{lost,n,bad,near,counts,knot}},model);
 console.log("parts left out, in how many of",out.n,"levels:");for(const[k,v]of Object.entries(out.lost))console.log("  ",k,v.length,v.join(","));
-console.log("bad slots:\n  "+out.bad.join("\n  "));console.log("crowding:\n  "+out.near.join("\n  "));console.log("expert, level 20:",JSON.stringify(out.counts.x));
+console.log("bad slots:\n  "+out.bad.join("\n  "));console.log("crowding:\n  "+out.near.join("\n  "));console.log("parts that wait for each other:"+(out.knot.length?"\n  "+out.knot.join("\n  "):" none"));console.log("expert, level 20:",JSON.stringify(out.counts.x));
 await b.close();server.close();

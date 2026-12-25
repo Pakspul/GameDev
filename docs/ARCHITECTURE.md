@@ -18,7 +18,7 @@ How the repository is organised, why, and how to improve it step by step without
 │   │   └── fonts/           Self-hosted fonts + their licences
 │   ├── sortery/             One game, two variants in folders of their own: nuts-and-bolts/ (three.js) and water/ (2D canvas, render.js); core.js holds the shared rules, generator and solver, variants.js the switch between them; see SORTERY.md
 │   ├── outbound/
-│   ├── unscrew/             models/ holds the 3D models: kit.js (building blocks), one file per category, order.js (level order); real/ the realism mode's Blender models (real.js, .glb files); dev/inspector.js is the model inspector (?models, left out of builds)
+│   ├── unscrew/             kit.js holds the building blocks of a level; real/ the 3D models, made in Blender (real.js, .glb files); dev/inspector.js is the model inspector (?models, left out of builds)
 │   ├── graphite/            levels/ holds one generator per puzzle type; worker.js runs them off the main thread
 │   ├── wallbreaker/         src/ holds the engine, generator, modes, economy (config.js has every number), renderer and save
 │   ├── coin-dozer/          src/ holds the physics board (Rapier), the machine's rules, economy, themes, renderer and save; models/ the cabinet made in Blender (.glb, from blender/coin-dozer/); config.js has every number
@@ -45,11 +45,11 @@ How the repository is organised, why, and how to improve it step by step without
 ├── shared/                  Things every game uses, kept in exactly one place
 │   ├── js/                  platform.js, i18n.js (languages), economy.js (shared currency rules, see ECONOMY.md), gamenav.js (back button and menu), gamelobby.js (a game's own menu)
 │   ├── css/                 gamenav.css, gamelobby.css: the neutral look of those, which each game restyles
-│   ├── vendor/three/        three.js r128 (the 3D engine), served locally, and its GLTFLoader (Unscrew's realism mode)
+│   ├── vendor/three/        three.js r128 (the 3D engine), served locally, and its GLTFLoader (Unscrew's 3D models)
 │   ├── vendor/three-r186/   three.js r186 as ES modules, for new games (Scrap Circuit, Goldseam, Emberholm, Freightown); in release builds since Scrap Circuit went public
 │   ├── vendor/rapier/       Rapier 0.19.3 (rigid-body physics, WebAssembly inside an ES module), used by Coin Dozer
 │   └── icons/               App icon
-├── blender/unscrew/         Blender sources of Unscrew's realism models: helpers, build scripts, .blend files (docs/UNSCREW-BLENDER.md)
+├── blender/unscrew/         Blender sources of Unscrew's 3D models: helpers, build scripts, .blend files (docs/UNSCREW-BLENDER.md)
 ├── blender/scrap-circuit/   Scrap Circuit's cars after real ones: the kit (kit.py: the rules, a body lofted from cross sections with parts lying on it), a build script and .blend per car, exported to games/scrap-circuit/cars/ (docs/SCRAP-CIRCUIT.md)
 ├── blender/coin-dozer/      Coin Dozer's cabinet: cabinet.py builds it from the game's config (bevelled, light baked into vertex colours) and exports games/coin-dozer/models/cabinet.glb (docs/COIN-DOZER.md)
 ├── blender/goldseam/        Goldseam's art: workshop.py renders the workshop, its light as a panorama, the wheel and the cloth into games/goldseam/art/; cover.py the still of three mended pots (docs/GOLDSEAM.md)
@@ -63,12 +63,12 @@ How the repository is organised, why, and how to improve it step by step without
 │   ├── build.mjs            npm run build: assembles dist/
 │   ├── vendor-fonts.mjs     npm run fonts: downloads a game's Google Fonts into its fonts/ folder
 │   ├── unscrew-models.mjs   npm run unscrew:models: screws and kept parts per Unscrew 3D model, plus screenshots
-│   ├── unscrew-why.mjs      npm run unscrew:why: why a realism model loses screws or parts (docs/UNSCREW-BLENDER.md)
+│   ├── unscrew-why.mjs      npm run unscrew:why: why a 3D model loses screws or parts (docs/UNSCREW-BLENDER.md)
 │   ├── unscrew-shot.mjs     npm run unscrew:shot: screenshots of an Unscrew model as the game draws it (docs/UNSCREW-MODEL-QUALITY.md)
 │   ├── ironwing-cover.mjs   npm run ironwing:cover: Ironwing's hub card, a still from a staged scene in the game (docs/IRONWING.md)
 │   ├── tenfold-cover.mjs    npm run tenfold:cover: Tenfold's hub card, a still of a staged honeycomb (docs/TENFOLD.md)
 │   ├── sortery-cover.mjs    npm run sortery:cover: Sortery's hub card, a still from a staged Nuts & Bolts board (docs/SORTERY.md)
-│   ├── unscrew-cover.mjs    npm run unscrew:cover: Unscrew's hub card, a still of the realism house in play (docs/UNSCREW-BLENDER.md)
+│   ├── unscrew-cover.mjs    npm run unscrew:cover: Unscrew's hub card, a still of the 3D house in play (docs/UNSCREW-BLENDER.md)
 │   ├── outbound-cover.mjs   npm run outbound:cover: Outbound's hub card, a still from a 3D shape level (docs/OUTBOUND.md)
 │   ├── jade-cover.mjs       npm run jade:cover: Jade Pavilion's hub card, a still of a golden pair lifting off a Dragon table (docs/JADE-PAVILION.md)
 │   ├── scrap-cover.mjs      npm run scrap:cover: Scrap Circuit's hub card, a still of a race on Rustyard with a car going up in flames (docs/SCRAP-CIRCUIT.md)
@@ -90,7 +90,7 @@ How the repository is organised, why, and how to improve it step by step without
 ├── tests/puzzles.mjs        npm test: Graphite's generators give unique puzzles, and the same ones every time
 ├── tests/economy.mjs        npm test: every game's prices and rewards follow docs/ECONOMY.md
 ├── tests/sortery/           npm test: Sortery's levels are fixed (Nuts & Bolts' exactly as before Sortery) and every Water level is solvable (rules.test.mjs in Node), e2e.mjs in a phone browser
-├── tests/unscrew.mjs        npm test: every Unscrew model is loaded, in the fixed level order, and named in every language; realism .glb files follow the part rules
+├── tests/unscrew.mjs        npm test: every Unscrew model is in the fixed level order and named in every language, and its .glb file follows the part rules
 ├── tests/bubbleworks/       npm test: Bubbleworks' rules, powers, modes and levels (rules.test.mjs in Node), e2e.mjs in a phone browser
 ├── tests/block-party/      npm test: Block Party's rules, levels, deals, help, saving, frozen fingerprints and an autoplayer floor (rules.test.mjs in Node), e2e.mjs in a phone browser through real drags
 ├── tests/goldseam/          npm test: Goldseam's rules, every shape broken and 270 pots mended, geometry, texts, frozen fingerprints (rules.test.mjs in Node), e2e.mjs in a phone browser through real drags
@@ -137,7 +137,7 @@ Each game's inline `<script>` blocks became external classic `<script src>` file
 | Jade Pavilion | English + Dutch | ~610 | three.js 3D table | `jade-pavilion-v1` | Seeded generator, daily challenge, table themes |
 | Sortery | English + Dutch | ~2,900 (core ~300, Nuts & Bolts ~1,160, Water ~1,350) | Nuts & Bolts: three.js + 2D canvas particles; Water: 2D canvas, frame loop only while something moves | `nutsbolts:*` (Nuts & Bolts, unchanged), `sortery.water:*`, `sortery.variant` | Two variants on one set of rules (`core.js`); generator and solver in a Web Worker (built from a Blob); washers and drops. See [SORTERY.md](SORTERY.md) |
 | Outbound | English + Dutch | ~2,650 | 2D canvas, three.js loaded on demand for 3D modes | `outbound.*` | Three level generators (flat, box, shapes), light/dark theme, haptics, shop. See [OUTBOUND.md](OUTBOUND.md) |
-| Unscrew | English + Dutch | ~1,130 (of which ~390 in `models/`) | three.js 3D objects | `unscrew.v2` | 2D plates + 3D object generators (see [UNSCREW-MODELS.md](UNSCREW-MODELS.md)), a realism mode with models made in Blender (see [UNSCREW-BLENDER.md](UNSCREW-BLENDER.md), and [UNSCREW-MODEL-QUALITY.md](UNSCREW-MODEL-QUALITY.md) for how to make them look good), free play (any model on any difficulty, outside the run), coins and shop |
+| Unscrew | English + Dutch | ~1,010 | three.js 3D objects | `unscrew.v2` | 2D plates + 3D models made in Blender (catalogue in [UNSCREW-MODELS.md](UNSCREW-MODELS.md); how to make one in [UNSCREW-BLENDER.md](UNSCREW-BLENDER.md), and [UNSCREW-MODEL-QUALITY.md](UNSCREW-MODEL-QUALITY.md) for how to make them look good), free play (any model on any difficulty, outside the run), coins and shop |
 | Graphite | English + Dutch | ~2,200 | 2D canvas, redraws only on change | `graphite.v1` | Five logic puzzle types, generators in a Web Worker, logic-based hints, five dailies |
 | Wallbreaker | English + Dutch | ~3,300 (ES modules) | 2D canvas, frame loop only while a level is played | `wallbreaker.save` | Brick breaker, seven modes on one engine (`src/engine.js`, fixed 120 Hz, swept collision); seeded levels; its own economy in `src/config.js`; service worker for offline install. See [WALLBREAKER.md](WALLBREAKER.md) |
 | Coin Dozer | English + Dutch | ~2,900 (ES modules) | three.js r128 + Rapier physics, instanced coins, a cabinet made in Blender; nothing runs while paused or hidden | `coin-dozer.save` | Coin pusher: fixed 60 Hz physics, seeded board, prizes and bonus events; its own economy in `src/config.js`; service worker for offline install. See [COIN-DOZER.md](COIN-DOZER.md) |

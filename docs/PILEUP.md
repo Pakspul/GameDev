@@ -56,7 +56,7 @@ Real metal deformation is too heavy for a phone. Three cheaper tricks together g
 
 ## Cars from Blender
 
-The same workflow as Unscrew's realism mode ([UNSCREW-BLENDER.md](UNSCREW-BLENDER.md)): a Python build script per car in `blender/pileup/`, a `.blend` and an exported `.glb`, with checks before export.
+The same workflow as Unscrew's 3D models ([UNSCREW-BLENDER.md](UNSCREW-BLENDER.md)): a Python build script per car in `blender/pileup/`, a `.blend` and an exported `.glb`, with checks before export.
 
 - **Look:** clean and slightly stylised low-poly, flat colours and a few textures (lights, number plates, windows). It runs better on a phone, keeps all cars consistent, and crashes read better than with photo-realism.
 - **No people.** Cars have tinted windows and no visible drivers, nobody is ever hurt, and wrecks never show people. This keeps the game a toy-like physics game.

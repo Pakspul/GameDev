@@ -35,9 +35,8 @@ The concrete next steps, roughly in order. Tick a box when it's done (`- [x]`), 
 - [x] Loopline: Orbit, Critters in 3D with voxel sculptures of 1,000+ blocks
 - [ ] Loopline: playtest Orbit on a phone (frame rate on Hard, readability of the sides, critters per level)
 - [ ] Loopline V2: Depot in 3D (Diorama)
-- [ ] Unscrew: more 3D models, one category at a time (issue U-1; catalogue and recipe in [docs/UNSCREW-MODELS.md](docs/UNSCREW-MODELS.md)). Vehicles and industry first
-- [ ] Unscrew: older models silently lose parts (issue U-2)
-- [ ] Unscrew: move the 3D models to realism, one by one, until the 3D view can go (issue U-3; list and rules in [docs/UNSCREW-MODELS.md](docs/UNSCREW-MODELS.md#moving-to-realism)). Bedroom, arcade cabinet, space shuttle (was the rocket), harbour crane, windmill, water tower, castle, steam train, cottage, villa, fire engine, canal houses, camper van, kitchen, wind turbine, pagoda, layer cake, robot dog, robot, giraffe, burger and Mars rover are made, and all are gone from the 3D view, which has 2 models left: the lighthouse and the turtle. When no 3D models are left: remove the 3D view and rename realism to "3D"
+- [ ] Unscrew: more 3D models, one category at a time (issue U-1; catalogue in [docs/UNSCREW-MODELS.md](docs/UNSCREW-MODELS.md), how to make one in [docs/UNSCREW-BLENDER.md](docs/UNSCREW-BLENDER.md))
+- [ ] Unscrew: look at the new 3D view on a slow phone: frame rate (the lighthouse and the castle are the heaviest) and waiting time on mobile data (4 to 6.5 MB per model); mesh compression if it's too much
 - [ ] Battery: pause rendering when nothing moves or the app is in the background
 - [ ] Optional cleanup: remove the `window.claude` leftovers from the artifact days
 - [ ] Graphite: play every type and tier on the phone. Are the tiers well spaced? Is Star Battle Expert (10×10, 2 stars) quick enough to generate on an older phone?
