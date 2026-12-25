@@ -1298,11 +1298,12 @@ def slab(sh, outline, z0, z1, bev=0.0):
     return sh.prism([Vector((x, y, z0)) for x, y in outline], UP * (z1 - z0), bev)
 
 
-def hollow(f, outline, side, z0, z1, u0, u1, v0, v1, depth, step=0.06):
+def hollow(f, outline, side, z0, z1, u0, u1, v0, v1, depth, step=0.06, even=False):
     """A block of ground on a plan outline, with a burrow in the upright face over its edge number side: u0..u1 along that edge,
     v0..v1 high and depth deep, rounded in the look and square in the collision shape of the Fine f. The two corners of the edge
     must be right angles and the ground behind it deeper than depth. Returns the frame of the burrow's back wall: x to the right
-    as you look in, y up, z out."""
+    as you look in, y up, z out. even: a smooth mouth for a burrow much wider than it is high (the first ones don't have it, so that they
+    stay as they are when they are built again)."""
     pts = [Vector((x, y, 0)) for x, y in outline]
     n = len(pts)
     area = sum(pts[i].x * pts[(i + 1) % n].y - pts[(i + 1) % n].x * pts[i].y for i in range(n))
@@ -1331,8 +1332,18 @@ def hollow(f, outline, side, z0, z1, u0, u1, v0, v1, depth, step=0.06):
         u, z = L * i / nu, z0 + (z1 - z0) * j / nv
         q = (abs((u - um) / hu) ** 3 + abs((z - vm) / hv) ** 3) ** (1 / 3)
         d = 0.0
+        if even and 0 < i < nu and 0 < j < nv and q > 0.3:                    # onto the rim by the shortest way
+            a_, b_, r = u, z, q
+            for _ in range(4):
+                gu = math.copysign(abs((a_ - um) / hu) ** 2, a_ - um) / hu / r ** 2
+                gv = math.copysign(abs((b_ - vm) / hv) ** 2, b_ - vm) / hv / r ** 2
+                t = (1 - r) / (gu * gu + gv * gv)
+                a_, b_ = a_ + gu * t, b_ + gv * t
+                r = (abs((a_ - um) / hu) ** 3 + abs((b_ - vm) / hv) ** 3) ** (1 / 3)
+            if math.hypot(a_ - u, b_ - z) < 0.62 * step:
+                return a + ex * a_ + UP * b_
         if 0 < i < nu and 0 < j < nv and q > 0:
-            if abs(1 - 1 / q) * math.hypot(u - um, z - vm) < 0.56 * step:     # near the rim: onto it, for a smooth mouth
+            if not even and abs(1 - 1 / q) * math.hypot(u - um, z - vm) < 0.56 * step:     # near the rim: onto it, for a smooth mouth
                 u, z = um + (u - um) / q, vm + (z - vm) / q
             elif q < 1:
                 d = depth * 1.02 * soft((1 - q) / 0.2 + 0.4)

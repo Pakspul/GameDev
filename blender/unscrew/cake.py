@@ -13,7 +13,7 @@ a marshmallow. In the drawers the night shift, asleep in matchboxes.
 No deadlocks, because every screw points up, outwards, or down where nothing is below it:
   * the cake points up or away from its middle, never down;
   * what stands on the worktop points up, or away from the cake;
-  * what stands on something hides its anchors: tier > board > lid > sponge > plate > foot > marble > drawers > plinth.
+  * what stands on something hides its anchors: tier > board > lid > sponge > plate > foot > marble > partitions.
 """
 import math
 import os
@@ -98,8 +98,8 @@ def top_at(x, y):
 
 
 def stand(name, m, x, y, half, h, look, **k):
-    """Something on the marble."""
-    return thing(name, m, V(x, y, TZ), half, h, look, top_at(x, y), **k)
+    """Something on the marble. It hides no screw: the screw cap keeps the hidden ones, and then nothing is left for the outside."""
+    return thing(name, m, V(x, y, TZ), half, h, look, **k)
 
 
 def cuts(a0, a1, r, st=0.16):
@@ -148,13 +148,11 @@ def spot(a0, a1, seams, k=0):
 # ===================================================================== the worktop =====================================================================
 def worktop():
     PX, PY = 3.62, 3.08
-    plinth = {}
     for i, (x0, x1) in enumerate(((-PX, -0.004), (0.004, PX))):
         for j, (y0, y1) in enumerate(((-PY, 0.096), (0.104, PY))):
             sx, sy = (-1, 1)[i], (-1, 1)[j]
             xm, ym = (x0 + x1) / 2, (y0 + y1) / 2
             p = part('plinth', 'oak_b', bx(x0, x1, y0, y1, G0, G1, 0.7), bev=0.02)
-            plinth[i, j] = p
             for a, b, mc in ((0.95, 0.75, 0), (-0.95, -0.75, 0), (0.95, -0.75, 0.45)):
                 scr(p, V(xm + a, ym + b, G0), -Z, not mc, mc)
             scr(p, V(xm - 0.8, y0 if j == 0 else y1, 0.305), Y * sy, min_cx=0.25)
@@ -171,7 +169,6 @@ def worktop():
         scr(p, V(xm + 0.9, WY, 0.868), Y, True)
         scr(p, V(xm - 0.9, WY, 0.868), Y, min_cx=0.1)
         scr(p, V(xm, WY, 0.868), Y, min_cx=0.3)
-        walls += [(p, xm + 1.0, WY - t / 2), (p, xm - 0.9, WY - t / 2)]
     for s in (-1, 1):
         a, b = sorted((s * (WX - t), s * WX))
         for y0, y1 in ((-WY + t + 0.006, -0.004), (0.004, WY - t - 0.006)):
@@ -183,13 +180,12 @@ def worktop():
             ym = (y0 + y1) / 2
             scr(p, V(s * WX, ym + 0.7, 0.868), X * s, True)
             scr(p, V(s * WX, ym - 0.7, 0.868), X * s, min_cx=0.12)
-            walls.append((p, s * (WX - t / 2), ym + 0.6))
     p = part('partition', 'inside', bx(-0.08, 0.08, -WY + t + 0.01, WY - t - 0.01, W0, W1, 0.6))
-    walls += [(p, 0, -1.5), (p, 0, 1.9)]
+    walls += [(p, 0, -1.5)]
     for y0, y1 in ((-0.2, -0.04),):
         for x0, x1 in ((-WX + t + 0.01, -0.09), (0.09, WX - t - 0.01)):
             p = part('partition', 'inside', bx(x0, x1, y0, y1, W0, W1, 0.6))
-            walls += [(p, (x0 + x1) / 2 + 0.9, (y0 + y1) / 2), (p, (x0 + x1) / 2 - 0.9, (y0 + y1) / 2)]
+            walls += [(p, (x0 + x1) / 2 + 0.9, (y0 + y1) / 2)]
     # two deep drawers at the front
     for x0, x1, s in ((-WX, -0.012, -1), (0.012, WX, 1)):
         xm = (x0 + x1) / 2
@@ -203,10 +199,9 @@ def worktop():
         deco(p, 'brass', q)
         for a, mc in ((-1.2, 0), (1.2, 0), (0.62, 0.3)):
             scr(p, V(xm + a, -WY - 0.024, 0.868), -Y, not mc, mc)
-        walls.append((p, xm + 0.6 * s, -WY + t / 2))
-    night_shift(plinth[0, 0])
-    tools(plinth[1, 0])
-    stores(plinth[0, 1], plinth[1, 1])
+    night_shift()
+    tools()
+    stores()
     # the marble
     ys = 0.22
     xs = (-MX, -1.3, 1.3, MX)
@@ -240,19 +235,19 @@ def worktop():
                 s = -1 if i == 0 else 1
                 scr(p, V(s * MX, ym - 0.6, z), X * s, True)
                 scr(p, V(s * MX, ym + 0.6, z), X * s, min_cx=0.15)
-    for p, x, y in walls:
+    for p, x, y in walls:            # one hidden screw for the partitions; the rest have theirs on the outside
         anchor(p, V(x, y, W1), Z)
 
 
 FL = G1 + 0.007
 
 
-def night_shift(host):
+def night_shift():
     """The left drawer: three matchboxes with a baker in each, and a lantern."""
     for i, (x, m, hr) in enumerate(((-2.95, 'quilt', 'hair'), (-2.05, 'quilt_b', 'grey'), (-1.15, 'quilt_c', 'hair_b'))):
         def tray(q):
             q.box(V(-0.29, -0.6, 0), V(0.29, 0.6, 0.3), 0.012)
-        p, d = thing('matchbox', 'match', V(x, -2.18, FL), (0.29, 0.6), 0.3, tray, host, turn=(-3, 2, -2)[i], at=(0, -0.6, 0.17), n=(0, -1, 0))
+        p, d = thing('matchbox', 'match', V(x, -2.18, FL), (0.29, 0.6), 0.3, tray, turn=(-3, 2, -2)[i], at=(0, -0.6, 0.17), n=(0, -1, 0))
         d('white', lambda q: q.box(V(-0.27, -0.58, 0.29), V(0.27, 0.58, 0.32), 0.008))
         d('oak_b', lambda q: [q.box(V(s * 0.292 - 0.004, -0.55, 0.05), V(s * 0.292 + 0.004, 0.55, 0.25)) for s in (-1, 1)], True)
         d('cream', lambda q: K.pillow(q, V(0, 0.38, 0.37), (0.42, 0.28, 0.13), n=8))
@@ -260,24 +255,24 @@ def night_shift(host):
         d('skin', lambda q: q.blob(V(0.0, 0.33, 0.45), (0.08, 0.088, 0.08), seg=12, rings=8).blob(V(0, 0.31, 0.53), (0.016, 0.018, 0.02), seg=6, rings=4).blob(V(-0.13, 0.13, 0.43), (0.032,) * 3, seg=7, rings=5))
         d(hr, lambda q: q.blob(V(0.0, 0.39, 0.46), (0.085, 0.07, 0.08), seg=10, rings=6))
         d('black', lambda q: [q.box(V(s * 0.03 - 0.013, 0.262, 0.485), V(s * 0.03 + 0.013, 0.27, 0.489)) for s in (-1, 1)])
-    p, d = thing('lantern', 'brass', V(-0.45, -2.45, FL), (0.13, 0.13), 0.4, lambda q: q.cyl(V(0, 0, 0.02), 0.12, 0.04, seg=14).cyl(V(0, 0, 0.35), 0.12, 0.05, r2=0.05, seg=14), host, mc=0.35)
+    p, d = thing('lantern', 'brass', V(-0.45, -2.45, FL), (0.13, 0.13), 0.4, lambda q: q.cyl(V(0, 0, 0.02), 0.12, 0.04, seg=14).cyl(V(0, 0, 0.35), 0.12, 0.05, r2=0.05, seg=14), mc=0.35)
     d('lamp', lambda q: q.blob(V(0, 0, 0.17), (0.075, 0.075, 0.12), seg=12, rings=8))
 
 
-def tools(host):
+def tools():
     """The right drawer: what a baker of the ordinary size keeps there."""
-    p, d = thing('rolling_pin', 'oak', V(2.2, -2.62, FL), (0.95, 0.2), 0.4, lambda q: K.turned(q, [(0.0, -0.85), (0.17, -0.85), (0.19, -0.8), (0.2, 0), (0.19, 0.8), (0.17, 0.85), (0, 0.85)], V(0, 0, 0.2), axis=X, seg=20), host, at=(0.45, -0.2, 0.2), n=(0, -1, 0), more=(((-0.45, -0.2, 0.2), (0, -1, 0), 0.4),))
+    p, d = thing('rolling_pin', 'oak', V(2.2, -2.62, FL), (0.95, 0.2), 0.4, lambda q: K.turned(q, [(0.0, -0.85), (0.17, -0.85), (0.19, -0.8), (0.2, 0), (0.19, 0.8), (0.17, 0.85), (0, 0.85)], V(0, 0, 0.2), axis=X, seg=20), at=(0.45, -0.2, 0.2), n=(0, -1, 0), more=(((-0.45, -0.2, 0.2), (0, -1, 0), 0.4),))
     d('red', lambda q: [K.turned(q, [(0.0, 0.84), (0.05, 0.86), (0.065, 0.95), (0.06, 1.12), (0.03, 1.18), (0, 1.18)], V(0, 0, 0.2), axis=X * s, seg=12) for s in (-1, 1)])
 
     def star(q, o, r, n, h, sh=0.55):
         pts = [o + V(math.sin(PI * k / n) * r * (1 if k % 2 == 0 else sh), 0, math.cos(PI * k / n) * r * (1 if k % 2 == 0 else sh)) for k in range(2 * n)]
         for a, b in zip(pts, pts[1:] + pts[:1]):
             bar(q, a, b, h, 0.014, side=Y)
-    p, d = thing('cutters', 'steel', V(0.62, -2.6, FL), (0.33, 0.17), 0.56, lambda q: (star(q, V(0, 0, 0.35), 0.34, 5, 0.26), q.box(V(-0.2, 0.09, 0.0), V(0.2, 0.11, 0.2), 0.004)), host, at=(0, -0.17, 0.41), n=(0, -1, 0))
+    p, d = thing('cutters', 'steel', V(0.62, -2.6, FL), (0.33, 0.17), 0.56, lambda q: (star(q, V(0, 0, 0.35), 0.34, 5, 0.26), q.box(V(-0.2, 0.09, 0.0), V(0.2, 0.11, 0.2), 0.004)), at=(0, -0.17, 0.41), n=(0, -1, 0))
     d('straw', lambda q: q.cyl(V(0, -0.11, 0.41), 0.22, 0.12, axis=Y, seg=20, bev=0.02))
-    p, d = thing('nozzles', 'red', V(1.0, -1.3, FL), (0.55, 0.3), 0.18, lambda q: q.box(V(-0.55, -0.3, 0), V(0.55, 0.3, 0.18), 0.02), host, at=(0.3, 0, 0.18))
+    p, d = thing('nozzles', 'red', V(1.0, -1.3, FL), (0.55, 0.3), 0.18, lambda q: q.box(V(-0.55, -0.3, 0), V(0.55, 0.3, 0.18), 0.02), at=(0.3, 0, 0.18))
     d('steel', lambda q: [q.cyl(V(-0.42 + 0.2 * i, 0.12 * (-1) ** i, 0.27), 0.085, 0.2, r2=0.03, seg=12) for i in range(3)])
-    p, d = thing('whisk', 'oak_b', V(2.6, -1.25, FL), (0.8, 0.22), 0.36, lambda q: K.turned(q, [(0.0, -0.8), (0.05, -0.79), (0.06, -0.5), (0.045, -0.15), (0, -0.15)], V(0, 0, 0.2), axis=X, seg=12), host, turn=-8, at=(-0.45, 0, 0.27))
+    p, d = thing('whisk', 'oak_b', V(2.6, -1.25, FL), (0.8, 0.22), 0.36, lambda q: K.turned(q, [(0.0, -0.8), (0.05, -0.79), (0.06, -0.5), (0.045, -0.15), (0, -0.15)], V(0, 0, 0.2), axis=X, seg=12), turn=-8, at=(-0.45, 0, 0.27))
 
     def wires(q):
         for k in range(4):
@@ -286,17 +281,17 @@ def tools(host):
     d('steel', wires)
 
 
-def stores(left, right):
+def stores():
     """Behind the drawers, for who goes round the back: sugar lumps, a bar of chocolate, jam."""
-    p, d = thing('sugar_lumps', 'sugar', V(-2.6, 2.1, FL), (0.5, 0.34), 0.56, lambda q: [q.box(V(-0.5 + 0.34 * i + 0.17 * k + 0.004 * j, -0.32 + 0.33 * j, 0.281 * k), V(-0.18 + 0.34 * i + 0.17 * k, -0.01 + 0.33 * j, 0.281 * k + 0.278), 0.02) for k in range(2) for i in range(3 - k) for j in range(2)], left, at=(0, 0.33, 0.4), n=(0, 1, 0))
-    p, d = thing('chocolate', 'choc', V(-1.0, 2.1, FL), (0.6, 0.34), 0.2, lambda q: (q.box(V(-0.6, -0.34, 0.03), V(0.6, 0.34, 0.12), 0.01), [q.box(V(-0.58 + 0.29 * i, -0.32 + 0.215 * j, 0.11), V(-0.32 + 0.29 * i, -0.125 + 0.215 * j, 0.18), 0.02) for i in range(4) for j in range(3)]), left, at=(0.3, 0, 0.2))
+    p, d = thing('sugar_lumps', 'sugar', V(-2.6, 2.1, FL), (0.5, 0.34), 0.56, lambda q: [q.box(V(-0.5 + 0.34 * i + 0.17 * k + 0.004 * j, -0.32 + 0.33 * j, 0.281 * k), V(-0.18 + 0.34 * i + 0.17 * k, -0.01 + 0.33 * j, 0.281 * k + 0.278), 0.02) for k in range(2) for i in range(3 - k) for j in range(2)], at=(0, 0.33, 0.4), n=(0, 1, 0))
+    p, d = thing('chocolate', 'choc', V(-1.0, 2.1, FL), (0.6, 0.34), 0.2, lambda q: (q.box(V(-0.6, -0.34, 0.03), V(0.6, 0.34, 0.12), 0.01), [q.box(V(-0.58 + 0.29 * i, -0.32 + 0.215 * j, 0.11), V(-0.32 + 0.29 * i, -0.125 + 0.215 * j, 0.18), 0.02) for i in range(4) for j in range(3)]), at=(0.3, 0, 0.2))
     d('foil', lambda q: q.box(V(-0.66, -0.37, 0), V(0.05, 0.37, 0.09), 0.02))
     d('red', lambda q: q.box(V(-0.68, -0.38, -0.002), V(-0.28, 0.38, 0.2), 0.02))
-    p, d = thing('jam_jar', 'jam', V(1.1, 2.15, FL), (0.3, 0.3), 0.7, lambda q: q.cyl(V(0, 0, 0.27), 0.27, 0.5, seg=22, bev=0.04), right, at=(0, 0.3, 0.36), n=(0, 1, 0))
+    p, d = thing('jam_jar', 'jam', V(1.1, 2.15, FL), (0.3, 0.3), 0.7, lambda q: q.cyl(V(0, 0, 0.27), 0.27, 0.5, seg=22, bev=0.04), at=(0, 0.3, 0.36), n=(0, 1, 0))
     d('glass', lambda q: q.lathe([(0.27, 0.0), (0.3, 0.05), (0.3, 0.5), (0.25, 0.57), (0.0, 0.57)], seg=22))
     d('quilt', lambda q: q.lathe([(0.35, 0.5), (0.27, 0.6), (0.26, 0.66), (0.0, 0.68)], seg=22))
     d('white', lambda q: q.box(V(-0.17, 0.29, 0.1), V(0.17, 0.302, 0.44), 0.003))
-    p, d = thing('flour', 'cream', V(2.6, 2.1, FL), (0.42, 0.3), 0.6, lambda q: K.pillow(q, V(0, 0, 0.3), (0.95, 0.66, 0.6), n=12, plump=0.25), right, at=(0, 0.31, 0.3), n=(0, 1, 0), mc=0.2)
+    p, d = thing('flour', 'cream', V(2.6, 2.1, FL), (0.42, 0.3), 0.6, lambda q: K.pillow(q, V(0, 0, 0.3), (0.95, 0.66, 0.6), n=12, plump=0.25), at=(0, 0.31, 0.3), n=(0, 1, 0), mc=0.2)
 
 
 # ===================================================================== the cake =====================================================================
@@ -440,11 +435,9 @@ def tier(k, icing, glaze, sponge, fill, nw, np, nl, a0, a1, turn=0.0):
             K.shell(f.px, lambda a, z: P(a, ri, z), lambda a, z: P(a, max(hol, 0.05), z), (b0, b1), (z0, z1), co)
         s = part('sponge', sponge, f)
         layers(s, b0, b1, max(hol, 0.05), ri, z0, z1, n, fill)
-        for j in range((2, 2, 1, 0)[k]):
-            a = spot(b0, b1, qs, j)
-            if j and min(abs((a - x + PI) % (2 * PI) - PI) for x in qs) * ri < 0.2:
-                continue
-            scr(s, P(a, ri, zm), E(a), j == 0, 0.2 * j)
+        if k < 3:
+            a = spot(b0, b1, qs)
+            scr(s, P(a, ri, zm), E(a), True)
         a = spot(b0, b1, ls)
         anchor(s, P(a, (max(hol, 0.05) + ri) / 2 + 0.08 if k < 3 else 0, z1), Z)
         wedges.append(s)
@@ -834,7 +827,6 @@ def baker(name, coat, o, face, arms, host, hair='hair', style='short', extra=Non
             extra(p, k)
     t = math.degrees(math.atan2(face.x, -face.y))
     p = K.folk(B, name, coat, 'denim', Vector(o), t, h, hair, style, arms, ex, mc)
-    anchor(host, Vector(o) - Z * 0.007, Z, mc)
     return p
 
 
@@ -927,7 +919,6 @@ def site():
     scr(base, o + V(-0.52, 0.25, 0.225), -X, True)
     scr(base, o + V(-0.05, 0.52, 0.225), Y, min_cx=0.2)
     scr(base, o + V(-0.05, -0.52, 0.225), -Y, min_cx=0.1)
-    anchor(top_at(o.x, o.y), o - Z * 0.007, Z)
     m = o + V(-0.2, 0.28, 0.457)
     R = 0.72
     top_ = 4.85
@@ -989,7 +980,6 @@ def site():
     q = Shape()
     K.skin(q, lambda a, r: (o + E(a) * r + Z * (0.075 + (r - 0.6) * 0.2), Z), (0, 2 * PI), (0.79, 0.84), (36, 1), 0.006)
     decal(deco(pl, 'china_b', q))
-    anchor(top_at(o.x, o.y), o - Z * 0.007, Z)
     scr(pl, o + E(-60 * D2R) * 0.62 + E(-152 * D2R) * 0.12 + Z * 0.15, Z, True)
     slice_(o + V(-0.05, 0.02, 0.157), pl)
     p, d = stand('fork', 'steel', 1.45, -2.85, (0.17, 0.2), 0.14, lambda q: (q.box(V(-0.12, -0.16, 0), V(0.12, 0.16, 0.12), 0.02)), mc=0.3)
@@ -1033,7 +1023,6 @@ def site():
             u, w = V(-math.sin(a), math.cos(a), 0), Z
             q.blob(c + (u * math.cos(b) + w * math.sin(b)) * 0.07, (0.035,) * 3, seg=6, rings=4)
     deco(cup, 'china_b', q)
-    anchor(top_at(o.x, o.y), o - Z * 0.007, Z)
     scr(cup, o + V(0.03, -0.625, 0.45), V(0, -1, -0.3), True)
     fc = o + V(0.05, 0.02, 0.667)
     p, d = thing('floater', 'marsh', fc, (0.36, 0.22), 0.16, lambda q: q.box(V(-0.38, -0.21, -0.01), V(0.38, 0.21, 0.14), 0.05), cup, turn=20, at=(-0.17, 0.02, 0.16))
@@ -1061,7 +1050,6 @@ def site():
     deco(p, 'seed', Shape().box(s0 + V(-0.38, -0.058, 0.4), s0 + V(0.38, -0.04, 0.868), 0.006))
     for i, t in enumerate(('TAART', 'IN UIT-', 'VOERING')):
         K.text(B, p, 'black', t, facing(s0 + V(0, -0.058, 0.78 - 0.14 * i), -Y), 0.085, 0.006, 0.002)
-    anchor(top_at(s0.x, s0.y), s0 - Z * 0.007, Z)
     scr(p, s0 + V(0, 0, 0.92), Z, True)
     # sugar
     o = V(-1.95, 2.72, TZ)
@@ -1073,7 +1061,6 @@ def site():
     for v in sg.data.vertices:
         if v.co.z < TZ:
             v.co.z = TZ
-    anchor(top_at(o.x, o.y), o - Z * 0.007, Z)
     p, d = thing('sledge', 'red', o + V(-0.02, 0, 0.247), (0.38, 0.18), 0.15, lambda q: q.box(V(-0.38, -0.15, 0.09), V(0.38, 0.15, 0.13), 0.012), sg, at=(-0.2, 0, 0.13))
     d('oak', lambda q: [q.tube([V(-0.38, s * 0.12, 0.02), V(0.36, s * 0.12, 0.02), V(0.48, s * 0.12, 0.12)], [0.018] * 3, seg=6) for s in (-1, 1)] + [q.box(V(x - 0.02, -0.13, 0.02), V(x + 0.02, 0.13, 0.1)) for x in (-0.25, 0.0, 0.25)])
     K.human(B, p, at_(o + V(0.1, 0, 0.39), 90, 0.8), 'coat_c', 'out', -4, 'denim', 'hair', arms=((-0.2, -0.05, 0.42), (0.2, -0.05, 0.42)), style='tails')
