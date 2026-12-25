@@ -15,7 +15,7 @@
 // screws: the most screws a level has on easy, normal, hard and expert (instead of the difficulty's cap in cfgFor()). Every part
 //   keeps at least one screw, so a model with more parts than that has more screws: keep the parts below these numbers.
 // view: where the camera starts, {az, pol} in radians (game.js, VIEW0), e.g. side-on for a long model.
-// look: its own light and backdrop (LOOKS in game.js): 'space' for ships, 'orbit' high above the earth, 'harbour', 'polder' and 'desert' for models on a slice of land, 'arcade' for a dim games hall. Without it, the studio of the 2D and 3D views.
+// look: its own light and backdrop (LOOKS in game.js): 'space' for ships, 'orbit' high above the earth, 'harbour', 'polder', 'desert', 'valley' and 'alps' for models on a slice of land, 'arcade' for a dim games hall. Without it, the studio of the 2D and 3D views.
 // Every realism model may use its bottom: finalize() keeps screws facing down (it drops them in 3D).
 const REAL_MODELS=[
   {name:'owl',cat:'animals',file:'real/owl.glb',palettes:[null,
@@ -74,7 +74,19 @@ const REAL_MODELS=[
   {name:'watertower',cat:'industry',file:'real/watertower.glb',screws:[140,175,210,240],view:{az:0.55,pol:1.2},look:'desert',palettes:[null,
     {steel:'#4f7f86',steel_b:'#3d666d',stave:'#c08a55',shingle:'#a5563f',shingle_b:'#bd6c50',shingle_c:'#84412f',sign:'#a5382f',trim:'#a5382f',house:'#f0e6cf',cart:'#f2efe4',coat:'#7d2f2b',saddle:'#2f6f8f'},
     {steel:'#5a5f69',steel_b:'#454a53',stave:'#e6dcc3',stave_b:'#b9ab8d',hoop:'#8a3a30',shingle:'#5f7f78',shingle_b:'#76968d',shingle_c:'#4b6761',sign:'#2b2d33',trim:'#4f7a5a',house:'#c9b48a',cart:'#d9562f',horse:'#c9a77c',mane:'#6b4a34'},
-    {steel:'#c9942f',steel_b:'#a67722',stave:'#8a5a44',stave_b:'#6b4333',shingle:'#4a5568',shingle_b:'#5d6980',shingle_c:'#3a4354',sign:'#5b3b78',trim:'#5b3b78',sand:'#e8a77a',clay:'#a4553f',cart:'#f1ede2',horse:'#4a3a34',mane:'#1f1a18',saddle:'#d9a441'}]}];
+    {steel:'#c9942f',steel_b:'#a67722',stave:'#8a5a44',stave_b:'#6b4333',shingle:'#4a5568',shingle_b:'#5d6980',shingle_c:'#3a4354',sign:'#5b3b78',trim:'#5b3b78',sand:'#e8a77a',clay:'#a4553f',cart:'#f1ede2',horse:'#4a3a34',mane:'#1f1a18',saddle:'#d9a441'}]},
+  // The castle, instead of the 3D view's: Drakenstein on its crag in a moat. A furnished keep with a ghost in the attic, the king and queen at
+  // table, a prisoner, a wizard, and a dragon asleep on its gold under the courtyard. It floats: screws all round, underneath too
+  {name:'castle',cat:'landmarks',file:'real/castle.glb',screws:[145,175,210,240],view:{az:0.5,pol:1.12},look:'valley',palettes:[null,
+    {stone:'#dcc08c',stone_b:'#c8a670',trim:'#f3e6c8',mortar:'#b39a6f',roof:'#b5533c',roof_b:'#c96a4e',roof_c:'#96402e',banner:'#2f5f9a',rock:'#b09a78',rock_b:'#c4b08e',royal:'#2f5f9a',saddle:'#2f5f9a',dragon:'#b8432f',dragon_b:'#f0b552',wing:'#8d2f26'},
+    {stone:'#d9d5cc',stone_b:'#c2beb6',trim:'#f6f4ee',mortar:'#aba79e',roof:'#4f9a86',roof_b:'#66b09b',roof_c:'#3c7d6c',banner:'#d98b2b',banner_b:'#fbf8ef',plaster:'#f2e3c4',timber:'#6b4632',dragon:'#4a78b8',dragon_b:'#dfe6ee',wing:'#355a91',saddle:'#2f7f6b'},
+    {stone:'#9a93a0',stone_b:'#837c8c',trim:'#cbc4cd',mortar:'#746e7c',roof:'#6a3f78',roof_b:'#7f5290',roof_c:'#532f60',banner:'#2f8a72',banner_b:'#e8d9a0',rock:'#77727c',rock_b:'#8d8892',grass:'#a5a04f',grass_b:'#8a803c',leaf:'#d98f3a',leaf_b:'#e8b04a',ivy:'#a8452f',dragon:'#7a4aa8',dragon_b:'#e8b84a',wing:'#5b3585'}]},
+  // The steam train, instead of the 3D view's: the Edelweiss with its tender and a first-class carriage on a viaduct in the Alps. Fire tubes in the
+  // boiler, a burning firebox, travellers in the carriage and a bear asleep under the line. It floats: screws all round, underneath too
+  {name:'steamtrain',cat:'vehicles',file:'real/steamtrain.glb',screws:[145,175,210,240],view:{az:0.5,pol:1.2},look:'alps',palettes:[null,
+    {livery:'#1f5fa8',livery_b:'#174679',coach:'#1f5fa8',coach_b:'#f6ecd2',wheel:'#d8433a',frame:'#b5352d',velvet:'#c58a2f',smoke:'#2b2f38',dress:'#c9493f',signal:'#e23b30'},
+    {livery:'#a62f35',livery_b:'#7a2027',coach:'#7d2430',coach_b:'#f0dcb4',wheel:'#33363d',frame:'#33363d',velvet:'#2f6b5f',smoke:'#2a2b30',roof:'#8f9aa3',roof_b:'#737e88',fir:'#4f7f4a',fir_b:'#6a9a5a'},
+    {livery:'#33363d',livery_b:'#24262b',coach:'#5b3f86',coach_b:'#e9e2f0',wheel:'#d98b2b',frame:'#b56d1f',lining:'#f0c04e',velvet:'#3f7f9a',smoke:'#23252a',grass:'#b5a552',grass_b:'#96853c',fir:'#4a7a5f',stone:'#b8a58a',stone_b:'#a08c70'}]}];
 
 const REAL={parts:{},loads:{},has(name){return!!this.parts[name]},
   // One model, or every model without a name (the inspector and the scripts)

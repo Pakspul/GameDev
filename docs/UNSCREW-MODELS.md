@@ -25,17 +25,17 @@ Since 24 December 2026 the models of the 3D view are being made again in Blender
 How one moves:
 
 1. **Make it again** in Blender, as something better and not a copy: same subject, real details, more to find inside. The steps are in [UNSCREW-BLENDER.md](UNSCREW-BLENDER.md#adding-a-realism-model) and [UNSCREW-MODEL-QUALITY.md](UNSCREW-MODEL-QUALITY.md). It keeps the old one's name (`room`, `arcade`), so its label is there already.
-2. **Both stay for a while.** The old one still plays in the 3D view, so you can compare them. (The rocket, the harbour crane, the windmill and the water tower went at once, because that was asked for.)
+2. **Both stay for a while.** The old one still plays in the 3D view, so you can compare them. (The rocket, the harbour crane, the windmill, the water tower, the castle and the steam train went at once, because that was asked for.)
 3. **Approved on the phone?** Then the old one goes: its generator, its name in `MODEL_ORDER`, its place in the fixed list in `tests/unscrew.mjs`, and helpers in `kit.js` that nothing uses any more. Taking a name out changes which model each 3D level shows, so take out several at once.
-4. **When none are left,** the 3D button goes, with `models/`, and **realism takes its place and is renamed "3D"**: players then choose between 2D and 3D, and the word realism disappears. That means the button and texts in `strings.js`, the mode `real` in the code, and existing saves: a run, stars or a free-play choice in `real` have to come along, and what's saved under the old `3d` must not land on the new models by accident. Before that: enough models that levels don't repeat (now 10, against 20 in 3D), a good frame rate on a slow phone, and an answer for the download size (`npm run build` prints it; about 4 to 5 MB per model).
+4. **When none are left,** the 3D button goes, with `models/`, and **realism takes its place and is renamed "3D"**: players then choose between 2D and 3D, and the word realism disappears. That means the button and texts in `strings.js`, the mode `real` in the code, and existing saves: a run, stars or a free-play choice in `real` have to come along, and what's saved under the old `3d` must not land on the new models by accident. Before that: enough models that levels don't repeat (now 12, against 18 in 3D), a good frame rate on a slow phone, and an answer for the download size (`npm run build` prints it; about 4 to 6 MB per model).
 
 | | Model | State |
 |---|---|---|
 | Remade | Bedroom, arcade cabinet | in realism since 24 December 2026, to be approved on the phone |
 | Remade, and gone from 3D | Rocket (now a space shuttle), harbour crane | in realism since 24 December 2026, to be looked at on the phone |
-| Remade, and gone from 3D | Windmill, water tower | in realism since 25 December 2026, to be looked at on the phone |
-| Next, because rooms and machines gain most | Kitchen, camper van, robot, steam train | |
-| Then | Cottage, villa, canal house, castle, lighthouse, pagoda | the medieval house has the timber and tile work they need, the windmill the bricks |
+| Remade, and gone from 3D | Windmill, water tower, castle, steam train | in realism since 25 December 2026, to be looked at on the phone |
+| Next, because rooms and machines gain most | Kitchen, camper van, robot | |
+| Then | Cottage, villa, canal house, lighthouse, pagoda | the medieval house has the timber and tile work they need, the windmill the bricks, the castle the stone walls and round roofs |
 | Then | Giraffe, turtle, robot dog, cake, burger | the owl and the bedroom have the soft shapes |
 | Then | Rover, wind turbine, fire engine | the shuttle, the crane and the water tower have the metalwork |
 
@@ -85,7 +85,7 @@ The order is a proposal; any model can go first.
 | Camper van | ✅ | Ties in with Camper Crew: two-tone panels, a sliding door, a spare wheel, a roof box and rails, an awning, a camping table |
 | Tractor | | Big rear wheels, a cab, a trailer with hay bales |
 | Fire engine | ✅ | A cab and a rear body clad in red and white panels, window and door plates, roller shutters with handle plates over the equipment lockers, a rack plate on the roof under a two-rail ladder, a light bar with a lamp over each screw, a hose reel, bumpers, hydrants |
-| Steam train | ✅ | A locomotive with a boiler lying on its side (clad above the waterline), a smokebox, chimney, domes, a cab and a tender with coal, and up to two wagons, on rails; the wheels block the frames' screws |
+| Steam train | realism | [The steam train](UNSCREW-BLENDER.md#the-steam-train): a mountain engine with its tender and a first-class carriage on a viaduct in the Alps, with fire tubes in the boiler, travellers and a sleeping bear. Not in the 3D view any more |
 | Sailboat | | A hull, a mast, sails as plates, on water |
 | Propeller plane | | Wings, a tail, a propeller, on a small runway |
 | Helicopter | | Rotor blades, skids, a helipad |
@@ -115,7 +115,7 @@ The order is a proposal; any model can go first.
 
 | Model | Status | Idea / what to unscrew |
 |---|---|---|
-| Castle | ✅ | Towers with cones or battlements, walls, a gate, a keep |
+| Castle | realism | [The castle](UNSCREW-BLENDER.md#the-castle): on a crag in its moat, with a drawbridge, three towers, a furnished keep and hall, and a dragon under the courtyard. Not in the 3D view any more |
 | Windmill | realism | [The windmill](UNSCREW-BLENDER.md#the-windmill): a thatched Dutch corn mill in the polder, with its wheels, millstones and miller inside. Not in the 3D view any more |
 | Lighthouse | ✅ | Striped tower of narrowing segments, a door with its own window plate, a railed gallery, a glass lamp room under a cap, a keeper's house with a pyramid roof, rocks |
 | Pagoda | ✅ | A stone platform with steps and corner lanterns, three to five floors of clad walls with door and window plates, roof slabs whose screws all hide under the next floor (tile plates with lanterns on the rim), a four-sided cap and a spire |
@@ -150,8 +150,8 @@ The order is a proposal; any model can go first.
 
 ### What to build next
 
-1. ~~Fill the empty categories first~~ *(done: camper van, water tower, which moved to realism since)*, ~~a second animal and the Dutch canal house~~ *(done: turtle, canal house)*, ~~a second model in the thinnest categories: space, machines, vehicles, industry, and the first everyday object~~ *(done: Mars rover, arcade cabinet, steam train, wind turbine, layer cake; plus a lighthouse)*. Then six more, spread over six categories: ~~burger, pagoda, harbour crane, fire engine, robot dog, kitchen~~ *(done)*.
-2. **Make the level picker aware of categories** (issue U-1, step 3), now that there are twenty-four models: each `GENS3D` entry already carries its category (`[name, generator, category]`), so `pick3D` can avoid two models of one category in a row. This reshuffles the levels once, like adding a model.
+1. ~~Fill the empty categories first~~ *(done: camper van, water tower, which moved to realism since)*, ~~a second animal and the Dutch canal house~~ *(done: turtle, canal house)*, ~~a second model in the thinnest categories: space, machines, vehicles, industry, and the first everyday object~~ *(done: Mars rover, arcade cabinet, steam train, which moved to realism since, wind turbine, layer cake; plus a lighthouse)*. Then six more, spread over six categories: ~~burger, pagoda, harbour crane, fire engine, robot dog, kitchen~~ *(done)*.
+2. **Make the level picker aware of categories** (issue U-1, step 3), each `GENS3D` entry already carries its category (`[name, generator, category]`), so `pick3D` can avoid two models of one category in a row. This reshuffles the levels once, like adding a model.
 3. Then more depth in the older models (issue [U-2](ISSUES.md#u-2-older-models-silently-lose-parts)), and the next ideas: a living room, a workshop, a tractor, an excavator, a space station, a Greek temple, a clock tower.
 4. **Screws on the bottom.** *Realism mode does this since 29 November 2026* (its models use their undersides by default, the corvette floats with screws all round, and there's a flip button and a one-time hint; see [UNSCREW-BLENDER.md](UNSCREW-BLENDER.md#realism-mode-blender-models-in-the-game)). The 3D view still drops downward screws so its levels don't change. The camera orbits all the way under a model (`POL_MIN`/`POL_MAX` in game.js) and the static base fades out from below (`fadeBase`), so the view is ready. What is still needed for the 3D view:
    - `finalize()` skips every slot with `wn.y<-0.3` or `wp.y<0.1`. Let downward slots through, but only on parts lifted well clear of the base (a screw needs about 0.5 of free space to come out, and its pull-out line must not hit anything).
@@ -171,7 +171,7 @@ The building blocks are in [`models/kit.js`](../games/unscrew/models/kit.js). Re
 | `box(w,h,d,color,pos,quat,{faces})` | A rounded box. `faces` lists the faces that get a grid of screw slots; leave a face out when something will cover it |
 | `onFace(host,face,a,b,w,h,depth,color)` | A box lying on a face of another box. By default it also puts a hidden **anchor** screw under itself, so the host can only be removed after it |
 | `cyl`, `cone`, `blob` | A cylinder (slots on top and around the side), a cone, a low-poly lump (bushes, rocks). A `cyl` lying on its side has side slots that point down: leave those planks out with `keep` (below) |
-| `plankFace`, `cladBox`, `cladCyl` | Cladding: planks over a face, over four walls (with corner posts), or around a cylinder. `cladCyl` takes `keep:(angle,k)=>bool` to skip planks (the steam train's boiler skips the ones under it); `plankFace` takes `ext` to run planks past the corner |
+| `plankFace`, `cladBox`, `cladCyl` | Cladding: planks over a face, over four walls (with corner posts), or around a cylinder. `plankFace` takes `ext` to run planks past the corner |
 | `win(host,face,a,b,w,h,gap,pal)` | A window with a frame and glass; options for shutters and a flower box |
 | `deck`, `pad`, static `box` | The ground the model stands on. Static parts never get screws |
 | `fenceLine`, `props` | A fence between two points; crates, barrels, trees and bushes on given spots |
@@ -192,9 +192,9 @@ The building blocks are in [`models/kit.js`](../games/unscrew/models/kit.js). Re
 - **A part on top of panels either covers a panel screw completely or stays 0.15 clear of it.** Something that half-covers a screw (a window frame reaching 0.005 into the footprint is enough) kills that screw, and a panel that loses all its screws is dropped. So centre windows, doors and lights on the panel's screw positions (`axisOffs` of the panel length; the camper does this), or keep them in the free middle (the canal house's fronts are under 2.4 wide, so their brick courses have screws only near the ends).
 - **Parts that touch block each other's screws.** Anything within 0.13 in front of a screw rejects it. A head pressed against a shell plate, or a bumper right under the lowest panel screw, costs that plate or panel its screws. Leave a gap and bridge it with decoration (the turtle's neck).
 - **Screws that point different ways must stay 0.42 apart**, even on different parts: a screw on top of a part next to the side screws of the part beside it crowds them out (the turtle's tail, the ring of screws that used to sit on its rim).
-- **Corner posts crowd narrow walls.** A wall under 2.4 long gets two screw columns, each exactly 0.41 from a corner post's screw, so if both posts keep theirs the wall's panels lose everything. Make walls without posts: run the side panels past the corner with `plankFace(core,f,{ext:2*PT})` and cover the end wall between them (the steam train's cab, tender and wagons, the lighthouse's house, the wind turbine's nacelle). `cladBox` is fine for walls of 2.4 and more, which keep a middle column.
+- **Corner posts crowd narrow walls.** A wall under 2.4 long gets two screw columns, each exactly 0.41 from a corner post's screw, so if both posts keep theirs the wall's panels lose everything. Make walls without posts: run the side panels past the corner with `plankFace(core,f,{ext:2*PT})` and cover the end wall between them (the lighthouse's house, the wind turbine's nacelle). `cladBox` is fine for walls of 2.4 and more, which keep a middle column.
 - **Panel rows must be at least 0.52 high** (`w:0.62` is a safe value): at 0.46 the rows of a wall crowd each other out.
-- **Keep wheels and other neighbours 0.14 away from panels.** The steam train's wheels first sat 0.82 from the centre line, inside the cab's planks; moving them to 1.2 gave back every plank. Also keep a taller frame (0.5) under planks that overhang it: the screws on a thin frame's side sit against the planks' undersides.
+- **Keep wheels and other neighbours 0.14 away from panels.** The old steam train's wheels first sat 0.82 from the centre line, inside the cab's planks; moving them to 1.2 gave back every plank. Also keep a taller frame (0.5) under planks that overhang it: the screws on a thin frame's side sit against the planks' undersides.
 - **A cover's own screws must not crowd the screw it hides.** A part that is held by one hidden anchor (the rover's mast, hidden under its camera head) is dropped when the head's own front screw lies within 0.42 of that anchor, and the head then floats. Give such covers only a top screw.
 - **Parts that overlap each other** (railing rails meeting at a post) put a screw near the end inside the neighbour. Give such parts one screw in the middle: `faceSlot(part, face, 0, 0)` on a box made with `faces:[]`.
 - **A cover's own screw needs 0.42 of free space towards screws pointing another way.** The pagoda's tile plates on a roof rim were dropped until they moved 0.55 out from the next floor, whose panel and window screws sat 0.3 away. Check the screws of the part *above and beside* a plate too, not only those under it.
@@ -216,7 +216,7 @@ A model is a puzzle when the order in which you take it apart is not obvious. Th
 
 - **Chains of covers.** A plate hides the screw of the part under it, and has screws of its own that a smaller plate hides again: the lighthouse's door, with a window plate on it, on a panel, on the core (four deep); the wind turbine's hatch plate carrying an anemometer; the arcade's sign plate with a star over each of its screws. `onFace` already puts the hidden anchor under the cover.
 - **Layers that sit on each other's screws.** The cake board's screws all lie under the first tier, the tier's top screws under the next tier, the top tier's under a cap, the cap's under the candles: a long chain with one possible order. The rover's chassis lies under the body, which lies under the deck plate, which lies under the mast plate, the mast and the camera head.
-- **Parts that block a neighbour's screws.** The steam train's wheels in front of the frames, the rover's wheels in front of the chassis, the tender in front of the cab's rear wall: a part has to come off before the one behind it, without the two ever pointing at each other.
+- **Parts that block a neighbour's screws.** The rover's wheels in front of the chassis: a part has to come off before the one behind it, without the two ever pointing at each other.
 - **One cover for many screws.** The wind turbine's hub hides the root screw of all three blades; the arcade's screen hides all six screws of its bezel; the rover's body hides nine chassis screws. Taking the cover off frees a whole group at once.
 - **A part whose only screws are hidden.** Make a part with `faces:[]` and give it slots yourself (`faceSlot`) under the part that sits on it, or let `onFace` add the anchors: the pagoda's roof slabs and the robot dog's leg segments can only come off after what stands on them. This is what turns a pile into a chain.
 - **Rows that come off from the top.** The container stacks have screws only on their top and their outer faces, and plates over the outer ones, so every stack comes apart top-down, and which stack to start with is the choice. A cap, a plate or a seed over each screw (the burger's sesame seeds and onion dots, the pagoda's tile plates and lanterns, the kitchen's pan and its lid) adds one more layer on top of such a chain.
@@ -272,13 +272,12 @@ Done means:
 
 ## Report at the time of writing
 
-Output of `npm run unscrew:models` on 6 November 2026, after the lighthouse, Mars rover, steam train, wind turbine, arcade cabinet, layer cake, burger, pagoda, harbour crane, fire engine, robot dog and kitchen were added, without the models that left since (screws per level, lowest share of parts kept):
+Output of `npm run unscrew:models` on 6 November 2026, after the lighthouse, Mars rover, wind turbine, arcade cabinet, layer cake, burger, pagoda, harbour crane, fire engine, robot dog and kitchen were added, without the models that left since (screws per level, lowest share of parts kept):
 
 | Model | Easy | Normal | Hard | Master |
 |---|---|---|---|---|
 | Cottage | 78–120, 72% | 129–138, 68% | 159–189, 68% | 195–216, 68% |
 | Bedroom | 75–78, 81% | 114–126, 70% | 129–147, 74% | 126–150, 71% |
-| Castle | 60–141, 73% | 111–126, 67% | 126–141, 55% | 165–183, 59% |
 | Robot | 60–69, 69% | 69–78, 68% | 87, 69% | 84–96, 69% |
 | Villa | 78–84, 94% | 129–138, 94% | 156–180, 89% | 162–180, 92% |
 | Giraffe | 33–63, 100% | 48–66, 100% | 63–72, 100% | 66–72, 100% |
@@ -287,13 +286,12 @@ Output of `npm run unscrew:models` on 6 November 2026, after the lighthouse, Mar
 | Canal house | 30–105, 98% | 117–138, 100% | 189, 100% | 216–231, 100% |
 | Lighthouse | 69–84, 100% | 126–138, 100% | 147–168, 100% | 171–177, 100% |
 | Mars rover | 24–54, 100% | 39–60, 100% | 57–63, 100% | 60–63, 100% |
-| Steam train | 69–84, 97% | 84–138, 100% | 135–171, 100% | 174–183, 100% |
 | Wind turbine | 75–78, 100% | 87–114, 98% | 129–132, 100% | 129–138, 98% |
 | Arcade cabinet | 39–60, 92% | 54–63, 94% | 66–72, 95% | 69–75, 95% |
 | Layer cake | 45–102, 97% | 90–135, 98% | 105–147, 98% | 135–147, 97% |
 
 The villa's few drops are mostly wall panels behind the front door and the garage door, which only show once those are off.
 
-The older models drop a lot of parts. Part of that is harmless (hidden cores under cladding), part of it is visible: see issue [U-2](ISSUES.md#u-2-older-models-silently-lose-parts). The giraffe, the turtle and the Mars rover are the lightest models: short levels between long ones. The steam train and the lighthouse are the heaviest of the new ones, and their screw counts grow the most with difficulty (the train gets a second wagon from `cx` 1.1, the lighthouse a fourth tower segment from 0.9). The canal house grows from one house (easy, level 1) to a row of three; at hard it always reaches the screw cap of that difficulty (190), like the cottage sometimes does.
+The older models drop a lot of parts. Part of that is harmless (hidden cores under cladding), part of it is visible: see issue [U-2](ISSUES.md#u-2-older-models-silently-lose-parts). The giraffe, the turtle and the Mars rover are the lightest models: short levels between long ones. The lighthouse is the heaviest of the new ones, and its screw count grows the most with difficulty (it gets a fourth tower segment from `cx` 0.9). The canal house grows from one house (easy, level 1) to a row of three; at hard it always reaches the screw cap of that difficulty (190), like the cottage sometimes does.
 
 The six newest models all keep 95% or more of their parts. The kitchen's few drops are floor planks and a wall panel hidden under the wall and the units. The pagoda reaches the screw cap of its difficulty (190 at hard, 240 at master) once it has four or five floors. The burger is the lightest of them (15 screws on level 1); the pagoda and the kitchen are the heaviest.

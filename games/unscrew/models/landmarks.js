@@ -2,36 +2,6 @@
 // Each generator builds one model from the building blocks in kit.js and registers it with model().
 // Catalogue, rules and recipe: docs/UNSCREW-MODELS.md. A new model also goes at the end of models/order.js.
 
-function genCastle(R,cfg){
-  const cx=cfg.cx,Ls=R.f(5.2,5.9),y0=0.3;
-  box(Ls+3.2,0.3,Ls+3.2,'#a8c98d',V(0,0.15,0),Q(),{static:true,r:0.06});
-  const st=[STONE[0],STONE[1]],pw=cx>0.6?0.36:0.5;
-  const Ht=R.f(3.0,3.4);
-  for(const[sx,sz]of[[1,1],[-1,1],[1,-1],[-1,-1]]){
-    const tc=cyl(0.9,Ht,'#8d929c',V(sx*Ls/2,y0+Ht/2,sz*Ls/2),Q(),{sideN:8,top:false});cladCyl(tc,8,{cols:st});
-    const disc=cyl(1.28,0.18,STONE[2],V(sx*Ls/2,y0+Ht+0.09,sz*Ls/2),Q(),{top:false,side:false});
-    for(let k=0;k<8;k++){const a=(k+0.5)/8*Math.PI*2;addSlot(disc,V(Math.cos(a)*1.02,0.09,Math.sin(a)*1.02),UPV)}
-    const top=y0+Ht+0.18;
-    if(R.chance(0.5)&&cx>0.2){const cn=cone(1.4,1.7,R.pick(['#c8504a','#4f6fb8','#5c9a6a']),V(sx*Ls/2,top+0.85,sz*Ls/2),Q(),{n:5});
-      const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,0.7,6),partMat('#5b6270'));pole.position.y=1.15;decor(cn,pole);
-      const fl=new THREE.Mesh(new THREE.BoxGeometry(0.4,0.25,0.02),partMat('#ffcc1a'));fl.position.set(0.2,1.35,0);decor(cn,fl)}
-    else if(cx>0.3)for(let k=0;k<8;k++){const a=(k+0.5)/8*Math.PI*2;box(0.46,0.46,0.46,STONE[1],V(sx*Ls/2+Math.cos(a)*1.02,top+0.23,sz*Ls/2+Math.sin(a)*1.02),eul(0,Math.PI/2-a,0),{faces:['+z','+y']})}}
-  const Hw=R.f(2.1,2.4),Lw=Ls-1.9,walls=cx<0.35?[[0,1],[Math.PI,1]]:[[0,1],[Math.PI,1],[Math.PI/2,1],[-Math.PI/2,1]];
-  walls.forEach(([rot],wi)=>{const q=eul(0,rot,0),c=V(0,0,Ls/2).applyQuaternion(q).add(V(0,y0+Hw/2,0));
-    const w=box(Lw,Hw,0.5,'#8d929c',c,q,{faces:['+z','-z']});
-    plankFace(w,'+z',{dir:'h',w:pw,cols:st});plankFace(w,'-z',{dir:'h',w:pw,cols:st});
-    const capD=0.5+2*PT+0.1,cap=onFace(w,'+y',0,0,Lw,capD,0.16,STONE[2]);
-    if(cx>0.5){const m=Math.floor(Lw/0.9);for(let i=0;i<m;i++)onFace(cap,'+y',-Lw/2+0.45+i*(Lw-0.9)/Math.max(1,m-1),-(capD/2-0.23),0.46,0.46,0.46,STONE[1],{noAnchor:true})}
-    if(wi===0){const gt=onFace(w,'+z',0,-Hw/2+0.82,1.3,1.64,0.16,'#7a5236',{gap:PT});for(const v of[-0.45,0.45])onFace(gt,'+z',0,v,1.3,0.4,0.14,'#4f5560')}
-    else if(cx>0.4)onFace(w,'+z',0,0.2,0.7,1.2,0.14,R.pick(['#c8504a','#4f6fb8','#e0a63a']),{gap:PT})});
-  if(cx>0.55){const kh=R.f(2.6,3.0),keep=box(2.0,kh,2.0,'#8d929c',V(0,y0+kh/2,0),Q(),{faces:['+x','-x','+z','-z']});
-    cladBox(keep,['+z','-z','+x','-x'],{w:pw,cols:st,postColor:STONE[2]});
-    win(keep,'+z',0,0.4,0.7,0.8,PT,{accent:'#5b4a44'});if(cx>0.9)win(keep,'-z',0,0.4,0.7,0.8,PT,{accent:'#5b4a44'});
-    const pg=new THREE.ConeGeometry(1.95,1.6,4).toNonIndexed();pg.rotateY(Math.PI/4);pg.computeVertexNormals();
-    const roof=addPart(pg,'#4f6fb8',V(0,y0+kh+0.8,0),Q(),{mat:{flatShading:true}});polySlots(roof,4,R)}
-}
-model('castle','landmarks',genCastle);
-
 function genLighthouse(R,cfg){
   const cx=cfg.cx,y0=pad(R,4.4,'#e3d3a2'),ph=Math.PI/2,pal=R.pick(PALS),red=R.pick(['#e8283a','#d9453d','#3d6fb8']),tx=0.8;
   // the tower: stacked, ever narrower segments, each a core clad with eight panels, in stripes

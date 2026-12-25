@@ -100,11 +100,15 @@ Since the windmill the kit has helpers for old buildings (the section "building 
 - `thatch(...)`: overlapping courses of straw or reed with a ragged edge;
 - `bar(...)` and `bolts(...)`: beams between two points, rows of bolt heads;
 - `spokes(...)`: the spokes of a wheel; `figure(...)`: a little person to dress up;
-- `bend(...)`: wraps lettering or a panel round a tank.
+- `bend(...)`: wraps lettering or a panel round a tank;
+- `round_slates(...)`: tiles for a cone or a round tower, fewer in each course towards the top;
+- `crag(...)`: a rough rock face from a box; `horse(...)`: a horse, with or without a saddle.
+
+`figure(..., half=0.17)` makes the person's collision shape wide enough to hide a screw under the feet. `B.join()`, called before `bake_shading`, merges decorations of one part that share a material, to save draw calls.
 
 ### 8. The light: `look` in `real.js`
 
-A realism model can bring its own light and backdrop: `look:'space'` (the carrier and the corvette) gives a starry sky without a ground, darker reflections, a stronger warm key light, a cool rim light from behind, and more light from below when the camera is underneath. Without `look`, a model gets the studio of the 2D and 3D views. The looks are in `LOOKS` in `game.js`. `look:'arcade'` is a dim games hall with neon in the background, where a screen and a sign can glow; `look:'orbit'` (the shuttle) has the stars with the curve of the earth below; `look:'harbour'` (the crane) is a hazy afternoon sky over water; `look:'polder'` (the windmill) is a wide Dutch sky over green land, and `look:'desert'` (the water tower) a warm evening over sand. A new one (a forest floor, a workshop) is a new entry there and, for its backdrop, a `body.look-<name>` rule in `style.css`. Text that sits on the backdrop itself (level, score, progress) must stay readable on it: give a dark look `dark:true` and that text turns light (`body.look-dark`).
+A realism model can bring its own light and backdrop: `look:'space'` (the carrier and the corvette) gives a starry sky without a ground, darker reflections, a stronger warm key light, a cool rim light from behind, and more light from below when the camera is underneath. Without `look`, a model gets the studio of the 2D and 3D views. The looks are in `LOOKS` in `game.js`. `look:'arcade'` is a dim games hall with neon in the background, where a screen and a sign can glow; `look:'orbit'` (the shuttle) has the stars with the curve of the earth below; `look:'harbour'` (the crane) is a hazy afternoon sky over water; `look:'polder'` (the windmill) is a wide Dutch sky over green land, `look:'desert'` (the water tower) a warm evening over sand, `look:'valley'` (the castle) a misty morning between wooded hills, and `look:'alps'` (the steam train) a clear day with snowy mountains. A new one (a forest floor, a workshop) is a new entry there and, for its backdrop, a `body.look-<name>` rule in `style.css`. Text that sits on the backdrop itself (level, score, progress) must stay readable on it: give a dark look `dark:true` and that text turns light (`body.look-dark`).
 
 Not done yet: tone mapping (three.js r128 doesn't recompile shared materials when it changes, so switching it per level needs care) and bloom (a glow that spills).
 
@@ -118,7 +122,7 @@ Per model, loaded the first time a level needs it:
 | Triangles | at most about 120,000 | 70,000 | 117,000 |
 | Meshes (draw calls before screws) | at most about 400 | 371 | 398 |
 
-The bedroom is over the triangle aim, with 145,000 in 233 meshes and 4.8 MB: cloth, wicker and leaves cost triangles, but it has far fewer meshes than the carrier. The arcade cabinet has 86,000 in 151 meshes, 3.4 MB. The shuttle has 145,000 in 377 meshes, 5.2 MB; the harbour crane 116,000 in 516 meshes, 4.8 MB, so it's over on draw calls: many small details in many colours. The windmill has 111,000 in 373 meshes, 5.1 MB, and the water tower 119,000 in 317 meshes, 5.2 MB: both within the aims. Look at these on a slow phone before making the aim higher.
+The bedroom is over the triangle aim, with 145,000 in 233 meshes and 4.8 MB: cloth, wicker and leaves cost triangles, but it has far fewer meshes than the carrier. The arcade cabinet has 86,000 in 151 meshes, 3.4 MB. The shuttle has 145,000 in 377 meshes, 5.2 MB; the harbour crane 116,000 in 516 meshes, 4.8 MB, so it's over on draw calls: many small details in many colours. The windmill has 111,000 in 373 meshes, 5.1 MB, and the water tower 119,000 in 317 meshes, 5.2 MB: both within the aims. The steam train has 119,000 in 386 meshes, 5.0 MB, also within them. The castle is the heaviest: 132,000 in 539 meshes, 6.2 MB, over all three. Look at these on a slow phone before making the aim higher.
 
 The vertex colours and the finer panels are most of the carrier's growth. Mesh compression (meshopt, with its decoder in the game) would shrink files a lot; `bpy` doesn't include it, so it would be a separate step after export.
 

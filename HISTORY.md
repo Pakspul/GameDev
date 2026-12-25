@@ -22,17 +22,19 @@ Template: copy this to the top for a new day
 ## 2026-12-25
 
 **Done**
+- **Unscrew: a castle and a steam train for realism mode**, in place of the 3D view's. The castle, *Drakenstein*, stands on a crag in its moat, with a drawbridge, three towers, a keep and a great hall. Inside are the king and queen at table, a wizard, a prisoner, a ghost in the attic and a dragon asleep on its gold under the courtyard. The steam train, the *Edelweiss*, crosses a stone viaduct in the Alps with its tender and a first-class carriage: fire tubes in the boiler, a burning firebox, travellers, and a bear asleep under the line. Each has four colour schemes and its own backdrop, and no part loses its screws at any level. ([docs/UNSCREW-BLENDER.md](docs/UNSCREW-BLENDER.md#the-castle))
+- Realism models exported from now on are a little smaller: their baked shading is stored in 8 bits instead of 16.
 - **Unscrew: a windmill and a water tower for realism mode**, in place of the 3D view's. The windmill *De Ekster* is a thatched Dutch corn mill in the polder: brick by brick, with tulips, a boat and a bicycle outside, and wheels, millstones, a miller and an owl inside. The water tower stands beside a desert railway, with somebody swimming in the tank, an engine in the pump house and dinosaur bones in the clay. Each has four colour schemes and its own backdrop, and no part loses its screws at any level. ([docs/UNSCREW-BLENDER.md](docs/UNSCREW-BLENDER.md#the-windmill))
 - **Lie Low got a town two and a half times as big**, after playing: the board game felt bigger. You now step from spot to spot along the streets, 156 of them with an address, and have 15 moves. The map zooms: near you on the run, the whole town with one button, or drag and pinch. New from the board game: false clues, which keep the officers off one spot for a night, and two break-ins in night 3, where they don't know which one you left last. One officer more per level, and the odds are back where they were: being sly wins 38% on Normal, running home 8%. ([docs/LIE-LOW.md](docs/LIE-LOW.md))
 
 **Decided**
 - When the last 3D model of Unscrew has moved to realism, the 3D view goes and realism is renamed "3D". What that takes is written down in [docs/UNSCREW-MODELS.md](docs/UNSCREW-MODELS.md#moving-to-realism).
-- The old windmill and water tower left the 3D view at once, like the rocket and the harbour crane. The 20 others stay until they're made again.
+- The old windmill and water tower left the 3D view at once, like the rocket and the harbour crane. The castle and the steam train did the same later that day. The 18 others stay until they're made again.
 - A false clue works as in the board game: no asking and no raiding on that spot. A witness who lies is an idea for later.
 - Everybody knows where a false clue lies, and in night 3 which two break-ins there were; the officers still never cheat.
 
 **Next**
-- Unscrew on a phone, realism, free play: do the windmill and the water tower run smoothly, and is there enough to unscrew on every side?
+- Unscrew on a phone, realism, free play: do the windmill, the water tower, the castle and the steam train run smoothly (the castle is the heaviest so far), and is there enough to unscrew on every side?
 - Play Lie Low on a phone again: does the town feel big enough, do you zoom, and do you use the false clues?
 
 ## 2026-12-24
