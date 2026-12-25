@@ -23,7 +23,7 @@ if (!isMainThread) {
     for (let s = from; s < to; s++) {
       const t0 = performance.now(), g = autoplay(new Game(s, level), style), ms = performance.now() - t0;
       const ends = g.facts.map((f, i) => (f.home !== null ? g.facts.slice(0, i + 1) : null)).filter(Boolean);
-      out.push({ status: g.status, why: g.why, night: g.night, ms, ...g.summary(), homes: ends.map((F) => homes(g.map, F)), sure: ends.map((F) => think(g.map, F).hide[g.home]), len: g.facts.filter((f) => f.home).map((f) => f.home) });
+      out.push({ laid: g.laid, status: g.status, why: g.why, night: g.night, ms, ...g.summary(), homes: ends.map((F) => homes(g.map, F)), sure: ends.map((F) => think(g.map, F).hide[g.home]), len: g.facts.filter((f) => f.home).map((f) => f.home) });
     }
     parentPort.postMessage(out);
   });
@@ -44,12 +44,12 @@ if (!isMainThread) {
     next();
   })));
   const avg = (a, f = (x) => x) => (a.length ? (a.reduce((s, x) => s + f(x), 0) / a.length) : 0);
-  console.log(`${N} games each, ${CONFIG.moves} moves a night\nlevel   style     won   arrest dawn  stuck | lost in night 1/2/3/4 | moves home | hideouts left after night 1/2/3 (yours, their guess) | traces  missed arrests | ms`);
+  console.log(`${N} games each, ${CONFIG.moves} moves a night\nlevel   style     won   arrest dawn  stuck | lost in night 1/2/3/4 | moves home | hideouts left after night 1/2/3 (yours, their guess) | traces  missed arrests | false clues | ms`);
   for (const { level, style, r } of cells) {
     const pct = (f) => (Math.round((r.filter(f).length / N) * 100) + "%").padStart(5);
     const per = (f, d = 0) => [0, 1, 2].map((i) => avg(r.filter((g) => g.homes.length > i), (g) => f(g)[i]).toFixed(d)).join("/");
     console.log(level.padEnd(8) + style.padEnd(8) + pct((g) => g.status === "won") + "  " + pct((g) => g.why === "arrest") + pct((g) => g.why === "dawn") + pct((g) => g.why === "stuck") + "  |  " +
       [1, 2, 3, 4].map((n) => r.filter((g) => g.status === "lost" && g.night === n).length).join("/").padEnd(20) + " | " + avg(r.flatMap((g) => g.len)).toFixed(1).padEnd(10) + " | " +
-      `${per((g) => g.homes)} (${per((g) => g.sure, 2)})`.padEnd(40) + " | " + avg(r, (g) => g.traces).toFixed(1).padEnd(7) + avg(r, (g) => g.fails).toFixed(1).padEnd(14) + " | " + avg(r, (g) => g.ms).toFixed(0));
+      `${per((g) => g.homes)} (${per((g) => g.sure, 2)})`.padEnd(40) + " | " + avg(r, (g) => g.traces).toFixed(1).padEnd(7) + avg(r, (g) => g.fails).toFixed(1).padEnd(14) + " | " + avg(r, (g) => g.laid).toFixed(1).padEnd(11) + " | " + avg(r, (g) => g.ms).toFixed(0));
   }
 }

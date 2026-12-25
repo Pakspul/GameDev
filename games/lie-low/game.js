@@ -1,4 +1,4 @@
-// Lie Low: the app shell. The town you tap, the panel with what you can do, the officers' turn acted out, the
+// Lie Low: the app shell. The town you tap and zoom, the panel with what you can do, the officers' turn acted out, the
 // result, watching the game back, the lobby, sound and saving. The rules live in src/core.js, the officers'
 // heads in src/hunters.js; src/render.js draws.
 //
@@ -6,7 +6,7 @@
 // often you got away per level, and the switches. A game is saved as its seed and moves.
 import { CONFIG as C, LEVELS } from "./src/config.js";
 import { Game } from "./src/core.js";
-import { homes } from "./src/hunters.js";
+import { homes, shielded } from "./src/hunters.js";
 import { hash32 } from "./src/rng.js";
 import { Renderer } from "./src/render.js";
 import { Sound } from "./src/audio.js";
@@ -17,7 +17,7 @@ const $ = (id) => document.getElementById(id);
 // ---- Saving -------------------------------------------------------------------------------------------------
 const SAVE_KEY = "lie-low.v2";
 function loadSave() {
-  const fresh = { sound: true, haptics: true, level: "easy", run: null, last: null, tips: 0, stats: {}, daily: { date: "", won: false, run: null } };
+  const fresh = { sound: true, haptics: true, level: "easy", run: null, last: null, tips: 0, zoom: 0, stats: {}, daily: { date: "", won: false, run: null } };
   try {
     localStorage.removeItem("lie-low.v1"); // the first Lie Low, another game (docs/LIE-LOW-MANHUNT.md)
     const s = JSON.parse(localStorage.getItem(SAVE_KEY));
@@ -33,17 +33,18 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
 // ---- State --------------------------------------------------------------------------------------------------
 let state = "menu";            // menu | play | over | replay
 let kind = "free";             // free | daily | last (only to watch back)
-let game = null, sel = -1, way = "walk", eyes = false, raf = 0;
+let game = null, sel = -1, pair = [], way = "walk", eyes = false, raf = 0;
+// pair: the break-ins tapped in the night with two; the second is where you start. way: walk | cab | yard | fake.
 let anim = null;               // the move being acted out: { rec, t0, steps, at, heard }
 let tape = null;               // watching back: { n, t0, on }
-let belief = null, left = 0;   // what the officers think now, and how many streets can still be your hideout
+let belief = null, left = 0;   // what the officers think now, and how many spots can still be your hideout
 const sound = new Sound();
 sound.on = save.sound;
 const R = new Renderer($("cv"));
 const secs = () => performance.now() / 1000;
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 function haptic(ms) { if (save.haptics) Platform.haptic(ms); }
-const nameOf = (i) => game.map.streets[i].name;
+const nameOf = (i) => game.map.spots[i].name;
 const pct = (p) => Math.round(p * 100);
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
 const over = (g) => g.status === "won" || g.status === "lost";
@@ -56,13 +57,37 @@ function setState(s) {
   placeNav(); R.layout(); kick();
 }
 
+// ---- The view: near you while you're on the run, the whole town when there's something to choose -------------------
+/** Where you are in the town: also while a move is acted out or watched back. */
+const youAt = () => (tape ? game.history[tape.n].to : game.status === "run" || over(game) ? game.at : -1);
+/** Show what belongs to this moment. save.zoom: how close you like it (0: near you, 1: the whole town). */
+function look(now = calm) {
+  const at = youAt(), m = game.map;
+  if (at < 0 || state === "over") R.go(m.w / 2, m.h / 2, 1, now);
+  else R.go(m.spots[at].x, m.spots[at].y, tape ? R.cam.z : save.zoom || R.near, now);
+  zoomButton(); kick();
+}
+function zoomButton() {
+  const b = $("zoom"), out = R.zoomed;
+  b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5M7.8 10.5h5.4${out ? "" : "M10.5 7.8v5.4"}"/></svg>`;
+  b.setAttribute("aria-label", _t(out ? "zoom.out" : "zoom.in"));
+}
+$("zoom").onclick = () => {
+  const out = R.zoomed, at = youAt(), m = game.map, p = at >= 0 ? m.spots[at] : sel >= 0 ? m.spots[sel] : { x: m.w / 2, y: m.h / 2 };
+  sound.play("tap");
+  if (out) R.go(m.w / 2, m.h / 2, 1, calm); else R.go(p.x, p.y, R.near, calm);
+  if (state === "play" && game.status === "run") { save.zoom = out ? 1 : 0; writeSave(); }
+  zoomButton(); kick();
+};
+
 // ---- Starting, keeping, ending --------------------------------------------------------------------------------
 function begin(g, k) {
   sound.unlock();
-  game = g; kind = k; sel = -1; way = "walk"; eyes = false; anim = null; tape = null;
+  game = g; kind = k; sel = -1; pair = []; way = "walk"; eyes = false; anim = null; tape = null;
   R.setMap(g.map);
   keep(); learn();
   setState("play");
+  look(true);
   refresh();
 }
 function startNew(level = save.level, seed = (Math.random() * 4294967296) >>> 0) { save.level = level; begin(new Game(seed, level), "free"); }
@@ -97,6 +122,7 @@ function showResult() {
   $("resultStats").innerHTML = [["nights", `${s.nights} / ${C.nights}`], ["moves", s.moves], ["traces", s.traces], ["fails", s.fails], ["homes", left]].map(([k, v]) => `<dt>${_t("res." + k)}</dt><dd>${v}</dd>`).join("");
   $("resultNew").textContent = kind === "daily" ? _t("again") : _t("newGame");
   setState("over");
+  look(true);
 }
 $("resultWatch").onclick = () => watch();
 $("resultNew").onclick = () => (kind === "daily" ? startDaily(true) : startNew(game.level));
@@ -119,7 +145,7 @@ const lengthOf = (st) => st[st.length - 1].at + st[st.length - 1].len;
 /** The picture `t` seconds into a move. */
 function sceneAt(rec, st, t) {
   const f = game.facts[rec.night - 1];
-  const been = [f.job, ...game.history.filter((r) => r.night === rec.night && r.turn < rec.turn).map((r) => r.to)];
+  const been = [game.history.find((r) => r.night === rec.night).from, ...game.history.filter((r) => r.night === rec.night && r.turn < rec.turn).map((r) => r.to)];
   const part = (s) => Math.max(0, Math.min(1, (t - s.at) / s.len)), ease = (e) => e * e * (3 - 2 * e);
   const track = R.track(rec.kind, rec.from, rec.to), go = part(st[0]), walk = st.find((s) => s.do === "walk");
   const asks = f.asks.filter((q) => q.t < rec.turn);
@@ -131,26 +157,28 @@ function sceneAt(rec, st, t) {
     if (s.man !== undefined && t < s.at + s.len) busy = s.man;
   }
   return {
-    home: game.home, asks: asks.filter((q) => q.yes || q.t === undefined || q.t >= rec.turn - 2), alarm, sel: -1,
+    home: game.home, asks: asks.filter((q) => q.yes || q.t === undefined || q.t >= rec.turn - 2), alarm, sel: -1, fakes: f.fakes.filter((q) => q.t < rec.turn),
     trail: go < 1 ? trail(been) : trail([...been, rec.to]), you: R.along(track, ease(go)),
     officers: rec.men.length ? rec.men.map((o, i) => ({ p: R.along(o.path.length > 1 ? o.path.map((c) => R.corner(c)) : [R.corner(o.path[0]), R.corner(o.path[0])], ease(walk ? part(walk) : 1)), busy: i === busy })) : rec.before.map((c) => ({ p: R.corner(c) })),
     jobs: [],
   };
 }
-/** The line you left through the streets of tonight. */
-function trail(streets) {
+/** The line you left through the town tonight. */
+function trail(spots) {
   const recs = game.history.filter((r) => r.night === (tape ? game.history[tape.n].night : anim ? anim.rec.night : game.night));
-  return streets.length < 2 ? [] : streets.slice(1).flatMap((s, i) => { const pts = R.track(recs[i].kind, streets[i], s); return i ? pts.slice(1) : pts; });
+  return spots.length < 2 ? [] : spots.slice(1).flatMap((s, i) => { const pts = R.track(recs[i].kind, spots[i], s); return i ? pts.slice(1) : pts; });
 }
 
 function act(a) {
   if (state !== "play" || anim || !game.act(a)) return false;
   sound.unlock(); haptic(10); keep();
-  sel = -1; way = "walk";
-  if (a.do === "hide" || a.do === "job") { sound.play(a.do === "job" ? "job" : "home"); learn(); refresh(); return true; }
+  sel = -1; pair = []; way = "walk";
+  if (a.do === "fake") { sound.play("fake"); refresh(); return true; }
+  if (a.do === "hide" || a.do === "job") { sound.play(a.do === "job" ? "job" : "home"); learn(); look(); refresh(); return true; }
   sound.play(a.do);
   const rec = game.history[game.history.length - 1], st = steps(rec);
   anim = { rec, st, t0: secs(), len: calm ? 0.05 : lengthOf(st), heard: 0 };
+  if (R.zoomed) R.go(game.map.spots[a.s].x, game.map.spots[a.s].y, R.cam.z, calm);
   refresh();
   return true;
 }
@@ -167,6 +195,7 @@ function settle() {
   anim = null;
   learn();
   if (over(game)) return finish();
+  if (game.status === "job") look();
   refresh();
 }
 
@@ -184,18 +213,19 @@ function goButton({ label, say = "", bad = false, a = null, off = false, id = "g
   if (a) b.onclick = () => act(a);
   return b;
 }
-/** How many officers can walk to this street and still have time to do something there. */
-const near = (s) => (game.turn + 1 > C.head ? game.officers.filter((o) => game.map.to[o][s] < C.busy).length : 0);
+/** How many officers can walk to this spot and still have time to do something there. */
+const near = (s) => (game.turn + 1 > C.head && !shielded(game.now, s) ? game.officers.filter((o) => game.map.to[o][s] < C.busy).length : 0);
 
 /** What the officers did after your last move. */
 function news() {
   const g = game, r = g.history[g.history.length - 1];
-  if (!g.turn) return _t("tip.1");
+  if (!g.turn) return _t(g.now.jobs.length > 1 ? "tip.double" : "tip.1");
   if (save.tips < 3 && g.night === 1 && g.turn < 3) return _t("tip." + (g.turn + 1));
   const asks = r.men.flatMap((m) => m.asks), yes = asks.filter((q) => q.yes), raid = r.men.filter((m) => m.arrest !== null), out = [];
   if (raid.length) out.push(`<span class="good">${_t("n.fail", { street: nameOf(raid[0].arrest) })}</span>`);
   if (yes.length) out.push(`<span class="bad">${yes.length === 1 ? _t("n.trace", { street: nameOf(yes[0].s) }) : _t("n.traces", { n: yes.length, street: yes.map((q) => nameOf(q.s)).join(", ") })}</span>`);
   else if (!raid.length) out.push(_t("n.none", { n: asks.length }));
+  if (Math.floor(g.traces / C.fake) > Math.floor((g.traces - yes.length) / C.fake)) out.push(`<span class="good">${_t("n.fake")}</span>`);
   return out.join(" ");
 }
 
@@ -209,26 +239,32 @@ function refresh() {
   const kids = [], last = el("div", "last");
   if (g.status === "hide") {
     kids.push(el("p", "where", _t("hide.title")), el("p", "news", _t("hide.text")));
-    if (sel < 0) { const any = goButton({ label: _t("hide.any"), id: "any" }); any.onclick = () => { sel = Math.floor(Math.random() * g.map.streets.length); refresh(); }; last.append(any); }
+    if (sel < 0) { const any = goButton({ label: _t("hide.any"), id: "any" }); any.onclick = () => { sel = Math.floor(Math.random() * g.map.spots.length); refresh(); }; last.append(any); }
     else last.append(goButton({ label: _t("hide.go", { street: nameOf(sel) }), a: { do: "hide", s: sel } }));
   } else if (g.status === "job") {
-    const ok = sel >= 0 && g.can({ do: "job", s: sel });
-    kids.push(el("p", "where", _t("job.title")), el("p", "news", g.night > 1 ? `<span class="good">${_t("job.home")}</span> ${_t("job.homes", { n: left })}` : _t("job.text")));
-    last.append(sel < 0 ? goButton({ label: _t("job.text").split(".")[0], off: true }) : goButton({ label: _t("job.go", { street: nameOf(sel) }), say: ok ? _t("toHome", { n: g.map.steps[sel][g.home] }) : _t("job.close"), off: !ok, a: { do: "job", s: sel } }));
+    const open = g.jobs(), ok = sel >= 0 && open.includes(sel), two = g.double;
+    kids.push(el("p", "where", _t(two ? "job.title2" : "job.title")), el("p", "news", (g.night > 1 ? `<span class="good">${_t("job.home")}</span> ${_t("job.homes", { n: left })} ` : "") + (two ? (pair.length < 2 ? _t("job.text2") : "") : g.night > 1 ? "" : _t("job.text"))));
+    const say = ok ? _t("toHome", { n: g.map.steps[sel][g.home] }) : _t("job.close", { n: C.minJob });
+    last.append(sel < 0 ? goButton({ label: _t(two ? "job.tap2" : "job.tap"), off: true })
+      : !ok ? goButton({ label: nameOf(sel), say, off: true })
+      : two && pair.length < 2 ? goButton({ label: _t("job.first", { street: nameOf(sel) }), say: _t("job.second"), off: true })
+      : two ? goButton({ label: _t("job.go2", { a: nameOf(pair[0]), b: nameOf(sel) }), say: _t("job.start2", { n: g.map.steps[sel][g.home] }), a: { do: "job", s: sel, first: pair[0] } })
+      : goButton({ label: _t("job.go", { street: nameOf(sel) }), say, a: { do: "job", s: sel } }));
     if (g.night > 1) last.append(eyeButton());
   } else {
     if (g.turn >= 3) save.tips = 3;
-    const can = { walk: g.options("walk"), cab: g.options("cab"), yard: g.options("yard") };
+    const can = { walk: g.options("walk"), cab: g.options("cab"), yard: g.options("yard") }, times = { cab: g.cabs, yard: g.yards, fake: g.fakes };
     const ways = el("div", "ways");
-    for (const k of ["walk", "cab", "yard"]) {
-      const b = el("button", "way", _t("do." + k) + (k === "walk" ? "" : ` <small>${_t("times", { n: k === "cab" ? g.cabs : g.yards })}</small>`));
-      b.type = "button"; b.dataset.way = k; b.disabled = !can[k].length; b.setAttribute("aria-pressed", way === k);
-      b.onclick = () => { way = k; if (!can[k].includes(sel)) sel = -1; sound.play("tap"); refresh(); };
+    for (const k of ["walk", "cab", "yard", "fake"]) {
+      const b = el("button", "way", _t("do." + k) + (k === "walk" ? "" : ` <small>${_t("times", { n: times[k] })}</small>`));
+      b.type = "button"; b.dataset.way = k; b.disabled = k === "fake" ? !g.fakes : !can[k].length; b.setAttribute("aria-pressed", way === k);
+      b.onclick = () => { way = k; if (k !== "fake" && !can[k].includes(sel)) sel = -1; sound.play("tap"); refresh(); };
       ways.append(b);
     }
     kids.push(el("p", "news", way === "walk" ? (can.walk.length ? news() : `<span class="bad">${_t("say.shut")}</span>`) : _t("say." + way)), ways);
     const n = sel < 0 ? 0 : near(sel);
-    last.append(sel < 0 ? goButton({ label: _t("go.none"), off: true })
+    last.append(sel < 0 ? goButton({ label: _t(way === "fake" ? "go.nofake" : "go.none"), off: true })
+      : way === "fake" ? goButton({ label: _t("go.fake", { street: nameOf(sel) }), off: !g.can({ do: "fake", s: sel }), a: { do: "fake", s: sel } })
       : sel === g.home ? goButton({ label: _t("go.home"), say: nameOf(sel), a: { do: way, s: sel } })
       : goButton({ label: _t("go." + way, { street: nameOf(sel) }), say: _t("go.near", { n }), bad: n > 0, a: { do: way, s: sel } }), eyeButton());
   }
@@ -245,21 +281,60 @@ function hud() {
   $("hudLeft").textContent = run ? _t("left", { n: C.moves - turn }) : "";
   const E = $("hudPips");
   E.innerHTML = run ? Array.from({ length: C.moves }, (_, i) => `<i class="${i < C.moves - turn ? "on" : ""}"></i>`).join("") : "";
-  E.classList.toggle("low", C.moves - turn < 4);
+  E.classList.toggle("low", C.moves - turn < 5);
 }
-$("cv").addEventListener("pointerup", (e) => {
-  sound.unlock();
+/** A tap on the map, at a page point. */
+function tap(px, py) {
   if (state !== "play") return;
   if (anim) { hear(anim, Infinity); settle(); return; } // seen it: on with the game
-  const g = game, among = g.status === "run" ? g.options(way) : g.status === "job" ? g.map.nights[g.night - 1] : [];
-  const i = R.hit(e.clientX, e.clientY, among);
-  if (i < 0 || (among.length && !among.includes(i))) { sel = -1; refresh(); return; }
-  // A second tap on the same street goes there.
+  const g = game, among = g.status === "job" ? g.map.nights[g.night - 1] : g.status === "run" && way !== "fake" ? g.options(way) : [];
+  const i = R.hit(px, py, among);
+  if (i < 0 || (among.length && !among.includes(i))) { sel = -1; pair = []; refresh(); return; }
+  // A second tap on the same spot goes there.
   if (i === sel && g.status === "run") { act({ do: way, s: i }); return; }
+  if (g.status === "job" && g.double) {
+    // The first bag, then the second one; a chosen bag again takes it back.
+    if (!g.jobs().includes(i)) pair = [];
+    else if (pair.includes(i)) { pair = pair.filter((s) => s !== i); sound.play("tap"); sel = pair.at(-1) ?? -1; refresh(); return; }
+    else pair = [...pair.slice(0, 1), i];
+  }
   sel = i;
   sound.play("tap");
   refresh();
+}
+// One finger taps or moves the view, two zoom it; so does a mouse wheel.
+const fingers = new Map();
+let moved = false;
+const middle = () => { const f = [...fingers.values()], n = f.length; return { x: f.reduce((a, p) => a + p.x, 0) / n, y: f.reduce((a, p) => a + p.y, 0) / n, d: n > 1 ? Math.hypot(f[0].x - f[1].x, f[0].y - f[1].y) : 0 }; };
+/** The zoom you leave it at is how close the game stays. */
+function keepZoom() { zoomButton(); if (state === "play" && game.status === "run") { save.zoom = R.zoomed ? R.cam.z : 1; writeSave(); } }
+const cv = $("cv");
+cv.addEventListener("pointerdown", (e) => {
+  sound.unlock();
+  if (e.button > 0) return;
+  if (!fingers.size) moved = false; else moved = true;
+  fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY });
+  try { cv.setPointerCapture(e.pointerId); } catch (err) { /* already gone */ }
 });
+cv.addEventListener("pointermove", (e) => {
+  const f = fingers.get(e.pointerId);
+  if (!f) return;
+  if (!moved && Math.hypot(e.clientX - f.x0, e.clientY - f.y0) < 10) return;
+  const a = middle();
+  moved = R.held = true;
+  f.x = e.clientX; f.y = e.clientY;
+  const b = middle();
+  R.drag(a.x, a.y, b.x - a.x, b.y - a.y, a.d > 0 ? b.d / a.d : 1);
+  kick();
+});
+function lift(e) {
+  if (!fingers.delete(e.pointerId) || fingers.size) return;
+  R.held = false;
+  if (moved) { keepZoom(); kick(); } else if (e.type === "pointerup") tap(e.clientX, e.clientY);
+}
+cv.addEventListener("pointerup", lift);
+cv.addEventListener("pointercancel", lift);
+cv.addEventListener("wheel", (e) => { e.preventDefault(); R.drag(e.clientX, e.clientY, 0, 0, Math.exp(-e.deltaY * 0.0015)); keepZoom(); kick(); }, { passive: false });
 
 // ---- Watching it back ----------------------------------------------------------------------------------------------
 const PLAY = GameNav.icon("play"), PAUSE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M8.5 5.5v13M15.5 5.5v13"/></svg>';
@@ -269,9 +344,10 @@ function watch() {
   toTape(0);
   $("panel").replaceChildren();
   setState("replay");
+  zoomButton();
   refresh();
 }
-function toTape(n) { const r = game.history[n]; Object.assign(tape, { n, t0: secs(), st: steps(r), belief: game.beliefAt(r.night, r.turn) }); tape.len = lengthOf(tape.st); }
+function toTape(n) { const r = game.history[n]; Object.assign(tape, { n, t0: secs(), st: steps(r), belief: game.beliefAt(r.night, r.turn) }); tape.len = lengthOf(tape.st); if (R.zoomed) look(); }
 function story(r) {
   const out = [r.end === "home" ? _t("r.home") : _t("r." + r.kind, { street: nameOf(r.to) })];
   for (const m of r.men) {
@@ -309,10 +385,10 @@ function kick() { if (!raf) raf = requestAnimationFrame(frame); }
 let lastDraw = 0;
 /** The town while you think. */
 function scene() {
-  const g = game, run = g.status === "run", f = g.now;
+  const g = game, run = g.status === "run", f = g.now, lit = run && way !== "fake" ? g.options(way) : [];
   return {
-    streets: run ? g.options(way) : [], sel, home: g.home,
-    jobs: g.status === "job" ? g.map.nights[g.night - 1].map((s) => ({ s, on: g.can({ do: "job", s }) })) : [],
+    spots: lit, ways: way === "walk" ? lit.map((s) => R.track("walk", g.at, s)) : [], sel: g.status === "job" && g.double && pair.length ? -1 : sel, home: g.home,
+    jobs: g.status === "job" ? g.map.nights[g.night - 1].map((s) => ({ s, on: g.jobs().includes(s), nr: pair.indexOf(s) + 1 })) : [], fakes: run ? f.fakes : [],
     trail: run ? trail(g.path) : [], you: run ? R.mid(g.at) : null,
     officers: g.status === "hide" ? [] : g.officers.map((c) => ({ p: R.corner(c) })),
     // Every trace of tonight stays; a "nobody saw him" only for two turns, it's old news after that.
@@ -323,7 +399,7 @@ function frame() {
   raf = 0;
   const now = secs();
   if (!game || document.hidden) return;
-  const time = calm ? 0 : now;
+  const time = calm ? 0 : now, moving = R.glide(now) || R.held;
   if (state === "replay") {
     const r = game.history[tape.n], t = tape.on && !calm ? now - tape.t0 : tape.len;
     R.draw({ time, ...sceneAt(r, tape.st, Math.min(t, tape.len)), belief: tape.belief });
@@ -331,7 +407,7 @@ function frame() {
       if (tape.n < game.history.length - 1) toTape(tape.n + 1); else tape.on = false;
       tapePanel();
     }
-    if (tape.on || !calm) kick();
+    if (tape.on || moving || !calm) kick();
     return;
   }
   if (anim) {
@@ -343,8 +419,8 @@ function frame() {
     return;
   }
   // About 24 frames a second is enough while you think.
-  if (now - lastDraw > 0.04) { lastDraw = now; R.draw({ time, ...scene() }); }
-  if (state === "play" && !calm) kick();
+  if (moving || now - lastDraw > 0.04) { lastDraw = now; R.draw({ time, ...scene() }); }
+  if (moving || (state === "play" && !calm)) kick();
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { if (tape) tape.t0 = secs(); if (anim) { anim.t0 = secs(); anim.heard = 0; } kick(); } });
 addEventListener("resize", () => { R.layout(); lastDraw = 0; kick(); });
@@ -374,7 +450,7 @@ const nav = GameNav.create({
     state === "play" && { icon: "restart", label: _t("restart"), onSelect() { begin(new Game(game.seed, game.level), kind); } },
     { icon: "sound", label: _t("sound"), checked: save.sound, onToggle(on) { save.sound = sound.on = on; writeSave(); } },
     { icon: "tap", label: _t("haptics"), checked: save.haptics, onToggle(on) { save.haptics = on; writeSave(); } },
-    { icon: "help", label: _t("how"), html: "<ul>" + [1, 2, 3, 4, 5, 6].map((n) => "<li>" + _t("how." + n) + "</li>").join("") + "</ul>" },
+    { icon: "help", label: _t("how"), html: "<ul>" + [1, 2, 3, 4, 5, 6, 7].map((n) => "<li>" + _t("how." + n, { moves: C.moves, cabs: C.cabs, fake: C.fake }) + "</li>").join("") + "</ul>" },
     { icon: "view", label: _t("legend"), html: _t("legend.text") },
     state === "menu" && GameNav.language(),
   ],
@@ -383,7 +459,7 @@ const navBar = GameNav.bar(nav);
 document.body.append(navBar);
 function placeNav() {
   if (state === "menu" || state === "over") { navBar.append(nav.back, nav.menu); if (state === "menu") nav.setBack(); else nav.setBack(toMenu, _t("backToMenu")); }
-  else { $("hud").prepend(nav.back); $("hud").append(nav.menu); nav.setBack(tape ? endTape : toMenu, _t("backToMenu")); }
+  else { $("hud").prepend(nav.back); $("hud").append(nav.menu); nav.setBack(state === "replay" ? endTape : toMenu, _t("backToMenu")); }
 }
 function toMenu() {
   if (anim) { anim = null; if (over(game)) return finish(); }
@@ -391,6 +467,9 @@ function toMenu() {
   refreshMenu();
   setState("menu");
 }
+
+// The street names are part of a picture that's kept: draw it again once their letters are here.
+document.fonts?.load('600 12px "Barlow Semi Condensed"').then(() => { R.whole = R.sharp = null; lastDraw = 0; kick(); });
 
 // ---- Start: the menu over a map ---------------------------------------------------------------------------------------
 game = new Game(7, "normal");
@@ -401,6 +480,10 @@ setState("menu");
 window.LieLow = {
   get state() { return state; }, get game() { return game; }, get busy() { return !!anim; }, get tape() { return tape; }, get save() { return save; }, get left() { return left; },
   startNew, startDaily, act, toMenu, watch,
-  /** Page point in the middle of a street, for the tests. */
+  /** Go on with a game, or with a saved one, for the tests. */
+  show: (g) => begin(g instanceof Game ? g : Game.load(g), "free"),
+  /** The view: how far it's zoomed in, and whether it's still moving. */
+  get zoom() { return R.cam.z; }, get gliding() { return !!R.goal; },
+  /** Page point of a spot, for the tests. */
   point: (i) => { const [x, y] = R.mid(i); return [x + R.left, y + R.top]; },
 };
