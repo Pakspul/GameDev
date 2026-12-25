@@ -494,6 +494,34 @@ class Build:
         """A hidden screw: put it where another part covers host."""
         return self.scr(host, p, n, True, min_cx)
 
+    def join(self):
+        """Join a part's decorations that share a material (and minCx, and decal) into one mesh each, or into
+        the part itself if it has that material and its own collision shape: fewer draw calls, and the same look. Call it before bake_shading(), once everything is in place; the hosts keep their names."""
+        n = 0
+        for host in [o for o in bpy.context.scene.objects if o.parent is None and o.type == 'MESH']:
+            groups = {}
+            if not host.modifiers and any(o.name.endswith('_proxy') for o in host.children):
+                groups[host.data.materials[0].name, 0, 0] = [host]
+            for o in host.children:
+                if o.type == 'MESH' and not o.name.endswith('_proxy') and not o.modifiers and not o.children and len(o.data.materials) == 1:
+                    groups.setdefault((o.data.materials[0].name, o.get('minCx', 0), o.get('decal', 0)), []).append(o)
+            for g in groups.values():
+                if len(g) < 2:
+                    continue
+                bm = bmesh.new()
+                back = g[0].matrix_world.inverted()
+                for o in g:
+                    k = len(bm.verts)
+                    bm.from_mesh(o.data)
+                    bm.verts.ensure_lookup_table()
+                    bmesh.ops.transform(bm, matrix=back @ o.matrix_world, verts=bm.verts[k:])
+                bm.to_mesh(g[0].data)
+                bm.free()
+                for o in g[1:]:
+                    bpy.data.objects.remove(o, do_unlink=True)
+                    n += 1
+        return n
+
     def save(self, root, name):
         """Save blender/unscrew/<name>.blend, export games/unscrew/real/<name>.glb and print the budget figures."""
         import os
@@ -868,6 +896,19 @@ def bolts(sh, pts, n, r=0.022, h=0.014, seg=6):
     return sh
 
 
+def _tile(sh, q, lift, lean, rng):
+    """One brick or shingle: a low block on the four corners q = [(point, normal), ...], the first two its lower edge."""
+    k = lift * rng.uniform(0.75, 1.15)
+    up = [k + lean, k + lean, k, k]
+    lo = [sh.bm.verts.new(p - n * 0.004) for p, n in q]
+    hi = [sh.bm.verts.new(p + n * t) for (p, n), t in zip(q, up)]
+    fs = [sh.bm.faces.new(hi)] + [sh.bm.faces.new((lo[i], lo[(i + 1) % 4], hi[(i + 1) % 4], hi[i])) for i in range(4)]
+    fs[0].normal_update()
+    if fs[0].normal.dot(q[0][1]) < 0:
+        for f in fs:
+            f.normal_flip()
+
+
 def slates(shapes, surf, half, v0, v1, w=0.2, h=0.08, gap=0.014, lift=0.014, weights=(0.75, 0.25), rng=None, skip=None, stagger=0.5, lean=0.0):
     """Courses of separate bricks, tiles or shingles on a surface, each a low block of its own, so the joints are real grooves.
     surf(u, v) -> (point, normal); half(v) is half the width at v. shapes get the bricks by weights: one Shape per colour.
@@ -883,18 +924,62 @@ def slates(shapes, surf, half, v0, v1, w=0.2, h=0.08, gap=0.014, lift=0.014, wei
             u += w
             if d - c < 0.03 or (skip and skip(c, d, a, b)):
                 continue
-            sh = rng.choices(shapes, weights[:len(shapes)])[0]
-            q = [surf(c, a), surf(d, a), surf(d, b), surf(c, b)]
-            k = lift * rng.uniform(0.75, 1.15)
-            up = [k + lean, k + lean, k, k]
-            lo = [sh.bm.verts.new(p - n * 0.004) for p, n in q]
-            hi = [sh.bm.verts.new(p + n * t) for (p, n), t in zip(q, up)]
-            fs = [sh.bm.faces.new(hi)] + [sh.bm.faces.new((lo[i], lo[(i + 1) % 4], hi[(i + 1) % 4], hi[i])) for i in range(4)]
-            fs[0].normal_update()
-            if fs[0].normal.dot(q[0][1]) < 0:
-                for f in fs:
-                    f.normal_flip()
+            _tile(rng.choices(shapes, weights[:len(shapes)])[0], [surf(c, a), surf(d, a), surf(d, b), surf(c, b)], lift, lean, rng)
     return shapes
+
+
+def round_slates(shapes, surf, a0, a1, v0, v1, w=0.2, h=0.1, gap=0.014, lift=0.014, weights=(0.75, 0.25), rng=None, skip=None, lean=0.0):
+    """Like slates(), for towers and cones: surf(a, v) -> (point, normal) with a an angle. Every course gets as many tiles as fit
+    round it at that height, so they stay upright where a cone narrows. skip(a0, a1, v0, v1) leaves tiles out."""
+    rows = max(1, round((v1 - v0) / h))
+    h = (v1 - v0) / rows
+    for r in range(rows):
+        a, b = v0 + r * h + gap / 2, v0 + (r + 1) * h - gap / 2
+        rad = (surf(a0 + 0.05, a)[0] - surf(a0, a)[0]).length / 0.05
+        n = max(2, round(rad * (a1 - a0) / w))
+        st = (a1 - a0) / n
+        g = gap / 2 / max(rad, 0.02)
+        for k in range(n + r % 2):
+            c, d = a0 + (k - 0.5 * (r % 2)) * st, a0 + (k + 1 - 0.5 * (r % 2)) * st
+            c, d = max(c, a0) + g, min(d, a1) - g
+            if d - c < 0.2 * st or (skip and skip(c, d, a, b)):
+                continue
+            _tile(rng.choices(shapes, weights[:len(shapes)])[0], [surf(c, a), surf(d, a), surf(d, b), surf(c, b)], lift, lean, rng)
+    return shapes
+
+
+def crag(f, lo, hi, warp, step=0.22, coarse=0.6):
+    """Rock: a box cut into a grid whose every point is moved by warp(p) -> p. As warp only looks at the place, two pieces of rock
+    side by side still fit. The Fine shape f gets it as its look (flat facets) and, with a coarser grid, as its collision shape."""
+    lo, hi = Vector(lo), Vector(hi)
+
+    def add(bm, st):
+        n = [max(1, round((hi[k] - lo[k]) / st)) for k in range(3)]
+        vs = {}
+
+        def at(i, j, k):
+            key = (i, j, k)
+            if key not in vs:
+                vs[key] = bm.verts.new(warp(Vector((lo.x + (hi.x - lo.x) * i / n[0], lo.y + (hi.y - lo.y) * j / n[1], lo.z + (hi.z - lo.z) * k / n[2]))))
+            return vs[key]
+        fs = []
+        for ax in range(3):
+            u, v = (ax + 1) % 3, (ax + 2) % 3
+            for end in (0, n[ax]):
+                for i in range(n[u]):
+                    for j in range(n[v]):
+                        q = []
+                        for a, b in ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)):
+                            k = [0, 0, 0]
+                            k[ax], k[u], k[v] = end, a, b
+                            q.append(at(*k))
+                        if not end:
+                            q.reverse()
+                        fs += [bm.faces.new((q[0], q[1], q[2])), bm.faces.new((q[0], q[2], q[3]))] if (i + j) % 2 else [bm.faces.new((q[0], q[1], q[3])), bm.faces.new((q[1], q[2], q[3]))]
+        bmesh.ops.recalc_face_normals(bm, faces=fs)
+    add(f.bm, step)
+    add(f.px.bm, coarse)
+    return f
 
 
 def thatch(sh, surf, half, v0, v1, step=0.055, course=0.36, lift=0.012, ledge=0.035, rough=0.014, seed=0.0, fringe=0.03):
@@ -956,13 +1041,15 @@ def spokes(sh, c, axis, r, n=4, w=0.075, h=0.07):
     return sh
 
 
-def figure(b, name, coat, c, h=0.72, legs='wood_b', arms=((-0.17, -0.06, 0.4), (0.17, -0.06, 0.4)), min_cx=0.0):
+def figure(b, name, coat, c, h=0.72, legs='wood_b', arms=((-0.17, -0.06, 0.4), (0.17, -0.06, 0.4)), min_cx=0.0, half=None):
     """A little person of height h standing at c, looking to the front (-y): a part of Build b, without screws or a hat.
+    half: half the width and depth of the collision shape; 0.16 or more hides an anchor under the feet.
     It needs the materials 'skin' and 'black'; arms are the hands' places for h = 0.72."""
     V = lambda x, y, z: Vector((x, y, z))  # noqa: E731
     k = h / 0.72
     f = Fine()
-    f.px.box(c + V(-0.18, -0.14, 0) * k, c + V(0.18, 0.14, 0.74) * k, 0)
+    hx, hy = half or (0.18 * k, 0.14 * k)
+    f.px.box(c + V(-hx, -hy, 0), c + V(hx, hy, 0.74 * k), 0)
     f.look(lambda q: blend(q, [(c + V(0, 0, 0.36) * k, (0.125 * k, 0.1 * k, 0.17 * k)), (c + V(0, 0, 0.47) * k, (0.12 * k, 0.085 * k, 0.07 * k))] +
                            [(c + (V(s * 0.13, 0, 0.47) * 0.5 + V(*a) * 0.5) * k, (0.05 * k, 0.05 * k, 0.1 * k)) for s, a in zip((-1, 1), arms)], 0.045))
     p = b.part(name, coat, f, min_cx)
@@ -979,6 +1066,57 @@ def figure(b, name, coat, c, h=0.72, legs='wood_b', arms=((-0.17, -0.06, 0.4), (
     for s in (-1, 1):
         ey.blob(c + V(s * 0.03, -0.074, 0.635) * k, (0.009 * k, 0.008 * k, 0.012 * k), seg=6, rings=4)
     b.deco(p, 'black', ey)
+    return p
+
+
+def horse(b, name, c, turn=0.0, m='horse', min_cx=0.0, saddle='saddle'):
+    """A horse standing at c, looking along +x (turned by turn), saddled: a part of Build b, with one screw on the saddle.
+    It needs the materials 'mane', 'black' and 'wood_b', besides its own."""
+    V = lambda x, y, z: Vector((x, y, z))  # noqa: E731
+    rot = Matrix.Rotation(turn, 3, 'Z')
+    P = lambda x, y, z: c + rot @ V(x, y, z)  # noqa: E731
+    X = rot @ V(1, 0, 0)
+    D2R = math.pi / 180
+    fr = Matrix.Translation(c) @ rot.to_4x4()
+    f = Fine()
+    f.px.box(V(-0.5, -0.17, 0.0), V(0.42, 0.17, 1.02), 0, fr).box(V(0.3, -0.1, 0.55), V(0.66, 0.1, 1.2), 0, fr)
+    e = lambda o, r: (P(*o), r, (rot.to_4x4()).to_quaternion())  # noqa: E731
+    f.look(lambda q: blend(q, [e((-0.24, 0, 0.72), (0.23, 0.175, 0.19)), e((0.0, 0, 0.71), (0.22, 0.16, 0.17)), e((0.22, 0, 0.74), (0.19, 0.16, 0.19)),
+                               e((0.38, 0, 0.88), (0.13, 0.085, 0.15)), e((0.48, 0, 1.0), (0.12, 0.075, 0.12)), e((0.6, 0, 1.0), (0.13, 0.075, 0.085)), e((0.72, 0, 0.92), (0.1, 0.06, 0.07)),
+                               e((-0.33, 0.09, 0.55), (0.08, 0.06, 0.14)), e((-0.33, -0.09, 0.55), (0.08, 0.06, 0.14)), e((0.25, 0.09, 0.55), (0.065, 0.055, 0.13)), e((0.25, -0.09, 0.55), (0.065, 0.055, 0.13))], 0.04))
+
+    def limbs(q):
+        for x, k in ((0.25, 0.02), (-0.33, -0.05)):
+            for y in (-0.095, 0.095):
+                d = 0.05 if y > 0 else -0.03
+                q.tube([P(x, y, 0.56), P(x + k * 0.6 + d * 0.5, y, 0.34), P(x + k + d, y, 0.3), P(x + d * 0.7, y, 0.08)], [0.055, 0.036, 0.038, 0.03], seg=10)
+        for y in (-0.045, 0.045):
+            q.cyl(P(0.5, y, 1.13), 0.026, 0.11, axis=rot @ V(-0.1, y * 2, 1), r2=0.004, seg=8)
+    f.look(limbs)
+    p = b.part(name, m, f, min_cx)
+    mn = Shape()
+    for x in (0.25, -0.33):
+        for y in (-0.095, 0.095):
+            mn.cyl(P(x + (0.05 if y > 0 else -0.03) * 0.7 + 0.008, y, 0.042), 0.047, 0.084, r2=0.036, seg=10)
+    blend(mn, [e((0.42, 0, 1.08), (0.05, 0.03, 0.06)), e((0.36, 0, 1.02), (0.05, 0.035, 0.07)), e((0.29, 0, 0.95), (0.05, 0.035, 0.06)), e((0.52, 0, 1.1), (0.05, 0.03, 0.035))], 0.03)
+    mn.tube([P(-0.45, 0, 0.82), P(-0.55, 0, 0.75), P(-0.58, 0, 0.55), P(-0.56, 0.01, 0.36)], [0.03, 0.05, 0.055, 0.012], seg=10)
+    b.deco(p, 'mane', mn)
+    ey = Shape()
+    for y in (-0.068, 0.068):
+        ey.blob(P(0.585, y, 1.02), (0.014, 0.012, 0.015), seg=8, rings=5)
+    b.deco(p, 'black', ey)
+    sd = Shape()
+    n, k = 8, 10
+    sheet(sd, [[P(-0.2 + 0.3 * i / n, 0.182 * math.sin((-95 + 190 * j / k) * D2R), 0.71 + (0.196 + 0.03 * (abs(i / n - 0.5) * 2) ** 3) * math.cos((-95 + 190 * j / k) * D2R)) for j in range(k, -1, -1)] for i in range(n + 1)], 0.03)
+    b.deco(p, saddle, sd)
+    hs = Shape()
+    hs.blob(P(-0.05, 0, 0.91), (0.11, 0.11, 0.05), seg=14, rings=8)
+    hs.blob(P(0.07, 0, 0.955), (0.024, 0.024, 0.045), seg=8, rings=6)
+    for y in (-0.19, 0.19):
+        bar(hs, P(-0.03, y, 0.75), P(-0.03, y, 0.48), 0.02, 0.02, side=X)
+        torus(hs, P(-0.03, y, 0.44), 0.04, 0.01, axis=X, seg=12, ring=5)
+    b.deco(p, 'wood_b', hs)
+    b.scr(p, P(-0.05, 0, 0.955), UP, True, min_cx)
     return p
 
 
@@ -1260,3 +1398,35 @@ def export_glb(path):
                               export_materials='EXPORT', export_cameras=False, export_lights=False,
                               export_animations=False, export_skins=False, export_morph=False,
                               export_vertex_color='NAME', export_vertex_color_name=SHADE)
+    slim(path)
+
+
+def slim(path):
+    """Rewrite a .glb's vertex colours from 16 to 8 bits a channel: 4 bytes less for every vertex, and no difference to see."""
+    import json
+    import struct
+    data = open(path, 'rb').read()
+    n = struct.unpack('<I', data[12:16])[0]
+    doc, body = json.loads(data[20:20 + n]), data[28 + n:]
+    colours = {a for m in doc['meshes'] for p in m['primitives'] for k, a in p['attributes'].items() if k.startswith('COLOR_')}
+    views = {}
+    for i, a in enumerate(doc['accessors']):
+        views.setdefault(a.get('bufferView'), []).append(i)
+    out = bytearray()
+    for v, view in enumerate(doc['bufferViews']):
+        start = view.get('byteOffset', 0)
+        chunk = body[start:start + view['byteLength']]
+        acc = [doc['accessors'][i] for i in views.get(v, [])]
+        if len(acc) == 1 and views[v][0] in colours and acc[0]['componentType'] == 5123 and 'byteStride' not in view:
+            chunk = bytes((x + 128) // 257 for x in struct.unpack(f'<{len(chunk) // 2}H', chunk))
+            acc[0]['componentType'] = 5121
+            acc[0]['normalized'] = True
+        out += b'\0' * (-len(out) % 4)
+        view['byteOffset'], view['byteLength'] = len(out), len(chunk)
+        out += chunk
+    out += b'\0' * (-len(out) % 4)
+    doc['buffers'][0]['byteLength'] = len(out)
+    js = json.dumps(doc, separators=(',', ':')).encode()
+    js += b' ' * (-len(js) % 4)
+    with open(path, 'wb') as f:
+        f.write(struct.pack('<4sII', b'glTF', 2, 28 + len(js) + len(out)) + struct.pack('<I4s', len(js), b'JSON') + js + struct.pack('<I4s', len(out), b'BIN\0') + out)

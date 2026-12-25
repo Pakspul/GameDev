@@ -21,7 +21,6 @@ const PALS=[
   {main:'#e6d17a',dark:'#c4ab4c',light:'#f3e7b3',trim:'#8e7a2e',accent:'#fffbe8'},
   {main:'#a6d8d4',dark:'#6fb5af',light:'#d3efec',trim:'#3f8a84',accent:'#f2fffd'}];
 const WOOD=['#e2c08f','#d6b07c','#e8c99d'];
-const STONE=['#c9ccd3','#b7bcc6','#d6d8de'];
 
 /* ----- builder ----- */
 const FACES={
@@ -98,7 +97,7 @@ function cladBox(core,faces,o={}){
     if(faces.includes(f1)&&faces.includes(f2))box(0.3,h,0.3,o.postColor||shade(o.color||o.cols[0],0.8),core.mesh.localToWorld(V(sx*(w/2+t/2),0,sz*(d/2+t/2))),core.mesh.quaternion.clone(),{faces:[f1,f2],r:0.04})}
 function cladCyl(core,n,o={}){
   const{r,h}=core.cyl,t=o.t||PT,w=2*r*Math.tan(Math.PI/n)+t*0.5,ph=o.phase||0,cols=o.cols||[o.color],out=[];
-  for(let k=0;k<n;k++){const a=ph+k/n*Math.PI*2;if(o.keep&&!o.keep(a,k))continue;const lp=V(Math.cos(a)*(r+t/2),0,Math.sin(a)*(r+t/2));
+  for(let k=0;k<n;k++){const a=ph+k/n*Math.PI*2;const lp=V(Math.cos(a)*(r+t/2),0,Math.sin(a)*(r+t/2));
     out.push(box(w,h,t,cols[k%cols.length],core.mesh.localToWorld(lp),core.mesh.quaternion.clone().multiply(eul(0,Math.PI/2-a,0)),{faces:['+z'],r:0.03}))}
   return out}
 function win(host,f,a,b,w,h,gap,pal,o={}){
