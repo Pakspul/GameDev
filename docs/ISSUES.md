@@ -93,6 +93,7 @@ _No issues yet._
      - *25 December 2026, after that:* the robot and the giraffe, both gone from the 3D view at once. That leaves 4 models there (turtle, lighthouse, Mars rover, burger), and 24 in realism.
      - *25 December 2026, evening:* the burger and the Mars rover, both gone from the 3D view at once. That leaves 2 models there (turtle, lighthouse), and 26 in realism.
      - *25 December 2026, the end of it:* the lighthouse and the turtle, the last two. The code-built view is gone and realism is called 3D now, with 28 models.
+     - *25 December 2026, late:* an **airport** (industry), asked for as an airport version of the harbour crane. That makes 29, and the first that doesn't replace an older model.
   5. *To decide:* **Blender for some props** (below).
 - **Option: Blender.** Code gets us far, but some things are much easier to model by hand: faces and animals (the cat), sculpted soft shapes, and baked ambient occlusion (the soft darkening in corners that makes the reference look so smooth). The idea: model a handful of "hero" props in Blender, export them as glTF (`.glb`), and keep everything else (walls, floor, furniture, layout, colours) in code.
   - *How it would fit:* three.js r128 ships a non-module `GLTFLoader` (`examples/js/loaders/GLTFLoader.js`) that can be vendored next to `three.min.js`. Each asset still needs a simple proxy (box or cylinder) and slot positions for the screw rules: for example empty objects named `slot` in the Blender file, or a small JSON file next to it. Material slots stay recolourable, so themes still work.
