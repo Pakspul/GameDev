@@ -88,6 +88,7 @@ I18n.add({
     // slot: whale
     "obj.whale": "Whale",
     // slot: icecream
+    "obj.icecream": "Ice-cream cart",
     // slot: ufo
     // slot: jukebox
     // slot: farm
@@ -264,6 +265,7 @@ I18n.add({
     // slot: whale
     "obj.whale": "Walvis",
     // slot: icecream
+    "obj.icecream": "IJscokar",
     // slot: ufo
     // slot: jukebox
     // slot: farm

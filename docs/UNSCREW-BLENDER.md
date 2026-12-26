@@ -804,6 +804,29 @@ What it taught:
 
 <!-- slot: icecream -->
 
+### The ice-cream cart
+
+`icecream.py`: it's 37 degrees, and the penguins only took the job on the ice-cream cart for its freezer. No hand work, so running it again is safe. It has 179 parts, none static, and with `screws:[180,204,228,258]` no part is left out at any level. After the bake: 379 meshes, 162,897 triangles, 6.9 MB.
+
+- **The *Meeuw 7*** (gull) is a cargo tricycle with oranges and a lime for wheel hubs, a striped canopy and a giant cone that drips on it. A gull is the figurehead. On the counter ZELF OPGEGETEN (ate it ourselves) stands on the tubs, and of the four flavours only VIS (fish) is left. The father cycles, his children turn the pedals.
+- **In the box**, over two floors, the penguins live: bunk beds, a sofa, an ice bath, a reader, a slide.
+- **In front** is the queue: the surfer from the airport with his dog, a snowman who hasn't much time, a father with a child whose cone is taller than she is, a man who went red next to a lobster who already was. Under the cart SCHADUW (shade) is for rent, 1,- per hour.
+- **On the left** a dune with a thermometer that stops at 37 and has run over, and a rabbit by the sea (KONIJN IS AAN ZEE).
+- **On the right** the sea: a bath duck with sunglasses, a shark who asks for one scoop, 1 BOL A.U.B., an ice floe with a TE KOOP (for sale) sign, and fish that have left, because it's cooler in a washing-up bowl.
+- **Behind** is the PERSONEEL (staff) entrance: a queue for the freezer with a man in a penguin suit in it, an ice bear who delivers, a curling match on what is left of the rink, a bathing hut and a lifeguard's tower.
+- **In the sand** crabs run HOTEL ZANDZICHT (sand view), with the sandcastle as its front: a porter, five real stars on the wall, a hermit crab who only needs a parking place, KAMER 7 with ten slippers beside the bed, a hairdresser with a sea urchin in the chair, and WELLNESS. Lugworms serve spaghetti in DA WADPIER. A pirate lies on a towel beside his treasure, which is ice. Sardines sleep in a tin (VOL, full), two moles with snorkels dig NAAR ZEE (to the sea), and an octopus behind glass has eight arms and so eight cones.
+- **The last one:** in a vault of ice in the middle sits DIRECTIE (management): an emperor penguin with a lolly for a sceptre, at -37 degrees.
+- **How it comes apart:** the crowd first, then the cone, the canopy and the panels of the box, floor by floor. The burrows open outwards at any time, the sand comes off after what stands on it, and the walls of ice need their blocks of sand gone.
+- **The look:** `look:'beach'`, noon with a horizon, sails and a plane that says HET IS WARM. The palettes are a yellow cart with violet, a red one with navy, the same red on a turquoise sea, and a pink one with mint.
+
+What it taught:
+
+- **Two proxy boxes that touch are one box too many.** With exactly the same face, the game counts one crossing where there are two, and everything under them reads as inside. Let them overlap by 0.04.
+- **A hidden screw needs a thick cover.** Floors, platforms and rafts of 0.135 hide a screw, those of 0.1 don't, and the cover has to reach 0.15 past the screw on every side.
+- **The way in is the way to be seen.** The penguins inside only show because the counter is open on all sides and the canopy sits high. From the start view a face under a canopy is still half hidden, so the loud things (cones, bottles, tubs) stand on the edge.
+- **Lettering at the back of a burrow stands forward.** At 0.06 from the wall the rounded roof swallowed the first letters; at 0.17 it's free.
+- **For the kit:** `penguin()`, `crab()`, `gull_()` and `worm()` return a body and its details, to put in a room, on a bench or on a bicycle. `up()` with `us()` and `ua()` builds a whole vehicle in a turned frame of its own. `nook()` and `nook_being()` place a thing in burrow (i, j) with its screw in front. `fine()` is a box for a look with a grid for the shading.
+
 <!-- slot: ufo -->
 
 <!-- slot: jukebox -->
