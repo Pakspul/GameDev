@@ -696,7 +696,53 @@ What it taught:
 
 <!-- slot: piano -->
 
+### The grand piano
+
+`piano.py`: the concert starts in seven minutes, and the pianist has stage fright and is hiding in the piano. No hand work, so running it again is safe. It has 179 parts, none static, and with `screws:[180,204,228,258]` no part is left out at any level. After the bake: 387 meshes, 165,874 triangles, 7.0 MB.
+
+- **The piano** is the biggest thing on it: a black concert grand of the make NACHTEGAAL (nightingale), with its lid open, a gilded iron frame with round holes, steel and copper strings, hammers, 22 white keys and a lyre with pedals. A cat walks on the keys, and the music on the desk is the VLOOIENMARS (march of the fleas).
+- **On the left** the spotlight shines on an empty stool. The page turner has a very long hook.
+- **In front** half an orchestra kills time. The violins play table tennis, the soprano has a frog in her throat (*een kikker in de keel*) and the doctor has a look, the flautist plays a baguette, the trombone lifts her hat, a real nightingale nests in the tuba, the cellist sleeps, the timpani are full of pea soup, the harp slices eggs, and the triangle player has until MAAT 412 (bar 412). One chair is empty: BAS ???
+- **On the right** is LOGE 7, where one critic has written SAAI! (boring) before the start, over a cloakroom that has lost number 7.
+- **Behind the curtain** the manager knocks (NOG 7 MIN!) on a dressing room whose window has a rope of knotted sheets in it. A stagehand turns out to be lighter than his sandbag, the pantomime horse has a tea break, the lighting man fries an egg on a lamp, and there comes the missing double bass player, from the train station.
+- **In the piano:** a marching band of fleas under the keys, woodworms in hard hats, moths who dine on felt, and the pianist under a blanket with a torch, a cocoa, his rubber duck and a mouse who is good at this.
+- **Under the stage:** a flooded cellar with a choir of frogs (KIKKERKOOR), who still need a SOLIST?, a heron with a bib in the audience and a mouse who bails with a spoon; a trap lift with a ghost who learns his text (BOE); the machines for thunder and wind. In the soil a children's choir reads tadpoles in jars on a stave, two mice dance, and a bear with ear muffs wants no noise. Behind a bricked-up wall a mole in half a mask plays the organ for his only fan.
+- **How it comes apart:** the lid from its flap to the stick, then the strings and frame in thirds, the rim in five pieces that come off outwards, the keys, the soundboard, and the legs last, because each hides its screw under the keybed or the soundboard. Nothing on the curtain points at the piano: its screws are at the back and on top of the truss.
+- **The look:** `look:'concert'` (`dark:true`), the hall as you see it from the stage: three balconies with lamps and the seats below. The palettes are a black piano with red velvet, white with blue, wine red with green, and blue with orange.
+
+What it taught:
+
+- **Look through an arch from above.** The camera looks down, so through an arch 1 high you see the first 1.5 of a cellar's floor and nothing behind it. The cellar looked empty until everything stood at the front.
+- **The front of a stage is a sign.** VANAVOND, VLOOIENMARS, OM 7 UUR on the edge of the floor is the largest lettering on the model and cost no part.
+- **A curtain needs a lining.** One colour on both sides made the back as loud as the front. A second sheet of its own colour made it a backstage.
+- **A lid that leans is not a box.** The music desk's collision shape was an upright box round a slanted board, and the sheet music lay inside it. `px.box(..., fr)` in the board's own frame fixed that.
+- **For the kit:** `lighter()` halves the triangles of small smooth loose pieces (heads, frogs, tubes) after `cull_hidden()` and before the bake: 34,000 fewer here, and you can't see where. `fewer_bevels()` leaves the bevel off small boxes. `burrow(..., side)` cuts a smooth den in any of three faces. `arch_wall()` is a brick wall with an arch. `fiddle()` draws a violin, a cello or a bass.
+
 <!-- slot: whale -->
+
+### The whale
+
+`whale.py`: the whale has the hiccups, and that's bad news for the café in its belly. No hand work, so running it again is safe. It has 165 parts, none static, and with `screws:[180,204,228,258]` no part is left out at any level. After the bake: 330 meshes, 132,382 triangles, 5.4 MB.
+
+- **The whale** lies half in a block of sea, mouth open, tail up and eyebrows worried. HIK! From its blowhole comes a fountain with a guest of the café on top, chair and all. On its back a lookout keeps count in a crow's nest, and a sunbather lies on one of the flukes.
+- **In front** is the terrace of CAFÉ DE HIK, under an awning over the hole in its side, at the moment of HIK NR 777: every cup is in the air, the regular wears a safety belt and somebody drinks upside down. The tug MEERKOET (coot) brings a spoon of sugar, the doctor's boat KIEVIT (lapwing) a very long stethoscope, and the captain of the *Zwaluw*, from the harbour and the airport, shouts BOE! from his life ring.
+- **On the right** two bath ducks, one of them number 7, tow a glass of water for 20 SLOKJES (twenty sips).
+- **Behind** are the other cures: the SCHRIKPLOEG (scare brigade) with a ghost, cymbals and a paper bag, and a boat where you may NIET ADEMEN (not breathe). Gulls run a TOTO on the next hiccup, and one guest leaves by the NOODUITGANG (emergency exit).
+- **In its mouth** a dentist found out that this whale has no teeth (GEEN WERK), and somebody brushes the baleen.
+- **In its belly** is WALVISDORP, 7 inhabitants: a harbour with a fish stall and its only customer, the café with an accordion and a barkeeper with five cups on one arm, a lighthouse, and a lady on a spring mattress who sleeps through it all. Under the floor, in the stomach, is what causes the hiccups: a walrus on a trampoline (HOP! HOP!), with a jury.
+- **On the sea bed**, behind clear water: the ZEEPAARDENRENNEN (sea horse races) with shrimps as jockeys, a snail on lane 4, a stand and an octopus who takes the bets (INZET 1 SCHELP, stake 1 shell). A turtle sees the school across, a diver asks for KOFFIE?, a shark practises "boe?" in front of a mirror and an anglerfish reads by her own light.
+- **The last one:** right under the whale lies her calf, trying very hard not to laugh.
+- **How it comes apart:** the crowd and the cures first, then the skin in curved panels (head, back, tail), the ribs and the village. The clear sides of the sea come off outwards, the surface goes up, and after that the sea bed is open.
+- **The look:** `look:'ocean'`, open sea with a low sun and its path on the water. The palettes are a blue whale, a purple one with an orange boat, a white one in green water and a green one in violet water.
+
+What it taught:
+
+- **Nothing under water may point down.** A screw square to a round belly points at the sea bed, and so at the foundation, which waits for the belly: a deadlock. `bolt()` puts a barnacle on the panel that sticks out level.
+- **Clear water is nearly invisible.** At an alpha of 0.26 the sea bed looked like milk. At 0.13, with a darker blue, it reads as water and you can see the race.
+- **Paint on a curved panel needs the panel's own grid.** `skin()` with other steps than the shell under it goes in and out of the surface and gets jagged edges.
+- **A raft of 0.1 hides no screw.** 0.15 does.
+- **Watch out for functions made in a loop.** The gull's nest landed on the wrong fluke, because `G` used the last `g`. `lambda ..., g=g:` keeps the right one.
+- **For the kit:** `hull()` with `gunwale()` draws a boat with its bow at -x, `balloon()` a speech balloon, `cup(..., splash)` a cup with its coffee in the air, `raft()` a raft that hides a screw, and `gull()`, `fish()` and `coral()` speak for themselves.
 
 <!-- slot: icecream -->
 

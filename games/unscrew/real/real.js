@@ -229,7 +229,19 @@ const REAL_MODELS=[
   // slot: cuckooclock
   // slot: excavator
   // slot: piano
+  // The grand piano: the concert starts in seven minutes, and the pianist has stage fright and is hiding in the piano.
+  // Its palettes repaint the piano, the wood inside its lid, the curtain, the stage and the box.
+  {name:'piano',cat:'objects',file:'real/piano.glb',screws:[180,204,228,258],view:{az:-0.62,pol:1.06},look:'concert',palettes:[null,
+    {piano:'#f6f2ea',veneer:'#e0b277',veneer_b:'#c4925a',curtain:'#2f4f9a',curtain_b:'#233c78',fringe:'#f0d28a',fascia:'#233c78',loge:'#e8ecf2',loge_b:'#2f4f9a',stage:'#a97450',stage_b:'#996544',stage_c:'#b9845e',joint:'#5f3f2c'},
+    {piano:'#7a1f34',veneer:'#e8a45c',veneer_b:'#c9823f',curtain:'#1f7a63',curtain_b:'#175c4b',fascia:'#175c4b',loge:'#f3e2bd',loge_b:'#1f7a63',stage:'#d9b07a',stage_b:'#caa06a',stage_c:'#e5bf8b',joint:'#8f6a42'},
+    {piano:'#33507f',veneer:'#f0d9b0',veneer_b:'#d9ba86',curtain:'#e0963a',curtain_b:'#b97427',fringe:'#fff0c4',fascia:'#6b3f63',loge:'#f7e6da',loge_b:'#6b3f63',stage:'#8f6a63',stage_b:'#805d57',stage_c:'#9d7870',joint:'#4d3632'}]},
   // slot: whale
+  // The whale has the hiccups, and that's bad news for the café in its belly.
+  // Its palettes repaint the whale, the sea, the houses in its belly, the awning and the boats.
+  {name:'whale',cat:'animals',file:'real/whale.glb',screws:[180,204,228,258],view:{az:-0.42,pol:1.12},look:'ocean',palettes:[null,
+    {whale:'#7a6fa8',whale_b:'#5d5390',belly:'#f6ead9',belly_b:'#cdb9c2',sea:'#3f7fb8',sea_b:'#6fa5d0',deep:'#5b9ad0',bay:'#4a86ad',wall:'#fbf3e4',wall_b:'#f0987a',wall_c:'#f3cf7a',roof:'#5f6fa0',roof_b:'#4c5a86',awning:'#f0a63c',boat:'#f0a63c',boat_c:'#7b3f61',door:'#a8443c'},
+    {whale:'#dde4e6',whale_b:'#94adbb',belly:'#fbf3ea',belly_b:'#e3b9ae',sea:'#1f9a8d',sea_b:'#58bfa9',deep:'#3fb8a6',bay:'#2f8f86',wall:'#f7e3cf',wall_b:'#e07a5f',wall_c:'#81b29a',roof:'#3d5a80',roof_b:'#2f4766',awning:'#2a6fa8',boat:'#2a6fa8',boat_c:'#c8553d',door:'#e0a030'},
+    {whale:'#2f8f8a',whale_b:'#20706e',belly:'#f8efd4',belly_b:'#cfcfa6',sea:'#4a68a8',sea_b:'#7c93c8',deep:'#6a86cc',bay:'#5674a8',wall:'#fdf4ea',wall_b:'#f2b5c0',wall_c:'#a9d3c5',roof:'#a8466a',roof_b:'#8a3656',awning:'#a8466a',boat:'#f2c14e',boat_c:'#7a2f4f',door:'#3b6ea0'}]},
   // slot: icecream
   // slot: ufo
   // slot: jukebox

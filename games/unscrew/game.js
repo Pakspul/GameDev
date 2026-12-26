@@ -221,7 +221,9 @@ const LOOKS={studio:{env:0.45,hemi:0.2,sun:0.9,rim:0.15,sunC:'#fff4e6',rimC:'#db
   // slot: cuckooclock
   // slot: excavator
   // slot: piano
+  concert:{env:0.4,hemi:0.24,sun:1.12,rim:0.95,sunC:'#ffeccc',rimC:'#ffb98a',room:'#5c4650',ground:false,under:0.9,dark:true},
   // slot: whale
+  ocean:{env:0.45,hemi:0.25,sun:1.12,rim:0.6,sunC:'#ffdcae',rimC:'#ffc4a0',room:'#d3bfb4',ground:false,under:0.85},
   // slot: icecream
   // slot: ufo
   // slot: jukebox
