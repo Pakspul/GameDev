@@ -219,6 +219,7 @@ const LOOKS={studio:{env:0.45,hemi:0.2,sun:0.9,rim:0.15,sunC:'#fff4e6',rimC:'#db
   // slot: dinosaur
   museum:{env:0.48,hemi:0.27,sun:1.08,rim:0.4,sunC:'#fff1d6',rimC:'#d3e6ff',room:'#c9d2cb',ground:false,under:0.8},
   // slot: cuckooclock
+  blackforest:{env:0.48,hemi:0.25,sun:1.08,rim:0.42,sunC:'#fff0d2',rimC:'#d2e8e0',room:'#cfcabc',ground:false,under:0.82},
   // slot: excavator
   // slot: piano
   // slot: whale

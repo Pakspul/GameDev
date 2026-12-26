@@ -692,6 +692,35 @@ What it taught:
 
 <!-- slot: cuckooclock -->
 
+### The cuckoo clock
+
+`cuckooclock.py` is a carved Black Forest clock on a piece of farmhouse wall. The cuckoo is on holiday, and everybody in the clock auditions for the job. No hand work yet, so running it again is safe. It has 169 parts and `screws:[180,204,228,258]`. It hangs, so it has no ground, and nothing is static.
+
+- **On stage:** a cow is stuck in the cuckoo's little door, with a cardboard beak and paper wings. She says KOE KOE (*koe* is a cow, and a Dutch cuckoo says *koekoek*). Two mice in the attic push from behind.
+- **The dial:** it's ten to seven, and it stays ten to seven, because the stationmaster hangs from the minute hand. He's the guest.
+- **The balcony** has the jury (an owl, a mole with an ear trumpet and a mouse: 4, 7, 6). A beaver drives the water wheel with a watering can, a raccoon is the stage manager, and behind the door marked STER is the dressing room.
+- **On the shelf** the others queue, each on something from a drawer: a hen in a hat with red bobbles, a singing pig, an alarm clock, a cat dressed as a bird, the rubber duck on wheels, a frog with a trumpet, and a snail with a suitcase who left home last year. Behind them are a Black Forest gateau with a stolen cherry, a beer mug and a forgotten screwdriver.
+- **Under the clock:** one of the pine cones is a hedgehog that wanted a quiet winter. Under the shelf a bat has learnt the song upside down.
+- **On the wall:** the advertisement (KOEKOEK GEVRAAGD), the cuckoo's postcards from AFRIKA, and the cuckoos of 1777, 1877 and 1977. Two pigeons watch from the top for free. The rooster was TE VROEG (too early).
+- **At the back, outside:** the cuckoo itself. It got no further than its own balcony, with a bed sheet for Africa, cardboard palms, a sun lamp and a hot-water bottle. It's 7 degrees. A mouse takes the photos and says nothing. The farmer's wife looks out of her window, the bee hotel is full (VOL), a woodpecker listens to the wall with a stethoscope, and the swallows, who have really been to Africa, can't stop laughing.
+- **Inside the clock:** the movement with a dachshund and an oil can, the two pipes that make the sound (KOE is the low one, KOEK the high one) with a rabbit at the bellows, a rack of costumes and a hen in curlers. The attic is the cuckoo's flat: BEN OP VAKANTIE.
+- **In the wall** live the woodworms, in ten burrows. At the ends you can look in from the start: a church whose tower is a wrist-watch, restaurant De Spaander (chips, of wood), a bed in a matchbox and a sculptor. Behind the boards are their own auditions with their own jury, a bookworm, lost property, a doctor with a worm that has a knot in it, and metro line 7. Behind it all is the bird they need: a wren brings up an enormous cuckoo chick, and it sings KOEKOEK!
+- **How it comes apart:** the clock from the front (hands, dial, front, movement), the roof from the ridge down, the balcony and the shelf; then the wall in three layers: the painted boards, the logs outside, and the beams with the burrows last.
+- **The look:** `look:'blackforest'`, a farmhouse room with striped curtains and a view of firs. The palettes are teal with a red roof, blue with a cream clock and red carving, plum with a teal roof, and mustard with a dark clock and a green roof.
+
+What it taught:
+
+- **A screw in front of a thing and the hidden one below it are in each other's way** when the thing is small (0.42 apart is the least). For what queues on a shelf, leave the hidden one out: `LOOSE` in the script lists them.
+- **A thing behind a front has to keep 0.15 free before it,** or the screw in it can never turn. The burrows are 0.72 deep for that reason: 0.4 for the thing, the rest is air.
+- **A hidden screw exactly on the line where two parts meet is lost,** even far below them: the ray runs along both edges and counts both. Move it 0.15 aside.
+- **Somebody's outline has to say what they want to be.** A cardboard beak on a string and paper wings do more for the joke than any sign.
+
+*For the kit:*
+
+- **`lighter()`** in this script runs Blender's decimate over animals and burrows after `cull_hidden()`. It took 13,000 faces away and nobody can see where. Don't use it on lettering: that frays.
+- **`bird()` and `birdie()`** are `R.critter()` and `R.pet()` for hens, owls, cuckoos, pigeons and wrens; `worm()` draws a woodworm along a line.
+- **`plaque()`** hangs something flat on an upright face, with its screws where the lettering isn't.
+
 <!-- slot: excavator -->
 
 <!-- slot: piano -->
