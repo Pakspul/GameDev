@@ -55,6 +55,7 @@ Every model is made in Blender and loaded as a `.glb` file from [`games/unscrew/
 | Tractor | | Big rear wheels, a cab, a trailer with hay bales |
 | Fire engine | ✅ | [The fire engine](UNSCREW-BLENDER.md#the-fire-engine): a Dutch ladder truck that has come out for a cat in a tree, with a crew, lockers full of gear and a crocodile in the sewer |
 | Steam train | ✅ | [The steam train](UNSCREW-BLENDER.md#the-steam-train): a mountain engine with its tender and a first-class carriage on a viaduct in the Alps, with fire tubes in the boiler, travellers and a sleeping bear |
+| Pit stop | ✅ | [The pit stop](UNSCREW-BLENDER.md#the-pit-stop): a race car with a hamster for an engine, its crew, two garages with a storey over them, a timing tower, and a basement full of spare engines |
 | Sailboat | | A hull, a mast, sails as plates, on water |
 | Propeller plane | | Wings, a tail, a propeller, on a small runway |
 | Helicopter | | Rotor blades, skids, a helipad |
@@ -89,6 +90,7 @@ Every model is made in Blender and loaded as a `.glb` file from [`games/unscrew/
 | Windmill | ✅ | [The windmill](UNSCREW-BLENDER.md#the-windmill): a thatched Dutch corn mill in the polder, with its wheels, millstones and miller inside |
 | Lighthouse | ✅ | [The lighthouse](UNSCREW-BLENDER.md#the-lighthouse): the night its lamp went out, with a keeper catching fireflies, a ship aground, smugglers, and a mouse that pulled out the plug |
 | Pagoda | ✅ | [The pagoda](UNSCREW-BLENDER.md#the-pagoda): five storeys in a temple garden, with a room on every floor, a pond with koi and a red bridge, and a dragon under the garden |
+| Funfair | ✅ | [The funfair](UNSCREW-BLENDER.md#the-funfair): a kermis at dusk, with a Ferris wheel, a carousel, a ghost train and stalls, and the ghosts' canteen underneath |
 | Pyramid | | Layers of stone blocks, a sphinx-like statue optional |
 | Greek temple | | Columns (cylinders with cladding), steps, a pediment |
 | Clock tower | | Four clock faces, a spire, a bell |
