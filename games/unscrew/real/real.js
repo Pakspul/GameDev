@@ -257,6 +257,12 @@ const REAL_MODELS=[
   // slot: icecream
   // slot: ufo
   // slot: jukebox
+  // The jukebox: as big as a house, in the wall of a night café. A band of crickets plays everything live, and somebody has picked the same song
+  // for the hundredth time. Its palettes repaint the jukebox and its light, the café's walls, floor and leather, and the van in the alley.
+  {name:'jukebox',cat:'machines',file:'real/jukebox.glb',screws:[168,192,228,258],view:{az:0.42,pol:1.12},look:'diner',palettes:[null,
+    {body:'#1f8f97',body_b:'#14646f',trim:'#fdf1dc',cloth:'#7a4a6a',tube:'#ff7ac0',tube_b:'#ffd257',neon:'#ffe066',neon_p:'#7af0ff',curtain:'#a8324a',tiles:'#f4e6e0',tiles_b:'#8c3f56',plaster:'#e58f74',plaster_b:'#fbe9d2',brick:'#6a5c84',brick_b:'#5a4d74',mortar:'#4a3f63',seat:'#1f8f97',bar:'#c9566a',awning:'#e9d8a8',van:'#d9803a',booth:'#2f8f6a'},
+    {body:'#8a5230',body_b:'#623820',trim:'#f1dfb4',cloth:'#4f6a3a',tube:'#b8f05a',tube_b:'#ffb43c',neon:'#ffb454',neon_p:'#9dff8a',curtain:'#2f6a5a',tiles:'#efe3c4',tiles_b:'#6f5236',plaster:'#5f8455',plaster_b:'#efe2be',brick:'#a0624a',brick_b:'#8e543f',mortar:'#744536',seat:'#d99a2e',bar:'#7f4a30',awning:'#c8553a',van:'#4f8a5a',booth:'#d9a02e'},
+    {body:'#4a3f9c',body_b:'#332a74',trim:'#e6e8fb',cloth:'#5a3a78',tube:'#54e2ff',tube_b:'#ff62d0',neon:'#ff86e0',neon_p:'#8fa8ff',curtain:'#25407c',tiles:'#dfe2f2',tiles_b:'#4a4478',plaster:'#8a72b8',plaster_b:'#ece4f6',brick:'#47607e',brick_b:'#3b526e',mortar:'#2f435c',seat:'#ee7f5e',bar:'#3d8fa8',awning:'#f0a48c',van:'#c94f86',booth:'#3f62b8'}]},
   // slot: farm
   // slot: duckfactory
   // slot: treehouse

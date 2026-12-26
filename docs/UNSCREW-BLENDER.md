@@ -808,6 +808,26 @@ What it taught:
 
 <!-- slot: jukebox -->
 
+### The jukebox
+
+`jukebox.py` is a jukebox as big as a house in the wall of a night café. No hand work yet, so running it again is safe. It has 166 parts, and with `screws:[168,192,228,258]` no part is left out at any level. Nothing is static.
+
+- **The story:** there are no records in it. A band of crickets plays everything live, and a girl on a tower of crates has just picked number 7, *Alle eendjes*, for the hundredth time (100 × on the display).
+- **The jukebox, from top to bottom:** a gold cricket on a crown; the lighting, which is fireflies in tins, with the next shift asleep in a crate (LAMPEN); the band before a painted pond, with the singer in a duck suit, a violinist that plays its own leg and a drummer, a pianist and a bass player who are asleep; the dressing room, with the hundred songs scratched into its back wall; and the ground floor, where the coins land and two crickets blow the bubbles for the glass tubes by hand.
+- **In the café:** nobody is having a good evening. A barman in ear defenders, a couple still in their first dance, a man under every cushion of the house, somebody writing a complaint, a cleaner asleep on her mop (SLAAPGEVAAR, a slip warning that became a sleep warning), and seven ducklings in party hats. DJ Bobbie from the living room has come with a crate and a sign: IK HEB PLATEN! (I have records).
+- **Behind it** is the alley with the artists' entrance, a fire escape, and the van *Nachtegaal* (nightingale) that brought the band. One cricket is on strike (NU EENS ANDERS!), one hopes for its job (INVALLER, stand-in), and the biggest fan is a firefly.
+- **Under the floor** are the records after all: the mice use one as a roundabout, throw them, and sleep in the gramophone. Right under the jukebox is the find for whoever gets that far: a ballroom where the snails shuffle (SCHUIFELAVOND), still in the first dance, with a salad bar. In the soil a beetle band (DE TORREN) that nobody asks, and the queue for the ball.
+- **How it comes apart:** the crown, then the arches; the front, back and sides can go early and show who is in there; then the attic, the stage, the dressing room and the plinth, and the café floor above the cellar and the snails. The front points to the front, the back to the back, the sides sideways, and everything in the café has its screws on top.
+- **The look:** `look:'diner'` (`dark:true`), the window of a night café with the neon of the street in it. The palettes are red with amber and pink light, turquoise with pink, walnut with lime, and violet with cyan and magenta.
+
+What it taught:
+
+- **Glow can carry a whole outline.** Two bubble tubes and an arch in emissive material say *jukebox* from any distance, in all four palettes.
+- **Two things that look at each other wait for each other.** A screw on the end of the bar pointed at the jukebox's side, whose screws pointed back over the bar. `unscrew:why` finds a knot only when every slot is in use, so also look at `unscrew:models -- jukebox --drops`, which plays all levels.
+- **Soft bodies have twice the triangles they need.** `lighter()` puts a decimate modifier (0.52 to 0.7) on the smooth pieces before `cull_hidden()`: 194,000 triangles became 174,000 and nothing changes at the distance of a phone. Piles of coins and foam can't take it.
+
+*For the kit:* `cricket()` (an insect on its hind legs, with lids for how tired it is), `sit()` (a person on a seat as one part, with the screw on the head), `lighter()`, and `deco()` that skips an empty shape.
+
 <!-- slot: farm -->
 
 <!-- slot: duckfactory -->

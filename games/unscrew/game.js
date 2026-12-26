@@ -229,6 +229,7 @@ const LOOKS={studio:{env:0.45,hemi:0.2,sun:0.9,rim:0.15,sunC:'#fff4e6',rimC:'#db
   // slot: icecream
   // slot: ufo
   // slot: jukebox
+  diner:{env:0.4,hemi:0.22,sun:1.0,rim:1.0,sunC:'#ffe2c4',rimC:'#ff8fd0',room:'#5a4a72',ground:false,under:0.85,dark:true},
   // slot: farm
   // slot: duckfactory
   // slot: treehouse
