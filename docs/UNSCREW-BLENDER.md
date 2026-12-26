@@ -811,6 +811,30 @@ What it taught:
 <!-- slot: farm -->
 
 <!-- slot: duckfactory -->
+### The duck factory
+
+`duckfactory.py`: BADEEND, where all the rubber ducks come from. One in ten thousand comes out real, and number 70.000 has just come off the belt. No hand work, so running it again is safe. It has 189 parts, none static, and with `screws:[189,210,231,264]` no part is left out at any level. After the bake: 432 meshes, 177,257 triangles, 6.6 MB.
+
+- **In front** the belt comes out through the flaps under the counter (70000), with a mallard between the rubber ducks. The inspector's form only knows GOED and FOUT (right and wrong), the lady from personnel already has a contract and somebody blows a party horn. A school class follows its guide, and real ducklings have joined the end of the line. The truck *EIDER* loads, with a rubber duck in the passenger seat and a real eider on the boxes. GEEN EGELS (no hedgehogs): the one who came has put corks on its spines.
+- **On the right** is the GARANTIE counter in the boiler house. The driver of the bath tub from the pit stop is there with a patch on his side, and is being pumped up. Inside, the stoker makes SOP (suds), and the chimneys blow bubbles, one with a duck in it.
+- **Behind** is the pond for the staff: huts for number 40.000, 50.000 and 60.000, a carpenter on the fourth, a drake with his newspaper on his day off, and a lady who feeds the wrong duck.
+- **On the left** a window cleaner looks into the drawing office from his cradle.
+- **On the roof** sits a duck of 2.5 high, and somebody has to be its voice: he lives inside, with a horn and a clock that says 8.00 KWAK.
+- **In the tower** the porter sleeps next to the very first duck (wood, on wheels) while an applicant with a tie waits. Above that the sculptor, whose real model has stood still since this morning and whose clay duck is square, and on top the director, in a meeting, in the bath.
+- **In the hall** the EENDENPERS (duck press) with a hen nesting in its hopper, a painter for the beaks, a granny with a jar of OGEN (eyes), somebody who tests every PIEP and ducks drying on a rack.
+- **In the cellar** the shop FOUTJES (little mistakes) sells what went wrong: square ducks, ducks with two heads or a moustache, a flamingo marked BIJNA (almost), and one customer in love. TWEEDE KEUS, EERSTE LIEFDE: second choice, first love.
+- **In the drain** the DRIJFTEST (floating test) by frogs: a jury with a 9, a stopwatch, a diver, one who has fallen for the job, and a duck that ZINKT (sinks).
+- **In the burrows** a mole with a magnifying glass has been called in about a rubber duckling that came out of an egg, and mice share a sardine tin with a duck of their own.
+- **How it comes apart:** the duck in two halves before the tower under it, floor by floor; the saw-tooth roof before the hall; the chimneys from the top down. The truck's far side hangs from its roof, because its screws and those of the office would point at each other.
+- **The look:** `look:'factory'`, a clear day over a factory town where every chimney blows bubbles. The palettes are aqua tiles with a coral roof, pink with teal, cream with navy, and bottle green with plum. The ducks stay yellow in all four.
+
+What it taught:
+
+- **A slope hides the screw in front of it.** A screw at the low end of a saw tooth points at the glass of the next one. At the upper end it passes over it.
+- **Two boxes of one collision shape may not share a face.** Then a ray sometimes counts one wall and sometimes two, and what lies above or below looks covered. Let them overlap, or nest one well inside the other.
+- **Updating the scene for every piece adds up.** The kit's `link_parent()` updates the whole scene for every small piece. With 2,000 pieces that is two minutes; this script skips it for what has never been moved (`quick_link()`), and builds in 35 seconds.
+- **Small round things eat the budget.** `light_blob()`, `light_torus()` and `light_letters()` cut them by size, and letters under 0.09 keep only their fronts: 260,000 triangles became 177,000, with no difference to see.
+- **For the kit:** those four, and a `Shape.finish()` that leaves open sheets the front they were drawn with (flat paint otherwise gets a random one, and shadows speckle on half of it). `wall()` makes a tiled or bricked wall with windows, doors and holes as one part, `ducky()` a rubber duck for 200 to 500 triangles, `real_duck()` a living one, `misfit()` the rest, and `belt()` a conveyor belt.
 
 <!-- slot: treehouse -->
 

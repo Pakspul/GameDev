@@ -259,6 +259,12 @@ const REAL_MODELS=[
   // slot: jukebox
   // slot: farm
   // slot: duckfactory
+  // The duck factory: where all the rubber ducks come from. One in ten thousand comes out real, and today it's number 70.000's turn.
+  // Its palettes repaint the tiles, the saw-tooth roof, the chimneys, the brick, the truck and the machines; the ducks stay yellow.
+  {name:'duckfactory',cat:'industry',file:'real/duckfactory.glb',screws:[189,210,231,264],view:{az:0.55,pol:1.05},look:'factory',palettes:[null,
+    {tile:'#f2b0b4',tile_j:'#fdeeea',tile_d:'#a8506a',roof:'#2f8f8a',roof_b:'#257873',stack_b:'#2f8f8a',sign:'#6b2f4c',brick:'#d9b48a',brick_b:'#c9a277',brick_j:'#f3e3cc',truck:'#3f9a72',machine:'#7f6a9a',machine_b:'#ef8a5a',overall:'#a8506a',c_orange:'#2f8f8a'},
+    {tile:'#f3e3c0',tile_j:'#fffaf0',tile_d:'#2c4a78',roof:'#33588c',roof_b:'#294873',stack_b:'#d9503f',sign:'#b8382f',brick:'#8d9098',brick_b:'#7c808a',brick_j:'#c9ccd0',truck:'#d9503f',machine:'#3f6f9c',machine_b:'#e0b13c',overall:'#33588c',paving:'#beb196',paving_b:'#9d9076'},
+    {tile:'#4f9a78',tile_j:'#a9d6bd',tile_d:'#20503f',roof:'#7a4470',roof_b:'#66375e',stack_b:'#ef8a3a',sign:'#4a2348',brick:'#efe0c6',brick_b:'#e0cfb0',brick_j:'#fffaf0',truck:'#ef8a3a',machine:'#54618c',machine_b:'#e2647a',overall:'#7a4470',floor:'#d2c6ba',paving:'#aca5a1',paving_b:'#8b8480'}]},
   // slot: treehouse
   // slot: submarine
   // slot: classroom
