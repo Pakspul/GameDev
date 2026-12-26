@@ -42,11 +42,12 @@ const REAL_MODELS=[
       fighter:'#3f8566',fighter_b:'#cfd86a',skimmer:'#2f6b55',skimmer_b:'#8fc7a8',dropship:'#356f59',dropship_b:'#6fae8e'},
     {hull:'#7d2a36',hull_light:'#a8465a',hull_dark:'#41161d',trim:'#e0c3a8',frame:'#3b2226',deck:'#553338',deck_dark:'#341f22',glow:'#4fe3ff',light:'#a6f4ff',plasma:'#6ff0ff',reactor:'#c8f8ff',
       fighter:'#8f3341',fighter_b:'#e0c3a8',skimmer:'#6e2430',skimmer_b:'#d18a8a',dropship:'#7d2a36',dropship_b:'#b8606c'}]},
-  // The bedroom of the 3D view, remade: an open corner of a furnished room, finished on the outside too
-  {name:'room',cat:'rooms',file:'real/room.glb',screws:[120,150,180,210],palettes:[null,
-    {base:'#b5cbb8',wall:'#e3ecd9',stripe:'#d2dfc6',siding:'#8fb09a',duvet:'#7fa98d',headboard:'#4f7f6b',curtain:'#8db59b',cushion:'#e9a37c',throw:'#e8c57f',rug_a:'#a9c7a8',plastic:'#e4ecd9',petal:'#ef9f7b',hatbox:'#e6b98a',pig:'#f3b79c'},
-    {base:'#a9bfd8',wall:'#d6e6f2',stripe:'#c2d8ea',siding:'#7f9fc4',duvet:'#5f86bd',headboard:'#3f5f94',curtain:'#5f86bd',cushion:'#f0b352',throw:'#ef7f5f',rug_a:'#86abd3',plastic:'#dfe9f2',petal:'#f28f78',hatbox:'#f0c874',pig:'#9fc6e8',oak:'#c79a6b'},
-    {base:'#d9c3a5',wall:'#fbeccb',stripe:'#f6dfb0',siding:'#e3b364',duvet:'#fff1dc',headboard:'#d98a5b',curtain:'#e9a867',cushion:'#d96f5a',throw:'#7fb0a6',rug_a:'#e8a27a',plastic:'#fbead0',petal:'#e8735c',hatbox:'#a9c7a0',oak:'#b9835a',wood:'#a3683f'}]},
+  // The bedroom: Klaas Vaak's sand put Dad to sleep, so the bed has put out to sea as a pirate ship. Its palettes repaint the walls, the sea, the
+  // cardboard of the ship, the duvet, the sails and the hall.
+  {name:'room',cat:'rooms',file:'real/room.glb',screws:[150,180,215,245],view:{az:0.5,pol:1.05},look:'bedtime',palettes:[null,
+    {wall:'#4f9a94',wall_b:'#62aba4',hall:'#6f6aa6',hall_b:'#807bb6',siding:'#a85a4c',siding_b:'#994f42',seam:'#6f352d',sea:'#3f63b8',sea_b:'#7596dc',duvet:'#f0a63a',duvet_b:'#fff3dc',towel:'#ef6f6a',curtain:'#8c3f6a',chair:'#c9584a',pyjama:'#d96f94',drawer:'#8fc4b4',card:'#d2a878'},
+    {wall:'#b27fb8',wall_b:'#c293c6',hall:'#4f8f86',hall_b:'#63a096',siding:'#d8a24a',siding_b:'#c9923c',seam:'#8f6424',sea:'#2f9a8c',sea_b:'#6cc4b2',duvet:'#4a78c4',duvet_b:'#eef2fb',towel:'#f27f4f',curtain:'#4a3f86',chair:'#4a78a8',pyjama:'#f0b03f',drawer:'#9a8ad0',floor:'#c99a6e',floor_b:'#bb8c60',floor_c:'#d6a97e'},
+    {wall:'#e08a62',wall_b:'#ea9d76',hall:'#5a83b4',hall_b:'#6d94c2',siding:'#5f8a5c',siding_b:'#547c52',seam:'#36573a',sea:'#4657a8',sea_b:'#7a8ad2',duvet:'#3f9a7c',duvet_b:'#f6f1dc',towel:'#f5c542',curtain:'#3f6f8c',chair:'#8a5a9c',pyjama:'#5f8fd0',drawer:'#e8b04f',grass:'#6a7f4a',grass_b:'#7f945a'}]},
   // The arcade cabinet of the 3D view, remade: its own game on the screen and real electronics inside
   {name:'arcade',cat:'machines',file:'real/arcade.glb',screws:[63,81,99,105],view:{az:0.55,pol:1.15},look:'arcade',palettes:[null,
     {side:'#c9333f',molding:'#fff1d6',art_a:'#ffb03c',art_c:'#27357d',art_d:'#4a1330',marquee:'#2f55d8',vinyl:'#2f7fd8',carpet:'#1b2747'},
@@ -201,7 +202,13 @@ const REAL_MODELS=[
   {name:'station',cat:'industry',file:'real/station.glb',screws:[180,201,228,261],view:{az:0.62,pol:1.08},look:'station',palettes:[null,
     {train:'#b3322f',train_b:'#e8b04a',brick:'#c9a06a',brick_b:'#b4884f',stone:'#f3ead6',iron_b:'#3b4a5c',door:'#3b4a5c',slate:'#7a4a42',slate_b:'#8a584e',c_teal:'#3f7fb5',shunter:'#4f8f5a',platform:'#b98a63',platform_b:'#a57850'},
     {train:'#2f7d55',train_b:'#e9d9a6',train_c:'#fbf6e8',brick:'#8f4a3d',brick_b:'#7b3c31',iron_b:'#7a2f35',door:'#7a2f35',seat:'#3f6f9c',c_teal:'#d98a3a',shunter:'#d2553f',copper:'#7fb89a'},
-    {train:'#5d3f86',train_b:'#efc04c',brick:'#dcb978',brick_b:'#c9a25e',stone:'#fbf5e6',iron:'#e6ecef',iron_b:'#35508a',door:'#35508a',slate:'#4a5a78',slate_b:'#596a88',seat:'#d08a3a',c_teal:'#c9543f',shunter:'#3d97a8',platform:'#9a7a6a',platform_b:'#866758'}]}];
+    {train:'#5d3f86',train_b:'#efc04c',brick:'#dcb978',brick_b:'#c9a25e',stone:'#fbf5e6',iron:'#e6ecef',iron_b:'#35508a',door:'#35508a',slate:'#4a5a78',slate_b:'#596a88',seat:'#d08a3a',c_teal:'#c9543f',shunter:'#3d97a8',platform:'#9a7a6a',platform_b:'#866758'}]},
+  // The living room: the family is on holiday and the pets throw a party; when the family calls, they hold a painting of a tidy room in front of
+  // the camera. Its palettes repaint the walls, the sofa, the rug, the brick and the front door.
+  {name:'livingroom',cat:'rooms',file:'real/livingroom.glb',screws:[155,185,220,250],view:{az:0.5,pol:1.05},look:'party',palettes:[null,
+    {wall:'#b9566b',wall_b:'#cb7080',sofa:'#3f8f7d',sofa_b:'#337767',cushion:'#f6b7a0',rug_a:'#fbe9d0',rug_b:'#e59a3a',rug_c:'#8c3f55',chair:'#c98a3a',brick:'#d8c3a0',brick_b:'#c7b08b',brick_c:'#e6d5b7',door:'#2f6f78',plum:'#3f6fa0'},
+    {wall:'#e2ab45',wall_b:'#edc069',sofa:'#3f6ea8',sofa_b:'#335b8d',cushion:'#ef7a5a',rug_a:'#f7efe0',rug_b:'#3f8f8a',rug_c:'#d9653f',chair:'#a8485a',brick:'#8f8a86',brick_b:'#7b7672',brick_c:'#a39d97',door:'#c9483f',plum:'#4f8f5a'},
+    {wall:'#4a5f96',wall_b:'#6277ad',sofa:'#efb13d',sofa_b:'#d3962a',cushion:'#e8657a',rug_a:'#f4e4d4',rug_b:'#5a4a8c',rug_c:'#e0813f',chair:'#3d8a80',brick:'#f0eadf',brick_b:'#ded6c8',brick_c:'#fbf7ef',mortar:'#b9b1a3',door:'#4f9a6a',plum:'#c9503f',parquet:'#b98a5f',parquet_b:'#a87a50',parquet_c:'#c79c74'}]}];
 
 const REAL={parts:{},loads:{},has(name){return!!this.parts[name]},
   // One model, or every model without a name (the inspector and the scripts)

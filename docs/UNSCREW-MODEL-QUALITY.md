@@ -6,7 +6,7 @@ The aim isn't photo-realism. It's a small, complete, believable world that you'd
 
 ## The standard
 
-*Set on 26 December 2026.* Every new model has to be as good as these five: the [harbour crane](UNSCREW-BLENDER.md#the-harbour-crane), the [airport](UNSCREW-BLENDER.md#the-airport), the [pit stop](UNSCREW-BLENDER.md#the-pit-stop), the [funfair](UNSCREW-BLENDER.md#the-funfair) and the [train station](UNSCREW-BLENDER.md#the-station). They are the **reference models**. Before you start one, look at them in the inspector and read the script of the one closest to your subject; `station.py` is the newest and uses the whole kit.
+*Set on 26 December 2026.* Every new model has to be as good as these five: the [harbour crane](UNSCREW-BLENDER.md#the-harbour-crane), the [airport](UNSCREW-BLENDER.md#the-airport), the [pit stop](UNSCREW-BLENDER.md#the-pit-stop), the [funfair](UNSCREW-BLENDER.md#the-funfair) and the [train station](UNSCREW-BLENDER.md#the-station). They are the **reference models**. Before you start one, look at them in the inspector and read the script of the one closest to your subject; `station.py` uses the whole kit. For a room, look at the [bedroom](UNSCREW-BLENDER.md#the-bedroom) and the [living room](UNSCREW-BLENDER.md#the-living-room), the first two made to this standard, and start from `unscrew_rooms.py`.
 
 ![The harbour crane, the airport, the pit stop and the funfair](images/unscrew-standard-family.webp)
 
@@ -155,7 +155,7 @@ Call it last, just before saving and exporting: it applies every modifier first.
 
 ### 7. Soft things and rooms
 
-Rooms need shapes that boxes can't give. These are in `unscrew_kit.py` since the bedroom (24 December 2026):
+Rooms need shapes that boxes can't give. These are in `unscrew_kit.py` since the first bedroom (24 December 2026). What only rooms need (walls with openings, windows, floors, animals that stand up) is in `unscrew_rooms.py`, under [The living room](UNSCREW-BLENDER.md#the-living-room):
 
 | Helper | What it makes |
 |---|---|
@@ -254,17 +254,18 @@ Where the weight comes from: many small things in many colours cost meshes (the 
 |---|---|---|---|---|
 | **pit stop** | 146 | 178,000 | 592 | 6.0 MB |
 | **train station** | 179 | 178,000 | 435 | 7.4 MB |
+| bedroom | 144 | 178,000 | 300 | 6.9 MB |
 | lighthouse | 117 | 170,000 | 449 | 6.5 MB |
 | burger | 120 | 168,000 | 394 | 5.5 MB |
 | **funfair** | 158 | 168,000 | 422 | 6.2 MB |
 | giraffe | 95 | 168,000 | 320 | 5.6 MB |
 | layer cake | 132 | 160,000 | 417 | 5.4 MB |
 | pagoda | 114 | 151,000 | 545 | 6.4 MB |
+| living room | 148 | 151,000 | 346 | 6.1 MB |
 | **airport** | 153 | 150,000 | 581 | 5.3 MB |
 | Mars rover | 99 | 148,000 | 376 | 5.0 MB |
 | tortoise | 99 | 147,000 | 413 | 5.4 MB |
 | space shuttle | 122 | 145,000 | 376 | 5.2 MB |
-| bedroom | 88 | 145,000 | 233 | 4.8 MB |
 | wind turbine | 109 | 144,000 | 388 | 5.2 MB |
 | kitchen | 114 | 141,000 | 474 | 5.7 MB |
 | canal houses | 124 | 140,000 | 541 | 6.4 MB |
