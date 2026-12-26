@@ -141,7 +141,7 @@ Every model is made in Blender and loaded as a `.glb` file from [`games/unscrew/
 
 1. **A new subject** from the tables above, in a category that's thin ([At a glance](#at-a-glance)): first an everyday object, then an animal or a machine. Or make one of the four older models again, like the bedroom. Industry and landmarks have the most and can wait.
 2. **Make the level picker aware of categories** (issue U-1, step 3): each entry of `GENS_REAL` carries its category (`[name, generator, category]`), so `pickReal` can avoid two models of one category in a row. This reshuffles the levels once, like adding a model.
-3. **Smaller files.** The models are 1 to 6.5 MB each. Mesh compression needs a decoder in the game ([UNSCREW-BLENDER.md](UNSCREW-BLENDER.md#known-limits-and-next-steps)).
+3. **Smaller files.** *Partly done (26 December 2026):* the build packs the models with gzip, so a player downloads about a third (the station 2.3 MB instead of 7.4). It needs a browser with `DecompressionStream` (Chrome 80, Safari 16.4 or newer). Mesh compression would help a little more, but needs a decoder in the game ([UNSCREW-BLENDER.md](UNSCREW-BLENDER.md#known-limits-and-next-steps)).
 
 ## The rules of the screws
 

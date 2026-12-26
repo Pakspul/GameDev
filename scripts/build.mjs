@@ -12,6 +12,8 @@
 import { cp, rm, mkdir, readdir, stat, readFile, writeFile } from "node:fs/promises";
 import { join, dirname, basename } from "node:path";
 import { fileURLToPath } from "node:url";
+import { gzip } from "node:zlib";
+import { promisify } from "node:util";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const DIST = join(ROOT, "dist");
@@ -66,6 +68,11 @@ for (const [game, dir, needle] of [["crystal-reels", "src/debug", "debug"], ["un
   if (stripped === code || stripped.includes(needle)) throw new Error(`Couldn't strip the debug block from games/${game}/game.js`);
   await writeFile(gameJs, stripped);
 }
+// Unscrew's 3D models are most of the build, and gzip takes them to about a third. They keep their name: the game sees from the first
+// bytes that a model is packed (fetchGlb in games/unscrew/real/real.js). Not called .gz, because Android's packager unpacks those.
+const models = join(DIST, "games", "unscrew", "real");
+await Promise.all((await readdir(models).catch(() => [])).filter((f) => f.endsWith(".glb")).map(async (f) =>
+  writeFile(join(models, f), await promisify(gzip)(await readFile(join(models, f)), { level: 9 }))));
 if (HIDDEN.length) {
   const hub = join(DIST, "index.html");
   let html = await readFile(hub, "utf8");

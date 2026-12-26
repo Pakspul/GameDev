@@ -229,14 +229,21 @@ const REAL_MODELS=[
   // slot: balloon
 ];
 
+// A model's bytes. The build gzips the .glb files (scripts/build.mjs) under the same name, to about a third; the source folder has
+// them as they are. The first two bytes tell which it is.
+async function fetchGlb(url){
+  const r=await fetch(url);if(!r.ok)throw new Error(`HTTP ${r.status}`);
+  const b=await r.arrayBuffer(),h=new Uint8Array(b,0,Math.min(2,b.byteLength));if(h[0]!==0x1f||h[1]!==0x8b)return b;
+  return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()}
+
 const REAL={parts:{},loads:{},has(name){return!!this.parts[name]},
   // One model, or every model without a name (the inspector and the scripts)
   load(name){
     if(!name)return Promise.all(REAL_MODELS.map(m=>this.load(m.name)));
     if(this.loads[name])return this.loads[name];
     const m=REAL_MODELS.find(m=>m.name===name);if(!m)return Promise.reject(new Error(`Unscrew: no 3D model "${name}"`));
-    const p=this.loads[name]=new Promise((res,rej)=>new THREE.GLTFLoader().load(m.file,g=>{try{this.parts[name]=prepReal(g.scene,m.file);res()}catch(e){rej(e)}},undefined,
-      e=>rej(new Error(`Unscrew: couldn't load ${m.file} (${e&&e.message||e})`))));
+    const p=this.loads[name]=new Promise((res,rej)=>fetchGlb(m.file).then(b=>new THREE.GLTFLoader().parse(b,'',g=>{try{this.parts[name]=prepReal(g.scene,m.file);res()}catch(e){rej(e)}},rej))
+      .catch(rej)).catch(e=>{throw new Error(`Unscrew: couldn't load ${m.file} (${e&&e.message||e})`)});
     p.catch(e=>{console.error(e);if(this.loads[name]===p)delete this.loads[name]}); // a later call tries again
     return p}};
 
