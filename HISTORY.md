@@ -24,6 +24,8 @@ Template: copy this to the top for a new day
 **Done**
 - **Wildpost is in 3D.** The flat map is now a board of toy tiles seen at a tilt, with woods, peaks, lakes, a hut with its light on and a lighthouse whose beam goes round. All 20 animals are figurines that stand next to you when you tap them, lead the way when you go, swim and forage. Weather shows on the map. Everything is built in Blender by script (`npm run wildpost:models`). The rules and routes are the same, so saved races go on. See [docs/WILDPOST.md](docs/WILDPOST.md#the-look).
 - **Unscrew: a pit stop and a funfair**, the 30th and 31st 3D models, built like the airport and the harbour crane. In the pit stop the race car *Slechtvalk*, with a hamster for an engine, lies third behind a snail and a bath tub. The funfair is a kermis at dusk, with a Ferris wheel, a carousel whose organ an octopus plays, a ghost train and stalls, while the ghosts have their tea break underneath. See [docs/UNSCREW-BLENDER.md](docs/UNSCREW-BLENDER.md#the-pit-stop).
+- **Unscrew: a train station**, after the harbour crane and the airport, and the 32nd 3D model. The *IJsvogel* stands under a glass shed with a brass band in its silent coach, next to a goods train full of cheese. Around it are a hall with a restaurant and an attic, a clock tower where the stationmaster holds back the time, a bicycle garage, and the badgers under the track who are the reason nothing leaves. See [docs/UNSCREW-BLENDER.md](docs/UNSCREW-BLENDER.md#the-station).
+- Two new steps for Blender models, tried on the station: one removes faces nobody can see, the other draws the small things on a part in one go. The station has more parts than the airport and fewer meshes. The older models can get both later.
 
 **Decided**
 - The camera is tilted 40 degrees. 55 was tried and hides too much.
@@ -31,6 +33,7 @@ Template: copy this to the top for a new day
 **Next**
 - Wildpost on a phone: does it run smoothly, does it get warm, and can you read every spot and tap the one you mean?
 - Unscrew on a phone, 3D, free play: the pit stop and the funfair. They have the most triangles and separate meshes of all the models, so do they run smoothly?
+- Unscrew on a phone, 3D, free play: the station. It's the biggest file so far (7.4 MB): does it load fast enough on mobile data and run smoothly, and are 261 screws on expert fun or too many?
 
 ## 2026-12-25
 

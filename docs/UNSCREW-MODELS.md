@@ -4,7 +4,7 @@ Unscrew's 3D mode lives on the variety of its objects. This page is the **catalo
 
 ## The catalogue
 
-Every model is made in Blender and loaded as a `.glb` file from [`games/unscrew/real/`](../games/unscrew/real/); [`real.js`](../games/unscrew/real/real.js) lists them. There are 28. A model changes from level to level: which slots get screws and in what colour, its palette, and how much detail there is (`minCx`).
+Every model is made in Blender and loaded as a `.glb` file from [`games/unscrew/real/`](../games/unscrew/real/); [`real.js`](../games/unscrew/real/real.js) lists them. There are 32. A model changes from level to level: which slots get screws and in what colour, its palette, and how much detail there is (`minCx`).
 
 **Free play.** Next to the run, the menu has *Free play*: pick any 3D model and a difficulty, and play just that model, as often as you like. It shows the whole model (complexity at its top, `freeCfg()` in `game.js`) with the boxes, holes and colours of that difficulty's first level, and a fresh layout of screws every time. There are no lives, and nothing is saved: no stars, no coins, no run (tools still cost coins). A new model shows up there by itself, under its `obj.<name>` label.
 
@@ -79,6 +79,7 @@ Every model is made in Blender and loaded as a `.glb` file from [`games/unscrew/
 | Factory | | Sheds with saw-tooth roofs, chimneys, pipes, a loading dock |
 | Harbour crane with containers | ✅ | [The harbour crane](UNSCREW-BLENDER.md#the-harbour-crane): a container crane unloading a small ship, with winches, a captain, a full hold and a lorry with a surprise |
 | Airport | ✅ | [The airport](UNSCREW-BLENDER.md#the-airport): an airliner at the gate with its passengers, a terminal, a control tower, a baggage basement, and moles with an airport of their own |
+| Train station | ✅ | [The station](UNSCREW-BLENDER.md#the-station): two trains under a glass shed, a hall with an attic, a clock tower, a bicycle garage, and badgers who are the reason nothing leaves |
 | Wind turbine | ✅ | [The wind turbine](UNSCREW-BLENDER.md#the-wind-turbine): at sea, with ribs in its blades, machines in the nacelle, three floors in the tower, a crew boat, and a wreck and a diver on the sea bed |
 | Oil rig | | A platform on legs in the sea, a derrick, a helipad |
 

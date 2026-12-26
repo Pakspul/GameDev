@@ -16,7 +16,7 @@
 // screws: the most screws a level has on easy, normal, hard and expert (instead of the difficulty's cap in cfgFor()). Every part
 //   keeps at least one screw, so a model with more parts than that has more screws: keep the parts below these numbers.
 // view: where the camera starts, {az, pol} in radians (game.js, VIEW0), e.g. side-on for a long model.
-// look: its own light and backdrop (LOOKS in game.js): 'space' for ships, 'orbit' high above the earth, 'harbour', 'airport', 'circuit', 'polder', 'desert', 'valley', 'alps', 'woodland', 'riviera', 'city', 'canal', 'lakeside', 'offshore', 'temple' and 'suburb' for models on a slice of land or sea, 'home' for a room indoors, 'patisserie' for a pastry shop, 'picnic' for a park, 'mars' for the red planet, 'arcade' for a dim games hall, 'funfair' for a fair at dusk. Without it, the studio of the 2D and 3D views.
+// look: its own light and backdrop (LOOKS in game.js): 'space' for ships, 'orbit' high above the earth, 'harbour', 'airport', 'circuit', 'station', 'polder', 'desert', 'valley', 'alps', 'woodland', 'riviera', 'city', 'canal', 'lakeside', 'offshore', 'temple' and 'suburb' for models on a slice of land or sea, 'home' for a room indoors, 'patisserie' for a pastry shop, 'picnic' for a park, 'mars' for the red planet, 'arcade' for a dim games hall, 'funfair' for a fair at dusk. Without it, the studio of the 2D and 3D views.
 // Every model may use its bottom: screws may face down.
 const REAL_MODELS=[
   {name:'owl',cat:'animals',file:'real/owl.glb',palettes:[null,
@@ -194,7 +194,14 @@ const REAL_MODELS=[
   {name:'funfair',cat:'landmarks',file:'real/funfair.glb',screws:[160,190,225,260],view:{az:-0.36,pol:1.08},look:'funfair',palettes:[null,
     {canvas_a:'#2f5fa8',canvas_b:'#fbf3df',wheel:'#eaf0f2',wheel_b:'#2f5fa8',stall:'#c9773a',spook:'#35614f',spook_b:'#1f3b33',spook_c:'#f0b43a',neon:'#ffd35a',neon_p:'#ff8f5a',wine:'#a8542f',gond_a:'#2f6cb3',gond_c:'#3f9a62',gond_d:'#e0793a',deck:'#8f6a50'},
     {canvas_a:'#d9659a',canvas_b:'#e6f6ea',wheel:'#e2f3ea',wheel_b:'#c9508a',stall:'#5fae98',spook:'#7a3550',spook_b:'#451f35',spook_c:'#7fd0c0',neon:'#8affe0',neon_p:'#ffc14f',wine:'#3f6f8a',gond_a:'#d9659a',gond_b:'#f2cf6a',gond_c:'#5fbfa8',gond_d:'#8f78c9',paving:'#8f8899',paving_b:'#797286'},
-    {canvas_a:'#ee7a30',canvas_b:'#fff0d0',wheel:'#ffe3b0',wheel_b:'#1f8a92',stall:'#b8443c',spook:'#2f4f86',spook_b:'#1c2f55',spook_c:'#ff9a5a',neon:'#7fe8ff',neon_p:'#ffe05a',wine:'#8a3a2f',gond_a:'#ee7a30',gond_b:'#f4d04f',gond_c:'#1f9aa2',gond_d:'#c0486a',deck:'#7f5a48'}]}];
+    {canvas_a:'#ee7a30',canvas_b:'#fff0d0',wheel:'#ffe3b0',wheel_b:'#1f8a92',stall:'#b8443c',spook:'#2f4f86',spook_b:'#1c2f55',spook_c:'#ff9a5a',neon:'#7fe8ff',neon_p:'#ffe05a',wine:'#8a3a2f',gond_a:'#ee7a30',gond_b:'#f4d04f',gond_c:'#1f9aa2',gond_d:'#c0486a',deck:'#7f5a48'}]},
+  // The station, third of the family: the IJsvogel under the glass at platform 7, a goods train beside it (a container in a container in a
+  // container, cheese with a mouse, a shunter with a goat), a bicycle garage under the platforms and the badgers that hold everything up.
+  // Its palettes repaint the train, the brick, the ironwork and the platforms.
+  {name:'station',cat:'industry',file:'real/station.glb',screws:[180,201,228,261],view:{az:0.62,pol:1.08},look:'station',palettes:[null,
+    {train:'#b3322f',train_b:'#e8b04a',brick:'#c9a06a',brick_b:'#b4884f',stone:'#f3ead6',iron_b:'#3b4a5c',door:'#3b4a5c',slate:'#7a4a42',slate_b:'#8a584e',c_teal:'#3f7fb5',shunter:'#4f8f5a',platform:'#b98a63',platform_b:'#a57850'},
+    {train:'#2f7d55',train_b:'#e9d9a6',train_c:'#fbf6e8',brick:'#8f4a3d',brick_b:'#7b3c31',iron_b:'#7a2f35',door:'#7a2f35',seat:'#3f6f9c',c_teal:'#d98a3a',shunter:'#d2553f',copper:'#7fb89a'},
+    {train:'#5d3f86',train_b:'#efc04c',brick:'#dcb978',brick_b:'#c9a25e',stone:'#fbf5e6',iron:'#e6ecef',iron_b:'#35508a',door:'#35508a',slate:'#4a5a78',slate_b:'#596a88',seat:'#d08a3a',c_teal:'#c9543f',shunter:'#3d97a8',platform:'#9a7a6a',platform_b:'#866758'}]}];
 
 const REAL={parts:{},loads:{},has(name){return!!this.parts[name]},
   // One model, or every model without a name (the inspector and the scripts)
