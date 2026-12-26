@@ -628,6 +628,40 @@ What it taught:
 - **The easy cap has to be at least the number of parts, and a multiple of 3.** Every part keeps at least one screw, so with a lower cap the total can end up not divisible by 3, and a part or two goes at random.
 - **A screw on a thing stays 0.42 away from the hidden one under it,** and a screw on a side at least 0.17 above the ground, or it's left out.
 
+<!-- slot: snowglobe -->
+
+<!-- slot: elephant -->
+
+<!-- slot: washingmachine -->
+
+<!-- slot: dinosaur -->
+
+<!-- slot: cuckooclock -->
+
+<!-- slot: excavator -->
+
+<!-- slot: piano -->
+
+<!-- slot: whale -->
+
+<!-- slot: icecream -->
+
+<!-- slot: ufo -->
+
+<!-- slot: jukebox -->
+
+<!-- slot: farm -->
+
+<!-- slot: duckfactory -->
+
+<!-- slot: treehouse -->
+
+<!-- slot: submarine -->
+
+<!-- slot: classroom -->
+
+<!-- slot: balloon -->
+
 ### Looking around a model
 
 Big and long models made the camera the problem: the house's fence and plants were hard to get into focus, and a long ship's ends are far from the point the view turns around. Since 29 November 2026 (in `game.js`):

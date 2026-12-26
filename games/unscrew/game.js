@@ -211,7 +211,27 @@ const LOOKS={studio:{env:0.45,hemi:0.2,sun:0.9,rim:0.15,sunC:'#fff4e6',rimC:'#db
   temple:{env:0.45,hemi:0.25,sun:1.05,rim:0.45,sunC:'#ffe3c2',rimC:'#d9d2ff',room:'#d0cac8',ground:false,under:0.8},
   home:{env:0.48,hemi:0.24,sun:1.02,rim:0.32,sunC:'#fff0d8',rimC:'#d6e4ff',room:'#d2cbc0',ground:false,under:0.8},
   party:{env:0.46,hemi:0.23,sun:1.04,rim:0.5,sunC:'#fff0d8',rimC:'#ffc4e2',room:'#d6c4bb',ground:false,under:0.8},
-  bedtime:{env:0.4,hemi:0.25,sun:1.0,rim:0.85,sunC:'#ffe9cc',rimC:'#8fa8ff',room:'#5a5f86',ground:false,under:0.9,dark:true}};
+  bedtime:{env:0.4,hemi:0.25,sun:1.0,rim:0.85,sunC:'#ffe9cc',rimC:'#8fa8ff',room:'#5a5f86',ground:false,under:0.9,dark:true},
+  // slot: snowglobe
+  // slot: elephant
+  // slot: washingmachine
+  // slot: dinosaur
+  // slot: cuckooclock
+  // slot: excavator
+  // slot: piano
+  // slot: whale
+  // slot: icecream
+  // slot: ufo
+  // slot: jukebox
+  // slot: farm
+  // slot: duckfactory
+  // slot: treehouse
+  // slot: submarine
+  // slot: house
+  // slot: classroom
+  // slot: balloon
+  // slot: corvette
+};
 let LOOK=LOOKS.studio;
 // A photo studio as a scene, after three.js's RoomEnvironment (MIT): a grey room lit by glowing panels, warm on the sun's
 // side and cool on the other. PMREMGenerator blurs it once at startup into light and reflections for every material

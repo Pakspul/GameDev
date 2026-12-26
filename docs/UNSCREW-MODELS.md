@@ -137,6 +137,8 @@ Every model is made in Blender and loaded as a `.glb` file from [`games/unscrew/
 
 ### What to build next
 
+**Planned:** twenty models in ten sessions at the same time, with who makes what: [UNSCREW-MODEL-ROUND.md](UNSCREW-MODEL-ROUND.md).
+
 1. **A new subject** from the tables above, in a category that's thin ([At a glance](#at-a-glance)): first an everyday object, then an animal or a machine. Or make one of the four older models again, like the bedroom. Industry and landmarks have the most and can wait.
 2. **Make the level picker aware of categories** (issue U-1, step 3): each entry of `GENS_REAL` carries its category (`[name, generator, category]`), so `pickReal` can avoid two models of one category in a row. This reshuffles the levels once, like adding a model.
 3. **Smaller files.** The models are 1 to 6.5 MB each. Mesh compression needs a decoder in the game ([UNSCREW-BLENDER.md](UNSCREW-BLENDER.md#known-limits-and-next-steps)).

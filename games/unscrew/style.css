@@ -208,6 +208,26 @@ body.look-derby #bg{background:
   url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='1200' height='190'><path d='M0 96Q100 60 220 84T430 78T640 90T840 72T1040 88T1200 96V190H0Z' fill='%23a9cfae'/><path d='M0 122Q140 88 300 114T600 110T900 118T1200 122V190H0Z' fill='%2391c087'/><g fill='%235f9a62'><ellipse cx='90' cy='95.0' rx='7.8' ry='23.0'/><ellipse cx='108' cy='89.0' rx='9.2' ry='27.0'/><ellipse cx='127' cy='92.0' rx='7.5' ry='22.0'/><ellipse cx='520' cy='94.0' rx='6.8' ry='20.0'/><ellipse cx='536' cy='88.0' rx='8.5' ry='25.0'/><ellipse cx='553' cy='92.0' rx='7.1' ry='21.0'/><ellipse cx='1010' cy='96.0' rx='8.2' ry='24.0'/><ellipse cx='1029' cy='93.0' rx='9.5' ry='28.0'/><ellipse cx='1047' cy='99.0' rx='7.5' ry='22.0'/></g><circle cx='208' cy='134' r='4.6' fill='%23ffffff'/><circle cx='220' cy='133' r='4.6' fill='%23b07ac0'/><circle cx='237' cy='138' r='4' fill='%23f2c14e'/><circle cx='246' cy='135' r='4' fill='%23e2685a'/><circle cx='257' cy='139' r='4' fill='%23c99a6a'/><circle cx='272' cy='138' r='4' fill='%23f2c14e'/><circle cx='281' cy='137' r='5.2' fill='%235f9fd0'/><circle cx='292' cy='137' r='5.2' fill='%23ffffff'/><circle cx='306' cy='134' r='4.6' fill='%235f9fd0'/><circle cx='316' cy='139' r='5.2' fill='%235f9fd0'/><circle cx='327' cy='135' r='5.2' fill='%235f9fd0'/><circle cx='344' cy='136' r='4.6' fill='%23ffffff'/><circle cx='355' cy='136' r='4' fill='%23f2c14e'/><circle cx='365' cy='138' r='4' fill='%23e2685a'/><circle cx='375' cy='137' r='4.6' fill='%23b07ac0'/><circle cx='390' cy='136' r='4.6' fill='%23f2c14e'/><circle cx='405' cy='134' r='4.6' fill='%23f2c14e'/><circle cx='415' cy='136' r='4' fill='%235f9fd0'/><circle cx='426' cy='137' r='5.2' fill='%23b07ac0'/><circle cx='436' cy='135' r='4' fill='%23c99a6a'/><circle cx='448' cy='138' r='5.2' fill='%23f2c14e'/><circle cx='658' cy='139' r='4.6' fill='%23ffffff'/><circle cx='669' cy='135' r='4' fill='%235f9fd0'/><circle cx='685' cy='139' r='4' fill='%235f9fd0'/><circle cx='695' cy='139' r='5.2' fill='%23ffffff'/><circle cx='710' cy='138' r='5.2' fill='%23e2685a'/><circle cx='719' cy='134' r='4.6' fill='%235f9fd0'/><circle cx='730' cy='135' r='4' fill='%235f9fd0'/><circle cx='744' cy='135' r='4.6' fill='%23f2c14e'/><circle cx='755' cy='138' r='4.6' fill='%23b07ac0'/><circle cx='766' cy='139' r='4.6' fill='%23f2c14e'/><circle cx='778' cy='133' r='5.2' fill='%23f2c14e'/><circle cx='793' cy='139' r='5.2' fill='%23e2685a'/><circle cx='804' cy='136' r='4.6' fill='%23e2685a'/><circle cx='814' cy='136' r='4.6' fill='%23c99a6a'/><circle cx='831' cy='136' r='4' fill='%23ffffff'/><circle cx='839' cy='133' r='4.6' fill='%23ffffff'/><circle cx='850' cy='138' r='4' fill='%23ffffff'/><circle cx='862' cy='133' r='4.6' fill='%23f2c14e'/><circle cx='876' cy='138' r='4.6' fill='%235f9fd0'/><circle cx='886' cy='133' r='4.6' fill='%23b07ac0'/><circle cx='898' cy='136' r='5.2' fill='%23c99a6a'/><circle cx='914' cy='137' r='4' fill='%23ffffff'/><circle cx='923' cy='136' r='5.2' fill='%23f2c14e'/><path d='M0 141H1200M0 150H1200' stroke='%23fffaf0' stroke-width='2.6'/><path d='M12 136V158M52 136V158M92 136V158M132 136V158M172 136V158M212 136V158M252 136V158M292 136V158M332 136V158M372 136V158M412 136V158M452 136V158M492 136V158M532 136V158M572 136V158M612 136V158M652 136V158M692 136V158M732 136V158M772 136V158M812 136V158M852 136V158M892 136V158M932 136V158M972 136V158M1012 136V158M1052 136V158M1092 136V158M1132 136V158M1172 136V158' stroke='%23fffaf0' stroke-width='4'/></svg>") 50% calc(68% + 14px)/1200px 190px repeat-x,
   radial-gradient(circle at 80% 16%,#fffbe2 0 4%,rgba(255,244,200,.55) 5%,transparent 20%),
   linear-gradient(#7fc3ec 0%,#b9e0f2 38%,#eaf4e4 62%,#86bd6e 68.1%,#76b05e 80%,#5f9a4e 100%)}
+/* the slots are for the looks of docs/UNSCREW-MODEL-ROUND.md */
+/* slot: snowglobe */
+/* slot: elephant */
+/* slot: washingmachine */
+/* slot: dinosaur */
+/* slot: cuckooclock */
+/* slot: excavator */
+/* slot: piano */
+/* slot: whale */
+/* slot: icecream */
+/* slot: ufo */
+/* slot: jukebox */
+/* slot: farm */
+/* slot: duckfactory */
+/* slot: treehouse */
+/* slot: submarine */
+/* slot: house */
+/* slot: classroom */
+/* slot: balloon */
+/* slot: corvette */
 /* text that sits on a dark backdrop turns light there (the cards keep their dark ink) */
 body.look-dark .lvl-n,body.look-dark .score-n,body.look-dark #progT,body.look-dark .brand h1{color:#eef3fa}
 body.look-dark .lvl-s,body.look-dark .score-l,body.look-dark .brand p,body.look-dark #loading{color:#a9b6c8}

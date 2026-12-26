@@ -73,6 +73,23 @@ I18n.add({
     "obj.fireengine": "Fire engine",
     "obj.robotdog": "Robot dog",
     "obj.kitchen": "Kitchen",
+    // slot: snowglobe
+    // slot: elephant
+    // slot: washingmachine
+    // slot: dinosaur
+    // slot: cuckooclock
+    // slot: excavator
+    // slot: piano
+    // slot: whale
+    // slot: icecream
+    // slot: ufo
+    // slot: jukebox
+    // slot: farm
+    // slot: duckfactory
+    // slot: treehouse
+    // slot: submarine
+    // slot: classroom
+    // slot: balloon
     "box.pink": "Pink box",
     "box.purple": "Purple box",
     "box.lime": "Lime box",
@@ -226,6 +243,23 @@ I18n.add({
     "obj.fireengine": "Brandweerwagen",
     "obj.robotdog": "Robothond",
     "obj.kitchen": "Keuken",
+    // slot: snowglobe
+    // slot: elephant
+    // slot: washingmachine
+    // slot: dinosaur
+    // slot: cuckooclock
+    // slot: excavator
+    // slot: piano
+    // slot: whale
+    // slot: icecream
+    // slot: ufo
+    // slot: jukebox
+    // slot: farm
+    // slot: duckfactory
+    // slot: treehouse
+    // slot: submarine
+    // slot: classroom
+    // slot: balloon
     "box.pink": "Roze doos",
     "box.purple": "Paarse doos",
     "box.lime": "Limoen doos",
