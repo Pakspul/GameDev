@@ -215,6 +215,7 @@ const LOOKS={studio:{env:0.45,hemi:0.2,sun:0.9,rim:0.15,sunC:'#fff4e6',rimC:'#db
   // slot: snowglobe
   // slot: elephant
   // slot: washingmachine
+  laundry:{env:0.5,hemi:0.27,sun:1.04,rim:0.38,sunC:'#fff3dc',rimC:'#cfeaff',room:'#cfd6d2',ground:false,under:0.8},
   // slot: dinosaur
   // slot: cuckooclock
   // slot: excavator

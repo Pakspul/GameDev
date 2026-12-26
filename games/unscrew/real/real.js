@@ -213,6 +213,12 @@ const REAL_MODELS=[
   // slot: snowglobe
   // slot: elephant
   // slot: washingmachine
+  // The washing machine: the odd socks were never lost, they live in it, and today the other half of a pair comes looking.
+  // Its palettes repaint the machine, the tiles, the brick, the ironing board and the towel.
+  {name:'washingmachine',cat:'objects',file:'real/washingmachine.glb',screws:[180,204,228,258],view:{az:0.5,pol:1.08},look:'laundry',palettes:[null,
+    {shell:'#f6b9b6',shell_b:'#dc9a99',dash:'#7c3f58',knob:'#f4c65a',gasket:'#6b5560',tile_a:'#fdf1e4',tile_b:'#e98f8b',plaster:'#fff2dc',wtile:'#8ea9d2',wtile_b:'#a5bce0',brick:'#e9d8c4',brick_b:'#d9c5ae',brick_c:'#f5e8d8',mortar:'#fffaf0',board:'#74a7a0',board_b:'#d8ece4',iron:'#f0a63f',iron_b:'#cd8427',towel:'#8a5a9e'},
+    {shell:'#f2c14b',shell_b:'#d9a437',dash:'#2f4b6e',knob:'#e2574c',gasket:'#4d5563',tile_a:'#e9eef2',tile_b:'#4f86b5',plaster:'#e3eef4',wtile:'#f2f4ef',wtile_b:'#dfe7e6',brick:'#8d96a3',brick_b:'#7c8593',brick_c:'#a3abb6',mortar:'#c7ccd2',board:'#e2574c',board_b:'#fbe3d6',iron:'#35a394',iron_b:'#25806f',towel:'#f4f1e6',towel_b:'#e2574c'},
+    {shell:'#6fae9c',shell_b:'#588f80',dash:'#4a352c',knob:'#e98a3a',gasket:'#3f4b4a',tile_a:'#efe0bd',tile_b:'#c8743c',plaster:'#e8b95d',wtile:'#a95a34',wtile_b:'#bd6c43',brick:'#77513d',brick_b:'#664331',brick_c:'#8b644e',mortar:'#b79d88',board:'#8f4f6b',board_b:'#e9c9cf',iron:'#c9483c',iron_b:'#a23a30',towel:'#e98a3a',towel_b:'#fbeed2'}]},
   // slot: dinosaur
   // slot: cuckooclock
   // slot: excavator
