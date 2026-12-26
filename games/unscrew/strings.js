@@ -80,7 +80,9 @@ I18n.add({
     // slot: dinosaur
     "obj.dinosaur": "Dinosaur",
     // slot: cuckooclock
+    "obj.cuckooclock": "Cuckoo clock",
     // slot: excavator
+    "obj.excavator": "Excavator",
     // slot: piano
     "obj.piano": "Grand piano",
     // slot: whale
@@ -254,7 +256,9 @@ I18n.add({
     // slot: dinosaur
     "obj.dinosaur": "Dinosaurus",
     // slot: cuckooclock
+    "obj.cuckooclock": "Koekoeksklok",
     // slot: excavator
+    "obj.excavator": "Graafmachine",
     // slot: piano
     "obj.piano": "Vleugel",
     // slot: whale

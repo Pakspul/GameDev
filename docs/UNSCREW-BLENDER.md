@@ -692,7 +692,65 @@ What it taught:
 
 <!-- slot: cuckooclock -->
 
+### The cuckoo clock
+
+`cuckooclock.py` is a carved Black Forest clock on a piece of farmhouse wall. The cuckoo is on holiday, and everybody in the clock auditions for the job. No hand work yet, so running it again is safe. It has 169 parts and `screws:[180,204,228,258]`. It hangs, so it has no ground, and nothing is static.
+
+- **On stage:** a cow is stuck in the cuckoo's little door, with a cardboard beak and paper wings. She says KOE KOE (*koe* is a cow, and a Dutch cuckoo says *koekoek*). Two mice in the attic push from behind.
+- **The dial:** it's ten to seven, and it stays ten to seven, because the stationmaster hangs from the minute hand. He's the guest.
+- **The balcony** has the jury (an owl, a mole with an ear trumpet and a mouse: 4, 7, 6). A beaver drives the water wheel with a watering can, a raccoon is the stage manager, and behind the door marked STER is the dressing room.
+- **On the shelf** the others queue, each on something from a drawer: a hen in a hat with red bobbles, a singing pig, an alarm clock, a cat dressed as a bird, the rubber duck on wheels, a frog with a trumpet, and a snail with a suitcase who left home last year. Behind them are a Black Forest gateau with a stolen cherry, a beer mug and a forgotten screwdriver.
+- **Under the clock:** one of the pine cones is a hedgehog that wanted a quiet winter. Under the shelf a bat has learnt the song upside down.
+- **On the wall:** the advertisement (KOEKOEK GEVRAAGD), the cuckoo's postcards from AFRIKA, and the cuckoos of 1777, 1877 and 1977. Two pigeons watch from the top for free. The rooster was TE VROEG (too early).
+- **At the back, outside:** the cuckoo itself. It got no further than its own balcony, with a bed sheet for Africa, cardboard palms, a sun lamp and a hot-water bottle. It's 7 degrees. A mouse takes the photos and says nothing. The farmer's wife looks out of her window, the bee hotel is full (VOL), a woodpecker listens to the wall with a stethoscope, and the swallows, who have really been to Africa, can't stop laughing.
+- **Inside the clock:** the movement with a dachshund and an oil can, the two pipes that make the sound (KOE is the low one, KOEK the high one) with a rabbit at the bellows, a rack of costumes and a hen in curlers. The attic is the cuckoo's flat: BEN OP VAKANTIE.
+- **In the wall** live the woodworms, in ten burrows. At the ends you can look in from the start: a church whose tower is a wrist-watch, restaurant De Spaander (chips, of wood), a bed in a matchbox and a sculptor. Behind the boards are their own auditions with their own jury, a bookworm, lost property, a doctor with a worm that has a knot in it, and metro line 7. Behind it all is the bird they need: a wren brings up an enormous cuckoo chick, and it sings KOEKOEK!
+- **How it comes apart:** the clock from the front (hands, dial, front, movement), the roof from the ridge down, the balcony and the shelf; then the wall in three layers: the painted boards, the logs outside, and the beams with the burrows last.
+- **The look:** `look:'blackforest'`, a farmhouse room with striped curtains and a view of firs. The palettes are teal with a red roof, blue with a cream clock and red carving, plum with a teal roof, and mustard with a dark clock and a green roof.
+
+What it taught:
+
+- **A screw in front of a thing and the hidden one below it are in each other's way** when the thing is small (0.42 apart is the least). For what queues on a shelf, leave the hidden one out: `LOOSE` in the script lists them.
+- **A thing behind a front has to keep 0.15 free before it,** or the screw in it can never turn. The burrows are 0.72 deep for that reason: 0.4 for the thing, the rest is air.
+- **A hidden screw exactly on the line where two parts meet is lost,** even far below them: the ray runs along both edges and counts both. Move it 0.15 aside.
+- **Somebody's outline has to say what they want to be.** A cardboard beak on a string and paper wings do more for the joke than any sign.
+
+*For the kit:*
+
+- **`lighter()`** in this script runs Blender's decimate over animals and burrows after `cull_hidden()`. It took 13,000 faces away and nobody can see where. Don't use it on lettering: that frays.
+- **`bird()` and `birdie()`** are `R.critter()` and `R.pet()` for hens, owls, cuckoos, pigeons and wrens; `worm()` draws a woodworm along a line.
+- **`plaque()`** hangs something flat on an upright face, with its screws where the lettering isn't.
+
 <!-- slot: excavator -->
+
+### The excavator
+
+`excavator.py` is the crawler excavator *Grutto 7* (a *grutto* is a godwit). A lapwing is sitting on her eggs in its bucket, so the whole building site works on tiptoe. No hand work yet, so running it again is safe. It has 175 parts and `screws:[180,207,234,270]`. Nothing is static.
+
+- **In the bucket:** the lapwing on her nest, with eggs and the rubber duck, which she counts as one of hers. The bucket's teeth have corks on them, and there's a mattress underneath. The father keeps watch from the ridge of the house.
+- **On the Grutto 7:** the driver hasn't breathed out since Tuesday. The engine is a hamster wheel, and the hamsters have the day off: two asleep, two at cards. The exhaust wears a hat, somebody on the hood knits five small ones, a mouse goes round with the oil can, and a real godwit with a suitcase sits on the roof.
+- **At the front:** STIL! ER WORDT GEBROED (quiet, somebody is sitting on eggs), the foreman with a finger to the lips, a barrow in slippers pushed by one of the station's badgers, the pneumatic drill in bed with its teddy, and a bear that turns the mixer by hand. The cones wear hats.
+- **In the ditch** the frogs rehearse without a sound: a sock in the tuba, a pillow on the drum. A mouse rows by with wrapped oars.
+- **The house, number 7,** is half built and already lived in. The front door stands finished in a wall that isn't there. A hedgehog reads behind it, a bear has a bath on the first floor, and the highest point has its branch with ribbons. On the left the hoarding says HIER KOMT NR 7, with LATER stuck over it.
+- **At the back:** a raccoon lays bricks from a pillow, somebody sleeps in a barrow under the scaffold, and a lady and a badger whisper through tin cans. The site hut (BOUWKEET) has birdwatchers on its roof and a sign with twelve days MUISSTIL (quiet as a mouse). The cat has to stay in. The toilet is BEZET, and a rabbit is in a hurry.
+- **In the clay,** eight burrows with lamps: the badgers dig round it (HIER BOUWT DAS, OMLEIDING), moles catch what leaks from the ditch, a whispering bar, rusks MET MUISJES (what you eat in the Netherlands when a baby is born), a cellar that was finished before its house, a lesson OP JE TENEN (on tiptoe), and a letter to the upstairs neighbours under the toilet. **Deepest are the earthworms with a building site of their own** (HIER BOUWT WORM): they can't use their digger, because a ladybird is sitting on her eggs in the teaspoon. In the plain faces are an ammonite, a bone, a toy car, a boot, a teapot and a frog in a pipe.
+- **Under the middle,** once everything is off: a bird that sat here before, on her stone eggs. And underneath it all somebody has walked on tiptoe: SSST.
+- **How it comes apart:** the excavator from the top down (hoods, cab, arm, engine, platform, slew ring, tracks), the house from the ridge down, the hut from its roof; then the ground in slabs, the clay with the burrows, and the foundation.
+- **The look:** `look:'buildsite'`, a grey morning over half-built houses that clears up. The palettes are orange with yellow brick, sea green with grey brick, and blue with a red hut.
+
+What it taught:
+
+- **A turned machine gets a frame of its own.** Everything on the excavator is drawn in `U`, straight and with z counted from the ground, by `up()`, `us()` (a screw), `ua()` (a hidden one) and `uwords()`. So it could be turned 14 degrees towards the bucket without touching a number.
+- **Two walls that face each other can wait for each other,** even two units apart: a screw's way out has no end. Turn one of the screws to a side where nothing stands.
+- **A slab must have a free place for its screw.** `FREE` in the script lists one or two on each slab of ground where nothing stands. Guessed places were half under something, and those screws are lost.
+- **When there are more screws than the model may have, the parts with the most lose them first.** That's the foundation, so force all of its screws if enough of them have to face down.
+- **Lettering on a sign shouldn't use a colour that a palette repaints.** Black stays black; `stripe` turns cream in the blue palette, on cream.
+
+*For the kit:*
+
+- **`smooth_burrow()`** also smoothed the flat triangles just outside the mouth, which gave dark nicks at its corners. This script has the repair: a face that lies in the front stays flat.
+- **`badger()`** draws the station's badger as a part, with a helmet and a vest.
+- **`bricks()`** draws mortar between bricks on a wall with openings and a stepped top.
 
 <!-- slot: piano -->
 
