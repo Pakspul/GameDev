@@ -13,3 +13,5 @@ Most work happens in Claude Code cloud sessions, from a phone: Claude codes, tes
 ## Blender for Unscrew models
 
 Unscrew's 3D models are made in Blender, by a Python build script per model in `blender/unscrew/`, and loaded by the game as `.glb` files. In a cloud session Claude runs Blender without a screen (`bpy`); on a computer it can also control Blender through MCP, which has to be set up on each one. Steps, workflow and troubleshooting are in [docs/UNSCREW-BLENDER.md](docs/UNSCREW-BLENDER.md).
+
+**Every new Unscrew model has to meet the standard in [docs/UNSCREW-MODEL-QUALITY.md](docs/UNSCREW-MODEL-QUALITY.md#the-standard)**: a small, complete world with a story, finished on every side and inside, at the level of the harbour crane, the airport, the pit stop, the funfair and the train station. Read it before designing one, and go through its checklist before you push.

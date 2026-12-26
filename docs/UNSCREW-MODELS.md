@@ -1,6 +1,6 @@
 # Unscrew: the 3D models
 
-Unscrew's 3D mode lives on the variety of its objects. This page is the **catalogue**: which models exist, sorted into categories, and which ones we could add. It also says what makes a model a good puzzle. How a model is made is in [UNSCREW-BLENDER.md](UNSCREW-BLENDER.md#adding-a-model), how to make it look good in [UNSCREW-MODEL-QUALITY.md](UNSCREW-MODEL-QUALITY.md). Background: issue [U-1](ISSUES.md#u-1-too-few-3d-models-so-the-levels-feel-the-same).
+Unscrew's 3D mode lives on the variety of its objects. This page is the **catalogue**: which models exist, sorted into categories, and which ones we could add. It also says what makes a model a good puzzle. How a model is made is in [UNSCREW-BLENDER.md](UNSCREW-BLENDER.md#adding-a-model), how good it has to be, and how to get there, in [UNSCREW-MODEL-QUALITY.md](UNSCREW-MODEL-QUALITY.md#the-standard). Background: issue [U-1](ISSUES.md#u-1-too-few-3d-models-so-the-levels-feel-the-same).
 
 ## The catalogue
 
