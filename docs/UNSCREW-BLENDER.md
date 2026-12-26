@@ -723,6 +723,35 @@ What it taught:
 
 <!-- slot: excavator -->
 
+### The excavator
+
+`excavator.py` is the crawler excavator *Grutto 7* (a *grutto* is a godwit). A lapwing is sitting on her eggs in its bucket, so the whole building site works on tiptoe. No hand work yet, so running it again is safe. It has 175 parts and `screws:[180,207,234,270]`. Nothing is static.
+
+- **In the bucket:** the lapwing on her nest, with eggs and the rubber duck, which she counts as one of hers. The bucket's teeth have corks on them, and there's a mattress underneath. The father keeps watch from the ridge of the house.
+- **On the Grutto 7:** the driver hasn't breathed out since Tuesday. The engine is a hamster wheel, and the hamsters have the day off: two asleep, two at cards. The exhaust wears a hat, somebody on the hood knits five small ones, a mouse goes round with the oil can, and a real godwit with a suitcase sits on the roof.
+- **At the front:** STIL! ER WORDT GEBROED (quiet, somebody is sitting on eggs), the foreman with a finger to the lips, a barrow in slippers pushed by one of the station's badgers, the pneumatic drill in bed with its teddy, and a bear that turns the mixer by hand. The cones wear hats.
+- **In the ditch** the frogs rehearse without a sound: a sock in the tuba, a pillow on the drum. A mouse rows by with wrapped oars.
+- **The house, number 7,** is half built and already lived in. The front door stands finished in a wall that isn't there. A hedgehog reads behind it, a bear has a bath on the first floor, and the highest point has its branch with ribbons. On the left the hoarding says HIER KOMT NR 7, with LATER stuck over it.
+- **At the back:** a raccoon lays bricks from a pillow, somebody sleeps in a barrow under the scaffold, and a lady and a badger whisper through tin cans. The site hut (BOUWKEET) has birdwatchers on its roof and a sign with twelve days MUISSTIL (quiet as a mouse). The cat has to stay in. The toilet is BEZET, and a rabbit is in a hurry.
+- **In the clay,** eight burrows with lamps: the badgers dig round it (HIER BOUWT DAS, OMLEIDING), moles catch what leaks from the ditch, a whispering bar, rusks MET MUISJES (what you eat in the Netherlands when a baby is born), a cellar that was finished before its house, a lesson OP JE TENEN (on tiptoe), and a letter to the upstairs neighbours under the toilet. **Deepest are the earthworms with a building site of their own** (HIER BOUWT WORM): they can't use their digger, because a ladybird is sitting on her eggs in the teaspoon. In the plain faces are an ammonite, a bone, a toy car, a boot, a teapot and a frog in a pipe.
+- **Under the middle,** once everything is off: a bird that sat here before, on her stone eggs. And underneath it all somebody has walked on tiptoe: SSST.
+- **How it comes apart:** the excavator from the top down (hoods, cab, arm, engine, platform, slew ring, tracks), the house from the ridge down, the hut from its roof; then the ground in slabs, the clay with the burrows, and the foundation.
+- **The look:** `look:'buildsite'`, a grey morning over half-built houses that clears up. The palettes are orange with yellow brick, sea green with grey brick, and blue with a red hut.
+
+What it taught:
+
+- **A turned machine gets a frame of its own.** Everything on the excavator is drawn in `U`, straight and with z counted from the ground, by `up()`, `us()` (a screw), `ua()` (a hidden one) and `uwords()`. So it could be turned 14 degrees towards the bucket without touching a number.
+- **Two walls that face each other can wait for each other,** even two units apart: a screw's way out has no end. Turn one of the screws to a side where nothing stands.
+- **A slab must have a free place for its screw.** `FREE` in the script lists one or two on each slab of ground where nothing stands. Guessed places were half under something, and those screws are lost.
+- **When there are more screws than the model may have, the parts with the most lose them first.** That's the foundation, so force all of its screws if enough of them have to face down.
+- **Lettering on a sign shouldn't use a colour that a palette repaints.** Black stays black; `stripe` turns cream in the blue palette, on cream.
+
+*For the kit:*
+
+- **`smooth_burrow()`** also smoothed the flat triangles just outside the mouth, which gave dark nicks at its corners. This script has the repair: a face that lies in the front stays flat.
+- **`badger()`** draws the station's badger as a part, with a helmet and a vest.
+- **`bricks()`** draws mortar between bricks on a wall with openings and a stepped top.
+
 <!-- slot: piano -->
 
 <!-- slot: whale -->

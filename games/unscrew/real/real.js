@@ -234,6 +234,12 @@ const REAL_MODELS=[
     {wall:'#8a6590',wall_b:'#735079',case:'#d9ab74',case_b:'#b98a54',case_c:'#f2dcb4',trim:'#6f4a32',roof:'#2f8a86',roof_b:'#267471',roof_c:'#45a39c',carved:'#d9795c',carved_b:'#eda07c',dial:'#5a3350',shelf:'#e0b782',shelf_b:'#bd9060',log:'#8f8a80',log_b:'#76716a',log_c:'#a8a294',shutter:'#a5486a',cloth:'#a5486a'},
     {wall:'#e2b355',wall_b:'#c6963e',case:'#6f4a38',case_b:'#573829',case_c:'#c08d5c',trim:'#3d2a22',roof:'#5d8f4f',roof_b:'#4d7a42',roof_c:'#74a862',carved:'#f0c25a',carved_b:'#f7d98c',dial:'#2f3f3a',shelf:'#a86f45',shelf_b:'#8a5836',log:'#9c5a3c',log_b:'#7f472f',log_c:'#b36c49',shutter:'#c8553a'}]},
   // slot: excavator
+  // The excavator (Grutto 7): a lapwing is sitting on her eggs in the bucket, so the whole building site works on tiptoe.
+  // Its palettes repaint the machine, the bricks, the site hut and the ground.
+  {name:'excavator',cat:'machines',file:'real/excavator.glb',screws:[180,207,234,270],view:{az:0.5,pol:1.08},look:'buildsite',palettes:[null,
+    {digger:'#ef7f2f',digger_b:'#cf6420',stripe:'#3a3340',brick:'#e6c58c',brick_b:'#d0a96c',mortar:'#fff4dc',hut:'#5f9a63',hut_b:'#4b7f50',tile:'#a9503c',orange:'#3f7fc1'},
+    {digger:'#4f9f8f',digger_b:'#3a8375',stripe:'#23373c',brick:'#b9b4ae',brick_b:'#a29d97',mortar:'#f1ede5',hut:'#e0a03c',hut_b:'#c5862a',tile:'#8a4a3a',mud:'#c2a077',mud_b:'#ab8a62'},
+    {digger:'#4c7fc0',digger_b:'#3a68a4',stripe:'#f3ead6',brick:'#96503f',brick_b:'#7d4033',mortar:'#dcc9b4',hut:'#d95f4c',hut_b:'#bd4b3a',tile:'#3f4a55',mud:'#a98a6a',mud_b:'#937556'}]},
   // slot: piano
   // slot: whale
   // slot: icecream
