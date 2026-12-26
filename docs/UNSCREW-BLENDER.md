@@ -663,6 +663,33 @@ What it taught:
 
 <!-- slot: dinosaur -->
 
+### The dinosaur
+
+`dinosaur.py` is a museum hall. The skeleton has been put together, the doors open in an hour, and there's one bone left over. She's called OMA (granny), and the sign says 66 000 007 JAAR: the caretaker started seven years ago. No hand work yet, so running it again is safe. It has 178 parts, and with `screws:[180,204,228,258]` no part is left out at any level. Nothing is static.
+
+- **In front:** an assistant holds the bone up (`?`), the professor goes through a manual that runs over the floor, and a dog in its basket (BOT, bone) looks very innocent. Her nearest living family, a hen in a hat with three chicks, came to see her. The dodo's case says BEN ZO TERUG (back soon); the dodo itself is having coffee. The guest is the cat from the station, an hour early on its suitcase. The rubber duck sits in the caretaker's mop bucket.
+- **On her:** reading glasses and a handbag. Somebody on a tall stepladder brushes her teeth, somebody else has lunch on her tongue, and a painter finishes the landscape behind her.
+- **In her:** the night watchman sleeps in a hammock between her ribs, with his boots and lantern below. Under the lid of her skull a mouse works the levers.
+- **On both sides:** scaffolding, with a duster, a surveyor and a coffee break behind her head, and a fitter at the end of her tail.
+- **At the back** is the front of the museum, still closed (OPEN 10 UUR), with a banner, KASSA and two stone hens. In the queue: a tent that has been there since yesterday, somebody on a folding chair, a grandpa with a child on his shoulders, a tourist, and a tortoise who remembers her.
+- **Underneath** is the depot (STIL, quiet): a mammoth that doesn't fit its crate, something with three horns under a sheet, jars that look back, a mummy having breakfast, and a second box of bones, OMA DOOS 2, that nobody mentions.
+- **In the soil:** beetles have a museum of their own round one chicken bone (KIP), with a scaffold of matches. Moles dig up a garden gnome. In a vault behind it all is a nest with an egg, and somebody who has just come out of it.
+- **How it comes apart:** the people and the scaffolding, then her bones from both ends; the gable, columns and wall; the rock, the floor, the depot, and the nest last. The hidden screws are in the big pieces only (`LOOSE`).
+- **The look:** `look:'museum'`, a tall green hall with light from above. The palettes are cream bones on green, ivory with a night-blue landscape, brown fossil with sand, and honey with plum.
+
+What it taught:
+
+- **A skeleton is its outline.** Head, ribs and tail came first, with nothing else, and were looked at from four sides. After that it could carry a lot of small things without getting lost.
+- **Bones need a flat place for their screw.** A round pad in the colour of the bone itself, no wider than the screw's head, reads as a joint. In another colour it looked like a row of mushrooms.
+- **Bones close together take turns:** one rib has its screw high and the next one low, one vertebra on top and the next one on its side, or half of them have no screw left.
+- **A screw in something that stands on a floor has to be 0.165 or more above it,** because the rays beside it start 0.15 lower.
+- **Look at the lettering with the screws in, on the phone.** Without them every sign was readable; with them DODO, MAMMOET and half of the 66 000 007 were gone.
+
+*For the kit:*
+
+- **`hollow()` gives a wide burrow steps in its walls and nicks in its rim.** The `ground()` in this script puts the walls on one smooth curve afterwards, and splits the faces on the rim along it instead of across it.
+
+
 <!-- slot: cuckooclock -->
 
 <!-- slot: excavator -->

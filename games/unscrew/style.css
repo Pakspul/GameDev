@@ -221,6 +221,12 @@ body.look-laundry #bg{background:
   linear-gradient(180deg,#fbf0d6 0,#f8e8c8 50%,#fffaf0 50% 51%,rgba(0,0,0,0) 51% 65%,#f4ecdc 65% 67%,#d9c6a4 67%,#c4ab84 100%),
   url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 60'><rect width='60' height='60' fill='%23e3efea'/><rect x='1.5' y='1.5' width='57' height='57' rx='3' fill='%23d6e8e1'/></svg>") 50% 0/44px 44px}
 /* slot: dinosaur */
+body.look-museum #bg{background:
+  url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 200'><path d='M0 0H600V26H0z' fill='%23698276'/><g fill='%23eaf6f4'><path d='M40 34H190L176 118H8z'/><path d='M212 34H388L396 118H204z'/><path d='M410 34H560L592 118H424z'/></g><g stroke='%23809a8c' stroke-width='6' fill='none'><path d='M115 34L92 118M300 34V118M485 34L508 118M22 76H186M208 76H392M414 76H578'/></g><path d='M0 126H600V136H0z' fill='%23698276'/></svg>") 50% 0/max(520px,64vmin) auto no-repeat,
+  linear-gradient(105deg,rgba(255,255,240,0) 30%,rgba(255,252,230,.3) 38%,rgba(255,252,230,.3) 47%,rgba(255,255,240,0) 55%),
+  radial-gradient(70% 50% at 50% 8%,rgba(255,253,236,.6),rgba(255,253,236,0) 75%),
+  linear-gradient(180deg,rgba(0,0,0,0) 66%,#5f7a6d 66% 67.5%,#74907f 67.5% 72%,#c79f6c 72%,#a57d4e 100%),
+  url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 400'><rect width='300' height='400' fill='%2392ad9c'/><path d='M0 0H26V400H0z' fill='%2384a08f'/><rect x='66' y='150' width='92' height='120' rx='4' fill='%23b99a62'/><rect x='76' y='160' width='72' height='100' fill='%23dfe7d6'/><path d='M84 246q10-40 28-40t28 40z' fill='%2384a08f'/><rect x='194' y='170' width='74' height='74' rx='4' fill='%23b99a62'/><rect x='203' y='179' width='56' height='56' fill='%23e8dcc0'/><path d='M231 190a17 17 0 1 0 17 17 12 12 0 0 0-12-12 8 8 0 0 0-8 8' fill='none' stroke='%23b08f5c' stroke-width='5'/></svg>") 50% 0/300px 400px}
 /* slot: cuckooclock */
 /* slot: excavator */
 /* slot: piano */

@@ -78,6 +78,7 @@ I18n.add({
     // slot: washingmachine
     "obj.washingmachine": "Washing machine",
     // slot: dinosaur
+    "obj.dinosaur": "Dinosaur",
     // slot: cuckooclock
     // slot: excavator
     // slot: piano
@@ -249,6 +250,7 @@ I18n.add({
     // slot: washingmachine
     "obj.washingmachine": "Wasmachine",
     // slot: dinosaur
+    "obj.dinosaur": "Dinosaurus",
     // slot: cuckooclock
     // slot: excavator
     // slot: piano
