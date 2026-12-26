@@ -830,6 +830,29 @@ What it taught:
 
 <!-- slot: farm -->
 
+### The farm
+
+`farm.py` is a farm on an autumn afternoon where one thing has got out of hand. No hand work yet, so running it again is safe. It has 167 parts, and with `screws:[168,192,228,258]` no part is left out at any level. Nothing is static.
+
+- **The story:** the pumpkin won't stop growing. It has burst out of the barn and is wearing the roof, with NOOIT GEDACHT ("never thought it", a real name for a farm) in the tiles, for a hat. Its own stalk sticks through the ridge like a feather, next to a weathercock that is a pheasant.
+- **In the pumpkin** live the animals of the barn, who have simply moved: a front door with number 7, a kitchen where the menu is soup until Sunday (tart), a goose who eats the wall, and upstairs the sheep, one of whom can't sleep and counts farmers over a fence (1 007 so far). The lamps are its seeds.
+- **In the hat** nobody has noticed anything yet: an owl in a sleep mask, and a swallow with a map and a suitcase for Africa.
+- **The tractor *Fazant*** (pheasant, 7) pulls at a rope with a plunger on the end, and is digging itself in. A hen sits on its roof. All of it comes apart, down to the axles.
+- **Round the pumpkin:** the jury, whose tape measure is too short because the goat from the station is eating the other end; numbers 2 and 3 on what was the barn door; somebody who was so sure this year; TE KOOP, ZELF AFHALEN (for sale, collect it yourself); and a girl who gives it tea from a crate of GROEITHEE (growing tea). On the right SOEP, ALWEER (soup, again), an apple tree with a hedgehog in the basket, and a dog that is hidden in the leaves but for both ends.
+- **Behind it** a cow looks in at the window of the empty barn (VERHUISD, ZIE POMPOEN: moved, see pumpkin). There is a rooster on the dung heap, a scarecrow with two friends, and a queue for the smallest house (BEZET).
+- **Under the ground** is the voles' market hall, with the stock hanging from the ceiling. A mole pulls the carrots down from below, one lives under the tractor (ZACHTJES!), and a hedgehog has asked to be called in April. Right under the pumpkin is the reason it has to keep growing: the voles saw slices off its bottom, two to a saw, with a bookkeeper. On the wall: NIET ALLES TEGELIJK, ANDERS VALT HET OP (not all at once, or they'll notice).
+- **How it comes apart:** the hat from its ridge to its loft, then the cap of the pumpkin, upstairs, downstairs and the ground. The sixteen slices of the skin point away from its middle, so you can look in from any side early on. The walls of the barn and the tractor don't wait for anything.
+- **The look:** `look:'harvest'`, a low sun over stubble fields with poplars and geese. The palettes are an orange pumpkin with a red barn, a white one with a blue barn, a yellow one with a green barn and a purple hat, and a blue-green one with a black barn.
+
+What it taught:
+
+- **Tilt a finished thing, not its parts.** The whole hat is built straight, and then every new part in it is turned at once around the top of the pumpkin. Screws and hidden anchors come along, because they are children of the parts.
+- **Lettering on a slope needs its own up.** `K.facing()` is for upright walls: on a roof the bottom half of the letters went through the tiles, and on a doormat or the underside of the crate they folded up to nothing, without an error. `text()` in this script handles slopes and flat faces.
+- **One shape can carry a scene.** The pumpkin is only two formulas (`skin_at()`, `skin_n()`), but the skin, the inside, windows, door, plunger and the bite marks all sit on them, so its size could change until the end.
+- **Look at a slot next to a seam.** A pit prop at 0.05 from a seam in the ground above it had a screw that was under two slabs, and was left out everywhere. `unscrew:why` calls that *mixed*.
+
+*For the kit:* `sheep()`, `hen()`, `goose()` and `goat()` (each drawn in a frame, so they fit in a bed or on a roof), `plank_wall()` (upright planks with a torn top and a hole for a window), `leaf_big()`, `small_pumpkin()` and `bale()`.
+
 <!-- slot: duckfactory -->
 
 <!-- slot: treehouse -->

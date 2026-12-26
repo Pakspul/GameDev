@@ -92,6 +92,7 @@ I18n.add({
     // slot: jukebox
     "obj.jukebox": "Jukebox",
     // slot: farm
+    "obj.farm": "Farm",
     // slot: duckfactory
     // slot: treehouse
     // slot: submarine
@@ -269,6 +270,7 @@ I18n.add({
     // slot: jukebox
     "obj.jukebox": "Jukebox",
     // slot: farm
+    "obj.farm": "Boerderij",
     // slot: duckfactory
     // slot: treehouse
     // slot: submarine

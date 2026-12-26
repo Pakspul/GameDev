@@ -264,6 +264,11 @@ const REAL_MODELS=[
     {body:'#8a5230',body_b:'#623820',trim:'#f1dfb4',cloth:'#4f6a3a',tube:'#b8f05a',tube_b:'#ffb43c',neon:'#ffb454',neon_p:'#9dff8a',curtain:'#2f6a5a',tiles:'#efe3c4',tiles_b:'#6f5236',plaster:'#5f8455',plaster_b:'#efe2be',brick:'#a0624a',brick_b:'#8e543f',mortar:'#744536',seat:'#d99a2e',bar:'#7f4a30',awning:'#c8553a',van:'#4f8a5a',booth:'#d9a02e'},
     {body:'#4a3f9c',body_b:'#332a74',trim:'#e6e8fb',cloth:'#5a3a78',tube:'#54e2ff',tube_b:'#ff62d0',neon:'#ff86e0',neon_p:'#8fa8ff',curtain:'#25407c',tiles:'#dfe2f2',tiles_b:'#4a4478',plaster:'#8a72b8',plaster_b:'#ece4f6',brick:'#47607e',brick_b:'#3b526e',mortar:'#2f435c',seat:'#ee7f5e',bar:'#3d8fa8',awning:'#f0a48c',van:'#c94f86',booth:'#3f62b8'}]},
   // slot: farm
+  // farm: a pumpkin as big as the barn it grew out of, with the barn's roof for a hat. Its palettes repaint the pumpkin, the barn, the tractor and the land
+  {name:'farm',cat:'houses',file:'real/farm.glb',screws:[168,192,228,258],view:{az:0.42,pol:1.08},look:'harvest',palettes:[null,
+    {pumpkin:'#e9e3d3',pumpkin_b:'#cfc7b4',flesh:'#f7c987',stem:'#8a9a5a',barn:'#2f4a52',barn_b:'#243b42',trim:'#f4efe2',tiles:'#d0703c',tiles_b:'#b85c30',ridge:'#a04e2a',letter:'#fff3d6',tractor:'#d8482f',tractor_b:'#2f5f8a',rim:'#f6efe0',grass:'#a3a84c',grass_b:'#8c923e',autumn:'#d9482f',autumn_b:'#b5352c',autumn_c:'#ef8f35'},
+    {pumpkin:'#d9a521',pumpkin_b:'#bd8a16',flesh:'#ffe08a',stem:'#6f8f45',barn:'#4f7a4a',barn_b:'#41683e',trim:'#fbf2dc',tiles:'#6f5a8a',tiles_b:'#5e4b78',ridge:'#4f3f68',letter:'#ffe9b8',tractor:'#3b76b5',tractor_b:'#e8a23a',rim:'#d8452f',grass:'#8fae5a',grass_b:'#7a9a4a',autumn:'#c9702a',autumn_b:'#a84f2a',autumn_c:'#e3a03a'},
+    {pumpkin:'#5f8f86',pumpkin_b:'#4b766f',flesh:'#ffb45e',stem:'#a3934a',barn:'#3a3431',barn_b:'#2b2725',trim:'#f2e4c4',tiles:'#c9524a',tiles_b:'#ae423d',ridge:'#933733',letter:'#ffeec4',tractor:'#ef8a2b',tractor_b:'#5a3f7a',rim:'#fdf0d2',grass:'#b0a455',grass_b:'#988d45',autumn:'#b5406a',autumn_b:'#8f3a6a',autumn_c:'#e07a4a'}]},
   // slot: duckfactory
   // slot: treehouse
   // slot: submarine
