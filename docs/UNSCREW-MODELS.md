@@ -1,14 +1,32 @@
 # Unscrew: the 3D models
 
-Unscrew's 3D mode lives on the variety of its objects. This page is the **catalogue**: which models exist, sorted into categories, and which ones we could add. It also says what makes a model a good puzzle. How a model is made is in [UNSCREW-BLENDER.md](UNSCREW-BLENDER.md#adding-a-model), how to make it look good in [UNSCREW-MODEL-QUALITY.md](UNSCREW-MODEL-QUALITY.md). Background: issue [U-1](ISSUES.md#u-1-too-few-3d-models-so-the-levels-feel-the-same).
+Unscrew's 3D mode lives on the variety of its objects. This page is the **catalogue**: which models exist, sorted into categories, and which ones we could add. It also says what makes a model a good puzzle. How a model is made is in [UNSCREW-BLENDER.md](UNSCREW-BLENDER.md#adding-a-model), how good it has to be, and how to get there, in [UNSCREW-MODEL-QUALITY.md](UNSCREW-MODEL-QUALITY.md#the-standard). Background: issue [U-1](ISSUES.md#u-1-too-few-3d-models-so-the-levels-feel-the-same).
 
 ## The catalogue
 
-Every model is made in Blender and loaded as a `.glb` file from [`games/unscrew/real/`](../games/unscrew/real/); [`real.js`](../games/unscrew/real/real.js) lists them. There are 32. A model changes from level to level: which slots get screws and in what colour, its palette, and how much detail there is (`minCx`).
+Every model is made in Blender and loaded as a `.glb` file from [`games/unscrew/real/`](../games/unscrew/real/); [`real.js`](../games/unscrew/real/real.js) lists them. There are 33. A model changes from level to level: which slots get screws and in what colour, its palette, and how much detail there is (`minCx`).
 
 **Free play.** Next to the run, the menu has *Free play*: pick any 3D model and a difficulty, and play just that model, as often as you like. It shows the whole model (complexity at its top, `freeCfg()` in `game.js`) with the boxes, holes and colours of that difficulty's first level, and a fresh layout of screws every time. There are no lives, and nothing is saved: no stars, no coins, no run (tools still cost coins). A new model shows up there by itself, under its `obj.<name>` label.
 
 ✅ = in the game. The other entries are ideas: pick one, build it, tick it here.
+
+### At a glance
+
+*26 December 2026.* "Older" models are from before [the standard](UNSCREW-MODEL-QUALITY.md#the-standard) took shape: no baked shading, or a ground that never comes apart.
+
+| Category | In the game | Of which older | Ideas left in the list |
+|---|---|---|---|
+| 1. Houses | 4: medieval house, cottage, villa, canal houses | medieval house | farmhouse, log cabin, houseboat, beach hut, treehouse |
+| 2. Rooms | 3: bedroom, kitchen, living room | | workshop, classroom, bathroom |
+| 3. Animals | 3: owl, giraffe, tortoise | owl | elephant, dinosaur, cow, penguin, crab |
+| 4. Vehicles | 4: steam train, fire engine, camper van, pit stop | | tractor, sailboat, propeller plane, helicopter, hot-air balloon |
+| 5. Machines and robots | 3: arcade cabinet, robot dog, robot | arcade cabinet | jukebox, excavator |
+| 6. Industry | 5: harbour crane, water tower, wind turbine, airport, train station | | factory, oil rig |
+| 7. Landmarks and history | 5: windmill, castle, pagoda, lighthouse, funfair | | pyramid, Greek temple, clock tower |
+| 8. Space | 4: corvette, alien carrier, space shuttle, Mars rover | corvette | space station, lunar lander, UFO |
+| 9. Everyday objects and food | **2**: layer cake, burger | | ice-cream cart, piano, cuckoo clock |
+
+**Thinnest: everyday objects**, then animals (only two that aren't older), machines and rooms. Still older: the medieval house, the owl, the arcade cabinet and the corvette. The bedroom was made again on 26 December 2026.
 
 ### 1. Houses
 
@@ -28,11 +46,12 @@ Every model is made in Blender and loaded as a `.glb` file from [`games/unscrew/
 
 | Model | Status | Idea / what to unscrew |
 |---|---|---|
-| Bedroom | ✅ | [The bedroom](UNSCREW-BLENDER.md#the-bedroom): two walls and a plank floor, open at the front |
+| Bedroom | ✅ | [The bedroom](UNSCREW-BLENDER.md#the-bedroom): the Sandman put Dad to sleep, so the bed has put out to sea as a pirate ship; monsters read bedtime stories under the floor. Remade on 26 December 2026 |
 | Kitchen | ✅ | [The kitchen](UNSCREW-BLENDER.md#the-kitchen): a corner of a house round a large cooking island, with a cook at work, a family, a full fridge, and a cellar where the mice have a kitchen of their own |
-| Living room | | Sofa (cushions as cover plates), TV cabinet, bookcase, lamp, plant |
+| Living room | ✅ | [The living room](UNSCREW-BLENDER.md#the-living-room): the pets throw a party, and hold up a painting of a tidy room when the family calls; mice run a hotel in the sofa |
 | Workshop | | Workbench, a tool wall with screwed-on tools, shelves with boxes |
 | Classroom | | Desks and chairs in rows, a blackboard, a globe |
+| Bathroom | | A full tub, pipes behind the tiles, a washing machine, a mirror cabinet |
 
 ### 3. Animals
 
@@ -118,7 +137,7 @@ Every model is made in Blender and loaded as a `.glb` file from [`games/unscrew/
 
 ### What to build next
 
-1. **A new subject** from the tables above, in a category that's thin: a living room, a workshop, a tractor, an excavator, a space station, a Greek temple, a clock tower.
+1. **A new subject** from the tables above, in a category that's thin ([At a glance](#at-a-glance)): first an everyday object, then an animal or a machine. Or make one of the four older models again, like the bedroom. Industry and landmarks have the most and can wait.
 2. **Make the level picker aware of categories** (issue U-1, step 3): each entry of `GENS_REAL` carries its category (`[name, generator, category]`), so `pickReal` can avoid two models of one category in a row. This reshuffles the levels once, like adding a model.
 3. **Smaller files.** The models are 1 to 6.5 MB each. Mesh compression needs a decoder in the game ([UNSCREW-BLENDER.md](UNSCREW-BLENDER.md#known-limits-and-next-steps)).
 

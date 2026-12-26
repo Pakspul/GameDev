@@ -1,10 +1,87 @@
 # Unscrew model quality
 
-How to make a model look like a believable object instead of something built from primitives, and how to check it. Worked out on the alien carrier on 29 November 2026 (before and after are under [The carrier as an example](#the-carrier-as-an-example)). The aim isn't AAA or photo-realism: it's a convincing model that the bright screws stand out on, and that still runs on a phone.
+This page sets the bar for Unscrew's 3D models and explains how to reach it. **[The standard](#the-standard)** says what a finished model is. **[The method](#the-method)** says how to make it look that way, and **[Checking it](#checking-it)** how to see whether you got there. The rules that make a model a good puzzle are in [UNSCREW-BLENDER.md](UNSCREW-BLENDER.md#what-makes-a-model-play-well).
 
-The tools are in `blender/unscrew/unscrew_kit.py` (`bevel`, `Details`, `bake_shading`), `games/unscrew/game.js` (`LOOKS`) and `scripts/unscrew-shot.mjs`. The rules a model has to follow to play well are in [UNSCREW-BLENDER.md](UNSCREW-BLENDER.md#what-makes-a-model-play-well); this doc is only about how it looks.
+The aim isn't photo-realism. It's a small, complete, believable world that you'd want to look at even without the puzzle, that the bright screws stand out on, and that still runs on a phone.
+
+## The standard
+
+*Set on 26 December 2026.* Every new model has to be as good as these five: the [harbour crane](UNSCREW-BLENDER.md#the-harbour-crane), the [airport](UNSCREW-BLENDER.md#the-airport), the [pit stop](UNSCREW-BLENDER.md#the-pit-stop), the [funfair](UNSCREW-BLENDER.md#the-funfair) and the [train station](UNSCREW-BLENDER.md#the-station). They are the **reference models**. Before you start one, look at them in the inspector and read the script of the one closest to your subject; `station.py` uses the whole kit. For a room, look at the [bedroom](UNSCREW-BLENDER.md#the-bedroom) and the [living room](UNSCREW-BLENDER.md#the-living-room), the first two made to this standard, and start from `unscrew_rooms.py`.
+
+![The harbour crane, the airport, the pit stop and the funfair](images/unscrew-standard-family.webp)
+
+### What every model has
+
+1. **A world, not an object.** A slice of a place, cut out like a piece of cake: the subject, the ground it stands on, what's under that ground, and who is there. Not a crane, but a quay with a ship being unloaded. A subject that floats (a spaceship) is its own world: then the inside does this work.
+2. **One subject that you recognise at once,** by its outline alone: the crane, the plane, the Ferris wheel, the shed with its clock tower. It takes up the most room and the view to it is clear. Two or three smaller things of different heights stand round it.
+3. **A story in one sentence.** Something is going on, and it's a little absurd: *nothing leaves, because of badgers*; *a race car lies third, behind a snail and a bath tub*; *the lighthouse went out because a mouse pulled out the plug*. The story decides who is there and what they're doing. If you can't write the sentence, don't start.
+4. **People and animals who are doing something.** The airport has about thirty, the station about forty. Each has a pose, an outfit and a reason to be there: running late, asleep on a suitcase, holding the drill. Nobody just stands. Several of them are small jokes that you only get when you come closer.
+5. **Every side is finished.** Front, back, left, right and underneath. The back is a different view with things of its own (the station's garden and signal box, the airport's fuel truck), not a blank wall. The cut faces of the ground show layers, stones and somebody's burrow. The underside has ribs, pipes or shells, and screws.
+6. **The inside is as good as the outside.** Whatever can open is furnished: seats with passengers, machines in the nacelle, a hold with a cello in it. Taking the model apart is the game, so every layer you remove has to show something worth finding.
+7. **Something to find, all the way down.** At least one surprise in each of these: behind a cover, inside the subject, in the cellar, in the soil. The best one is deep, so that the end is as good as the start.
+8. **Lettering.** Names, signs and numbers in raised letters, in Dutch, short enough to read on a phone (KAAS, STILTE, GATE 7). The words carry half the jokes. Nobody has to read them to play.
+9. **It belongs to the family.** Names, numbers and characters come back from one model to the next (below).
+10. **Its own light, backdrop and four palettes.** A `look` that fits the story (time of day, weather, what's on the horizon), and the colours from Blender plus three others that each make a different mood, not just another tint.
+
+### Three distances
+
+The level of detail means that the model holds up at every distance the player can reach. Check all three.
+
+| Distance | What you see | What has to be there |
+|---|---|---|
+| **The whole model** on a phone | Outline, colour, the subject | A clear silhouette, three to five large areas of colour, calm surfaces between the busy spots |
+| **Halfway,** a third of the model on the screen | Who's there and what's happening | Figures with a pose, readable signs, furniture, vehicles with doors, wheels and lamps, joints in the paving, courses of brick |
+| **Close,** one figure or window | How it's made | Rounded edges, straps on a suitcase, a handrail with posts, bolts, window frames with depth, no part that turns out to be a bare box |
+
+![The station from the front, from the back and from below; its platform, the badgers in its soil, and the airport's cabin when it's opened](images/unscrew-standard-closer.webp)
+
+*The station from the front, the back and below; its platform; the badgers in its soil; and the cabin of the airport's plane, opened.*
+
+**How much detail is enough?** On the reference models a part carries about three meshes of decoration (`deco`) on average, often with many small things in one mesh (counted before `mix_colours()` merges them). If a part is a plain box with a colour, it isn't finished: a wall has windows, a skirting and something on it; a crate has battens and a label; a floor has joints. Detail still gathers in clusters, with calm areas between them ([Design before modelling](#1-design-before-modelling)).
+
+### In numbers
+
+What the five reference models have, measured on 26 December 2026. A new model of a whole place lands in or near these ranges. A smaller subject may have fewer parts (the arcade cabinet has 42), never less finish.
+
+| | Reference models |
+|---|---|
+| Size, in game units (wide × deep × high) | about 9 to 10 × 7 × 7 to 9 |
+| Parts | 129 to 179, none of them static |
+| Screws on easy / normal / hard / expert | 138 to 180 / 174 to 201 / 210 to 228 / 240 to 261 |
+| Parts left out | none, at every difficulty |
+| Screw slots facing down | 18 to 26 |
+| Materials | 50 to 72 |
+| Palettes | 4 |
+| Triangles, meshes, file | see [Budgets](#budgets) |
+
+### The family
+
+The models share one world, and noticing that is part of the fun. Keep it going:
+
+- **Vehicles are named after birds:** the ship *Zwaluw* (swallow), the plane *Gierzwaluw* (swift), the train *IJsvogel* (kingfisher), the race car *Slechtvalk* (peregrine falcon). The windmill is *De Ekster* (magpie), the campsite *De Kraai* (crow).
+- **The number is 7:** HAVEN 7, gate 7, platform 7, SEINHUIS 7, car number 7.
+- **There's a rubber duck somewhere.** It started in a container marked BADEEND on the harbour crane and has since been through the airport's scanner, the pits and the funfair.
+- **Characters travel.** The captain of the *Zwaluw* flies on the *Gierzwaluw*, whose own captain takes the train. The cat from the airport's basement sits on the platform.
+- **Animals live under the ground** and run a small version of what's above it: moles with an airport, mice with a metro, hares with bumper cars.
+- **The humour is kind.** Nobody is hurt or laughed at. Everything is our own design: no real brands or logos, and no characters that belong to somebody. Old stories are fine (Little Red Riding Hood, Don Quixote).
+
+### What isn't good enough
+
+- A subject on an empty tile, or one that's only interesting from the starting view.
+- Rooms that turn out to be empty when the roof comes off, or a core that's a solid block.
+- Figures in a row with their arms down; the same prop three times without a reason.
+- Decoration without a subject: a lot to see, and nothing you'd remember. The story comes first.
+- Detail that costs the puzzle: a part left out, so many hidden screws that the outside is bare, a view full of things in front of the subject.
+
+The older models are not all at this level. The owl, the corvette and the house are from before the baked shading. They stay as they are until somebody remakes them: take the references as the example, not the older models. And when you find a weak spot in a reference, mend it. On 26 December 2026 the back of the funfair's ghost train was one large plain wall; it's the staff's side now, with a story of its own.
+
+### Other games
+
+Other games make models in Blender too, some with this kit (the coin dozer, for example). What travels is the look: the story, the three distances, rounded edges, baked shading, the palette of soft, slightly muted colours. The numbers don't: a part count or a file of 6 MB makes sense only when one model is the whole level. Give each game its own budget in its own doc.
 
 ## Why a model looks amateur
+
+The method below was worked out on the alien carrier on 29 November 2026 (before and after are under [The carrier as an example](#the-carrier-as-an-example)). The tools are in `blender/unscrew/unscrew_kit.py` (`bevel`, `Details`, `bake_shading`), `games/unscrew/game.js` (`LOOKS`) and `scripts/unscrew-shot.mjs`.
 
 What gave the carrier its "made by an intern" feel, roughly in order of how much each one counted:
 
@@ -21,7 +98,7 @@ Do the steps in this order: each makes the next easier to judge. Take screenshot
 
 ### 1. Design before modelling
 
-- **Write a short brief** in the model's section of [UNSCREW-BLENDER.md](UNSCREW-BLENDER.md): what it is, how big it is in real life, what makes it look the way it does. Look at real references (aircraft carriers, submarines, industrial machinery, concept art) for how panels, hatches and lights are laid out.
+- **Write a short brief** in the model's section of [UNSCREW-BLENDER.md](UNSCREW-BLENDER.md): the story in one sentence, what it is, how big it is in real life, what makes it look the way it does, who is there, what's on each side and underneath, and what there is to find on the way down. Hold it against [The standard](#what-every-model-has) before you build. Look at real references (aircraft carriers, submarines, industrial machinery, concept art) for how panels, hatches and lights are laid out.
 - **Silhouette first.** The outline alone, as a black shape, should say what it is. Get the big shapes right before any detail.
 - **Plan where detail goes:** roughly 60% calm surface, 30% medium shapes, 10% dense detail, in places that make sense (around engines, hatches, the bridge, along the decks). Detail spread evenly reads as camouflage.
 - **Plan the scale cues:** what's small and repeated (windows, hatches, rungs, rivets) and how big a person would be next to it.
@@ -78,7 +155,7 @@ Call it last, just before saving and exporting: it applies every modifier first.
 
 ### 7. Soft things and rooms
 
-Rooms need shapes that boxes can't give. These are in `unscrew_kit.py` since the bedroom (24 December 2026):
+Rooms need shapes that boxes can't give. These are in `unscrew_kit.py` since the first bedroom (24 December 2026). What only rooms need (walls with openings, windows, floors, animals that stand up) is in `unscrew_rooms.py`, under [The living room](UNSCREW-BLENDER.md#the-living-room):
 
 | Helper | What it makes |
 |---|---|
@@ -158,15 +235,60 @@ Not done yet: tone mapping (three.js r128 doesn't recompile shared materials whe
 
 Per model, loaded the first time a level needs it:
 
-| | Aim | The carrier, before | The carrier, after |
-|---|---|---|---|
-| File | at most about 5.5 MB | 2.4 MB | 5.1 MB |
-| Triangles | at most about 120,000 | 70,000 | 117,000 |
-| Meshes (draw calls before screws) | at most about 400 | 371 | 398 |
+| | Aim | Ceiling: the heaviest reference model |
+|---|---|---|
+| File | about 5.5 MB | 7.4 MB (the station) |
+| Triangles | about 120,000 | 178,000 (the pit stop and the station) |
+| Meshes (draw calls before screws) | about 400 | 592 (the pit stop), but see below |
 
-The bedroom is over the triangle aim, with 145,000 in 233 meshes and 4.8 MB: cloth, wicker and leaves cost triangles, but it has far fewer meshes than the carrier. The arcade cabinet has 86,000 in 151 meshes, 3.4 MB. The shuttle has 145,000 in 377 meshes, 5.2 MB; the harbour crane 116,000 in 516 meshes, 4.8 MB, so it's over on draw calls: many small details in many colours. The windmill has 111,000 in 373 meshes, 5.1 MB, and the water tower 119,000 in 317 meshes, 5.2 MB: both within the aims. The steam train has 119,000 in 386 meshes, 5.0 MB, also within them. The canal houses are among the heaviest: 137,000 in 541 meshes, 6.4 MB, over all three, because three houses full of furniture come in many colours. The castle is next, with 132,000 in 539 meshes, 6.2 MB, then the cottage, with 138,000 in 518 meshes, 5.9 MB, both also over all three; the villa has 96,000 in 429 meshes, 3.9 MB, and the fire engine 111,000 in 423 meshes, 4.5 MB, both only just over on meshes. The camper van has 126,000 in 375 meshes, 4.7 MB, just over on triangles; the kitchen 141,000 in 474 meshes, 5.7 MB, over all three, like the canal houses and for the same reason: many small things in many colours. The wind turbine has 144,000 in 388 meshes, 5.2 MB, over on triangles only. The pagoda is now the heaviest, with 151,000 in 545 meshes, 6.4 MB: twenty roof sides with separate tiles and twenty walls. The layer cake has 160,000 in 417 meshes, 5.4 MB, because everything on it is round; the robot dog has 140,000 in 398 meshes, also 5.4 MB, over on triangles only. The robot has 130,000 in 364 meshes, 5.2 MB, just over on triangles. The giraffe has the most triangles, 168,000, but only 320 meshes, 5.6 MB: its spots follow the curve of the coat, and there is a crowd of round animals about it. The burger has as many, 168,000 in 394 meshes, 5.5 MB, for the same reason: buns, ants and lettuce. The rover has 148,000 in 376 meshes, 5.0 MB, over on triangles only. The lighthouse is now the heaviest, with 170,000 in 449 meshes, 6.5 MB, over all three: a tower, a house, a ship, a sea and three caves. The turtle has 147,000 in 413 meshes, 5.4 MB. The airport has 150,000 in 581 meshes, 5.3 MB: the most meshes of all, because a plane, a terminal, a tower, seven vehicles and some thirty people and animals come in many colours. The pit stop has 178,000 in 592 meshes, 6.0 MB, and the funfair 181,000 in 610 meshes, 6.2 MB: these two are now the heaviest to draw, for the same reason, and over all three aims. The station is the biggest file, 7.4 MB, with 178,000 triangles: it has 179 parts, two trains, a glass shed and some forty people and animals. It has only 435 meshes, thanks to `mix_colours()`; without that and `cull_hidden()` it would be about 200,000 triangles in 773 ([how](UNSCREW-BLENDER.md#the-station)). The older models could use both too. Look at these on a slow phone before making the aim higher.
+The aims date from the carrier, and most models since then are over one or more of them. The ceiling is what the standard costs at most today: **don't go over it, and stay as close to the aims as the model allows**. No test of the heavy ones on a slow phone has been written down yet; do that before raising the ceiling.
 
-The vertex colours and the finer panels are most of the carrier's growth. Mesh compression (meshopt, with its decoder in the game) would shrink files a lot; `bpy` doesn't include it, so it would be a separate step after export.
+**Every new model uses the two steps that came with the station:** `K.cull_hidden()` after `B.join()`, and `K.mix_colours(ROOT, '<name>')` after `K.bake_shading()` ([how](UNSCREW-BLENDER.md#the-station)). They took the station from 773 meshes to 435, and the funfair from 646 to 422 and from 189,000 triangles to 168,000. With them a new model should stay under about 450 meshes. The older models could use both too.
+
+Where the weight comes from: many small things in many colours cost meshes (the canal houses, the pit stop); everything round, soft or leafy costs triangles (the cake, the giraffe, the burger); separate stones and tiles cost both (the castle, the pagoda). Smooth, modern surfaces are light (the villa).
+
+<details>
+<summary>All models, heaviest first (measured from the <code>.glb</code> files on 26 December 2026, collision shapes left out; reference models in bold)</summary>
+
+| Model | Parts | Triangles | Meshes | File |
+|---|---|---|---|---|
+| **pit stop** | 146 | 178,000 | 592 | 6.0 MB |
+| **train station** | 179 | 178,000 | 435 | 7.4 MB |
+| bedroom | 144 | 178,000 | 300 | 6.9 MB |
+| lighthouse | 117 | 170,000 | 449 | 6.5 MB |
+| burger | 120 | 168,000 | 394 | 5.5 MB |
+| **funfair** | 158 | 168,000 | 422 | 6.2 MB |
+| giraffe | 95 | 168,000 | 320 | 5.6 MB |
+| layer cake | 132 | 160,000 | 417 | 5.4 MB |
+| pagoda | 114 | 151,000 | 545 | 6.4 MB |
+| living room | 148 | 151,000 | 346 | 6.1 MB |
+| **airport** | 153 | 150,000 | 581 | 5.3 MB |
+| Mars rover | 99 | 148,000 | 376 | 5.0 MB |
+| tortoise | 99 | 147,000 | 413 | 5.4 MB |
+| space shuttle | 122 | 145,000 | 376 | 5.2 MB |
+| wind turbine | 109 | 144,000 | 388 | 5.2 MB |
+| kitchen | 114 | 141,000 | 474 | 5.7 MB |
+| canal houses | 124 | 140,000 | 541 | 6.4 MB |
+| robot dog | 126 | 140,000 | 398 | 5.4 MB |
+| cottage | 136 | 138,000 | 518 | 5.9 MB |
+| castle | 136 | 132,000 | 539 | 6.2 MB |
+| robot | 107 | 130,000 | 364 | 5.2 MB |
+| camper van | 96 | 126,000 | 375 | 4.7 MB |
+| steam train | 110 | 119,000 | 386 | 5.0 MB |
+| water tower | 113 | 119,000 | 317 | 5.2 MB |
+| alien carrier | 123 | 117,000 | 398 | 5.1 MB |
+| **harbour crane** | 129 | 116,000 | 516 | 4.8 MB |
+| fire engine | 117 | 115,000 | 423 | 4.5 MB |
+| windmill | 130 | 111,000 | 373 | 5.1 MB |
+| villa | 121 | 96,000 | 429 | 3.9 MB |
+| arcade cabinet | 42 | 86,000 | 151 | 3.4 MB |
+| medieval house | 223 | 74,000 | 503 | 3.7 MB |
+| owl | 72 | 66,000 | 129 | 1.3 MB |
+| corvette | 110 | 20,000 | 235 | 1.0 MB |
+
+</details>
+
+On the carrier, the vertex colours and the finer panels took the file from 2.4 to 5.1 MB and the triangles from 70,000 to 117,000. Mesh compression (meshopt, with its decoder in the game) would shrink files a lot; `bpy` doesn't include it, so it would be a separate step after export.
 
 ## Checking it
 
@@ -175,7 +297,17 @@ The vertex colours and the finer panels are most of the carrier's growth. Mesh c
 3. **Compare with the step before**, and with references, against the list below.
 4. **Run the checks:** `node tests/unscrew.mjs` and `npm run unscrew:models -- <name> --drops` (the share of parts kept should stay the same).
 
-The checklist:
+The checklist. First the standard:
+- [ ] The story fits in one sentence, and you can see it from the starting view.
+- [ ] Put next to a reference model in the inspector, it doesn't look emptier or simpler.
+- [ ] Front, back, both sides and the underside each have something of their own.
+- [ ] Everybody is doing something.
+- [ ] Taken apart (*Take apart* in the inspector), every layer shows something new, down to the soil.
+- [ ] It holds up at [all three distances](#three-distances), also on a phone (`--phone`).
+- [ ] The lettering can be read in every palette, and things that must keep their colour do (a flag, a black box): give those a material that no palette names.
+- [ ] No part is left out at any difficulty.
+
+Then the look:
 - [ ] The silhouette reads as what it is.
 - [ ] There are small, repeated details for scale.
 - [ ] Detail is clustered; there are calm areas.
@@ -185,7 +317,7 @@ The checklist:
 - [ ] Materials aren't glossy plastic.
 - [ ] It works in every palette.
 - [ ] Screws stand out against it and nothing sits under a screw head.
-- [ ] Budgets kept; screw report unchanged.
+- [ ] Under the ceiling in [Budgets](#budgets), with `cull_hidden()` and `mix_colours()` on; screw report unchanged by the finishing steps.
 
 ## The carrier as an example
 
