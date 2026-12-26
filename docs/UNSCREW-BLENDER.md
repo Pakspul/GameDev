@@ -837,6 +837,31 @@ What it taught:
 - **For the kit:** those four, and a `Shape.finish()` that leaves open sheets the front they were drawn with (flat paint otherwise gets a random one, and shadows speckle on half of it). `wall()` makes a tiled or bricked wall with windows, doors and holes as one part, `ducky()` a rubber duck for 200 to 500 triangles, `real_duck()` a living one, `misfit()` the rest, and `belt()` a conveyor belt.
 
 <!-- slot: treehouse -->
+### The treehouse
+
+`treehouse.py`: GEEN KINDEREN (no children). The parents have locked themselves in the treehouse, and the children are calling them down to dinner. It's sprouts. No hand work, so running it again is safe. It has 152 parts, none static, and with `screws:[180,204,228,261]` no part is left out at any level. After the bake: 305 meshes, 141,772 triangles, 5.6 MB.
+
+- **In front** the table has been laid for a while: a pan of sprouts, empty chairs marked PAPA, MAMA and OMA, a gong, a banner (ETEN!) and a toddler who has started. A girl shouts through a megaphone, a boy has found out that his ladder is too short, and the captain with the newspaper hat, on loan from the bedroom, directs the siege with a catapult made of a wooden spoon.
+- **On the platform** a lookout with a colander on her head, a father who fishes for something better and has caught a sprout, and a queue of one for the slide, with arm bands. The rope ladder has been pulled up. Another father is on the phone with the enemy: two tins and a string. Their flag says NEE.
+- **On the right** the pizza courier with the scooter *Merel* (blackbird), a bucket on a hoist, and grandma, who has chosen a side and is knitting it a ladder.
+- **Behind** the vegetable garden has a choice of sprouts, to the regret of a rabbit (MEER WORTEL, more carrot). A father escapes down a rope of sheets, and a small guard with a torch has been waiting for exactly this.
+- **On the left** are the peace talks, between a girl with a briefcase and a father with a white flag, a cat asleep in the tyre swing, and headquarters in a tent.
+- **In the red hut** two parents have to finish a level first, one sleeps in a child's bed that ends at the knees, and the train set is running. They have taken the pudding with them (TOETJE).
+- **In the blue hut** there's a vote on their own bedtime: 20.00 has been crossed out for 23.00. Under it is the wellness: a paddling pool, with slices of cucumber, and a fridge marked VAN ONS, AFBLIJVEN (ours, hands off).
+- **In the trunk** the squirrels have a flat, NR. 7: a kitchen with nut soup below, and above it a bed in a nutshell and somebody who reads a story.
+- **In the soil** moles run the cellar where the sprouts go that children say they have eaten (1987 was a good year), mice call to dinner too, a hedgehog doesn't want to be woken TOT MAART (until March), and rabbits dig a way in: LIJN 7.
+- **The last one:** in a hollow between the soil and the roots, next to a winter store, lies what the squirrels hid and forgot: the key of the treehouse.
+- **How it comes apart:** the crown first, ball by ball, then the roofs, the walls and who is behind them, the platforms, the trunk in six panels round the squirrels' flat, and the garden.
+- **The look:** `look:'treetops'`, sunbeams through the leaves and a wood on the horizon. The palettes are the seasons: a summer oak, autumn orange, a pink blossom in spring and a blue-green fir colour, each with huts, roofs and a slide of its own.
+
+What it taught:
+
+- **Leaves need a heart.** `foliage()` with a `core` in the darkest leaf colour gives a full crown for about 5,000 triangles a ball. The collision shape is a box of two thirds of its size, with the screw in front of it.
+- **A shell hides no screw on its top edge** unless the cover lies 0.15 past it on both sides. The upper trunk panels, under the platform, can do it; the lower ones, under a rim of 0.2, can't.
+- **Holes in a ring count.** The cat in the tyre only got its screw when the tyre's collision shape was four bars round a hole, not a block.
+- **A room under the ground needs no burrow.** `K.hollow()` takes any outline, so two blocks of soil with a corner cut out leave a chamber in the middle that nobody sees until the end.
+- **What `folk()` draws moves afterwards.** Its extra() works at the origin; a string to somebody else has to be brought back with the inverse of where the person will stand.
+- **For the kit:** a `squirrel` (a line in `R.KINDS` and `tail()`), `hut_roof()` for shingles on any slope, `wall()` with a gable or a sloping top, `rail()`, `sprout()` and `heap()`, and the slide, a `loft()` along a curve that is cut in two with the curve's own directions, so that the halves meet.
 
 <!-- slot: submarine -->
 

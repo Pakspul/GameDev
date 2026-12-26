@@ -233,6 +233,7 @@ const LOOKS={studio:{env:0.45,hemi:0.2,sun:0.9,rim:0.15,sunC:'#fff4e6',rimC:'#db
   // slot: duckfactory
   factory:{env:0.47,hemi:0.26,sun:1.1,rim:0.42,sunC:'#fff1d6',rimC:'#cfe4ff',room:'#cbd0d2',ground:false,under:0.8},
   // slot: treehouse
+  treetops:{env:0.44,hemi:0.3,sun:1.12,rim:0.4,sunC:'#ffefc8',rimC:'#d8f0c4',room:'#c6cfb8',ground:false,under:0.8},
   // slot: submarine
   // slot: house
   // slot: classroom
