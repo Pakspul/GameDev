@@ -829,6 +829,31 @@ What it taught:
 
 <!-- slot: ufo -->
 
+### The UFO
+
+`ufo.py`: the aliens are bringing the cow back, because she was too much work. No hand work, so running it again is safe. It has 163 parts, none static, and with `screws:[180,204,228,258]` no part is left out at any level. After the bake: 444 meshes, 175,026 triangles, 7.3 MB.
+
+- **VILLA KLARA 7** is a saucer on three legs, and Klara the cow has redecorated it: cow patches, lace along the ring, curtains and geraniums, a stove pipe, a cow for a weathervane, and leg warmers and clogs on its feet. Round the ring it says PAS OP: KOE (beware of the cow), MELK ERIN (milk goes in here), LEERLING (learner), NIET ALLEEN (not alone) and OP BEZOEK (visiting). One alien scrubs a patch off, another has grown fond of the geraniums. On the washing line hang trousers with four legs and with three.
+- **In front** Klara won't go a step further, RETOUR on her flank. Two aliens push, one has the form (HIER TEKENEN, sign here), the farmer is in his pyjamas and his wife in curlers. Behind her stand her suitcases, one of them SCHOENEN (shoes). In the wheat everything lies flat, but for the word SORRY.
+- **On the left** the UFO club has been waiting since 1987: GEZIEN: 0 (seen: 0), says the sign, and the telescope looks the other way. Only the girl in yellow has noticed.
+- **On the right** is the road: the hitchhiker from the Mars rover at the stop of line 7 to MARS (once every 7 years), the neighbours' cow with her suitcase (IK OOK, me too), a snail for a TAXI and a hedgehog who writes a ticket, which already hangs on the leg.
+- **Behind**, a sheep has a free trial flight in the beam and NR 8 is next. An alien fills up with milk, a duck wears an antenna, and Klara's old STAL 7 was let within the hour: B&B DE EGEL, VOL (full).
+- **Inside**, under the glass, is her living room, with an alien on the sofa, one at the wheel with its crocheted cover, one who hoovers and one who will miss her. Under the hull are the cabins: an engine that runs on milk, wallpaper and portraits of Klara, her dresses and pumps, REGELS (rules, 77 of them), a kitchen with grass, a bed of hay and a bath of milk. Under that floor a mouse lives between the cheeses.
+- **In the soil** two rabbits play the final of SCHOTELWERPEN (throwing saucers) for an audience with cups. A mole sells the cups that are left over, fireflies are charged for 7 cent, a treasure hunter digs, the moles watch DE KOE part 7, and two mice in tinfoil hats have known it all along: ZIJ ZIJN ER (they are here).
+- **The last one:** in a shaft in the middle an alien has sat beside his crashed saucer since 1937, with tea and a mole to play cards with, waiting for the breakdown service. DIE KOMEN ZO (they won't be long).
+- **From below:** a star map with the Great Cow, U BENT HIER (you are here).
+- **How it comes apart:** the visitors and what is on the roof, the lid, the glass, the living room, the hull, the cabins, the ring and the bowl, then the meadow and what lives in it. The bowl hangs on screws in its upright rim, so nothing under it has to wait for a screw that points down.
+- **The look:** `look:'meadow'`, a green night (`dark:true`) with fireflies, the Great Cow in the stars and the next saucer already on its way with a cow. The palettes are the brown and white cow herself with a pink ring, a yellow saucer with teal, a lilac one with orange, and a red one with navy.
+
+What it taught:
+
+- **Letters in a field stand up.** SORRY pressed into standing wheat was gone from the start view: the stalks in front hide what lies behind them. The other way round, letters that stand in a field that lies flat, it reads from everywhere. Keep them lower than the gaps between their strokes.
+- **Round things in one frame around the axis.** All of the saucer is drawn in its own frame `U` with angles: `sector()` cuts a profile into slices with proxies, `HF()` and `BF()` give a point and a normal on the hull and the bowl, and patches, portholes and screws only need an angle and a radius.
+- **Slices share a screw row.** Two neighbours that each have a screw near their seam crowd each other: at radius 3 the screws have to be 0.1 radians away from the seam.
+- **Thin things on a floor hide nothing.** A partition wall only covers a screw because it stands on a foot of 0.34 wide and 0.14 high. The wall has to overlap that foot from above, and not lower than 0.12 over the floor.
+- **`lighter()` is for heads and tubes.** With a higher limit it saved 6,000 triangles, and every porthole became an octagon. Cut what lies flat instead: patches, dots and small lettering.
+- **For the kit:** `alien()` with one, two or three eyes, and `ali()` for one as a part; `cow()` and `cowly()`; `sector()`; `suitcase()` with `case_bits()`; `label()`, a card with lettering on anything; `wallsign()` for the back wall of a burrow.
+
 <!-- slot: jukebox -->
 
 <!-- slot: farm -->

@@ -262,6 +262,12 @@ const REAL_MODELS=[
     {cart:'#d5402f',cart_b:'#fdf6ea',trim:'#2f4f86',awn:'#2f4f86',awn_b:'#fffaf0',hut:'#4fa07a',hut_b:'#fbf4dc',towel:'#f0b63a',sea:'#4cc0a8',sea_b:'#94ddc9',deep:'#7ddcc6'},
     {cart:'#f4c02e',cart_b:'#fff8e2',trim:'#7d5bb0',awn:'#8a63bd',awn_b:'#fff9ee',hut:'#ef7f9f',hut_b:'#fff6ec',towel:'#3f9fd6',sea:'#2f7fb8',sea_b:'#6fb0dc',deep:'#66a8e0'}]},
   // slot: ufo
+  // The UFO (Villa Klara 7): the aliens are bringing the cow back, she was too much work. Its palettes repaint the saucer and its patches, her
+  // curtains and wallpaper, the aliens and the meadow.
+  {name:'ufo',cat:'space',file:'real/ufo.glb',screws:[180,204,228,258],view:{az:-0.5,pol:1.12},look:'meadow',palettes:[null,
+    {hull:'#f4d06a',ring:'#2f9a9a',trim:'#f2874e',patch:'#4b3a4f',cloth:'#3aa39b',cloth_b:'#fff6df',paperwall:'#bfe0cf',alien:'#b58ad6',alien_b:'#ee86a8',beam:'#ffe08a',grass:'#4f9471',grass_b:'#3a7664',grass_c:'#79b57b'},
+    {hull:'#c9b5ea',ring:'#ee7d3e',trim:'#5fc4b6',patch:'#fff4e2',cloth:'#7d5bb5',cloth_b:'#fff4dd',paperwall:'#f6d59a',alien:'#6cc7d8',alien_b:'#f0c04a',beam:'#c6b6ff',grass:'#6f9c55',grass_b:'#557f49',grass_c:'#9cba63'},
+    {hull:'#e2574c',ring:'#33508a',trim:'#f3d27a',patch:'#fdf1dc',cloth:'#33508a',cloth_b:'#fdf3de',paperwall:'#b9d3ec',alien:'#a4d65e',alien_b:'#f29a4a',beam:'#9fe8ff',grass:'#4d8b85',grass_b:'#386c70',grass_c:'#77b09b'}]},
   // slot: jukebox
   // slot: farm
   // slot: duckfactory

@@ -90,6 +90,7 @@ I18n.add({
     // slot: icecream
     "obj.icecream": "Ice-cream cart",
     // slot: ufo
+    "obj.ufo": "UFO",
     // slot: jukebox
     // slot: farm
     // slot: duckfactory
@@ -267,6 +268,7 @@ I18n.add({
     // slot: icecream
     "obj.icecream": "IJscokar",
     // slot: ufo
+    "obj.ufo": "Ufo",
     // slot: jukebox
     // slot: farm
     // slot: duckfactory
