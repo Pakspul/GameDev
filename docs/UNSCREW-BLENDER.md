@@ -720,6 +720,30 @@ What it taught:
 
 <!-- slot: whale -->
 
+### The whale
+
+`whale.py`: the whale has the hiccups, and that's bad news for the café in its belly. No hand work, so running it again is safe. It has 165 parts, none static, and with `screws:[180,204,228,258]` no part is left out at any level. After the bake: 330 meshes, 132,382 triangles, 5.4 MB.
+
+- **The whale** lies half in a block of sea, mouth open, tail up and eyebrows worried. HIK! From its blowhole comes a fountain with a guest of the café on top, chair and all. On its back a lookout keeps count in a crow's nest, and a sunbather lies on one of the flukes.
+- **In front** is the terrace of CAFÉ DE HIK, under an awning over the hole in its side, at the moment of HIK NR 777: every cup is in the air, the regular wears a safety belt and somebody drinks upside down. The tug MEERKOET (coot) brings a spoon of sugar, the doctor's boat KIEVIT (lapwing) a very long stethoscope, and the captain of the *Zwaluw*, from the harbour and the airport, shouts BOE! from his life ring.
+- **On the right** two bath ducks, one of them number 7, tow a glass of water for 20 SLOKJES (twenty sips).
+- **Behind** are the other cures: the SCHRIKPLOEG (scare brigade) with a ghost, cymbals and a paper bag, and a boat where you may NIET ADEMEN (not breathe). Gulls run a TOTO on the next hiccup, and one guest leaves by the NOODUITGANG (emergency exit).
+- **In its mouth** a dentist found out that this whale has no teeth (GEEN WERK), and somebody brushes the baleen.
+- **In its belly** is WALVISDORP, 7 inhabitants: a harbour with a fish stall and its only customer, the café with an accordion and a barkeeper with five cups on one arm, a lighthouse, and a lady on a spring mattress who sleeps through it all. Under the floor, in the stomach, is what causes the hiccups: a walrus on a trampoline (HOP! HOP!), with a jury.
+- **On the sea bed**, behind clear water: the ZEEPAARDENRENNEN (sea horse races) with shrimps as jockeys, a snail on lane 4, a stand and an octopus who takes the bets (INZET 1 SCHELP, stake 1 shell). A turtle sees the school across, a diver asks for KOFFIE?, a shark practises "boe?" in front of a mirror and an anglerfish reads by her own light.
+- **The last one:** right under the whale lies her calf, trying very hard not to laugh.
+- **How it comes apart:** the crowd and the cures first, then the skin in curved panels (head, back, tail), the ribs and the village. The clear sides of the sea come off outwards, the surface goes up, and after that the sea bed is open.
+- **The look:** `look:'ocean'`, open sea with a low sun and its path on the water. The palettes are a blue whale, a purple one with an orange boat, a white one in green water and a green one in violet water.
+
+What it taught:
+
+- **Nothing under water may point down.** A screw square to a round belly points at the sea bed, and so at the foundation, which waits for the belly: a deadlock. `bolt()` puts a barnacle on the panel that sticks out level.
+- **Clear water is nearly invisible.** At an alpha of 0.26 the sea bed looked like milk. At 0.13, with a darker blue, it reads as water and you can see the race.
+- **Paint on a curved panel needs the panel's own grid.** `skin()` with other steps than the shell under it goes in and out of the surface and gets jagged edges.
+- **A raft of 0.1 hides no screw.** 0.15 does.
+- **Watch out for functions made in a loop.** The gull's nest landed on the wrong fluke, because `G` used the last `g`. `lambda ..., g=g:` keeps the right one.
+- **For the kit:** `hull()` with `gunwale()` draws a boat with its bow at -x, `balloon()` a speech balloon, `cup(..., splash)` a cup with its coffee in the air, `raft()` a raft that hides a screw, and `gull()`, `fish()` and `coral()` speak for themselves.
+
 <!-- slot: icecream -->
 
 <!-- slot: ufo -->
