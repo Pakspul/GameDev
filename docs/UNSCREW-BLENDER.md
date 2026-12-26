@@ -655,6 +655,29 @@ What it taught:
 **For the kit:** `furry()` (a panel on any `surf(a, b, depth)` with its screws), `bulge()` (half an egg against a body, for a haunch) and `house()` (a house with a gable, a front that comes off and two halves of a roof with snow on them).
 
 <!-- slot: elephant -->
+### The elephant
+
+`elephant.py`: *an elephant never forgets, but now it has forgotten something, and it put a knot in its trunk to remember it by.* It's its own birthday. Everybody in the garden knows, and behaves as if nothing's going on (`NIETS AAN DE HAND`, and on the back of that sign `ECHT NIET`).
+
+**What's where**
+
+- **The elephant** (its back along x, its head turned 50 degrees to the front right, −Y the front): sticky notes on both flanks (`WAT?`, `7 UUR`, `BEL OMA`), a diary that's open at `VANDAAG` with a question mark, a mouse on the lookout. The knitting sheep from the giraffe sits on its back, with its party hat on already, and knits a trunk warmer.
+- **In its head** head office, `HOOFDKANTOOR`: the card index with one empty drawer, the `J` of *jarig* (it's my birthday). **In its body** the stacks, a mouse on the ladder, a mouse stuck in a heap of paper, and butterflies in its stomach. **In its legs** the lift, the lost property, more drawers, and the mouse who holds it all up.
+- **In the garden** (from the left): a gnome that knows how to keep quiet, a trap door that somebody lets go of a balloon from, a cake behind a back, a gardener who doesn't look at what they're watering, the postman, a jumper full of bunting, a photographer in a box, a cat with its paws over its eyes, a mole that came up too early, a shed that's `BEZET (ECHT)` (engaged, really) and full of presents, a shrub with feet, and a hedge with five hats. A mouse paints the elephant's toenails.
+- **Under the lawn** the party: everybody waiting, finger on their lips, round the cake, with a hat in elephant size and a present `VOOR DE SLURF` (for the trunk). In the burrows round it: ants with a cake of their own, a worm with a knot in it who has forgotten why as well, moles who dug the wrong way with a present, a hedgehog who blows up balloons, a snail that set out with the invitation in spring. The invitation itself is on the underside, where the elephant would surely have looked.
+
+**How it comes apart:** who's on it and what's stuck to it, the ears and the trunk, the head, the flanks and the back, the archive, the belly, the legs, the garden, the lawn, the party, the soil. The belly hangs on screws in its own floor, so nothing has to come off downwards.
+
+**What it taught**
+
+- **Legs that end in the shape of the body.** `lp()` stretches a leg up to `under_the_body(x, y)`, so that there's no gap and no rim, whatever is above it. Keep the leg inside the body's widest line, or it climbs up the side.
+- **An overhand knot is a trefoil with one lobe cut open** (`knot_points()`). Join the pieces of the line before and after it into one, average the points near the joints a few times, and only then cut it into parts: three parts, and no kinks.
+- **A bent tube needs a bent collision shape.** A box round the knot was in front of the tusk and the diary. The tube itself with fewer points and sides (`f.px.tube(points[::3], ...)`) isn't.
+- **`Shape.tube` is flat shaded.** For something as large as a trunk, set its four-sided faces to smooth (`round_()`).
+- **A seam in the lawn is a slit to a screw below it.** Nothing in the cellar has its anchor within 0.15 of a seam above it.
+- **Paint on a coarse curved surface disappears into it** between the points. Give the creases on the legs 0.008 more.
+
+**For the kit:** `mouse()` (a mouse sitting up, with a scarf and its arms wherever you want), `party_hat()` and `both()` for `folk()`, `balloon()`, `gift()`, `ant()`, `note()` (a pad of sticky notes over a hidden screw), `knot_points()` and `hedge()` (with people's heads over it).
 
 <!-- slot: washingmachine -->
 

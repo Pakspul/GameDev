@@ -215,6 +215,7 @@ const LOOKS={studio:{env:0.45,hemi:0.2,sun:0.9,rim:0.15,sunC:'#fff4e6',rimC:'#db
   // slot: snowglobe
   mantel:{env:0.42,hemi:0.22,sun:1.06,rim:0.62,sunC:'#ffe6c4',rimC:'#ff9a5c',room:'#8a6a5c',ground:false,under:0.95,dark:true},
   // slot: elephant
+  garden:{env:0.46,hemi:0.25,sun:1.06,rim:0.5,sunC:'#ffe7bd',rimC:'#ffb48c',room:'#cfcfae',ground:false,under:0.8},
   // slot: washingmachine
   // slot: dinosaur
   // slot: cuckooclock

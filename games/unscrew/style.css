@@ -217,6 +217,12 @@ body.look-mantel #bg{background:
   radial-gradient(60% 46% at 50% 36%,rgba(255,206,150,.2),transparent 74%),
   linear-gradient(#262a42 0%,#4b3d50 46%,#744a45 78%,#4c2c2c 100%)}
 /* slot: elephant */
+/* the garden (look:'garden'): a golden early morning, with the sun just over the hills and mist between them */
+body.look-garden #bg{background:
+  url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='1200' height='420' preserveAspectRatio='none'><path d='M0 170Q150 90 330 150T700 120T1000 150T1200 170V420H0Z' fill='%23b9c79c'/><path d='M0 230Q220 150 460 215T900 190T1200 230V420H0Z' fill='%239db77f'/><g fill='%2386a56c'><ellipse cx='90' cy='222' rx='13' ry='52'/><ellipse cx='122' cy='226' rx='12' ry='44'/><ellipse cx='152' cy='226' rx='11' ry='50'/><ellipse cx='1010' cy='205' rx='13' ry='50'/><ellipse cx='1042' cy='208' rx='12' ry='42'/><ellipse cx='1110' cy='214' rx='34' ry='26'/></g><path d='M0 300Q300 235 620 290T1200 300V420H0Z' fill='%2389ad66'/></svg>") 50% 100%/max(1200px,100%) 40% no-repeat,
+  radial-gradient(16% 13% at 74% 47%,#fff6d6 0%,rgba(255,232,170,.85) 34%,transparent 72%),
+  radial-gradient(70% 42% at 72% 50%,rgba(255,214,140,.75),transparent 74%),
+  linear-gradient(#a9cfdc 0%,#f0dcb6 40%,#ffd9a0 60%,#d9d59a 100%)}
 /* slot: washingmachine */
 /* slot: dinosaur */
 /* slot: cuckooclock */

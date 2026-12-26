@@ -216,6 +216,10 @@ const REAL_MODELS=[
     {fur:'#a3a8b4',fur_b:'#767c8c',eye:'#7fc4e8',collar:'#2b56a8',foot:'#2f5fb0',foot_b:'#274f96',mantel:'#eef1f4',mantel_b:'#cfd9e6',brick:'#e4e0d6',brick_b:'#d3cec2',brick_c:'#f2efe7',mortar:'#a9b6c8',wall_a:'#3f6fbf',wall_b:'#eef2f8',wall_c:'#8fb0de',roof:'#27457f',door:'#d9483f',stock_a:'#2b56a8',stock_b:'#d9483f',stock_c:'#f0f2f6',fir:'#2f6f78',fir_b:'#3f858e',stone:'#8f98a8',stone_b:'#78828f'},
     {fur:'#f0dcc0',fur_b:'#8a6652',eye:'#6fb6e6',collar:'#3fae8c',foot:'#e58aa0',foot_b:'#cf7189',mantel:'#bfe3d2',mantel_b:'#a3d0bc',brick:'#e9a48c',brick_b:'#dc9079',brick_c:'#f3b9a4',mortar:'#fbe9dc',wall_a:'#f2a0b0',wall_b:'#9fd6cc',wall_c:'#fbeecb',roof:'#8e79b8',door:'#e8705a',stock_a:'#f07f8f',stock_b:'#63b7a2',stock_c:'#a68bd0',fir:'#4f9f86',fir_b:'#66b59a',stone:'#c9b6c4',stone_b:'#b39fb0'}]},
   // slot: elephant
+  {name:'elephant',cat:'animals',file:'real/elephant.glb',screws:[177,198,222,252],view:{az:0.4,pol:1.12},look:'garden',palettes:[null,
+    {skin_e:'#e79ab0',skin_f:'#cf7c96',ear_in:'#ffd0cf',iris:'#3f6fae',rug:'#3b7f8c',rug_b:'#ffe08a',note:'#fff07a',note_b:'#9fd0f5',note_c:'#c3ec9a',grass:'#6fb58a',grass_b:'#539b72',grass_c:'#96cf9c',leaf:'#3f8f74',leaf_b:'#5cab86',shed:'#f0c05a',roof:'#5a7fb8',soil:'#8f6a5a',soil_b:'#755346',soil_c:'#ad8570',bloom:'#ffffff',bloom_c:'#ff8f6a'},
+    {skin_e:'#c9a878',skin_f:'#a98656',ear_in:'#f3c3a0',iris:'#4f7f4a',rug:'#4a4f9c',rug_b:'#f2efe4',note:'#ffe36a',note_b:'#ff9a7a',note_c:'#9fe0dc',grass:'#c9b45a',grass_b:'#a8943f',grass_c:'#dccb78',leaf:'#7d9444',leaf_b:'#9bb055',shed:'#b9553f',roof:'#5f6f5a',soil:'#a8683f',soil_b:'#8a5030',soil_c:'#c48456',bloom:'#d9486a',bloom_c:'#f2efe4'},
+    {skin_e:'#5f6fa8',skin_f:'#48558a',ear_in:'#c98fc9',iris:'#e8b04a',rug:'#e07a4a',rug_b:'#ffe9b0',note:'#ffe97a',note_b:'#ffa6c9',note_c:'#8ff0d0',grass:'#4f9c8c',grass_b:'#3b8074',grass_c:'#74b8a2',leaf:'#357a78',leaf_b:'#4f968c',shed:'#d9d3ea',roof:'#8a5aa0',soil:'#6a5a78',soil_b:'#544762',soil_c:'#857393',bloom:'#ffb04a',bloom_c:'#ff7fa8'}]},
   // slot: washingmachine
   // slot: dinosaur
   // slot: cuckooclock
