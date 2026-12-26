@@ -630,6 +630,30 @@ What it taught:
 
 <!-- slot: snowglobe -->
 
+### The snow globe
+
+`snowglobe.py`: *every time the village has finished shovelling, somebody shakes the globe again.* The somebody sits next to it, with one paw on the glass, looking the other way. A mouse with a sign (`ZIJ DEED HET`, she did it) saw everything.
+
+**What's where**
+
+- **The mantelpiece** (x to the right, −Y the front): the cat on the left, the globe on the right, supper for Father Christmas, two candles and the witness in front of them. Garlands, three stockings (coal in the one marked `POES`).
+- **In the globe:** a bakery, a church with a tower and a café called `HOU VAST` (hold on) where the tables are tied down and the guest wears a helmet; the snow plough *Sneeuwgors* (number 7), a sign `SNEEUWVRIJ AL 0 DAGEN` (free of snow for 0 days), a pond with a frozen duck, and round the back two people leaving with their suitcases. The lighthouse keeper is here on holiday with a butterfly net. The church has a snow globe too, and the vicar can't leave it alone either.
+- **In the cat:** two floors. The mice run the `SPINMOTOR` (a cat *spint* when it purrs, which also means spinning), a lever `POOT / NIET` (paw / don't) and a lookout in the head.
+- **In the foot:** the stoats who shovel what comes down back up, with a machine, a music box and a stove for cocoa.
+- **In the bricks:** left, seven *zevenslapers* (dormice) in one bed; right, behind the oven door, gingerbread men in a sauna; at the back, mice with a snow globe that has the cat in it. In the fireplace, two villagers who had enough of it are on the warmest beach there is.
+
+**How it comes apart:** the cat first, from the ears down, because the glass and the foot point at it on that side; then the glass, the village from its roofs to its furniture, the snow, the foot, the mantelpiece and the hearth. On the cat's right-hand side every screw looks to the front or the back, never at the globe.
+
+**What it taught**
+
+- **No two undersides of one part in one plane.** The game counts how often a ray goes in and out of a part, and takes two hits at one distance for one. A house whose floor and back wall start at the same height gives an odd count, and what's under it says `mixed open / under`. Lift one of them by a centimetre.
+- **Overlap pieces of a cover plate 0.113 or more above its underside, or not at all.** The game looks twice, at 0.012 and at 0.113 from the screw. A moulding that starts between those two makes a hidden screw look half open.
+- **A screw behind a door has to touch it**, within 0.012, to count as hidden. Between 0.012 and 0.13 it's in the way of itself.
+- **A round plate in quarters:** put the hidden screws 10 degrees away from the seams, and give `K.sweep()` a small `px_st` (it's an angle, in radians), or the corners of the collision shape cut the edge off.
+- **A cover with a waist hides nothing.** The glass hangs over its brass collar, so the screws in the collar point outwards and not up.
+
+**For the kit:** `furry()` (a panel on any `surf(a, b, depth)` with its screws), `bulge()` (half an egg against a body, for a haunch) and `house()` (a house with a gable, a front that comes off and two halves of a roof with snow on them).
+
 <!-- slot: elephant -->
 
 <!-- slot: washingmachine -->

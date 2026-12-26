@@ -211,6 +211,10 @@ const REAL_MODELS=[
     {wall:'#4a5f96',wall_b:'#6277ad',sofa:'#efb13d',sofa_b:'#d3962a',cushion:'#e8657a',rug_a:'#f4e4d4',rug_b:'#5a4a8c',rug_c:'#e0813f',chair:'#3d8a80',brick:'#f0eadf',brick_b:'#ded6c8',brick_c:'#fbf7ef',mortar:'#b9b1a3',door:'#4f9a6a',plum:'#c9503f',parquet:'#b98a5f',parquet_b:'#a87a50',parquet_c:'#c79c74'}]},
   // The slots are for docs/UNSCREW-MODEL-ROUND.md: each model goes under its own, with a comma at the end
   // slot: snowglobe
+  {name:'snowglobe',cat:'objects',file:'real/snowglobe.glb',screws:[177,198,222,252],view:{az:0.12,pol:1.12},look:'mantel',palettes:[null,
+    {fur:'#3b3a46',fur_b:'#26252f',eye:'#ffd257',collar:'#2f8f86',foot:'#2d4a63',foot_b:'#223a50',mantel:'#5d7a70',mantel_b:'#4c665d',brick:'#6f6a78',brick_b:'#5e5967',brick_c:'#817b8a',mortar:'#a9a3ad',wall_a:'#d98a3d',wall_b:'#c65a62',wall_c:'#d9dde8',roof:'#6b4a6b',door:'#c94f4f',stock_a:'#d9a23a',stock_b:'#8f4a7a',stock_c:'#3f8f8a',fir:'#3b6f6a',fir_b:'#4c827c',stone:'#6d7484',stone_b:'#5a6172'},
+    {fur:'#a3a8b4',fur_b:'#767c8c',eye:'#7fc4e8',collar:'#2b56a8',foot:'#2f5fb0',foot_b:'#274f96',mantel:'#eef1f4',mantel_b:'#cfd9e6',brick:'#e4e0d6',brick_b:'#d3cec2',brick_c:'#f2efe7',mortar:'#a9b6c8',wall_a:'#3f6fbf',wall_b:'#eef2f8',wall_c:'#8fb0de',roof:'#27457f',door:'#d9483f',stock_a:'#2b56a8',stock_b:'#d9483f',stock_c:'#f0f2f6',fir:'#2f6f78',fir_b:'#3f858e',stone:'#8f98a8',stone_b:'#78828f'},
+    {fur:'#f0dcc0',fur_b:'#8a6652',eye:'#6fb6e6',collar:'#3fae8c',foot:'#e58aa0',foot_b:'#cf7189',mantel:'#bfe3d2',mantel_b:'#a3d0bc',brick:'#e9a48c',brick_b:'#dc9079',brick_c:'#f3b9a4',mortar:'#fbe9dc',wall_a:'#f2a0b0',wall_b:'#9fd6cc',wall_c:'#fbeecb',roof:'#8e79b8',door:'#e8705a',stock_a:'#f07f8f',stock_b:'#63b7a2',stock_c:'#a68bd0',fir:'#4f9f86',fir_b:'#66b59a',stone:'#c9b6c4',stone_b:'#b39fb0'}]},
   // slot: elephant
   // slot: washingmachine
   // slot: dinosaur

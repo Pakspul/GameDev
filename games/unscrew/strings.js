@@ -74,6 +74,7 @@ I18n.add({
     "obj.robotdog": "Robot dog",
     "obj.kitchen": "Kitchen",
     // slot: snowglobe
+    "obj.snowglobe": "Snow globe",
     // slot: elephant
     // slot: washingmachine
     // slot: dinosaur
@@ -244,6 +245,7 @@ I18n.add({
     "obj.robotdog": "Robothond",
     "obj.kitchen": "Keuken",
     // slot: snowglobe
+    "obj.snowglobe": "Sneeuwbol",
     // slot: elephant
     // slot: washingmachine
     // slot: dinosaur
