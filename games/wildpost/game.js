@@ -43,12 +43,14 @@ let lit = null;            // Map(spot -> plan), worked out once after every cha
 let said = "";             // the last thing that happened, shown until you do something
 let show = null;           // where the couriers are drawn while a move is acted out: [[x, y], ...]
 let hop = null;            // { who, pts, t0, per, done } a courier on the move
+let crew = null;           // { who, kinds, do, end } the animals at work, shown on the map; end: when they're done
+let note = null;           // { p, n, t0 } berries just found
 let run = 0;               // goes up when a race starts or is left, so old rivals' turns stop by themselves
 let skip = false, acting = false, slot = -1;
 const sound = new Sound();
 sound.on = save.sound;
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const R = new Renderer($("cv"), () => kick());
+const R = new Renderer($("cv"), $("ink"), () => kick());
 const secs = () => performance.now() / 1000;
 const haptic = (ms) => { if (save.haptics) Platform.haptic(ms); };
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
@@ -132,7 +134,7 @@ $("zoom").onclick = () => {
 };
 
 // ---- Your turn ----------------------------------------------------------------------------------------------
-function clear() { sel = new Set(); box = -1; target = null; lit = null; }
+function clear() { sel = new Set(); crew = null; note = null; box = -1; target = null; lit = null; }
 const hand = () => game.players[ME].hand;
 const chosen = () => hand().filter((c) => sel.has(c.id));
 const eagle = () => { const c = chosen(); return c.length === 1 && ANIMALS[c[0].k].fly ? c[0] : null; };
@@ -204,6 +206,8 @@ async function play(ev) {
   const id = run, you = ev.by === ME, name = who(ev.by), kinds = ev.kinds ? several(ev.kinds) : ev.kind ? animal(ev.kind) : "";
   const line = { go: () => _t(ev.kinds.length ? "log.go" : "log.glide", { who: name, kinds, n: ev.path.length }), fly: () => _t("log.fly", { who: name }), forage: () => _t("log.forage", { who: name, n: ev.berries }), join: () => _t("log.join", { who: name, kind: kinds }), clever: () => _t("log.clever", { who: name, kind: kinds }), rest: () => _t("log.rest", { who: name, kind: kinds }), open: () => _t("log.open", { who: name, box: _t("b." + ev.box) }), end: () => (you ? "" : _t("log.end", { who: name })) }[ev.do]();
   said = you && !["join", "rest"].includes(ev.do) ? "" : line;
+  if (!skip && ev.do !== "end" && ev.do !== "open") crew = { who: ev.by, kinds: ev.do === "fly" ? ["eagle"] : ev.kinds || [ev.kind], do: ev.do, end: Infinity };
+  if (!skip && ev.do === "forage") note = { p: R.P[game.players[ev.by].at], n: ev.berries, t0: secs() };
   refresh();
   if (ev.do === "go" || ev.do === "fly") {
     const path = ev.do === "fly" ? [ev.to] : ev.path;
@@ -216,6 +220,7 @@ async function play(ev) {
     if (ev.found.length && !skip) sound.play("found");
   } else if (!skip && ev.do !== "end") sound.play({ open: "found" }[ev.do] || ev.do);
   race();
+  if (crew) { crew.end = secs() + (ev.do === "go" || ev.do === "fly" ? 0.5 : 1.1); setTimeout(kick, 1150); }
   if (!you) await wait(ev.do === "end" ? 250 : 700);
   kick();
 }
@@ -378,9 +383,9 @@ cv.addEventListener("pointermove", (e) => {
   moved = true; R.goal = null;
   const c = R.cam;
   if (o) { // pinch: what's between the fingers stays there
-    const mid = R.world((f.x + o.x) / 2, (f.y + o.y) / 2), s = c.s * Math.hypot(x - o.x, y - o.y) / Math.max(20, Math.hypot(f.x - o.x, f.y - o.y)), t = R.clamp({ ...c, s }).s;
-    R.go(mid[0] - ((x + o.x) / 2 - R.w / 2) / t, mid[1] - ((y + o.y) / 2 - R.h / 2) / t, t, true);
-  } else R.go(c.x - (x - f.x) / c.s, c.y - (y - f.y) / c.s, c.s, true);
+    const mid = R.world((f.x + o.x) / 2, (f.y + o.y) / 2);
+    R.hold(mid, (x + o.x) / 2, (y + o.y) / 2, c.s * Math.hypot(x - o.x, y - o.y) / Math.max(20, Math.hypot(f.x - o.x, f.y - o.y)));
+  } else R.hold(R.world(f.x, f.y), x, y, c.s);
   f.x = x; f.y = y;
   kick();
 });
@@ -393,21 +398,32 @@ cv.addEventListener("pointercancel", lift);
 cv.addEventListener("wheel", (e) => {
   e.preventDefault();
   if (state !== "play") return;
-  const [x, y] = local(e), at = R.world(x, y), t = R.clamp({ ...R.cam, s: R.cam.s * Math.exp(-e.deltaY * 0.0015) }).s;
-  R.go(at[0] - (x - R.w / 2) / t, at[1] - (y - R.h / 2) / t, t, true);
+  const [x, y] = local(e);
+  R.hold(R.world(x, y), x, y, R.cam.s * Math.exp(-e.deltaY * 0.0015));
   zoomButton(); kick();
 }, { passive: false });
 addEventListener("resize", () => { R.layout(); kick(); });
 new ResizeObserver(() => { R.layout(); kick(); }).observe($("mapBox"));
 
 // ---- Drawing: only while something moves ----------------------------------------------------------------------
-let raf = 0, last = 0;
-function kick() { if (!raf) raf = requestAnimationFrame(frame); }
+// Water, trees and weather move at 30 frames a second, to spare the battery; whatever you do or watch at full speed.
+let raf = 0, last = 0, drawn = 0, urgent = false, lags = [];
+function kick() { urgent = true; ask(); }
+function ask() { if (!raf) raf = requestAnimationFrame(frame); }
 function frame() {
   raf = 0;
-  const now = secs(), dt = Math.min(0.05, now - last);
+  const now = secs(), gap = now - last;
   last = now;
+  // Slow for the better part of a second: ask for less (a pause, or a page in the background, doesn't count).
+  if (gap < 1 && R.land) {
+    lags.push(gap);
+    const all = lags.reduce((a, b) => a + b, 0);
+    if (all > 0.8 && lags.length > 3) { if (all / lags.length > 0.042) R.slower(all / lags.length); lags = []; }
+  }
   if (!game || !R.w) return;
+  if (!urgent && !hop && !R.goal && now - drawn < 0.03) return ask();
+  const dt = Math.min(0.05, now - drawn);
+  drawn = now; urgent = false;
   let busy = R.glide(dt);
   const pawns = game.players.map((p, i) => ({ i, p: show[i] })).filter((q) => state !== "menu" || q);
   if (hop) {
@@ -421,8 +437,13 @@ function frame() {
     busy = true;
   }
   const my = mine();
-  R.draw({ game, pawns, time: calm ? 0 : now, turn: state === "play" ? game.turn : -1, lit: my && !target ? plans().keys() : null, from: game.players[ME].at, path: my && target ? target.path || [target.to] : null });
-  if (busy || (state === "play" && !calm && (my && !target ? plans().size : true))) kick();
+  if (crew && now > crew.end) crew = null;
+  if (note && now > note.t0 + 1.3) note = null;
+  // On your turn the animals you mean to use stand ready.
+  const ready = my ? (target ? (target.cards ? cardsOf(target.cards) : ["eagle"]) : chosen().map((c) => c.k)) : [];
+  const team = ready.length ? { who: ME, kinds: ready, do: target && !target.cards ? "wait" : "ready" } : crew && { ...crew, on: !!hop, land: hop && game.map.cells[hop.pts[Math.min(hop.pts.length - 1, Math.max(1, hop.at))]].k };
+  R.draw({ game, pawns, time: calm ? 0 : now, dt: calm ? 0 : dt, crew: team, note: note && { ...note, k: calm ? 0.5 : (now - note.t0) / 1.3 }, turn: state === "play" ? game.turn : -1, lit: my && !target ? plans().keys() : null, from: game.players[ME].at, path: my && target ? target.path || [target.to] : null });
+  if (busy) kick(); else if (state === "play" && !calm && (!R.still || R.land.busy)) ask();
 }
 
 // ---- The lobby ----------------------------------------------------------------------------------------------
@@ -485,7 +506,7 @@ setState("menu");
 document.fonts?.load('700 12px "Zilla Slab"').then(kick);
 
 window.Wildpost = {
-  get state() { return state; }, get game() { return game; }, get busy() { return acting || !!hop; }, get save() { return save; }, get gliding() { return !!R.goal; }, get zoomed() { return R.zoomed; }, get target() { return target; },
+  get state() { return state; }, get game() { return game; }, get busy() { return acting || !!hop; }, get save() { return save; }, get gliding() { return !!R.goal; }, get ready() { return R.ready; }, get view() { return R; }, get zoomed() { return R.zoomed; }, get target() { return target; },
   startNew, startDaily, toMenu, act, plans: () => [...plans().keys()],
   /** Go on with a race, or with a saved one, for the tests. */
   show: (g) => begin(g instanceof Game ? g : Game.load(g), "free"),

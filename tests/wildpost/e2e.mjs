@@ -34,6 +34,7 @@ async function open(opts, save, lang = "en") {
   await page.evaluate(([s, l]) => { localStorage.clear(); localStorage.setItem("honest-arcade.lang", l); if (s) localStorage.setItem("wildpost.v1", JSON.stringify(s)); }, [save, lang]);
   await page.reload();
   await page.waitForFunction(() => window.Wildpost && Wildpost.state === "menu");
+  ok(await page.evaluate(() => Wildpost.ready), "no 3D");
   return page;
 }
 let failures = 0;
@@ -147,6 +148,17 @@ jobs.push((async () => {
   });
 })());
 
+jobs.push(check("without 3D the map is flat, and you can still play", async () => {
+  const p = await (await browser.newContext(PHONE)).newPage();
+  await p.route("**/wild.glb", (r) => r.abort());
+  await p.goto(base);
+  await p.waitForFunction(() => window.Wildpost);
+  ok(await p.evaluate(() => Wildpost.ready) === false, "there is 3D");
+  await p.evaluate((g) => Wildpost.show(g), rich); await yours(p);
+  const to = (await get(p)).plans[0];
+  await tap(p, to); await tap(p, to); await yours(p);
+  ok((await get(p)).at === to, "can't walk");
+}));
 jobs.push(check("the camp: ask an animal to join, once a turn", async () => {
   const p = await open(PHONE, { run: buyer });
   await p.locator(".lob-play .lob-go").first().click(); await yours(p);
