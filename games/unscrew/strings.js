@@ -82,6 +82,7 @@ I18n.add({
     // slot: cuckooclock
     // slot: excavator
     // slot: piano
+    "obj.piano": "Grand piano",
     // slot: whale
     // slot: icecream
     // slot: ufo
@@ -254,6 +255,7 @@ I18n.add({
     // slot: cuckooclock
     // slot: excavator
     // slot: piano
+    "obj.piano": "Vleugel",
     // slot: whale
     // slot: icecream
     // slot: ufo

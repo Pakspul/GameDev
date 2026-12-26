@@ -696,6 +696,28 @@ What it taught:
 
 <!-- slot: piano -->
 
+### The grand piano
+
+`piano.py`: the concert starts in seven minutes, and the pianist has stage fright and is hiding in the piano. No hand work, so running it again is safe. It has 179 parts, none static, and with `screws:[180,204,228,258]` no part is left out at any level. After the bake: 387 meshes, 165,874 triangles, 7.0 MB.
+
+- **The piano** is the biggest thing on it: a black concert grand of the make NACHTEGAAL (nightingale), with its lid open, a gilded iron frame with round holes, steel and copper strings, hammers, 22 white keys and a lyre with pedals. A cat walks on the keys, and the music on the desk is the VLOOIENMARS (march of the fleas).
+- **On the left** the spotlight shines on an empty stool. The page turner has a very long hook.
+- **In front** half an orchestra kills time. The violins play table tennis, the soprano has a frog in her throat (*een kikker in de keel*) and the doctor has a look, the flautist plays a baguette, the trombone lifts her hat, a real nightingale nests in the tuba, the cellist sleeps, the timpani are full of pea soup, the harp slices eggs, and the triangle player has until MAAT 412 (bar 412). One chair is empty: BAS ???
+- **On the right** is LOGE 7, where one critic has written SAAI! (boring) before the start, over a cloakroom that has lost number 7.
+- **Behind the curtain** the manager knocks (NOG 7 MIN!) on a dressing room whose window has a rope of knotted sheets in it. A stagehand turns out to be lighter than his sandbag, the pantomime horse has a tea break, the lighting man fries an egg on a lamp, and there comes the missing double bass player, from the train station.
+- **In the piano:** a marching band of fleas under the keys, woodworms in hard hats, moths who dine on felt, and the pianist under a blanket with a torch, a cocoa, his rubber duck and a mouse who is good at this.
+- **Under the stage:** a flooded cellar with a choir of frogs (KIKKERKOOR), who still need a SOLIST?, a heron with a bib in the audience and a mouse who bails with a spoon; a trap lift with a ghost who learns his text (BOE); the machines for thunder and wind. In the soil a children's choir reads tadpoles in jars on a stave, two mice dance, and a bear with ear muffs wants no noise. Behind a bricked-up wall a mole in half a mask plays the organ for his only fan.
+- **How it comes apart:** the lid from its flap to the stick, then the strings and frame in thirds, the rim in five pieces that come off outwards, the keys, the soundboard, and the legs last, because each hides its screw under the keybed or the soundboard. Nothing on the curtain points at the piano: its screws are at the back and on top of the truss.
+- **The look:** `look:'concert'` (`dark:true`), the hall as you see it from the stage: three balconies with lamps and the seats below. The palettes are a black piano with red velvet, white with blue, wine red with green, and blue with orange.
+
+What it taught:
+
+- **Look through an arch from above.** The camera looks down, so through an arch 1 high you see the first 1.5 of a cellar's floor and nothing behind it. The cellar looked empty until everything stood at the front.
+- **The front of a stage is a sign.** VANAVOND, VLOOIENMARS, OM 7 UUR on the edge of the floor is the largest lettering on the model and cost no part.
+- **A curtain needs a lining.** One colour on both sides made the back as loud as the front. A second sheet of its own colour made it a backstage.
+- **A lid that leans is not a box.** The music desk's collision shape was an upright box round a slanted board, and the sheet music lay inside it. `px.box(..., fr)` in the board's own frame fixed that.
+- **For the kit:** `lighter()` halves the triangles of small smooth loose pieces (heads, frogs, tubes) after `cull_hidden()` and before the bake: 34,000 fewer here, and you can't see where. `fewer_bevels()` leaves the bevel off small boxes. `burrow(..., side)` cuts a smooth den in any of three faces. `arch_wall()` is a brick wall with an arch. `fiddle()` draws a violin, a cello or a bass.
+
 <!-- slot: whale -->
 
 <!-- slot: icecream -->

@@ -229,6 +229,12 @@ const REAL_MODELS=[
   // slot: cuckooclock
   // slot: excavator
   // slot: piano
+  // The grand piano: the concert starts in seven minutes, and the pianist has stage fright and is hiding in the piano.
+  // Its palettes repaint the piano, the wood inside its lid, the curtain, the stage and the box.
+  {name:'piano',cat:'objects',file:'real/piano.glb',screws:[180,204,228,258],view:{az:-0.62,pol:1.06},look:'concert',palettes:[null,
+    {piano:'#f6f2ea',veneer:'#e0b277',veneer_b:'#c4925a',curtain:'#2f4f9a',curtain_b:'#233c78',fringe:'#f0d28a',fascia:'#233c78',loge:'#e8ecf2',loge_b:'#2f4f9a',stage:'#a97450',stage_b:'#996544',stage_c:'#b9845e',joint:'#5f3f2c'},
+    {piano:'#7a1f34',veneer:'#e8a45c',veneer_b:'#c9823f',curtain:'#1f7a63',curtain_b:'#175c4b',fascia:'#175c4b',loge:'#f3e2bd',loge_b:'#1f7a63',stage:'#d9b07a',stage_b:'#caa06a',stage_c:'#e5bf8b',joint:'#8f6a42'},
+    {piano:'#33507f',veneer:'#f0d9b0',veneer_b:'#d9ba86',curtain:'#e0963a',curtain_b:'#b97427',fringe:'#fff0c4',fascia:'#6b3f63',loge:'#f7e6da',loge_b:'#6b3f63',stage:'#8f6a63',stage_b:'#805d57',stage_c:'#9d7870',joint:'#4d3632'}]},
   // slot: whale
   // slot: icecream
   // slot: ufo
