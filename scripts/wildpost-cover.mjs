@@ -33,13 +33,15 @@ await page.evaluate(async () => {
       g.act(think(g));
     }
   }
-  document.body.innerHTML = '<canvas id="still" style="position:fixed;inset:0;width:100%;height:100%;display:block"></canvas>';
+  const css = ' style="position:fixed;inset:0;width:100%;height:100%;display:block"></canvas>';
+  document.body.innerHTML = '<canvas id="still"' + css + '<canvas id="ink"' + css;
   let R;
-  const draw = () => R.draw({ game: g, pawns: g.players.map((p) => ({ i: p.i, p: R.P[p.at] })), time: 0, turn: -1 });
-  R = new Renderer(document.getElementById("still"), () => draw());
+  const draw = () => R.draw({ game: g, pawns: g.players.map((p) => ({ i: p.i, p: R.P[p.at] })), crew: { who: 0, kinds: ["fox", "goat", "duckling", "hare"], do: "ready" }, time: 0, dt: 0, turn: -1 });
+  R = new Renderer(document.getElementById("still"), document.getElementById("ink"), () => R.map && draw());
   R.setMap(g.map); R.layout();
   const [x, y] = R.P[g.map.finish[0]];
-  R.cam = { x: x - 3.2, y: y + 1.9, s: 38 }; // the card's text goes on the left
+  if (!(await R.ready)) throw new Error("no 3D");
+  R.cam = { x: x - 2.3, y: y + 1.25, s: 36 }; // the card's text goes on the left
   draw();
   await new Promise((ok) => setTimeout(ok, 400));
   draw();

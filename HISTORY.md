@@ -19,6 +19,17 @@ Template: copy this to the top for a new day
 -
 -->
 
+## 2026-12-26
+
+**Done**
+- **Wildpost is in 3D.** The flat map is now a board of toy tiles seen at a tilt, with woods, peaks, lakes, a hut with its light on and a lighthouse whose beam goes round. All 20 animals are figurines that stand next to you when you tap them, lead the way when you go, swim and forage. Weather shows on the map. Everything is built in Blender by script (`npm run wildpost:models`). The rules and routes are the same, so saved races go on. See [docs/WILDPOST.md](docs/WILDPOST.md#the-look).
+
+**Decided**
+- The camera is tilted 40 degrees. 55 was tried and hides too much.
+
+**Next**
+- Wildpost on a phone: does it run smoothly, does it get warm, and can you read every spot and tap the one you mean?
+
 ## 2026-12-25
 
 **Done**
