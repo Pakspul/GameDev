@@ -1353,24 +1353,7 @@ catering()
 around()
 
 
-def fewer_shades():
-    """Give the small things on one part one shade out of each family of near-equal ones, so that join() makes one mesh of them:
-    the host's own where it has one, else the first of the family that is there."""
-    for host in [o for o in bpy.context.scene.objects if o.parent is None and o.type == 'MESH']:
-        own = host.data.materials[0].name
-        things = [o for o in host.children if o.type == 'MESH' and not o.name.endswith('_proxy') and len(o.data.materials) == 1]
-        for family in (('black', 'dark', 'rubber', 'belt'), ('metal', 'steel'), ('paint', 'helmet'), ('wood', 'leather'), ('red', 'c_red'), ('rock', 'rock_b'), ('concrete', 'concrete_b')):
-            mine = [o for o in things if o.data.materials[0].name in family]
-            names = {o.data.materials[0].name for o in mine} | ({own} & set(family))
-            if len(names) > 1:
-                to = bpy.data.materials[own if own in family else next(f for f in family if f in names)]
-                for o in mine:
-                    if o.data.users > 1:
-                        o.data = o.data.copy()
-                    o.data.materials[0] = to
-
-
-fewer_shades()
+K.fewer_shades()
 B.join()
 if os.environ.get('NOBAKE') is None:
     K.bake_shading(ao_dist=0.38, ao_rays=10 if os.environ.get('UNSCREW_DRAFT') else 20, ao=0.62, edge=0.13, grime=0.09, base=0.95, grain={'concrete': ((1.4, 1.4, 1.4), 0.12), 'asphalt': ((2, 2, 2), 0.08), 'wood': ((9, 9, 1.5), 0.12)})

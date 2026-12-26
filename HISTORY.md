@@ -19,6 +19,15 @@ Template: copy this to the top for a new day
 -
 -->
 
+## 2026-12-26
+
+**Done**
+- **Unscrew: a train station**, after the harbour crane and the airport, and the 30th 3D model. The *IJsvogel* stands under a glass shed with a brass band in its silent coach, next to a goods train full of cheese. Around it are a hall with a restaurant and an attic, a clock tower where the stationmaster holds back the time, a bicycle garage, and the badgers under the track who are the reason nothing leaves. See [docs/UNSCREW-BLENDER.md](docs/UNSCREW-BLENDER.md#the-station).
+- Two new steps for Blender models, tried on the station: one removes faces nobody can see, the other draws the small things on a part in one go. The station has more parts than the airport and fewer meshes. The older models can get both later.
+
+**Next**
+- Unscrew on a phone, 3D, free play: the station. It's the biggest file so far (7.4 MB): does it load fast enough on mobile data and run smoothly, and are 261 screws on expert fun or too many?
+
 ## 2026-12-25
 
 **Done**

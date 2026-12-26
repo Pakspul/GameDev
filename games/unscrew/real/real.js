@@ -16,7 +16,7 @@
 // screws: the most screws a level has on easy, normal, hard and expert (instead of the difficulty's cap in cfgFor()). Every part
 //   keeps at least one screw, so a model with more parts than that has more screws: keep the parts below these numbers.
 // view: where the camera starts, {az, pol} in radians (game.js, VIEW0), e.g. side-on for a long model.
-// look: its own light and backdrop (LOOKS in game.js): 'space' for ships, 'orbit' high above the earth, 'harbour', 'airport', 'polder', 'desert', 'valley', 'alps', 'woodland', 'riviera', 'city', 'canal', 'lakeside', 'offshore', 'temple' and 'suburb' for models on a slice of land or sea, 'home' for a room indoors, 'patisserie' for a pastry shop, 'picnic' for a park, 'mars' for the red planet, 'arcade' for a dim games hall. Without it, the studio of the 2D and 3D views.
+// look: its own light and backdrop (LOOKS in game.js): 'space' for ships, 'orbit' high above the earth, 'harbour', 'airport', 'station', 'polder', 'desert', 'valley', 'alps', 'woodland', 'riviera', 'city', 'canal', 'lakeside', 'offshore', 'temple' and 'suburb' for models on a slice of land or sea, 'home' for a room indoors, 'patisserie' for a pastry shop, 'picnic' for a park, 'mars' for the red planet, 'arcade' for a dim games hall. Without it, the studio of the 2D and 3D views.
 // Every model may use its bottom: screws may face down.
 const REAL_MODELS=[
   {name:'owl',cat:'animals',file:'real/owl.glb',palettes:[null,
@@ -180,7 +180,14 @@ const REAL_MODELS=[
   {name:'airport',cat:'industry',file:'real/airport.glb',screws:[150,185,220,255],view:{az:0.62,pol:1.08},look:'airport',palettes:[null,
     {livery:'#1f7a5c',livery_b:'#f2c230',seat:'#3f8f6a',carpet:'#5b5a4a',frame:'#7a4a34',tower_b:'#2f7f8c',roof:'#a08f7c',truck:'#2f6cb3',van:'#c9503f',tug:'#e9e4d4'},
     {livery:'#b8322f',livery_b:'#4f7f9f',seat:'#a8433c',carpet:'#6a6f78',frame:'#34507a',tower_b:'#b8322f',wall:'#e4e9ec',wall_b:'#bcc7cf',tower:'#eef0f0',truck:'#f0b02e',van:'#2f6cb3',tug:'#6fae62'},
-    {livery:'#5a4596',livery_b:'#27a69a',seat:'#6a55a6',carpet:'#4a4660',frame:'#5a4a72',tower_b:'#27a69a',wall:'#f3dfc4',wall_b:'#d8b48f',roof:'#7f7a90',truck:'#ef7f62',van:'#5a4596',tug:'#f0b02e'}]}];
+    {livery:'#5a4596',livery_b:'#27a69a',seat:'#6a55a6',carpet:'#4a4660',frame:'#5a4a72',tower_b:'#27a69a',wall:'#f3dfc4',wall_b:'#d8b48f',roof:'#7f7a90',truck:'#ef7f62',van:'#5a4596',tug:'#f0b02e'}]},
+  // The station, third of the family: the IJsvogel under the glass at platform 7, a goods train beside it (a container in a container in a
+  // container, cheese with a mouse, a shunter with a goat), a bicycle garage under the platforms and the badgers that hold everything up.
+  // Its palettes repaint the train, the brick, the ironwork and the platforms.
+  {name:'station',cat:'industry',file:'real/station.glb',screws:[180,201,228,261],view:{az:0.62,pol:1.08},look:'station',palettes:[null,
+    {train:'#b3322f',train_b:'#e8b04a',brick:'#c9a06a',brick_b:'#b4884f',stone:'#f3ead6',iron_b:'#3b4a5c',door:'#3b4a5c',slate:'#7a4a42',slate_b:'#8a584e',c_teal:'#3f7fb5',shunter:'#4f8f5a',platform:'#b98a63',platform_b:'#a57850'},
+    {train:'#2f7d55',train_b:'#e9d9a6',train_c:'#fbf6e8',brick:'#8f4a3d',brick_b:'#7b3c31',iron_b:'#7a2f35',door:'#7a2f35',seat:'#3f6f9c',c_teal:'#d98a3a',shunter:'#d2553f',copper:'#7fb89a'},
+    {train:'#5d3f86',train_b:'#efc04c',brick:'#dcb978',brick_b:'#c9a25e',stone:'#fbf5e6',iron:'#e6ecef',iron_b:'#35508a',door:'#35508a',slate:'#4a5a78',slate_b:'#596a88',seat:'#d08a3a',c_teal:'#c9543f',shunter:'#3d97a8',platform:'#9a7a6a',platform_b:'#866758'}]}];
 
 const REAL={parts:{},loads:{},has(name){return!!this.parts[name]},
   // One model, or every model without a name (the inspector and the scripts)

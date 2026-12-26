@@ -1797,6 +1797,27 @@ def sweep(f, loop, a0, a1, at, st=0.12, warp=None, px=None, px_st=0.14):
     return f
 
 
+# near-equal shades, for fewer_shades()
+FAMILIES = (('black', 'dark', 'rubber', 'belt'), ('metal', 'steel'), ('paint', 'helmet'), ('wood', 'leather'), ('red', 'c_red'), ('rock', 'rock_b'), ('concrete', 'concrete_b'))
+
+
+def fewer_shades(families=FAMILIES):
+    """Give the small things on one part one shade out of each family of near-equal ones, so that join() makes one mesh of them:
+    the host's own where it has one, else the first of the family that is there."""
+    for host in [o for o in bpy.context.scene.objects if o.parent is None and o.type == 'MESH']:
+        own = host.data.materials[0].name
+        things = [o for o in host.children if o.type == 'MESH' and not o.name.endswith('_proxy') and len(o.data.materials) == 1]
+        for family in families:
+            mine = [o for o in things if o.data.materials[0].name in family]
+            names = {o.data.materials[0].name for o in mine} | ({own} & set(family))
+            if len(names) > 1:
+                to = bpy.data.materials[own if own in family else next(f for f in family if f in names)]
+                for o in mine:
+                    if o.data.users > 1:
+                        o.data = o.data.copy()
+                    o.data.materials[0] = to
+
+
 def gear(sh, c, axis, r, n, h, tooth=0.05):
     """A cog wheel round c."""
     fr = Matrix.Translation(Vector(c)) @ frame_at(Vector(c), Vector(axis)).to_3x3().to_4x4()
@@ -2091,7 +2112,85 @@ def _hemisphere(n):
     return out
 
 
-def bake_shading(ao_dist=0.32, ao_rays=20, ao=0.6, edge=0.16, grime=0.14, grime_scale=1.3, base=0.86, seed=0, grain=None):
+def cull_hidden(lift=0.0015, step=0.05):
+    """Deletes the faces nobody can ever see: those buried in the part itself or in another piece on it, like the back of a stone band and
+    the foot of a hat. What sits on one part comes off with it, so they stay hidden. Call it after join() and before bake_shading().
+    Only closed, opaque pieces hide something; collision shapes, and looks that are their own collision shape, stay whole. Returns how many went.
+    Every closed piece is tested by itself: pieces that share a plane would spoil one count of the surfaces a ray crosses."""
+    import numpy as np
+    from mathutils.bvhtree import BVHTree
+    gone, rays = 0, [Vector(v).normalized() for v in ((0.313, 0.227, 0.922), (-0.611, 0.437, -0.271), (0.241, -0.817, 0.163))]
+
+    def islands(o):
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        bm.transform(o.matrix_world)
+        done = set()
+        for f0 in bm.faces:
+            if f0 in done:
+                continue
+            island, todo, closed = [], [f0], True
+            done.add(f0)
+            while todo:
+                f = todo.pop()
+                island.append(f)
+                for e in f.edges:
+                    closed = closed and len(e.link_faces) == 2
+                    for g in e.link_faces:
+                        if g not in done:
+                            done.add(g)
+                            todo.append(g)
+            if closed:
+                idx = {v: i for i, v in enumerate({v for f in island for v in f.verts})}
+                pts = [v.co.copy() for v in idx]
+                yield pts, [[idx[v] for v in f.verts] for f in island]
+        bm.free()
+
+    def inside(tree, p, ray):
+        odd = False
+        for _ in range(100):
+            q = tree.ray_cast(p, ray)[0]
+            if q is None:
+                return odd
+            odd, p = not odd, q + ray * 1e-5
+        return False
+    for host in [o for o in bpy.context.scene.objects if o.parent is None and o.type == 'MESH']:
+        kids = [o for o in host.children if o.type == 'MESH']
+        proxy = any(o.name.endswith('_proxy') for o in kids)
+        group = [host] + [o for o in kids if not o.name.endswith('_proxy')]
+        solid = [i for o in group if not _clear(o) and o.get('minCx', 0) <= host.get('minCx', 0) for i in islands(o)]
+        if not solid:
+            continue
+        trees = [BVHTree.FromPolygons(v, p) for v, p in solid]
+        lo, hi = np.array([[min(p[k] for p in v) for k in range(3)] for v, _ in solid]), np.array([[max(p[k] for p in v) for k in range(3)] for v, _ in solid])
+
+        def buried(p):
+            a = np.array(p)
+            return any(all(inside(trees[i], p, ray) for ray in rays) for i in np.nonzero(((lo < a) & (hi > a)).all(1))[0])  # noqa: B023
+        for o in group:
+            if (o is host and not proxy) or o.data.users > 1:
+                continue
+            bm = bmesh.new()
+            bm.from_mesh(o.data)
+            m, r = o.matrix_world, o.matrix_world.to_3x3()
+            out = []
+            for f in bm.faces:
+                c, n = m @ f.calc_center_median(), (r @ f.normal).normalized() * lift
+                if not buried(c + n):
+                    continue
+                w = [m @ v.co for v in f.verts]     # all over the face, a point every step: a long beam can have its middle and its ends covered
+                if all(buried(e.lerp(c, t) + n) for a, b in zip(w, w[1:] + w[:1]) for k in range(max(1, 2 * math.ceil((b - a).length / 2 / step)))
+                       for e in (a.lerp(b, k / max(1, 2 * math.ceil((b - a).length / 2 / step))),) for t in (0.02, 0.35, 0.7)):
+                    out.append(f)
+            if out and len(out) < len(bm.faces):
+                gone += len(out)
+                bmesh.ops.delete(bm, geom=out, context='FACES')
+                bm.to_mesh(o.data)
+            bm.free()
+    return gone
+
+
+def bake_shading(ao_dist=0.32, ao_rays=20, ao=0.6, edge=0.16, grime=0.14, grime_scale=1.3, base=0.86, seed=0, grain=None, decal_ao=1.0):
     """Bake light and wear into every mesh's vertex colours, which the game multiplies with the material colour
     (so palettes keep working): darker where pieces meet and in grooves (ambient occlusion over a short distance,
     so a room inside a hull isn't darkened by the hull around it), lighter on outer edges (worn paint catching the
@@ -2100,6 +2199,7 @@ def bake_shading(ao_dist=0.32, ao_rays=20, ao=0.6, edge=0.16, grime=0.14, grime_
     (small along the wood, large across it), for wood and woven cloth.
     Run it last, just before export: it applies every modifier, so the vertex colours match what's exported.
     Paint a hair above a surface would cast a dark smudge on it: set obj['decal'] = 1 on it, and it casts nothing.
+    Lettering among ribs and a dial in a deep rim turn grey all over, because all their corners lie in the shade: decal_ao below 1 spares decals.
     The finer a mesh, the finer the shading: a big flat face gets only its corners' values."""
     import os
     from mathutils.bvhtree import BVHTree
@@ -2178,7 +2278,7 @@ def bake_shading(ao_dist=0.32, ao_rays=20, ao=0.6, edge=0.16, grime=0.14, grime_
                     hit = tree.ray_cast(p + n * 0.004, q @ d, ao_dist)
                     if hit[0] is not None:
                         occ += (1 - hit[3] / ao_dist) ** 0.7
-                occ /= len(dirs)
+                occ *= (decal_ao if o.name in decals else 1.0) / len(dirs)
                 wear = min(1.0, max(0.0, convex[loop.vertex_index]) / (math.pi / 2))
                 g = noise.fractal(p * grime_scale + off, 0.6, 2.2, 3)
                 dirt = 1 - grime * min(1.0, max(0.0, 0.5 + 0.7 * g))
@@ -2220,6 +2320,53 @@ def export_glb(path):
     slim(path)
 
 
+def mix_colours(root, name, rough=0.72):
+    """Draws the small things on one part in one go: every material that no palette of the model repaints gives its colour to the vertices,
+    on top of the baked shading, and what then shares the plain material 'mix' becomes one mesh. Glass, metal and what glows stay apart.
+    Call it after bake_shading(). It reads the palettes of model name in real.js, so export again after a palette gets a new key."""
+    import os
+    import re
+    js = open(os.path.join(root, 'games', 'unscrew', 'real', 'real.js'), encoding='utf-8').read()
+    i = js.index(f"{{name:'{name}'")
+    keep = set(re.findall(r"(\w+):'#", js[i:js.index(']}', i)]))
+
+    def flat(o):
+        m = o.active_material
+        b = m.node_tree.nodes.get('Principled BSDF')
+        v = lambda k: b.inputs[k].default_value  # noqa: E731
+        return m.name not in keep and v('Alpha') == 1 and v('Emission Strength') == 0 and v('Metallic') < 0.25 and SHADE in o.data.color_attributes
+    mix, n = mat('mix', '#ffffff', rough), 0
+    for host in [o for o in bpy.context.scene.objects if o.parent is None and o.type == 'MESH']:
+        proxy = any(o.name.endswith('_proxy') for o in host.children)
+        groups = {(0, 0): [host]} if proxy and flat(host) else {}
+        for o in host.children:
+            if o.type == 'MESH' and not o.name.endswith('_proxy') and not o.children and flat(o):
+                groups.setdefault((o.get('minCx', 0), o.get('decal', 0)), []).append(o)
+        for g in groups.values():
+            if len(g) < 2:
+                continue
+            for o in g:
+                if o.data.users > 1:
+                    o.data = o.data.copy()
+                me, k = o.data, o.active_material.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value
+                old = [tuple(c.color) for c in me.color_attributes[SHADE].data]
+                me.color_attributes.remove(me.color_attributes[SHADE])
+                a = me.color_attributes.new(SHADE, 'FLOAT_COLOR', 'CORNER')
+                for c, q in zip(a.data, old):
+                    c.color = (q[0] * k[0], q[1] * k[1], q[2] * k[2], 1)
+                me.color_attributes.active_color = a
+                me.materials.clear()
+                me.materials.append(mix)
+            with bpy.context.temp_override(active_object=g[0], object=g[0], selected_objects=g, selected_editable_objects=g):
+                bpy.ops.object.join()
+            me = g[0].data
+            while len(me.materials) > 1:
+                me.materials.pop()
+            me.color_attributes.active_color = me.color_attributes[SHADE]
+            n += len(g) - 1
+    return n
+
+
 def slim(path):
     """Rewrite a .glb's vertex colours from 16 to 8 bits a channel: 4 bytes less for every vertex, and no difference to see."""
     import json
@@ -2227,7 +2374,8 @@ def slim(path):
     data = open(path, 'rb').read()
     n = struct.unpack('<I', data[12:16])[0]
     doc, body = json.loads(data[20:20 + n]), data[28 + n:]
-    colours = {a for m in doc['meshes'] for p in m['primitives'] for k, a in p['attributes'].items() if k.startswith('COLOR_')}
+    mixed = {i for i, m in enumerate(doc.get('materials', [])) if m.get('name') == 'mix'}       # whole colours (mix_colours()): dark ones need the 16 bits
+    colours = {a for m in doc['meshes'] for p in m['primitives'] if p.get('material') not in mixed for k, a in p['attributes'].items() if k.startswith('COLOR_')}
     views = {}
     for i, a in enumerate(doc['accessors']):
         views.setdefault(a.get('bufferView'), []).append(i)
