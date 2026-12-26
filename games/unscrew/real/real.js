@@ -16,7 +16,7 @@
 // screws: the most screws a level has on easy, normal, hard and expert (instead of the difficulty's cap in cfgFor()). Every part
 //   keeps at least one screw, so a model with more parts than that has more screws: keep the parts below these numbers.
 // view: where the camera starts, {az, pol} in radians (game.js, VIEW0), e.g. side-on for a long model.
-// look: its own light and backdrop (LOOKS in game.js): 'space' for ships, 'orbit' high above the earth, 'harbour', 'airport', 'station', 'polder', 'desert', 'valley', 'alps', 'woodland', 'riviera', 'city', 'canal', 'lakeside', 'offshore', 'temple' and 'suburb' for models on a slice of land or sea, 'home' for a room indoors, 'patisserie' for a pastry shop, 'picnic' for a park, 'mars' for the red planet, 'arcade' for a dim games hall. Without it, the studio of the 2D and 3D views.
+// look: its own light and backdrop (LOOKS in game.js): 'space' for ships, 'orbit' high above the earth, 'harbour', 'airport', 'circuit', 'station', 'polder', 'desert', 'valley', 'alps', 'woodland', 'riviera', 'city', 'canal', 'lakeside', 'offshore', 'temple' and 'suburb' for models on a slice of land or sea, 'home' for a room indoors, 'patisserie' for a pastry shop, 'picnic' for a park, 'mars' for the red planet, 'arcade' for a dim games hall, 'funfair' for a fair at dusk. Without it, the studio of the 2D and 3D views.
 // Every model may use its bottom: screws may face down.
 const REAL_MODELS=[
   {name:'owl',cat:'animals',file:'real/owl.glb',palettes:[null,
@@ -181,6 +181,20 @@ const REAL_MODELS=[
     {livery:'#1f7a5c',livery_b:'#f2c230',seat:'#3f8f6a',carpet:'#5b5a4a',frame:'#7a4a34',tower_b:'#2f7f8c',roof:'#a08f7c',truck:'#2f6cb3',van:'#c9503f',tug:'#e9e4d4'},
     {livery:'#b8322f',livery_b:'#4f7f9f',seat:'#a8433c',carpet:'#6a6f78',frame:'#34507a',tower_b:'#b8322f',wall:'#e4e9ec',wall_b:'#bcc7cf',tower:'#eef0f0',truck:'#f0b02e',van:'#2f6cb3',tug:'#6fae62'},
     {livery:'#5a4596',livery_b:'#27a69a',seat:'#6a55a6',carpet:'#4a4660',frame:'#5a4a72',tower_b:'#27a69a',wall:'#f3dfc4',wall_b:'#d8b48f',roof:'#7f7a90',truck:'#ef7f62',van:'#5a4596',tug:'#f0b02e'}]},
+  // The pit stop: the Slechtvalk on its jacks, with a hamster for an engine, third behind a snail and a bath tub. Garages with a storey over
+  // them, a timing tower, a basement with spare engines, and mice with a pit stop of their own. Screws all round, underneath too
+  // the cars, the teams, the building and the tower: red and white; green and yellow; blue and orange; black and gold
+  {name:'pitstop',cat:'vehicles',file:'real/pitstop.glb',screws:[150,185,220,255],view:{az:0.5,pol:0.98},look:'circuit',palettes:[null,
+    {car:'#1f8a5c',car_c:'#f7d046',crew:'#1f8a5c',crew_b:'#d9603f',frame:'#6a4a34',tower:'#4a3a30',roof:'#9a8f80',wall:'#f3e6cc',wall_b:'#d8c4a0',shell:'#8a5a9a'},
+    {car:'#2768b8',car_c:'#ff8f3a',crew:'#2768b8',crew_b:'#2a8f86',frame:'#3f4650',tower:'#27405f',roof:'#7f8fa0',wall:'#e9eef0',wall_b:'#c2ccd2',shell:'#c25a4a',asphalt:'#6a6d78'},
+    {car:'#2f3038',car_b:'#e8c878',car_c:'#d9a441',crew:'#d9a441',crew_b:'#7a4fa0',frame:'#7a3f4c',tower:'#4a3040',roof:'#8f8790',wall:'#efe4dc',wall_b:'#cdbab0',shell:'#4f9a8a'}]},
+  // The funfair at dusk: a Ferris wheel, a carousel whose organ an octopus plays, a ghost train and stalls. Underneath, the ghosts have their
+  // tea break and a skeleton on a bicycle makes the electricity. Screws all round, underneath too
+  // the canvas, the wheel, the ghost train and the stalls: red and cream with violet; blue with green; pink and mint with wine red; orange and turquoise with blue
+  {name:'funfair',cat:'landmarks',file:'real/funfair.glb',screws:[160,190,225,260],view:{az:-0.36,pol:1.08},look:'funfair',palettes:[null,
+    {canvas_a:'#2f5fa8',canvas_b:'#fbf3df',wheel:'#eaf0f2',wheel_b:'#2f5fa8',stall:'#c9773a',spook:'#35614f',spook_b:'#1f3b33',spook_c:'#f0b43a',neon:'#ffd35a',neon_p:'#ff8f5a',wine:'#a8542f',gond_a:'#2f6cb3',gond_c:'#3f9a62',gond_d:'#e0793a',deck:'#8f6a50'},
+    {canvas_a:'#d9659a',canvas_b:'#e6f6ea',wheel:'#e2f3ea',wheel_b:'#c9508a',stall:'#5fae98',spook:'#7a3550',spook_b:'#451f35',spook_c:'#7fd0c0',neon:'#8affe0',neon_p:'#ffc14f',wine:'#3f6f8a',gond_a:'#d9659a',gond_b:'#f2cf6a',gond_c:'#5fbfa8',gond_d:'#8f78c9',paving:'#8f8899',paving_b:'#797286'},
+    {canvas_a:'#ee7a30',canvas_b:'#fff0d0',wheel:'#ffe3b0',wheel_b:'#1f8a92',stall:'#b8443c',spook:'#2f4f86',spook_b:'#1c2f55',spook_c:'#ff9a5a',neon:'#7fe8ff',neon_p:'#ffe05a',wine:'#8a3a2f',gond_a:'#ee7a30',gond_b:'#f4d04f',gond_c:'#1f9aa2',gond_d:'#c0486a',deck:'#7f5a48'}]},
   // The station, third of the family: the IJsvogel under the glass at platform 7, a goods train beside it (a container in a container in a
   // container, cheese with a mouse, a shunter with a goat), a bicycle garage under the platforms and the badgers that hold everything up.
   // Its palettes repaint the train, the brick, the ironwork and the platforms.

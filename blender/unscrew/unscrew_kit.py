@@ -632,8 +632,9 @@ def blend(sh, balls, res=0.05):
     return sh
 
 
-def letters(sh, text, fr, height, depth=0.03, fat=0.0, spacing=1.0, slant=0.0):
-    """Raised letters (Blender's own font) centred on fr's origin: fr's x along the line, y up, z out. fat thickens them."""
+def letters(sh, text, fr, height, depth=0.03, fat=0.0, spacing=1.0, slant=0.0, curve=4):
+    """Raised letters (Blender's own font) centred on fr's origin: fr's x along the line, y up, z out. fat thickens them; curve: how
+    finely their bends are cut (2 for small ones)."""
     cu = bpy.data.curves.new('letters', 'FONT')
     cu.body = text
     cu.align_x, cu.align_y = 'CENTER', 'CENTER'
@@ -642,7 +643,7 @@ def letters(sh, text, fr, height, depth=0.03, fat=0.0, spacing=1.0, slant=0.0):
     cu.offset = fat
     cu.space_character = spacing
     cu.shear = slant
-    cu.resolution_u = 4
+    cu.resolution_u = curve
     o = bpy.data.objects.new('letters', cu)
     bpy.context.scene.collection.objects.link(o)
     me = bpy.data.meshes.new_from_object(evaluated(o))
@@ -1946,6 +1947,98 @@ def spots(sh, surf, polys, lift=0.016, step=0.12, rings=(0.9, 0.5)):
         if fs[-1].normal.dot(n0) < 0:
             fs[-1].normal_flip()
     return sh
+
+
+# ----- a slice of the world that comes apart as well (pitstop.py, funfair.py) -----
+class Site:
+    """The ground a model stands on, in slabs that are parts themselves: foundation, soil, ground. It remembers which slab lies where,
+    so that whatever is put down gets its hidden screw in the right one. z: the height of the ground; gap: what stands on something
+    stands this far above it."""
+
+    def __init__(self, b, z, gap=0.007, seam=0.006):
+        self.b, self.z, self.gap, self.seam, self.layers = b, z, gap, seam, {}
+
+    def slabs(self, layer, rows, z0, z1, m, bev=0.02, step=0.45):
+        """rows: [(y0, y1, (x0, x1, ...)), ...], each cut at its own places along x. m: a material, or m(x0, x1, y0, y1).
+        Returns [(part, x0, x1, y0, y1), ...], their sizes without the seams."""
+        out, g = [], self.seam
+        d = self.layers.setdefault(layer, {})
+        lo, hi = min(r[0] for r in rows), max(r[1] for r in rows)
+        for y0, y1, xs in rows:
+            for k in range(len(xs) - 1):
+                r = (xs[k] + (g if k else 0), xs[k + 1] - (g if k < len(xs) - 2 else 0), y0 + (g if y0 > lo else 0), y1 - (g if y1 < hi else 0))
+                p = self.b.part(layer, m if isinstance(m, str) else m(*r), bx(*r, z0, z1, step=step), bev=bev)
+                d[xs[k], xs[k + 1], y0, y1] = p
+                out.append((p, *r))
+        return out
+
+    def at(self, x, y, layer='ground'):
+        for (x0, x1, y0, y1), o in self.layers[layer].items():
+            if x0 <= x <= x1 and y0 <= y <= y1:
+                return o
+        raise ValueError(f'no {layer} at {x}, {y}')
+
+    def stand(self, name, m, x, y, half, h, look, host=None, z=None, turn=0.0, mc=0.0, at=None, n=UP, more=()):
+        """thing() on the ground, or on host at height z."""
+        z = self.z if z is None else z
+        return thing(self.b, name, m, Vector((x, y, z + self.gap)), half, h, look, host or self.at(x, y), turn, mc, at, n, self.gap, more)
+
+    def folk(self, name, coat, legs, x, y, turn, h, hair, style, arms, extra=None, host=None, z=None, mc=0.0):
+        z = self.z if z is None else z
+        self.b.anchor(host or self.at(x, y), Vector((x, y, z)), UP, mc)
+        return folk(self.b, name, coat, legs, Vector((x, y, z + self.gap)), turn, h, hair, style, arms, extra, mc)
+
+
+def glazed(b, name, m, x0, x1, y0, y1, z0, z1, n, sill, head, mc=0.0, skip=(), glass='glass', mullion=0.028):
+    """A wall of n panes between mullions, along x or y (whichever is longer): to the screws a plain wall. skip: panes left open."""
+    along = 1 if y1 - y0 > x1 - x0 else 0
+    f = Fine()
+    f.px.box((x0, y0, z0), (x1, y1, z1), 0)
+    a0, a1 = (y0, y1) if along else (x0, x1)
+    cut = lambda q, u0, u1, w0, w1, za, zb: q.box((w0, u0, za), (w1, u1, zb), 0) if along else q.box((u0, w0, za), (u1, w1, zb), 0)  # noqa: E731
+    w0, w1 = (x0, x1) if along else (y0, y1)
+
+    def look(q):
+        for za, zb in ((z0, z0 + sill), (z1 - head, z1)):
+            cut(q, a0, a1, w0, w1, za, zb)
+        for k in range(n + 1):
+            u = a0 + (a1 - a0) * k / n
+            cut(q, max(a0, u - mullion), min(a1, u + mullion), w0, w1, z0, z1)
+    f.look(look)
+    p = b.part(name, m, f, mc, bev=0.008, seg=1)
+    g, wm = Shape(), (w0 + w1) / 2
+    for k in range(n):
+        if k not in skip:
+            cut(g, a0 + (a1 - a0) * k / n + 0.02, a0 + (a1 - a0) * (k + 1) / n - 0.02, wm - 0.01, wm + 0.01, z0 + sill - 0.01, z1 - head + 0.01)
+    b.deco(p, glass, g)
+    return p
+
+
+def tyre(q, hub, c, r, w, axis=(0, 1, 0), seg=20, rim=0.58):
+    """A wheel: its tyre in the Shape q and its rim in hub."""
+    turned(q, [(r * rim, -w / 2), (r * 0.92, -w / 2), (r, -w * 0.32), (r, w * 0.32), (r * 0.92, w / 2), (r * rim, w / 2)], c, axis=axis, seg=seg)
+    hub.cyl(c, r * (rim - 0.06), w + 0.012, axis=axis, seg=max(10, seg * 2 // 3))
+
+
+def duck(d, k=1.0, at=(0, 0, 0), m='duck', turn=0.0):
+    """A bath duck looking to -y, drawn with a deco() of thing(). It needs 'beak' and 'black'."""
+    V = lambda x, y, z: Vector((x, y, z))  # noqa: E731
+    fr = at_(at, turn, k)
+    d(m, lambda q: into(q, lambda s: blend(s, [(V(0, 0.03, 0.12), (0.14, 0.17, 0.11)), (V(0, -0.07, 0.3), (0.095, 0.1, 0.095)), (V(0, 0.19, 0.2), (0.06, 0.06, 0.05))], 0.035 / min(k, 1) ** 0.6), fr))
+    d('beak', lambda q: into(q, lambda s: s.blob(V(0, -0.18, 0.285), (0.05, 0.06, 0.022), seg=10, rings=6), fr))
+    d('black', lambda q: into(q, lambda s: [s.blob(V(e * 0.05, -0.145, 0.335), (0.016,) * 3, seg=6, rings=4) for e in (-1, 1)], fr))
+
+
+def snail(d, k=1.0, at=(0, 0, 0), turn=0.0, line='car_b'):
+    """A snail looking to -y, about 0.5 long and 0.36 high for k = 1. It needs 'snail', 'shell', 'black' and line for the spiral."""
+    V = lambda x, y, z: Vector((x, y, z))  # noqa: E731
+    fr = at_(at, turn, k)
+    I = lambda fn: (lambda q: into(q, fn, fr))  # noqa: E731
+    d('snail', I(lambda s: blend(s, [(V(0, 0.12, 0.04), (0.07, 0.17, 0.045)), (V(0, -0.1, 0.05), (0.07, 0.13, 0.05)), (V(0, -0.19, 0.13), (0.055, 0.055, 0.095))], 0.03)))
+    d('snail', I(lambda s: [s.tube([V(e * 0.025, -0.2, 0.2), V(e * 0.055, -0.24, 0.33)], [0.012, 0.009], seg=6) for e in (-1, 1)]))
+    d('black', I(lambda s: [s.blob(V(e * 0.055, -0.242, 0.335), (0.018,) * 3, seg=7, rings=5) for e in (-1, 1)]))
+    d('shell', I(lambda s: s.blob(V(0, 0.06, 0.2), (0.1, 0.155, 0.155), seg=20, rings=12)))
+    d(line, I(lambda s: [s.tube([V(e * (0.098 - 0.004 * abs(8 - j)), 0.06 + (0.018 + 0.0062 * j) * math.cos(j * 0.62), 0.2 + (0.018 + 0.0062 * j) * math.sin(j * 0.62)) for j in range(18)], [0.0095] * 18, seg=5) for e in (-1, 1)]))
 
 
 # ----- surface detail: hatches, vents, windows, lights -----

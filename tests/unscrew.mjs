@@ -16,7 +16,7 @@ const GAME = join(dirname(fileURLToPath(import.meta.url)), "..", "games", "unscr
 const FIXED = [
   "owl", "house", "corvette", "carrier", "room", "arcade", "shuttle", "harbourcrane", "mill", "watertower", "castle",
   "steamtrain", "cottage", "villa", "fireengine", "canalhouse", "camper", "kitchen", "windturbine", "pagoda", "cake",
-  "robotdog", "robot", "giraffe", "burger", "rover", "lighthouse", "turtle", "airport", "station",
+  "robotdog", "robot", "giraffe", "burger", "rover", "lighthouse", "turtle", "airport", "pitstop", "funfair", "station",
 ];
 
 let failures = 0;

@@ -12,7 +12,7 @@ In the lobby you choose the length of the route (3 to 10 tiles), 2 to 4 players 
 
 - **Your hand is 5 animals.** Each works once a turn: it **pulls** you over its own kind of land, or it **forages** for berries. What you don't use stays in your hand; at the end of your turn you draw back up to 5.
 - **The number on a spot** is the strength it takes. Animals of the same kind add up, also over several spots, and strength you have over lasts until your turn ends. A meadow, a hut or ice takes 1 of any animal.
-- **Trails.** Once somebody has walked over a spot, it costs 1 less for everybody (never below 1). Whoever leads makes the road for the others.
+- **Trails.** Once somebody has walked over a spot (pale stones show it), it costs 1 less for everybody (never below 1). Whoever leads makes the road for the others.
 - **The weather** changes every 2 rounds, and the next is always shown. Frost: any animal crosses lakes for 1. Harvest sun: 1 berry more per animal. Rain, storm and fog: water, rock or woods cost 1 more.
 - **The camp.** Five animals wait there. One a turn can join you for berries; it goes to your resting pile, so you see it once your team has gone round. After every round the first in line walks on. That one is 1 berry cheaper. You can keep 3 berries.
 - **Huts** give a rest: send one animal from your hand home for good. A team never gets smaller than 5.
@@ -38,6 +38,27 @@ In the lobby you choose the length of the route (3 to 10 tiles), 2 to 4 players 
 - The arrow takes back your last moves this turn, as long as you haven't drawn an animal since.
 - The others' moves are acted out one by one with a line of text. **Skip ahead** jumps to your turn; *Fast rivals* in the menu makes them twice as quick.
 - The line on top shows how far everybody is. Everybody also has a mark (circle, triangle, square, star), so you don't need the colours.
+
+## The look
+
+A board of toy tiles in the sea, seen from 40 degrees off straight above. (The first version was flat, drawn on a 2D canvas. 55 degrees was tried too: far spots got small and trees hid what was behind them.) Everything on the board is a model from Blender, and the game shows them in 3D (three.js r186), so things can move:
+
+- **The land says what it costs.** Woods have 3, 6 or 10 trees, rock 1 to 3 tops, water 1 to 3 waves. A trail makes a spot lighter, so trees go. The number is always on top, red when the weather makes it worse.
+- **Your animals come along.** Tap them and they stand ready next to you. On the way the ones that suit the land go in front, swimmers swim, and the eagle carries you. They nibble when they forage, and an animal that joins, or goes home, shows up as well. The others' animals do the same.
+- **The weather is there to see.** Frost brings snow and turns lakes to ice, rain falls, fog drifts by, a storm bends the trees, and the sun is warm.
+- **Nothing gets lost behind a tree or a peak.** The rings round spots where you can go, couriers and animals show through faintly.
+
+| File | What |
+|---|---|
+| `src/camera.js` | The camera's sums, without three.js: map to screen and back, zooming, dragging, what fits |
+| `src/world.js` | The 3D world. Tiles of one kind are drawn in one go (instancing); shadows are drawn anew only when something moved. `SKY` has the light, colours and what falls per kind of weather |
+| `src/render.js` | Puts the two layers together, and draws the top one: numbers, what's in a parcel, berries found |
+| `src/models.js` | Reads `models/wild.glb` |
+| `blender/wildpost/` | `land.py` (tiles, hut, lighthouse, parcel, couriers), `animals.py`, `kit.py` (pieces, baked shading, packing) |
+
+**Changing a model:** edit its function, run `npm run wildpost:models` (about 20 seconds; needs `.blender-venv`, see the top of `blender/wildpost/models.py`), and then `npm run wildpost:cover`. A new animal needs a function in `animals.py` with the name it has in `config.js`; a test checks that every one is there. Look at it on the map, at phone size: it's about as big as a fingernail.
+
+**On slow phones.** Water, trees and weather move at 30 frames a second to spare the battery, moves at full speed. When frames take too long the game steps back by itself within a second or so: fewer pixels, then no shadows, and at last nothing moves by itself. With *reduce motion* on, the picture stands still. The lobby doesn't wait for the 3D part (1.3 MB of models, and three.js). If that can't load, or the phone can't do 3D, the spots are flat colours and the game plays the same.
 
 ## The route
 
@@ -66,7 +87,7 @@ Never letting an animal join wins about 3% of races against two hard players (20
 
 A race is its seed, settings and a list of moves; playing the list again gives the same race. That's how it's saved (`wildpost.v1` in localStorage) and how a move is taken back. **Changing the rules, the numbers or the map maker breaks races in progress and changes the daily**: a saved race that no longer fits is dropped.
 
-- `npm run test:wildpost`: the rules, in Node.
+- `npm run test:wildpost`: the rules, the camera and the model file, in Node.
 - `node tests/wildpost/e2e.mjs [--src]`: a phone browser, real taps, both languages on a small phone.
 - `npm run wildpost:sim [-- 40 --levels]`: lengths, seats and levels.
 - `npm run wildpost:cover`: the hub card.

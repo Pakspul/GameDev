@@ -22,7 +22,7 @@ const ONLY = gi > 0 ? process.argv[gi + 1] : null;
 const EXPERIMENTAL = ["camper-crew", "emberholm"];
 const HIDDEN = ONLY || process.argv.includes("--experimental") ? [] : EXPERIMENTAL;
 // Shared files only some games use: left out when every game that uses them is, so release builds don't grow.
-const ONLY_FOR = { "shared/vendor/three-r186": ["emberholm", "scrap-circuit", "goldseam", "freightown"] };
+const ONLY_FOR = { "shared/vendor/three-r186": ["emberholm", "scrap-circuit", "goldseam", "freightown", "wildpost"] };
 const SKIP_DIRS = Object.entries(ONLY_FOR).filter(([, users]) => users.every((g) => HIDDEN.includes(g))).map(([d]) => join(ROOT, d));
 // staticwebapp.config.json is read by Azure Static Web Apps (MIME types, headers); harmless elsewhere.
 const GAMES = (await readdir(join(ROOT, "games"))).filter((g) => !HIDDEN.includes(g)).map((g) => `games/${g}`);

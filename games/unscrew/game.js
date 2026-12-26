@@ -180,13 +180,15 @@ const sfx={unscrew(){for(let i=0;i<4;i++)tick(i*0.06,0.28,2600+i*400);tone(420,0
 // A 3D model can bring its own (look in real.js): 'space' is a dark sky without a ground, dim reflections, and a strong
 // key light with a cool rim light from behind, so a ship reads as a big object in space and its lights stand out. 'arcade' is
 // a dim games hall, where screens and signs glow. 'orbit' is the edge of space, with the blue earth below.
-// 'harbour', 'airport', 'station', 'polder', 'desert', 'valley', 'alps', 'woodland', 'riviera', 'city', 'canal', 'lakeside', 'offshore', 'temple', 'suburb', 'savanna', 'picnic', 'mars', 'nightcoast' (after dark) and 'derby' are outdoors: a sky with a horizon. 'home' is a light room, 'patisserie' a pastry shop, 'workshop' a brick workshop with tall windows. dark: text on the backdrop turns light (body.look-dark in style.css).
+// 'harbour', 'airport', 'circuit', 'station', 'polder', 'desert', 'valley', 'alps', 'woodland', 'riviera', 'city', 'canal', 'lakeside', 'offshore', 'temple', 'suburb', 'savanna', 'picnic', 'mars', 'nightcoast' (after dark), 'funfair' (at dusk) and 'derby' are outdoors: a sky with a horizon. 'home' is a light room, 'patisserie' a pastry shop, 'workshop' a brick workshop with tall windows. dark: text on the backdrop turns light (body.look-dark in style.css).
 const LOOKS={studio:{env:0.45,hemi:0.2,sun:0.9,rim:0.15,sunC:'#fff4e6',rimC:'#dbe8ff',room:'#c9c4bd',ground:true,under:0.45},
   space:{env:0.2,hemi:0.06,sun:1.4,rim:1.2,sunC:'#fff0da',rimC:'#8fb8ff',room:'#262c3a',ground:false,under:0.9,dark:true},
   arcade:{env:0.32,hemi:0.16,sun:0.95,rim:1.0,sunC:'#ffeedd',rimC:'#ff9ad8',room:'#4a3f6b',ground:true,under:0.7,dark:true},
   orbit:{env:0.36,hemi:0.12,sun:1.1,rim:1.05,sunC:'#fff3e2',rimC:'#9cc4ff',room:'#3b4761',ground:false,under:1.0,dark:true},
   harbour:{env:0.44,hemi:0.24,sun:1.05,rim:0.4,sunC:'#ffe6c0',rimC:'#bfe0ff',room:'#c3cbd2',ground:false,under:0.75},
   airport:{env:0.46,hemi:0.25,sun:1.08,rim:0.42,sunC:'#fff0d4',rimC:'#c4deff',room:'#c8cdd2',ground:false,under:0.8},
+  circuit:{env:0.47,hemi:0.26,sun:1.1,rim:0.4,sunC:'#fff2d8',rimC:'#c8e0ff',room:'#c9ced2',ground:false,under:0.8},
+  funfair:{env:0.4,hemi:0.24,sun:1.02,rim:0.95,sunC:'#ffdcc0',rimC:'#c79bff',room:'#6b5680',ground:false,under:0.85,dark:true},
   station:{env:0.46,hemi:0.25,sun:1.08,rim:0.42,sunC:'#ffedcc',rimC:'#c4deff',room:'#cdc9c2',ground:false,under:0.8},
   polder:{env:0.46,hemi:0.26,sun:1.0,rim:0.35,sunC:'#fff0d2',rimC:'#cfe6ff',room:'#c6cdc9',ground:false,under:0.75},
   desert:{env:0.42,hemi:0.2,sun:1.12,rim:0.45,sunC:'#ffdcae',rimC:'#c9d6ff',room:'#d0bfae',ground:false,under:0.8},

@@ -69,6 +69,7 @@
     "lie-low:cover": "node scripts/lie-low-cover.mjs",
     "test:wildpost": "node scripts/run-tests.mjs tests/wildpost",
     "wildpost:sim": "node scripts/wildpost-sim.mjs",
+    "wildpost:models": ".blender-venv/bin/python blender/wildpost/models.py",
     "wildpost:cover": "node scripts/wildpost-cover.mjs",
     "test:idle-miner": "node scripts/run-tests.mjs tests/idle-miner",
     "test:freightown": "node scripts/run-tests.mjs tests/freightown",
