@@ -28,6 +28,7 @@ Template: copy this to the top for a new day
 - Two new steps for Blender models, tried on the station: one removes faces nobody can see, the other draws the small things on a part in one go. The station has more parts than the airport and fewer meshes. The older models can get both later.
 - **Unscrew: a standard for the models.** [docs/UNSCREW-MODEL-QUALITY.md](docs/UNSCREW-MODEL-QUALITY.md#the-standard) now says what a finished model has, measured on the five best ones, and the [catalogue](docs/UNSCREW-MODELS.md#at-a-glance) shows which categories are thin.
 - **Unscrew: a living room, and a new bedroom**, both made to that standard. In the living room (the 33rd model) the pets throw a party while the family is away. The bedroom took the place of the old, empty one: the bed is a pirate ship, because the Sandman put Dad to sleep instead of the children. See [docs/UNSCREW-BLENDER.md](docs/UNSCREW-BLENDER.md#the-bedroom).
+- **Unscrew: a plan for twenty more models**, two for each of ten Claude sessions at the same time: [docs/UNSCREW-MODEL-ROUND.md](docs/UNSCREW-MODEL-ROUND.md). To make room, the build packs the models with gzip: the site went from 194 to 81 MB, and a model downloads about three times as fast.
 
 **Decided**
 - The camera is tilted 40 degrees. 55 was tried and hides too much.

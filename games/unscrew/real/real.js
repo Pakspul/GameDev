@@ -208,7 +208,33 @@ const REAL_MODELS=[
   {name:'livingroom',cat:'rooms',file:'real/livingroom.glb',screws:[155,185,220,250],view:{az:0.5,pol:1.05},look:'party',palettes:[null,
     {wall:'#b9566b',wall_b:'#cb7080',sofa:'#3f8f7d',sofa_b:'#337767',cushion:'#f6b7a0',rug_a:'#fbe9d0',rug_b:'#e59a3a',rug_c:'#8c3f55',chair:'#c98a3a',brick:'#d8c3a0',brick_b:'#c7b08b',brick_c:'#e6d5b7',door:'#2f6f78',plum:'#3f6fa0'},
     {wall:'#e2ab45',wall_b:'#edc069',sofa:'#3f6ea8',sofa_b:'#335b8d',cushion:'#ef7a5a',rug_a:'#f7efe0',rug_b:'#3f8f8a',rug_c:'#d9653f',chair:'#a8485a',brick:'#8f8a86',brick_b:'#7b7672',brick_c:'#a39d97',door:'#c9483f',plum:'#4f8f5a'},
-    {wall:'#4a5f96',wall_b:'#6277ad',sofa:'#efb13d',sofa_b:'#d3962a',cushion:'#e8657a',rug_a:'#f4e4d4',rug_b:'#5a4a8c',rug_c:'#e0813f',chair:'#3d8a80',brick:'#f0eadf',brick_b:'#ded6c8',brick_c:'#fbf7ef',mortar:'#b9b1a3',door:'#4f9a6a',plum:'#c9503f',parquet:'#b98a5f',parquet_b:'#a87a50',parquet_c:'#c79c74'}]}];
+    {wall:'#4a5f96',wall_b:'#6277ad',sofa:'#efb13d',sofa_b:'#d3962a',cushion:'#e8657a',rug_a:'#f4e4d4',rug_b:'#5a4a8c',rug_c:'#e0813f',chair:'#3d8a80',brick:'#f0eadf',brick_b:'#ded6c8',brick_c:'#fbf7ef',mortar:'#b9b1a3',door:'#4f9a6a',plum:'#c9503f',parquet:'#b98a5f',parquet_b:'#a87a50',parquet_c:'#c79c74'}]},
+  // The slots are for docs/UNSCREW-MODEL-ROUND.md: each model goes under its own, with a comma at the end
+  // slot: snowglobe
+  // slot: elephant
+  // slot: washingmachine
+  // slot: dinosaur
+  // slot: cuckooclock
+  // slot: excavator
+  // slot: piano
+  // slot: whale
+  // slot: icecream
+  // slot: ufo
+  // slot: jukebox
+  // slot: farm
+  // slot: duckfactory
+  // slot: treehouse
+  // slot: submarine
+  // slot: classroom
+  // slot: balloon
+];
+
+// A model's bytes. The build gzips the .glb files (scripts/build.mjs) under the same name, to about a third; the source folder has
+// them as they are. The first two bytes tell which it is.
+async function fetchGlb(url){
+  const r=await fetch(url);if(!r.ok)throw new Error(`HTTP ${r.status}`);
+  const b=await r.arrayBuffer(),h=new Uint8Array(b,0,Math.min(2,b.byteLength));if(h[0]!==0x1f||h[1]!==0x8b)return b;
+  return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()}
 
 const REAL={parts:{},loads:{},has(name){return!!this.parts[name]},
   // One model, or every model without a name (the inspector and the scripts)
@@ -216,8 +242,8 @@ const REAL={parts:{},loads:{},has(name){return!!this.parts[name]},
     if(!name)return Promise.all(REAL_MODELS.map(m=>this.load(m.name)));
     if(this.loads[name])return this.loads[name];
     const m=REAL_MODELS.find(m=>m.name===name);if(!m)return Promise.reject(new Error(`Unscrew: no 3D model "${name}"`));
-    const p=this.loads[name]=new Promise((res,rej)=>new THREE.GLTFLoader().load(m.file,g=>{try{this.parts[name]=prepReal(g.scene,m.file);res()}catch(e){rej(e)}},undefined,
-      e=>rej(new Error(`Unscrew: couldn't load ${m.file} (${e&&e.message||e})`))));
+    const p=this.loads[name]=new Promise((res,rej)=>fetchGlb(m.file).then(b=>new THREE.GLTFLoader().parse(b,'',g=>{try{this.parts[name]=prepReal(g.scene,m.file);res()}catch(e){rej(e)}},rej))
+      .catch(rej)).catch(e=>{throw new Error(`Unscrew: couldn't load ${m.file} (${e&&e.message||e})`)});
     p.catch(e=>{console.error(e);if(this.loads[name]===p)delete this.loads[name]}); // a later call tries again
     return p}};
 
