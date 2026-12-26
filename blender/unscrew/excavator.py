@@ -457,8 +457,8 @@ def turf():
             for k in range(n):
                 quad = [P[k], P[k + 1], Q[k + 1], Q[k]]
                 R.quad(g, quad, Z)
-                lo = [V(v.x, v.y, GZ - 0.06) for v in (P[k], P[k + 1])]
-                R.quad(g, [P[k], P[k + 1], lo[1], lo[0]], {0: -X, 3: X, 1: -Y, 2: Y}[ed])
+                a, b = P[k], P[k + 1] + {0: X, 3: -X, 1: Y, 2: -Y}[ed] * 0.05
+                g.box(V(min(a.x, b.x), min(a.y, b.y), GZ - 0.05 + 0.007 * (k % 3)), V(max(a.x, b.x), max(a.y, b.y), GZ + 0.029), 0)
             for _ in range(round((a1 - a0) * 2.6)):
                 u, dd = r.uniform(a0 + 0.1, a1 - 0.1), r.uniform(0.04, 0.24)
                 spots.append({0: V(-GX + dd, u, GZ), 3: V(GX - dd, u, GZ), 1: V(u, -GY + dd, GZ), 2: V(u, GY - dd, GZ)}[ed])
@@ -749,11 +749,13 @@ def arm():
     p, d = seg_part('boom', 'digger', A, KN, 0.34, 0.62, y0, y1)
     PARTS['boom'] = p
     for u, s, mc in ((0.55, -1, 0), (0.55, 1, 0), (0.25, -1, 0.1)):
-        scr(p, d.fr @ V(d.L * u + 0.15, BY_ + s * 0.2, 0), U3 @ (Y * s), not mc, mc)
+        scr(p, d.fr @ V(d.L * u + 0.15, BY_ + s * 0.2, -0.1), U3 @ (Y * s), not mc, mc)
     p, d = seg_part('boom_upper', 'digger', (KN[0] - 0.08, KN[1] + 0.045), (T[0] - 0.17, T[1] + 0.07), 0.6, 0.34, y0, y1)
     for s in (-1, 1):
-        words(p, 'stripe', 'GRUTTO 7', d.fr @ V(d.L * 0.495, BY_ + s * 0.201, 0.0), U3 @ (Y * s), 0.165, tilt=22.5 * -s)
+        words(p, 'stripe', 'GRUTTO 7', d.fr @ V(d.L * 0.47, BY_ + s * 0.201, 0.0), U3 @ (Y * s), 0.136, tilt=22.5 * s)
         ua('boom_upper', (T[0] + 0.02, BY_ + s * 0.2, T[1]), Y * s)
+    # the lugs of the ram on top
+    deco(p, 'digger', into(Shape(), lambda q: [q.prism([V(-2.32, y, 4.55), V(-1.82, y, 4.42), V(-1.85, y, 5.0), V(-2.03, y, 5.03)], Y * 0.05, 0.01) for y in (BY_ - 0.17, BY_ + 0.12)], U))
     for s in (-1, 1):                          # the knee
         c = V(KN[0] - 0.02, BY_ + s * (0.2 + GAP + 0.07), KN[1] - 0.02)
         f = Fine()
@@ -763,22 +765,22 @@ def arm():
         us(k, c + Y * s * 0.07, Y * s, True)
         ua('boom' if s < 0 else 'boom_upper', c - Y * s * 0.07 + (V(0.12, 0, -0.14) if s < 0 else V(-0.17, 0, 0.12)) - Y * s * GAP, Y * s)
     # the rams
-    def ram(name, a, b, y, r, host=None, n=None):
+    def ram(name, a, b, y, r, n=None, at=0.3):
         def look(q):
             L = math.hypot(b[0] - a[0], b[1] - a[1])
-            q.cyl(V(L * 0.3, y, 0), r, L * 0.6, axis=X, seg=14).cyl(V(0.0, y, 0), r * 1.1, 0.16, axis=Y, seg=12)
+            q.cyl(V(L * max(0.6, at + 0.05) / 2, y, 0), r, L * max(0.6, at + 0.05), axis=X, seg=14).cyl(V(0.0, y, 0), r * 1.1, 0.16, axis=Y, seg=12)
         p, d = seg_part(name, 'digger_b', a, b, 0.24, 0.24, y - 0.09, y + 0.09, look)
-        d('chrome', lambda q: q.cyl(V(d.L * 0.78, y, 0), r * 0.55, d.L * 0.44, axis=X, seg=10))
-        d('iron', lambda q: q.cyl(V(d.L, y, 0), r * 0.95, 0.17, axis=Y, seg=12).cyl(V(d.L * 0.6, y, 0), r * 1.12, 0.06, axis=X, seg=14))
+        d('chrome', lambda q: q.cyl(V(d.L * 0.8, y, 0), r * 0.55, d.L * 0.4, axis=X, seg=10))
+        d('iron', lambda q: q.cyl(V(d.L, y, 0), r * 0.95, 0.17, axis=Y, seg=12).cyl(V(d.L * max(0.6, at + 0.05), y, 0), r * 1.12, 0.06, axis=X, seg=14))
         s = n or (1 if y > BY_ else -1)
-        q = d.fr @ V(d.L * 0.3, y + s * 0.09, 0)
-        d('digger_b', lambda k: k.cyl(V(d.L * 0.3, y + s * 0.05, 0), 0.12, 0.076, axis=Y, seg=14))
+        q = d.fr @ V(d.L * at, y + s * 0.09, 0)
+        d('digger_b', lambda k: k.cyl(V(d.L * at, y + s * 0.05, 0), 0.12, 0.076, axis=Y, seg=14))
         scr(p, q, U3 @ (Y * s), True)
         return p, d
     for s in (-1, 1):
-        ram('boom_ram', (-1.42, 1.5), (-2.32, 3.72), BY_ + s * 0.31, 0.085)
+        ram('boom_ram', (-1.24, 1.5), (-1.98, 3.72), BY_ + s * 0.31, 0.085, at=0.62)
     ram('stick_ram', (-1.95, 4.95), (-3.3, 5.56), BY_, 0.085, n=-1)
-    ram('bucket_ram', (-3.98, 4.85), (-4.42, 2.5), BY_, 0.075, n=-1)
+    ram('bucket_ram', (-3.93, 4.85), (-4.32, 1.9), BY_, 0.075, n=-1, at=0.2)
     p, d = seg_part('stick', 'digger', S0, S1, 0.3, 0.26, y0 + 0.02, y1 - 0.02, lambda q: q.prism([V(x, y0 + 0.02, z) for x, z in ((0, -0.12), (0.62, -0.26), (3.76, -0.12), (3.76, 0.12), (0.62, 0.2), (0, 0.12))], Y * 0.36, 0.03))
     for s, u, mc in ((-1, 0.53, 0), (1, 0.45, 0), (-1, 0.74, 0.1)):
         scr(p, d.fr @ V(d.L * u, BY_ + s * 0.18, 0), U3 @ (Y * s), not mc, mc)
