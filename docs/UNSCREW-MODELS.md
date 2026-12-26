@@ -10,6 +10,24 @@ Every model is made in Blender and loaded as a `.glb` file from [`games/unscrew/
 
 ✅ = in the game. The other entries are ideas: pick one, build it, tick it here.
 
+### At a glance
+
+*26 December 2026.* "Older" models are from before [the standard](UNSCREW-MODEL-QUALITY.md#the-standard) took shape: no baked shading, or a ground that never comes apart.
+
+| Category | In the game | Of which older | Ideas left in the list |
+|---|---|---|---|
+| 1. Houses | 4: medieval house, cottage, villa, canal houses | medieval house | farmhouse, log cabin, houseboat, beach hut, treehouse |
+| 2. Rooms | **2**: bedroom, kitchen | bedroom | living room, workshop, classroom |
+| 3. Animals | 3: owl, giraffe, tortoise | owl | elephant, dinosaur, cow, penguin, crab |
+| 4. Vehicles | 4: steam train, fire engine, camper van, pit stop | | tractor, sailboat, propeller plane, helicopter, hot-air balloon |
+| 5. Machines and robots | 3: arcade cabinet, robot dog, robot | arcade cabinet | jukebox, excavator |
+| 6. Industry | 5: harbour crane, water tower, wind turbine, airport, train station | | factory, oil rig |
+| 7. Landmarks and history | 5: windmill, castle, pagoda, lighthouse, funfair | | pyramid, Greek temple, clock tower |
+| 8. Space | 4: corvette, alien carrier, space shuttle, Mars rover | corvette | space station, lunar lander, UFO |
+| 9. Everyday objects and food | **2**: layer cake, burger | | ice-cream cart, piano, cuckoo clock |
+
+**Thinnest: rooms and everyday objects**, then animals and machines. Leaving the older models out, rooms has only the kitchen.
+
 ### 1. Houses
 
 | Model | Status | Idea / what to unscrew |
@@ -118,7 +136,7 @@ Every model is made in Blender and loaded as a `.glb` file from [`games/unscrew/
 
 ### What to build next
 
-1. **A new subject** from the tables above, in a category that's thin: a living room, a workshop, a tractor, an excavator, a space station, a Greek temple, a clock tower.
+1. **A new subject** from the tables above, in a category that's thin ([At a glance](#at-a-glance)): first a room or an everyday object, then an animal or a machine. Industry and landmarks have the most and can wait.
 2. **Make the level picker aware of categories** (issue U-1, step 3): each entry of `GENS_REAL` carries its category (`[name, generator, category]`), so `pickReal` can avoid two models of one category in a row. This reshuffles the levels once, like adding a model.
 3. **Smaller files.** The models are 1 to 6.5 MB each. Mesh compression needs a decoder in the game ([UNSCREW-BLENDER.md](UNSCREW-BLENDER.md#known-limits-and-next-steps)).
 

@@ -751,8 +751,8 @@ def tail():
     K.skin(q, surf, (x0, 3.6), (348, 359.2), (16, 3), 0.005)
     decal(deco(lo, 'livery', q))
     deco(lo, 'dark', Shape().cyl(F(x1, 0) + V(0.0, -FUS(x1)[0], 0), 0.085, 0.05, axis=X, seg=16))
-    # the black box, which is orange
-    p, d = stand('black_box', 'livery_b', x0 + 0.34, 0, (0.22, 0.27), 0.34, lambda q: q.box(V(-0.22, -0.27, 0), V(0.22, 0.27, 0.2), 0.02).cyl(V(0, 0.0, 0.24), 0.1, 0.4, axis=Y, seg=18).box(V(-0.06, -0.06, 0.2), V(0.06, 0.06, 0.34), 0.01), lo, C - 0.06)
+    # the black box, which is orange, whatever the airline's colours are: no palette names 'vest'
+    p, d = stand('black_box', 'vest', x0 + 0.34, 0, (0.22, 0.27), 0.34, lambda q: q.box(V(-0.22, -0.27, 0), V(0.22, 0.27, 0.2), 0.02).cyl(V(0, 0.0, 0.24), 0.1, 0.4, axis=Y, seg=18).box(V(-0.06, -0.06, 0.2), V(0.06, 0.06, 0.34), 0.01), lo, C - 0.06)
     d('paint', lambda q: q.box(V(-0.224, -0.2, 0.05), V(0.224, -0.14, 0.15), 0).box(V(-0.224, 0.14, 0.05), V(0.224, 0.2, 0.15), 0))
     text(p, 'black', 'ZWARTE DOOS', V(x0 + 0.34, -0.272, C - 0.06 + 0.11), -Y, 0.045, 0.004, 0.0)
     up = part('tail_upper', 'plane', fus_shell(Fine(), x0, x1, 12, 168, dx=0.16), bev=0.008, seg=1)

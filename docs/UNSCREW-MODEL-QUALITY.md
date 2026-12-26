@@ -73,7 +73,7 @@ The models share one world, and noticing that is part of the fun. Keep it going:
 - Decoration without a subject: a lot to see, and nothing you'd remember. The story comes first.
 - Detail that costs the puzzle: a part left out, so many hidden screws that the outside is bare, a view full of things in front of the subject.
 
-The older models are not all at this level. The owl, the corvette and the house are from before the baked shading, and even the references have weak spots: the back of the funfair's ghost train is one large plain wall, and the airport's black box, which is meant to be orange, takes the colour of the palette. All of them stay as they are until somebody remakes them. Take the references as the example, not the older models.
+The older models are not all at this level. The owl, the corvette and the house are from before the baked shading. They stay as they are until somebody remakes them: take the references as the example, not the older models. And when you find a weak spot in a reference, mend it. On 26 December 2026 the back of the funfair's ghost train was one large plain wall; it's the staff's side now, with a story of its own.
 
 ### Other games
 
@@ -238,12 +238,12 @@ Per model, loaded the first time a level needs it:
 | | Aim | Ceiling: the heaviest reference model |
 |---|---|---|
 | File | about 5.5 MB | 7.4 MB (the station) |
-| Triangles | about 120,000 | 181,000 (the funfair) |
-| Meshes (draw calls before screws) | about 400 | 610 (the funfair), but see below |
+| Triangles | about 120,000 | 178,000 (the pit stop and the station) |
+| Meshes (draw calls before screws) | about 400 | 592 (the pit stop), but see below |
 
 The aims date from the carrier, and most models since then are over one or more of them. The ceiling is what the standard costs at most today: **don't go over it, and stay as close to the aims as the model allows**. No test of the heavy ones on a slow phone has been written down yet; do that before raising the ceiling.
 
-**Every new model uses the two steps that came with the station:** `K.cull_hidden()` after `B.join()`, and `K.mix_colours(ROOT, '<name>')` after `K.bake_shading()` ([how](UNSCREW-BLENDER.md#the-station)). They took the station from 773 meshes to 435, and with them a new model should stay under about 450. The older models could use both too.
+**Every new model uses the two steps that came with the station:** `K.cull_hidden()` after `B.join()`, and `K.mix_colours(ROOT, '<name>')` after `K.bake_shading()` ([how](UNSCREW-BLENDER.md#the-station)). They took the station from 773 meshes to 435, and the funfair from 646 to 422 and from 189,000 triangles to 168,000. With them a new model should stay under about 450 meshes. The older models could use both too.
 
 Where the weight comes from: many small things in many colours cost meshes (the canal houses, the pit stop); everything round, soft or leafy costs triangles (the cake, the giraffe, the burger); separate stones and tiles cost both (the castle, the pagoda). Smooth, modern surfaces are light (the villa).
 
@@ -252,11 +252,11 @@ Where the weight comes from: many small things in many colours cost meshes (the 
 
 | Model | Parts | Triangles | Meshes | File |
 |---|---|---|---|---|
-| **funfair** | 156 | 181,000 | 610 | 6.2 MB |
 | **pit stop** | 146 | 178,000 | 592 | 6.0 MB |
 | **train station** | 179 | 178,000 | 435 | 7.4 MB |
 | lighthouse | 117 | 170,000 | 449 | 6.5 MB |
 | burger | 120 | 168,000 | 394 | 5.5 MB |
+| **funfair** | 158 | 168,000 | 422 | 6.2 MB |
 | giraffe | 95 | 168,000 | 320 | 5.6 MB |
 | layer cake | 132 | 160,000 | 417 | 5.4 MB |
 | pagoda | 114 | 151,000 | 545 | 6.4 MB |

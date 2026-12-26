@@ -7,7 +7,8 @@ Builds the scene from scratch, saves blender/unscrew/funfair.blend and exports g
 Headless, from the repository root:   .blender-venv/bin/python blender/unscrew/funfair.py   (docs/UNSCREW-BLENDER.md)
 
 How it comes apart: the wheel from its hub caps to its legs, then the quarters of its rims, then the axle, with the gondolas in between; the
-carousel from its crown to the canvas, the animals and the drum; the ghost train from its sign to the roof to the walls.
+carousel from its crown to the canvas, the animals and the drum; the ghost train from its sign to the roof to the walls, and at the back from
+the window box and the meter cabinet.
 
 No deadlocks, because every screw points up, outwards, or down where nothing is below it (only the foundation):
   * what stands on something hides its anchors: gondola roof > gondola, crown > carousel > ground > canteen and soil > foundation;
@@ -862,23 +863,18 @@ def ghost_train():
     for a, b, i in ((GX0 + 0.147, GXM - G, 0), (GXM + G, GX1 - 0.147, 1)):
         w = part('ghost_wall_back', 'spook', bx(a, b, GY1 - 0.14, GY1, zb, GW, step=0.4), bev=0.012)
         xm = (a + b) / 2
-        scr(w, V(xm - 0.35, GY1, zb + 1.1), Y, True)
-        scr(w, V(xm + 0.35, GY1, zb + 0.6), Y, False, 0.25)
         anchor(w, V(xm, GY1 - 0.07, GW), Z)
         boards(w, V(b, GY1, 0), -X, b - a, Y, zb, GW)
-        q = Shape()
-        if i:
-            sb(q, a + 0.12, a + 0.52, GY1 - 0.005, GY1 + 0.015, zb, zb + 0.85, 0.004)
-            deco(w, 'wine', q)
-            text(w, 'bone', 'PERSONEEL', V(a + 0.32, GY1 + 0.016, zb + 0.7), Y, 0.05, 0.004, 0.001)
-        else:
-            q.bm.free()
+        (staff_door if i else window_box)(w, zb)
     facade(zb)
     # the roof, and who lives on it
     rf = []
     for a, b in ((GX0 - 0.17, GXM - G), (GXM + G, GX1 + 0.17)):
         r = part('ghost_roof', 'spook_b', bx(a, b, GY0 - 0.17, GY1 + 0.15, GW + GAP, GR, step=0.4), bev=0.025)
         rf.append(r)
+    # bats asleep under the eaves at the back; one of them isn't
+    bats(rf[0], (1.96, 2.12), 9)
+    bats(rf[1], (3.36, 3.53), 3.53)
     scr(rf[0], V(1.55, 3.1, GR), Z, True)
     scr(rf[1], V(3.3, 3.2, GR), Z, True)
     scr(rf[0], V(2.5, 1.55, GR), Z, False, 0.25)
@@ -907,6 +903,139 @@ def ghost_train():
     d('neon', lambda q: [q.prism([V(math.cos(a) * 0.315, math.sin(a) * 0.315, 0) + V(-math.sin(a), math.cos(a), 0) * u + Z * w for u, w in ((-0.06, 0.2), (0.06, 0.2), (0.06, 0.42), (0, 0.5), (-0.06, 0.42))], V(math.cos(a), math.sin(a), 0) * 0.02) for a in (math.pi * k / 4 + math.pi / 8 for k in range(8)) if abs(math.sin(a) + 1) > 0.2])
     p, d = K.thing(B, 'turret_roof', 'wine', V(x, y, GR + 2 * GAP + 0.72), (0.4, 0.4), 0.3, lambda q: K.turned(q, [(0.46, 0), (0.46, 0.03), (0.24, 0.3), (0.13, 0.62), (0.03, 0.95)], V(0, 0, 0), seg=8), None, 0, 0, (0, -0.3, 0.3), V(0, -0.85, 0.55), GAP)
     d('black', lambda q: q.cyl(V(0, 0, 1.02), 0.01, 0.2, seg=6).prism([V(0.02, 0, 1.14), V(0.1, 0, 1.2), V(0.26, 0, 1.17), V(0.2, 0, 1.12), V(0.16, 0, 1.08), V(0.11, 0, 1.12), V(0.06, 0, 1.06), V(0, 0, 1.09), V(-0.06, 0, 1.06), V(-0.11, 0, 1.12), V(-0.16, 0, 1.08), V(-0.2, 0, 1.12), V(-0.26, 0, 1.17), V(-0.1, 0, 1.2), V(-0.02, 0, 1.14)], V(0, 0.016, 0)))
+
+
+def window_box(w, zb):
+    """The back of the ghost train is where the ghosts live: one waters its flowers, and the brooms are parked beside it. The flower box
+    hides a screw of the wall."""
+    x, z = 1.86, zb + 0.72          # the middle of the window, and its sill
+    o = V(x, GY1, z)
+    deco(w, 'bone', Shape().prism([o + V(u, -0.004, k) for u, k in ((-0.29, -0.05), (0.3, -0.05), (0.27, 0.61), (-0.25, 0.56))], Y * 0.026, 0.004))
+    deco(w, 'neon', Shape().prism([o + V(u, 0.018, k) for u, k in ((-0.235, 0.0), (0.24, 0.0), (0.22, 0.55), (-0.2, 0.51))], Y * 0.008))
+    # shutters, one of them on its last hinge
+    for s, tilt in ((-1, 0), (1, 9)):
+        fr = Matrix.Translation(o + V(s * 0.375, 0.004, 0.27)) @ Matrix.Rotation(tilt * D2R, 4, 'Y')
+        deco(w, 'spook_c', K.into(Shape(), lambda q: q.box(V(-0.07, 0, -0.3), V(0.07, 0.022, 0.28), 0.006), fr))
+        deco(w, 'black', K.into(Shape(), lambda q: [q.box(V(-0.048, 0.02, k), V(0.048, 0.026, k + 0.018), 0) for k in (-0.22, -0.14, -0.06, 0.02, 0.1, 0.18)], fr))
+    d = lambda m, fn: deco(w, m, K.into(Shape(), fn, Matrix.Translation(V(0, 0, 0))))
+    ghost(d, 0.8, (x, GY1, z + 0.005), 180, ((-0.18, -0.17, 0.33), (0.2, -0.12, 0.3)), 'glad', seed=4)
+    h = V(x + 0.155, GY1 + 0.15, z + 0.27)        # its watering can
+    d('copper', lambda q: q.cyl(h, 0.045, 0.08, r2=0.036, seg=14).tube([h + V(0.03, 0, -0.02), h + V(0.1, 0.0, 0.03)], [0.013, 0.009], seg=6).cyl(h + V(0.108, 0, 0.034), 0.022, 0.012, axis=V(0.8, 0, 0.5), seg=10))
+    d('water', lambda q: [q.blob(h + V(0.125 + 0.012 * k, 0.004 * (k % 2), 0.0 - 0.045 * k), (0.007, 0.007, 0.012), seg=6, rings=4) for k in range(4)])
+    # the box
+    y0, zc = GY1 + GAP, zb + 0.53
+    anchor(w, V(x, GY1, zc), Y)
+    p = part('window_box', 'wood', solid(V(x - 0.31, y0, zc - 0.17), V(x + 0.31, y0 + 0.17, zc + 0.17), lambda q: q.box(V(x - 0.31, y0, zc - 0.14), V(x + 0.31, y0 + 0.17, zc + 0.12), 0.014)))
+    scr(p, V(x, y0 + 0.17, zc - 0.01), Y, True)
+    q = Shape()
+    for s in (-1, 1):
+        q.box(V(x + s * 0.24 - 0.02, y0, zc - 0.2), V(x + s * 0.24 + 0.02, y0 + 0.13, zc - 0.135), 0.006)
+    q.box(V(x - 0.325, y0, zc + 0.1), V(x + 0.325, y0 + 0.185, zc + 0.135), 0.008)
+    deco(p, 'leather', q)
+    lf, fl, hearts = Shape(), (Shape(), Shape()), Shape()
+    r = random.Random(12)
+    for k in range(9):
+        c = V(x - 0.27 + 0.0675 * k, y0 + 0.06 + 0.055 * (k % 2), zc + 0.135)
+        top = c + V(r.uniform(-0.015, 0.015), 0.02, r.uniform(0.05, 0.09))
+        lf.tube([c - Z * 0.02, top], [0.007, 0.005], seg=4)
+        lf.blob(c + V(0.015, 0.01, 0.018), (0.034, 0.03, 0.02), seg=7, rings=4)
+        n = 5
+        for j in range(n):
+            g = 2 * math.pi * j / n
+            fl[k % 2].blob(top + V(math.cos(g) * 0.019, 0.004, math.sin(g) * 0.019), (0.014, 0.009, 0.014), seg=6, rings=4)
+        hearts.blob(top + Y * 0.01, (0.01, 0.008, 0.01), seg=6, rings=4)
+    deco(p, 'grass', lf)
+    deco(p, 'pink', fl[0])
+    deco(p, 'red', fl[1])
+    deco(p, 'c_yellow', hearts)
+    # where the brooms are parked: a rail, three brooms, the bristles up
+    xb, zr = 2.61, zb + 0.66
+    deco(w, 'wood', K.bar(Shape(), V(xb - 0.23, GY1 + 0.018, zr), V(xb + 0.23, GY1 + 0.018, zr), 0.05, 0.036, side=Z))
+    st, br, tie = Shape(), Shape(), Shape()
+    for k, (u, ln, m) in enumerate(((-0.155, 0.8, 0.02), (0.0, 0.86, -0.012), (0.155, 0.74, 0.03))):
+        lo, hi = V(xb + u + m, GY1 + 0.062, GZ + 0.04), V(xb + u - m, GY1 + 0.062, GZ + 0.04 + ln * 0.74)
+        ax = (hi - lo).normalized()
+        st.tube([lo, hi], [0.012, 0.012], seg=6)
+        K.turned(br, [(0.018, -0.02), (0.034, 0.05), (0.05, 0.14), (0.042, 0.24), (0.012, 0.27)], hi, ax, seg=9)
+        for e in (0.015, 0.05):
+            K.torus(tie, hi + ax * e, 0.028 + 0.12 * e, 0.006, axis=ax, seg=10, ring=4)
+        tie.cyl(V(xb + u, GY1 + 0.05, zr), 0.02, 0.05, axis=Y, seg=8)
+    deco(w, 'leather', st)
+    deco(w, 'c_yellow', br)
+    deco(w, 'red', tie)
+    deco(w, 'c_blue', Shape().box(V(xb - 0.22, GY1 - 0.004, zb + 0.94), V(xb + 0.22, GY1 + 0.016, zb + 1.09), 0.006))
+    text(w, 'paint', 'BEZEMS', V(xb, GY1 + 0.016, zb + 1.015), Y, 0.086, 0.006, 0.002)
+    scr(w, V(xb, GY1, zb + 1.33), Y, True)
+
+
+def staff_door(w, zb):
+    """The staff's door, and the meter cabinet: SPANNING is voltage, and suspense. The cabinet hides a screw of the wall."""
+    x = 3.2
+    deco(w, 'wood', Shape().box(V(x - 0.26, GY1 - 0.004, zb), V(x - 0.2, GY1 + 0.03, zb + 0.91), 0.006).box(V(x + 0.2, GY1 - 0.004, zb), V(x + 0.26, GY1 + 0.03, zb + 0.91), 0.006).box(V(x - 0.29, GY1 - 0.004, zb + 0.85), V(x + 0.29, GY1 + 0.036, zb + 0.92), 0.006))
+    deco(w, 'wine', Shape().box(V(x - 0.2, GY1 - 0.005, zb), V(x + 0.2, GY1 + 0.015, zb + 0.85), 0.004).box(V(x - 0.15, GY1 + 0.01, zb + 0.07), V(x + 0.15, GY1 + 0.024, zb + 0.4), 0.005))
+    # a crescent moon to look through, a knob, a letter box
+    c = V(x, GY1 + 0.014, zb + 0.64)
+    n = 14
+    out = [c + V(math.cos(g) * 0.095, 0, math.sin(g) * 0.095) for g in (math.pi * (0.3 + 1.4 * k / n) for k in range(n + 1))]
+    inn = [c + V(0.045 + math.cos(g) * 0.0775, 0, math.sin(g) * 0.0775) for g in (math.pi * (0.45 + 1.1 * k / n) for k in range(n + 1))]
+    mn = Shape()
+    for j in range(n):
+        mn.bm.faces.new([mn.bm.verts.new(v + Y * 0.004) for v in (out[j], out[j + 1], inn[j + 1], inn[j])])
+    mn.bm.normal_update()
+    for f in mn.bm.faces:
+        if f.normal.y < 0:
+            f.normal_flip()
+    decal(deco(w, 'neon', mn))
+    deco(w, 'gold', Shape().blob(V(x - 0.155, GY1 + 0.035, zb + 0.46), (0.02, 0.02, 0.02), seg=9, rings=6).box(V(x - 0.06, GY1 + 0.014, zb + 0.445), V(x + 0.06, GY1 + 0.024, zb + 0.485), 0.003))
+    # a lamp and a sign over it, a step under it
+    deco(w, 'black', Shape().tube([V(x, GY1, zb + 1.07), V(x, GY1 + 0.075, zb + 1.09), V(x, GY1 + 0.1, zb + 1.055)], [0.01] * 3, seg=6).cyl(V(x, GY1 + 0.1, zb + 1.035), 0.065, 0.04, r2=0.02, seg=14))
+    deco(w, 'lamp', Shape().blob(V(x, GY1 + 0.1, zb + 1.005), (0.034, 0.034, 0.034), seg=10, rings=6))
+    deco(w, 'bone', Shape().box(V(x - 0.33, GY1 - 0.004, zb + 1.17), V(x + 0.33, GY1 + 0.018, zb + 1.34), 0.008))
+    text(w, 'black', 'PERSONEEL', V(x, GY1 + 0.018, zb + 1.255), Y, 0.074, 0.006, 0.002)
+    g = S.at(x, 3.5)
+    deco(g, 'concrete_b', Shape().box(V(x - 0.25, GY1 + 0.01, GZ - 0.004), V(x + 0.25, YY - 0.02, GZ + 0.09), 0.01))
+    deco(g, 'grass', Shape().box(V(x - 0.17, GY1 + 0.03, GZ + 0.085), V(x + 0.17, YY - 0.04, GZ + 0.1), 0.004))
+    # the cabinet
+    x, z, y0 = 3.93, zb + 0.57, GY1 + GAP
+    y1 = y0 + 0.17
+    anchor(w, V(x, GY1, z), Y)
+    p = part('meter_cabinet', 'steel', solid(V(x - 0.24, y0, z - 0.29), V(x + 0.24, y1, z + 0.29), lambda q: q.box(V(x - 0.24, y0, z - 0.29), V(x + 0.24, y1, z + 0.26), 0.016).box(V(x - 0.27, y0, z + 0.245), V(x + 0.27, y1 + 0.02, z + 0.29), 0.01)))
+    scr(p, V(x, y1, z - 0.14), Y, True)
+    deco(p, 'c_yellow', Shape().box(V(x - 0.225, y1 - 0.004, z + 0.14), V(x + 0.225, y1 + 0.008, z + 0.23), 0.003).prism([V(x - 0.2, y1, z - 0.24), V(x - 0.09, y1, z - 0.24), V(x - 0.145, y1, z - 0.14)], Y * 0.008))
+    text(p, 'black', 'SPANNING', V(x, y1 + 0.008, z + 0.185), Y, 0.055, 0.005, 0.002)
+    dial = V(x - 0.115, y1, z + 0.05)
+    deco(p, 'paint', Shape().cyl(dial, 0.072, 0.014, axis=Y, seg=20))
+    deco(p, 'red', Shape().tube([dial + Y * 0.012, dial + V(-0.05, 0.012, 0.024)], [0.006, 0.003], seg=5).box(V(x + 0.09, y1 - 0.004, z - 0.0), V(x + 0.15, y1 + 0.022, z + 0.06), 0.006))
+    deco(p, 'black', Shape().prism([V(x - 0.14, y1 + 0.009, z - 0.165), V(x - 0.165, y1 + 0.009, z - 0.205), V(x - 0.146, y1 + 0.009, z - 0.203), V(x - 0.152, y1 + 0.009, z - 0.232), V(x - 0.125, y1 + 0.009, z - 0.192), V(x - 0.144, y1 + 0.009, z - 0.194)], Y * 0.003))
+    # its wires, up to the roof and down into the ground
+    deco(w, 'black', Shape().tube([V(x + 0.15, GY1 + 0.03, z + 0.2), V(x + 0.15, GY1 + 0.03, zb + 1.0), V(x + 0.28, GY1 + 0.03, zb + 1.15), V(x + 0.28, GY1 + 0.03, GW - 0.01)], [0.018] * 4, seg=6).tube([V(x + 0.06, GY1 + 0.03, z + 0.2), V(x + 0.06, GY1 + 0.03, zb + 0.95), V(x + 0.2, GY1 + 0.03, zb + 1.18), V(x + 0.2, GY1 + 0.03, GW - 0.01)], [0.014] * 4, seg=6))
+    deco(w, 'metal', Shape().tube([V(x, GY1 + 0.04, z - 0.2), V(x, GY1 + 0.04, GZ + 0.01)], [0.026] * 2, seg=8))
+    scr(w, V(3.8, GY1, zb + 1.33), Y, True)
+
+
+def bats(host, xs, awake):
+    """Bats that hang from the edge of the roof."""
+    b, e, w = Shape(), Shape(), Shape()
+    c = V(0, 0, 0)
+    for x in xs:
+        n = [len(q.bm.verts) for q in (b, e, w)]
+        b.blob(c - Z * 0.085, (0.03, 0.028, 0.055), seg=10, rings=7).blob(c - Z * 0.15, (0.027, 0.026, 0.025), seg=10, rings=6)
+        for s in (-1, 1):
+            b.tube([c + V(s * 0.012, 0, 0.003), c + V(s * 0.012, 0, -0.045)], [0.004, 0.006], seg=4)
+            b.tube([c + V(s * 0.016, 0, -0.165), c + V(s * 0.024, 0, -0.2)], [0.012, 0.002], seg=5)
+            w.prism([c + V(s * 0.008, 0.024, -0.045), c + V(s * 0.05, 0.004, -0.04), c + V(s * 0.046, 0.004, -0.1), c + V(s * 0.012, 0.028, -0.135)], Y * 0.007)
+            if x == awake:
+                e.blob(c + V(s * 0.011, 0.024, -0.152), (0.007, 0.005, 0.007), seg=6, rings=4)
+        for q, k in zip((b, e, w), n):
+            q.bm.verts.ensure_lookup_table()
+            for v in q.bm.verts[k:]:
+                v.co = V(x, GY1 + 0.08, GW + GAP) + v.co * 1.25
+    deco(host, 'mouse', b)
+    deco(host, 'c_plum', w)
+    if awake in xs:
+        deco(host, 'neon', e)
+    else:
+        e.bm.free()
 
 
 def boards(w, o, ex, ln, n, z0, z1):
@@ -1225,6 +1354,8 @@ stalls()
 fairground()
 K.fewer_shades((('black', 'rubber', 'hair', 'spook_b'), ('metal', 'steel'), ('paint', 'white', 'cloth', 'bone', 'hair_c', 'canvas_b'), ('wood', 'leather', 'crust'), ('red', 'c_red', 'wheel_b'), ('gold', 'c_yellow', 'gond_b', 'hair_b'), ('navy', 'denim', 'c_blue'), ('sugar', 'pink')))
 B.join()
+print('faces nobody sees:', K.cull_hidden())
 if os.environ.get('NOBAKE') is None:
     K.bake_shading(ao_dist=0.38, ao_rays=10 if os.environ.get('UNSCREW_DRAFT') else 20, ao=0.62, edge=0.13, grime=0.09, base=0.95, grain={'concrete': ((1.4, 1.4, 1.4), 0.12), 'paving': ((2, 2, 2), 0.08), 'wood': ((9, 9, 1.5), 0.12), 'deck': ((9, 1.5, 9), 0.1)})
+    print('meshes saved:', K.mix_colours(ROOT, 'funfair'))
 B.save(ROOT, 'funfair')
