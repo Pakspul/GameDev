@@ -634,7 +634,61 @@ What it taught:
 
 <!-- slot: washingmachine -->
 
+### The washing machine
+
+`washingmachine.py` is the utility room of a house where the odd socks were never lost: they live in the washing machine. Today the other half of a pair comes looking. No hand work yet, so running it again is safe. It has 179 parts, and with `screws:[180,204,228,258]` no part is left out at any level. Nothing is static.
+
+- **The way in:** a street behind the wall, where three socks queue under a street lamp (GEEN KOUSEN, no stockings) and one is halfway through the cat flap (INGANG). At LOKET 7 a clerk checks a newcomer's length, next to a notice board of missing halves (VERMIST, links, rechts). The FUUT 7, a steam iron, takes them over the ironing board to a red carpet up to the porthole. The striped one with a suitcase and half a photo is the guest; the mayor, a trumpeter and a drummer are waiting inside, and so is the other half.
+- **The machine** is the WASBEER 7 (raccoon). Its programmes are WOL, WIT, BONT and KWIJT (wool, whites, colours, lost), and it's on the last one, with 0:07 to go. The soap drawer is the swimming pool (BAD), with a rubber duck and a diving board.
+- **In the drum:** a village on three terraces with knitted houses and a tower, a street lamp and strings of lights.
+- **On both sides:** flats with neighbours at round windows, balconies, a fire escape and a darning shop under an awning. Behind the lowest windows a shepherd in the plinth looks after sheep of lint.
+- **Under the lid** is the attic: a pair that found each other in one bed, a granny who knits, one sock who turns the dial from the inside, a bank of buttons (KNOPENBANK) and the counterweight, ZWAAR (heavy).
+- **At the back:** somebody on a bicycle drives the drum, another dusts on a rope, and dust bunnies are bunnies.
+- **On the floor:** two shark slippers with a present, a flag waver, a sock on stilts made of clothes pegs, and two who fold a towel.
+- **In the soil:** water voles are the plumbers, with a launderette in a tin, a boat in the sewer, a bath and a water meter to read. Under it all, in a vault, a pair of mittens on one string celebrates 50 years together.
+- **How it comes apart:** the lid and what's on it, then the attic; the door and the porthole ring, the front, the side panels; the drum in four shells, and last the village. The hidden screws are in the big pieces only.
+- **The look:** `look:'laundry'`, a bright utility room with a line of socks. The palettes are white with mint and orange, pink with navy, yellow with blue, and a seventies green and orange.
+
+What it taught:
+
+- **A hidden screw under every little thing uses up the most difficult levels.** With one under each sock there were none left for the screws that face down (0 or 1 on expert). `LOOSE` in the script lists the things that hide none; that gave 8 back.
+- **A thing that stands behind another one, seen along a screw, has to be higher.** The houses at the back of the drum and the ones in front differ 0.1 to 0.2 in height, or their buttons end up in each other's way.
+- **Things on a street of cobbles need to be recognisable by their outline.** A sock with eyes on the side of its heel reads as a snake; with both eyes on top and a mouth on the toe it's a puppet, and everybody knows what that is.
+
+*For the kit:*
+
+- **`Shape.tube()` twists where a line bends,** because it picks a new direction for every ring. Hoses and round window frames looked broken. `rope()` in this script carries the direction along, and can close a loop.
+- **`link_parent()` updates the whole scene for each small piece,** which was two thirds of the build. `quick_parent()` in this script skips that for things that stand loose and have no parent yet.
+- **`fewer_faces()`, `fewer_sides()`, `fewer_turns()` and `fewer_rings()`** give small round things no more faces than their size needs. That took 40,000 triangles away without a difference you can see.
+
 <!-- slot: dinosaur -->
+
+### The dinosaur
+
+`dinosaur.py` is a museum hall. The skeleton has been put together, the doors open in an hour, and there's one bone left over. She's called OMA (granny), and the sign says 66 000 007 JAAR: the caretaker started seven years ago. No hand work yet, so running it again is safe. It has 178 parts, and with `screws:[180,204,228,258]` no part is left out at any level. Nothing is static.
+
+- **In front:** an assistant holds the bone up (`?`), the professor goes through a manual that runs over the floor, and a dog in its basket (BOT, bone) looks very innocent. Her nearest living family, a hen in a hat with three chicks, came to see her. The dodo's case says BEN ZO TERUG (back soon); the dodo itself is having coffee. The guest is the cat from the station, an hour early on its suitcase. The rubber duck sits in the caretaker's mop bucket.
+- **On her:** reading glasses and a handbag. Somebody on a tall stepladder brushes her teeth, somebody else has lunch on her tongue, and a painter finishes the landscape behind her.
+- **In her:** the night watchman sleeps in a hammock between her ribs, with his boots and lantern below. Under the lid of her skull a mouse works the levers.
+- **On both sides:** scaffolding, with a duster, a surveyor and a coffee break behind her head, and a fitter at the end of her tail.
+- **At the back** is the front of the museum, still closed (OPEN 10 UUR), with a banner, KASSA and two stone hens. In the queue: a tent that has been there since yesterday, somebody on a folding chair, a grandpa with a child on his shoulders, a tourist, and a tortoise who remembers her.
+- **Underneath** is the depot (STIL, quiet): a mammoth that doesn't fit its crate, something with three horns under a sheet, jars that look back, a mummy having breakfast, and a second box of bones, OMA DOOS 2, that nobody mentions.
+- **In the soil:** beetles have a museum of their own round one chicken bone (KIP), with a scaffold of matches. Moles dig up a garden gnome. In a vault behind it all is a nest with an egg, and somebody who has just come out of it.
+- **How it comes apart:** the people and the scaffolding, then her bones from both ends; the gable, columns and wall; the rock, the floor, the depot, and the nest last. The hidden screws are in the big pieces only (`LOOSE`).
+- **The look:** `look:'museum'`, a tall green hall with light from above. The palettes are cream bones on green, ivory with a night-blue landscape, brown fossil with sand, and honey with plum.
+
+What it taught:
+
+- **A skeleton is its outline.** Head, ribs and tail came first, with nothing else, and were looked at from four sides. After that it could carry a lot of small things without getting lost.
+- **Bones need a flat place for their screw.** A round pad in the colour of the bone itself, no wider than the screw's head, reads as a joint. In another colour it looked like a row of mushrooms.
+- **Bones close together take turns:** one rib has its screw high and the next one low, one vertebra on top and the next one on its side, or half of them have no screw left.
+- **A screw in something that stands on a floor has to be 0.165 or more above it,** because the rays beside it start 0.15 lower.
+- **Look at the lettering with the screws in, on the phone.** Without them every sign was readable; with them DODO, MAMMOET and half of the 66 000 007 were gone.
+
+*For the kit:*
+
+- **`hollow()` gives a wide burrow steps in its walls and nicks in its rim.** The `ground()` in this script puts the walls on one smooth curve afterwards, and splits the faces on the rim along it instead of across it.
+
 
 <!-- slot: cuckooclock -->
 

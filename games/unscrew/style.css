@@ -212,7 +212,21 @@ body.look-derby #bg{background:
 /* slot: snowglobe */
 /* slot: elephant */
 /* slot: washingmachine */
+/* the washing machine (look:'laundry'): a utility room on a sunny morning, with washing on the line */
+body.look-laundry #bg{background:
+  url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 244'><rect x='6' y='6' width='188' height='228' rx='10' fill='%23fffaf0'/><rect x='20' y='20' width='160' height='200' fill='%23cfeaf3'/><circle cx='138' cy='66' r='22' fill='%23fff3c4'/><path d='M20 180 Q60 140 100 172 T180 160 V220 H20Z' fill='%23b9dcb0'/><path d='M97 20h6v200h-6zM20 112h160v6H20z' fill='%23fffaf0'/><rect x='0' y='232' width='200' height='10' rx='4' fill='%23efe6d4'/></svg>") 84% 14%/min(24vw,200px) auto no-repeat,
+  url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 140'><path d='M0 12 Q300 60 600 12' fill='none' stroke='%23b9b09c' stroke-width='3'/><path d='M70 20h34v52q0 14 14 14h12q10 0 10 12t-12 12h-30q-28 0-28-30z' fill='%23e9b9ad'/><path d='M70 28h34v8h-34z' fill='%23fffaf0' opacity='.8'/><path d='M170 29h34v52q0 14 14 14h12q10 0 10 12t-12 12h-30q-28 0-28-30z' fill='%23a9cfd8'/><path d='M170 37h34v8h-34z' fill='%23fffaf0' opacity='.8'/><path d='M270 34h34v52q0 14 14 14h12q10 0 10 12t-12 12h-30q-28 0-28-30z' fill='%23f0d79a'/><path d='M270 42h34v8h-34z' fill='%23fffaf0' opacity='.8'/><path d='M380 32h34v52q0 14 14 14h12q10 0 10 12t-12 12h-30q-28 0-28-30z' fill='%23b9d3a8'/><path d='M380 40h34v8h-34z' fill='%23fffaf0' opacity='.8'/><path d='M490 22h34v52q0 14 14 14h12q10 0 10 12t-12 12h-30q-28 0-28-30z' fill='%23cbb6d6'/><path d='M490 30h34v8h-34z' fill='%23fffaf0' opacity='.8'/></svg>") 14% 7%/min(60vw,560px) auto no-repeat,
+  url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 260 130'><rect x='0' y='96' width='260' height='10' rx='3' fill='%23d9b98a'/><path d='M24 106v22M232 106v22' stroke='%23c2a173' stroke-width='6'/><rect x='24' y='32' width='46' height='64' rx='3' fill='%23a9cfd8'/><circle cx='47' cy='62' r='14' fill='%23fffaf0'/><path d='M92 96V52q0-10 8-12V26h16v14q8 2 8 12v44z' fill='%23e9b9ad'/><path d='M146 96V62h40v34z' fill='%23f0d79a'/><path d='M200 96l6-40h26l6 40z' fill='%23d9c29a'/></svg>") 5% 40%/min(30vw,240px) auto no-repeat,
+  radial-gradient(60% 40% at 80% 24%,rgba(255,250,225,.75),rgba(255,250,225,0) 70%),
+  linear-gradient(180deg,#fbf0d6 0,#f8e8c8 50%,#fffaf0 50% 51%,rgba(0,0,0,0) 51% 65%,#f4ecdc 65% 67%,#d9c6a4 67%,#c4ab84 100%),
+  url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 60'><rect width='60' height='60' fill='%23e3efea'/><rect x='1.5' y='1.5' width='57' height='57' rx='3' fill='%23d6e8e1'/></svg>") 50% 0/44px 44px}
 /* slot: dinosaur */
+body.look-museum #bg{background:
+  url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 200'><path d='M0 0H600V26H0z' fill='%23698276'/><g fill='%23eaf6f4'><path d='M40 34H190L176 118H8z'/><path d='M212 34H388L396 118H204z'/><path d='M410 34H560L592 118H424z'/></g><g stroke='%23809a8c' stroke-width='6' fill='none'><path d='M115 34L92 118M300 34V118M485 34L508 118M22 76H186M208 76H392M414 76H578'/></g><path d='M0 126H600V136H0z' fill='%23698276'/></svg>") 50% 0/max(520px,64vmin) auto no-repeat,
+  linear-gradient(105deg,rgba(255,255,240,0) 30%,rgba(255,252,230,.3) 38%,rgba(255,252,230,.3) 47%,rgba(255,255,240,0) 55%),
+  radial-gradient(70% 50% at 50% 8%,rgba(255,253,236,.6),rgba(255,253,236,0) 75%),
+  linear-gradient(180deg,rgba(0,0,0,0) 66%,#5f7a6d 66% 67.5%,#74907f 67.5% 72%,#c79f6c 72%,#a57d4e 100%),
+  url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 400'><rect width='300' height='400' fill='%2392ad9c'/><path d='M0 0H26V400H0z' fill='%2384a08f'/><rect x='66' y='150' width='92' height='120' rx='4' fill='%23b99a62'/><rect x='76' y='160' width='72' height='100' fill='%23dfe7d6'/><path d='M84 246q10-40 28-40t28 40z' fill='%2384a08f'/><rect x='194' y='170' width='74' height='74' rx='4' fill='%23b99a62'/><rect x='203' y='179' width='56' height='56' fill='%23e8dcc0'/><path d='M231 190a17 17 0 1 0 17 17 12 12 0 0 0-12-12 8 8 0 0 0-8 8' fill='none' stroke='%23b08f5c' stroke-width='5'/></svg>") 50% 0/300px 400px}
 /* slot: cuckooclock */
 /* slot: excavator */
 /* slot: piano */
