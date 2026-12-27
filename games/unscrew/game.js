@@ -227,7 +227,9 @@ const LOOKS={studio:{env:0.45,hemi:0.2,sun:0.9,rim:0.15,sunC:'#fff4e6',rimC:'#db
   // slot: whale
   ocean:{env:0.45,hemi:0.25,sun:1.12,rim:0.6,sunC:'#ffdcae',rimC:'#ffc4a0',room:'#d3bfb4',ground:false,under:0.85},
   // slot: icecream
+  beach:{env:0.48,hemi:0.26,sun:1.16,rim:0.5,sunC:'#fff3d6',rimC:'#bfe8ff',room:'#d6cfbf',ground:false,under:0.85},
   // slot: ufo
+  meadow:{env:0.42,hemi:0.26,sun:1.02,rim:0.95,sunC:'#e9f2ff',rimC:'#9dffb0',room:'#4f7a6c',ground:false,under:0.85,dark:true},
   // slot: jukebox
   // slot: farm
   // slot: duckfactory

@@ -804,7 +804,55 @@ What it taught:
 
 <!-- slot: icecream -->
 
+### The ice-cream cart
+
+`icecream.py`: it's 37 degrees, and the penguins only took the job on the ice-cream cart for its freezer. No hand work, so running it again is safe. It has 179 parts, none static, and with `screws:[180,204,228,258]` no part is left out at any level. After the bake: 379 meshes, 162,897 triangles, 6.9 MB.
+
+- **The *Meeuw 7*** (gull) is a cargo tricycle with oranges and a lime for wheel hubs, a striped canopy and a giant cone that drips on it. A gull is the figurehead. On the counter ZELF OPGEGETEN (ate it ourselves) stands on the tubs, and of the four flavours only VIS (fish) is left. The father cycles, his children turn the pedals.
+- **In the box**, over two floors, the penguins live: bunk beds, a sofa, an ice bath, a reader, a slide.
+- **In front** is the queue: the surfer from the airport with his dog, a snowman who hasn't much time, a father with a child whose cone is taller than she is, a man who went red next to a lobster who already was. Under the cart SCHADUW (shade) is for rent, 1,- per hour.
+- **On the left** a dune with a thermometer that stops at 37 and has run over, and a rabbit by the sea (KONIJN IS AAN ZEE).
+- **On the right** the sea: a bath duck with sunglasses, a shark who asks for one scoop, 1 BOL A.U.B., an ice floe with a TE KOOP (for sale) sign, and fish that have left, because it's cooler in a washing-up bowl.
+- **Behind** is the PERSONEEL (staff) entrance: a queue for the freezer with a man in a penguin suit in it, an ice bear who delivers, a curling match on what is left of the rink, a bathing hut and a lifeguard's tower.
+- **In the sand** crabs run HOTEL ZANDZICHT (sand view), with the sandcastle as its front: a porter, five real stars on the wall, a hermit crab who only needs a parking place, KAMER 7 with ten slippers beside the bed, a hairdresser with a sea urchin in the chair, and WELLNESS. Lugworms serve spaghetti in DA WADPIER. A pirate lies on a towel beside his treasure, which is ice. Sardines sleep in a tin (VOL, full), two moles with snorkels dig NAAR ZEE (to the sea), and an octopus behind glass has eight arms and so eight cones.
+- **The last one:** in a vault of ice in the middle sits DIRECTIE (management): an emperor penguin with a lolly for a sceptre, at -37 degrees.
+- **How it comes apart:** the crowd first, then the cone, the canopy and the panels of the box, floor by floor. The burrows open outwards at any time, the sand comes off after what stands on it, and the walls of ice need their blocks of sand gone.
+- **The look:** `look:'beach'`, noon with a horizon, sails and a plane that says HET IS WARM. The palettes are a yellow cart with violet, a red one with navy, the same red on a turquoise sea, and a pink one with mint.
+
+What it taught:
+
+- **Two proxy boxes that touch are one box too many.** With exactly the same face, the game counts one crossing where there are two, and everything under them reads as inside. Let them overlap by 0.04.
+- **A hidden screw needs a thick cover.** Floors, platforms and rafts of 0.135 hide a screw, those of 0.1 don't, and the cover has to reach 0.15 past the screw on every side.
+- **The way in is the way to be seen.** The penguins inside only show because the counter is open on all sides and the canopy sits high. From the start view a face under a canopy is still half hidden, so the loud things (cones, bottles, tubs) stand on the edge.
+- **Lettering at the back of a burrow stands forward.** At 0.06 from the wall the rounded roof swallowed the first letters; at 0.17 it's free.
+- **For the kit:** `penguin()`, `crab()`, `gull_()` and `worm()` return a body and its details, to put in a room, on a bench or on a bicycle. `up()` with `us()` and `ua()` builds a whole vehicle in a turned frame of its own. `nook()` and `nook_being()` place a thing in burrow (i, j) with its screw in front. `fine()` is a box for a look with a grid for the shading.
+
 <!-- slot: ufo -->
+
+### The UFO
+
+`ufo.py`: the aliens are bringing the cow back, because she was too much work. No hand work, so running it again is safe. It has 163 parts, none static, and with `screws:[180,204,228,258]` no part is left out at any level. After the bake: 444 meshes, 175,026 triangles, 7.3 MB.
+
+- **VILLA KLARA 7** is a saucer on three legs, and Klara the cow has redecorated it: cow patches, lace along the ring, curtains and geraniums, a stove pipe, a cow for a weathervane, and leg warmers and clogs on its feet. Round the ring it says PAS OP: KOE (beware of the cow), MELK ERIN (milk goes in here), LEERLING (learner), NIET ALLEEN (not alone) and OP BEZOEK (visiting). One alien scrubs a patch off, another has grown fond of the geraniums. On the washing line hang trousers with four legs and with three.
+- **In front** Klara won't go a step further, RETOUR on her flank. Two aliens push, one has the form (HIER TEKENEN, sign here), the farmer is in his pyjamas and his wife in curlers. Behind her stand her suitcases, one of them SCHOENEN (shoes). In the wheat everything lies flat, but for the word SORRY.
+- **On the left** the UFO club has been waiting since 1987: GEZIEN: 0 (seen: 0), says the sign, and the telescope looks the other way. Only the girl in yellow has noticed.
+- **On the right** is the road: the hitchhiker from the Mars rover at the stop of line 7 to MARS (once every 7 years), the neighbours' cow with her suitcase (IK OOK, me too), a snail for a TAXI and a hedgehog who writes a ticket, which already hangs on the leg.
+- **Behind**, a sheep has a free trial flight in the beam and NR 8 is next. An alien fills up with milk, a duck wears an antenna, and Klara's old STAL 7 was let within the hour: B&B DE EGEL, VOL (full).
+- **Inside**, under the glass, is her living room, with an alien on the sofa, one at the wheel with its crocheted cover, one who hoovers and one who will miss her. Under the hull are the cabins: an engine that runs on milk, wallpaper and portraits of Klara, her dresses and pumps, REGELS (rules, 77 of them), a kitchen with grass, a bed of hay and a bath of milk. Under that floor a mouse lives between the cheeses.
+- **In the soil** two rabbits play the final of SCHOTELWERPEN (throwing saucers) for an audience with cups. A mole sells the cups that are left over, fireflies are charged for 7 cent, a treasure hunter digs, the moles watch DE KOE part 7, and two mice in tinfoil hats have known it all along: ZIJ ZIJN ER (they are here).
+- **The last one:** in a shaft in the middle an alien has sat beside his crashed saucer since 1937, with tea and a mole to play cards with, waiting for the breakdown service. DIE KOMEN ZO (they won't be long).
+- **From below:** a star map with the Great Cow, U BENT HIER (you are here).
+- **How it comes apart:** the visitors and what is on the roof, the lid, the glass, the living room, the hull, the cabins, the ring and the bowl, then the meadow and what lives in it. The bowl hangs on screws in its upright rim, so nothing under it has to wait for a screw that points down.
+- **The look:** `look:'meadow'`, a green night (`dark:true`) with fireflies, the Great Cow in the stars and the next saucer already on its way with a cow. The palettes are the brown and white cow herself with a pink ring, a yellow saucer with teal, a lilac one with orange, and a red one with navy.
+
+What it taught:
+
+- **Letters in a field stand up.** SORRY pressed into standing wheat was gone from the start view: the stalks in front hide what lies behind them. The other way round, letters that stand in a field that lies flat, it reads from everywhere. Keep them lower than the gaps between their strokes.
+- **Round things in one frame around the axis.** All of the saucer is drawn in its own frame `U` with angles: `sector()` cuts a profile into slices with proxies, `HF()` and `BF()` give a point and a normal on the hull and the bowl, and patches, portholes and screws only need an angle and a radius.
+- **Slices share a screw row.** Two neighbours that each have a screw near their seam crowd each other: at radius 3 the screws have to be 0.1 radians away from the seam.
+- **Thin things on a floor hide nothing.** A partition wall only covers a screw because it stands on a foot of 0.34 wide and 0.14 high. The wall has to overlap that foot from above, and not lower than 0.12 over the floor.
+- **`lighter()` is for heads and tubes.** With a higher limit it saved 6,000 triangles, and every porthole became an octagon. Cut what lies flat instead: patches, dots and small lettering.
+- **For the kit:** `alien()` with one, two or three eyes, and `ali()` for one as a part; `cow()` and `cowly()`; `sector()`; `suitcase()` with `case_bits()`; `label()`, a card with lettering on anything; `wallsign()` for the back wall of a burrow.
 
 <!-- slot: jukebox -->
 
