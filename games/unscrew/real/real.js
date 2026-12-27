@@ -259,7 +259,19 @@ const REAL_MODELS=[
   // slot: jukebox
   // slot: farm
   // slot: duckfactory
+  // The duck factory: where all the rubber ducks come from. One in ten thousand comes out real, and today it's number 70.000's turn.
+  // Its palettes repaint the tiles, the saw-tooth roof, the chimneys, the brick, the truck and the machines; the ducks stay yellow.
+  {name:'duckfactory',cat:'industry',file:'real/duckfactory.glb',screws:[189,210,231,264],view:{az:0.55,pol:1.05},look:'factory',palettes:[null,
+    {tile:'#f2b0b4',tile_j:'#fdeeea',tile_d:'#a8506a',roof:'#2f8f8a',roof_b:'#257873',stack_b:'#2f8f8a',sign:'#6b2f4c',brick:'#d9b48a',brick_b:'#c9a277',brick_j:'#f3e3cc',truck:'#3f9a72',machine:'#7f6a9a',machine_b:'#ef8a5a',overall:'#a8506a',c_orange:'#2f8f8a'},
+    {tile:'#f3e3c0',tile_j:'#fffaf0',tile_d:'#2c4a78',roof:'#33588c',roof_b:'#294873',stack_b:'#d9503f',sign:'#b8382f',brick:'#8d9098',brick_b:'#7c808a',brick_j:'#c9ccd0',truck:'#d9503f',machine:'#3f6f9c',machine_b:'#e0b13c',overall:'#33588c',paving:'#beb196',paving_b:'#9d9076'},
+    {tile:'#4f9a78',tile_j:'#a9d6bd',tile_d:'#20503f',roof:'#7a4470',roof_b:'#66375e',stack_b:'#ef8a3a',sign:'#4a2348',brick:'#efe0c6',brick_b:'#e0cfb0',brick_j:'#fffaf0',truck:'#ef8a3a',machine:'#54618c',machine_b:'#e2647a',overall:'#7a4470',floor:'#d2c6ba',paving:'#aca5a1',paving_b:'#8b8480'}]},
   // slot: treehouse
+  // The treehouse: GEEN KINDEREN (no children). The parents have locked themselves in, and the children are calling them down to dinner.
+  // Its palettes change the season with the leaves and the grass, and repaint the huts, their roofs, the slide and the awning.
+  {name:'treehouse',cat:'houses',file:'real/treehouse.glb',screws:[180,204,228,261],view:{az:0.5,pol:1.02},look:'treetops',palettes:[null,
+    {leaf:'#e08a34',leaf_b:'#efb343',leaf_c:'#c2602c',grass:'#a9ac58',grass_b:'#8c9145',hut:'#3f7f86',hut_b:'#356e75',hut2:'#b5493c',hut2_b:'#a03f34',roof:'#6b4030',roof_b:'#5a3527',roof2:'#5b7f4a',roof2_b:'#4d6d3e',slide:'#4fa3b8',slide_b:'#f0b43c',awning:'#3f7f86',cloth_b:'#e0913a',scooter:'#c9483c'},
+    {leaf:'#f2a3b8',leaf_b:'#fbc9d3',leaf_c:'#dc7f9c',grass:'#9cc873',grass_b:'#82b05c',hut:'#4f8fd0',hut_b:'#447fbb',hut2:'#f0c04a',hut2_b:'#dfad38',roof:'#f4ead8',roof_b:'#e2d4bc',roof2:'#7a5aa0',roof2_b:'#6a4c8e',slide:'#e2566a',slide_b:'#4f8fd0',awning:'#7a5aa0',cloth_b:'#4f8fd0',scooter:'#e2566a',bark:'#7a5a52',bark_b:'#634740'},
+    {leaf:'#3f8f7a',leaf_b:'#63ad86',leaf_c:'#2f7568',grass:'#6fa57a',grass_b:'#5a8d66',hut:'#f0e6cf',hut_b:'#dccfb2',hut2:'#e27a3f',hut2_b:'#cf6b33',roof:'#b8433f',roof_b:'#a03835',roof2:'#2f5d7c',roof2_b:'#274f6a',slide:'#8a5aa6',slide_b:'#f0b43c',awning:'#b8433f',cloth_b:'#3f8f7a',scooter:'#f0b43c'}]},
   // slot: submarine
   // slot: classroom
   // slot: balloon
