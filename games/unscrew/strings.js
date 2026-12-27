@@ -92,7 +92,9 @@ I18n.add({
     // slot: ufo
     "obj.ufo": "UFO",
     // slot: jukebox
+    "obj.jukebox": "Jukebox",
     // slot: farm
+    "obj.farm": "Farm",
     // slot: duckfactory
     "obj.duckfactory": "Duck factory",
     // slot: treehouse
@@ -272,7 +274,9 @@ I18n.add({
     // slot: ufo
     "obj.ufo": "Ufo",
     // slot: jukebox
+    "obj.jukebox": "Jukebox",
     // slot: farm
+    "obj.farm": "Boerderij",
     // slot: duckfactory
     "obj.duckfactory": "Badeendenfabriek",
     // slot: treehouse
