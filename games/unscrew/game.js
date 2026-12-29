@@ -241,6 +241,7 @@ const LOOKS={studio:{env:0.45,hemi:0.2,sun:0.9,rim:0.15,sunC:'#fff4e6',rimC:'#db
   // slot: submarine
   // slot: house
   // slot: classroom
+  school:{env:0.47,hemi:0.26,sun:1.05,rim:0.38,sunC:'#fff2d8',rimC:'#d6ecff',room:'#cfd0c4',ground:false,under:0.8},
   // slot: balloon
   // slot: corvette
 };

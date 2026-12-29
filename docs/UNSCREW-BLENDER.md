@@ -957,6 +957,28 @@ What it taught:
 <!-- slot: submarine -->
 
 <!-- slot: classroom -->
+### The classroom
+
+`classroom.py` is a new model (29 December 2026), a room with a corridor on its left and a school yard behind it. **The story:** the papier-mâché volcano for the science fair turns out to work. No hand work yet, so running it again is safe. It has 157 parts, and with `screws:[168,192,225,258]` no part is left out at any level. Nothing is static.
+
+- **The volcano** (PROEF 7: VULKAAN) stands on four tables pushed together, higher than the walls. Where the paint didn't reach you see newspaper and tape. Pencils and a shoe fly along in the smoke, and a pigeon sits on top of it.
+- **In the volcano** live fire salamanders. Downstairs a stoker feeds the boiler (its gauge goes from DRUK to DRUK to DRUK: pressure, and busy), one lies in a bath of lava, and one on the sofa reads TE HUUR (to let). Upstairs is the kitchen, with a cauldron, baking soda and vinegar.
+- **The class:** the maker holds up HET WERKT!, the jury gives a 10, a 10 and BRAND! (fire), and the teacher on her desk a 10-. On the board stands *Wat kan er misgaan? 1. Niets* (what can go wrong? nothing). Two row a desk over the lava with rulers, one toasts marshmallows, one sleeps through it, one has had a hand up for an hour (may I go to the toilet?), and one sits under the table with the fire extinguisher (OP, empty). The boy with the potato battery had first prize until just now.
+- **In the corridor** the caretaker has just mopped, and the lava comes out of the door with a hamster in its ball. The tortoise that beat the hare, still with its laurels and its number 1, was sent for water because it's the fastest. The boy on the chair has written *Ik mag niet overdrijven* (I must not exaggerate) eight times.
+- **In the yard** the head counts the class and has one too many: the skeleton from the biology cupboard. Toddlers bake cakes of the lava that comes out of the window. The wall says ROOKVRIJ SCHOOLPLEIN (smoke-free). The school is called De Papegaai, and the parrot is out: VRIJ!
+- **In the soil** the ants have a school under the floor. The teacher calls the register: MIER, MIER, MIER. Their lunch is somebody's sandwich, and a sign forbids magnifying glasses. There's a library for bookworms, a lunchbox from 1997 with a mayor, and last year's volcano (PROEF 6, *niet doorvertellen*: tell nobody). In the deepest room it's parents' evening: 4000 children, 1 mother, and all the reports.
+- **Underneath** is what's underneath every school table: chewing gum, and a sign against it.
+- **How it comes apart:** pigeon, smoke and fountain, then the lava streams that hide the screws of the twelve panels, then the lodgers and their floor, the board, the tables, and the linoleum below them. The pools of lava, the raft and the people hide the floor's screws; the bricks and tiles outside hide those of the walls.
+- **The look:** `look:'school'`, a light morning with an alphabet, a window and a map of the world's volcanoes. The palettes repaint the volcano, the lava (orange, lime, pink, gold), the walls and the floor.
+
+What it taught:
+
+- **Something round in the middle of a room points at every wall.** The panels of the volcano waited for the map, the window and the wall, and those for the panels. What hangs on the walls now has its screws where the ray misses the cone, and a panel that faces the wall has its screws low or to the side.
+- **A cover on a curved surface can be wider than it looks.** The streams are narrow, and their edges run thin, so a hidden screw needs more than there is to see. The collision shape is a plain curved slab, at least 0.19 to each side and a bit into the panel under it.
+- **Two boxes in one collision shape shouldn't share a face.** The game counts the surfaces that a ray crosses and leaves out the second of two at the same distance, so the count is off by one. Let them overlap with faces that don't line up, or stack them.
+- **Lettering outgrows its sign.** `words(..., fit=w)` makes a line as much smaller as it takes to fit.
+
+*For the kit:* `words()` with `fit`, `salamander()` and `ant()` (both 0.5 high, with arms where you want them), and `skeleton()`, all in `classroom.py`.
 
 <!-- slot: balloon -->
 

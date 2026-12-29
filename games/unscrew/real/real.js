@@ -297,6 +297,11 @@ const REAL_MODELS=[
     {leaf:'#3f8f7a',leaf_b:'#63ad86',leaf_c:'#2f7568',grass:'#6fa57a',grass_b:'#5a8d66',hut:'#f0e6cf',hut_b:'#dccfb2',hut2:'#e27a3f',hut2_b:'#cf6b33',roof:'#b8433f',roof_b:'#a03835',roof2:'#2f5d7c',roof2_b:'#274f6a',slide:'#8a5aa6',slide_b:'#f0b43c',awning:'#b8433f',cloth_b:'#3f8f7a',scooter:'#f0b43c'}]},
   // slot: submarine
   // slot: classroom
+  // classroom: a papier-mâché volcano for the science fair that turns out to work. Its palettes repaint the volcano, the lava, the walls and the floor
+  {name:'classroom',cat:'rooms',file:'real/classroom.glb',screws:[168,192,225,258],view:{az:0.5,pol:1.05},look:'school',palettes:[null,
+    {wall:'#f3d98c',wall_b:'#c9823f',mount:'#6f6a86',mount_b:'#5d5873',lava:'#6fbf2c',lava_b:'#d3f060',crust:'#4f9a2a',lino:'#cdbfa6',lino_b:'#b9a98d',hall:'#e8a58a',hall_b:'#b5574a',brick:'#c8a06a',brick_b:'#b78d57',brick_c:'#d6b27e',door:'#3f6f8c',trim:'#6b4a3a'},
+    {wall:'#a9c4e8',wall_b:'#5f7fc0',mount:'#7a4a5c',mount_b:'#663a4c',lava:'#e23a80',lava_b:'#ffb3d2',crust:'#c22f74',lino:'#e6d8c8',lino_b:'#d2c0ac',hall:'#cfc0e6',hall_b:'#7d68ac',brick:'#8a8f9c',brick_b:'#7a7f8c',brick_c:'#9ca1ad',door:'#f0b43c',trim:'#f6f1ea'},
+    {wall:'#f0b7a4',wall_b:'#a84a58',mount:'#3f5f6a',mount_b:'#33505a',lava:'#f09a12',lava_b:'#ffe07a',crust:'#b9600c',lino:'#a9bcb4',lino_b:'#93a89f',hall:'#f1dfb0',hall_b:'#d99a3a',brick:'#e9e0d0',brick_b:'#d8cdb9',brick_c:'#f5eee2',door:'#3f8a72',trim:'#4f3d4a'}]},
   // slot: balloon
 ];
 
