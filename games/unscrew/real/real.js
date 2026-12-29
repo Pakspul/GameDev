@@ -296,6 +296,12 @@ const REAL_MODELS=[
     {leaf:'#f2a3b8',leaf_b:'#fbc9d3',leaf_c:'#dc7f9c',grass:'#9cc873',grass_b:'#82b05c',hut:'#4f8fd0',hut_b:'#447fbb',hut2:'#f0c04a',hut2_b:'#dfad38',roof:'#f4ead8',roof_b:'#e2d4bc',roof2:'#7a5aa0',roof2_b:'#6a4c8e',slide:'#e2566a',slide_b:'#4f8fd0',awning:'#7a5aa0',cloth_b:'#4f8fd0',scooter:'#e2566a',bark:'#7a5a52',bark_b:'#634740'},
     {leaf:'#3f8f7a',leaf_b:'#63ad86',leaf_c:'#2f7568',grass:'#6fa57a',grass_b:'#5a8d66',hut:'#f0e6cf',hut_b:'#dccfb2',hut2:'#e27a3f',hut2_b:'#cf6b33',roof:'#b8433f',roof_b:'#a03835',roof2:'#2f5d7c',roof2_b:'#274f6a',slide:'#8a5aa6',slide_b:'#f0b43c',awning:'#b8433f',cloth_b:'#3f8f7a',scooter:'#f0b43c'}]},
   // slot: submarine
+  // The submarine: the Aalscholver 7 is looking for the ocean and has been lost in the village pond for a week. Nobody has the heart to tell the crew.
+  // Its palettes repaint the submarine and the crowd's things, and change the season: a misty summer, a golden autumn, blossom in spring, and snow (nobody will tell them in winter either).
+  {name:'submarine',cat:'vehicles',file:'real/submarine.glb',screws:[180,204,228,258],view:{az:-0.42,pol:1.08},look:'pond',palettes:[null,
+    {hull:'#f0b52f',hull_b:'#fbf4e2',keel:'#2f4b6b',deck:'#8f5f40',bill:'#e0703a',pond:'#4f7f8c',pond_b:'#9dbcba',deep:'#7aa6a8',grass:'#b0a24c',grass_b:'#8f8038',leaf:'#dd8d36',leaf_b:'#ecb04c',leaf_c:'#bb642a',reed:'#a58c46',lily:'#8f9a48',bloom:'#c9584a',soil:'#75543f',soil_b:'#604332',soil_c:'#8f6b4e',cart:'#a8443c',awn:'#a8443c',cloth:'#5f7fa0'},
+    {hull:'#23858c',hull_b:'#f6e2c6',keel:'#5a2f45',deck:'#d9b284',bill:'#f2a08a',pond:'#4aa3b8',pond_b:'#a2d8dc',deep:'#6cc2d0',grass:'#9ccd68',grass_b:'#7fb352',leaf:'#f0aabd',leaf_b:'#fad2db',leaf_c:'#d98aa2',reed:'#6fa85a',lily:'#5fb06a',bloom:'#fff0c4',soil:'#a27a5a',soil_b:'#8a6448',soil_c:'#bb936f',cart:'#e07a94',awn:'#e07a94',cloth:'#7a8fd0'},
+    {hull:'#3f568f',hull_b:'#f4dcd2',keel:'#8c2f3a',deck:'#a98a78',bill:'#f2c14e',pond:'#7fb0c8',pond_b:'#d2e8f0',deep:'#94c4d8',grass:'#dbe6ec',grass_b:'#bccdd8',leaf:'#d3e2e6',leaf_b:'#f2f7f8',leaf_c:'#a9c2c8',reed:'#b79f74',lily:'#c4dcdc',bloom:'#e8788a',soil:'#6d5a5c',soil_b:'#58484c',soil_c:'#87716f',cart:'#d0483c',awn:'#d0483c',cloth:'#4f8f86'}]},
   // slot: classroom
   // slot: balloon
 ];

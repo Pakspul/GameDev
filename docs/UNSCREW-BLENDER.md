@@ -955,6 +955,31 @@ What it taught:
 - **For the kit:** a `squirrel` (a line in `R.KINDS` and `tail()`), `hut_roof()` for shingles on any slope, `wall()` with a gable or a sloping top, `rail()`, `sprout()` and `heap()`, and the slide, a `loft()` along a curve that is cut in two with the curve's own directions, so that the halves meet.
 
 <!-- slot: submarine -->
+### The submarine
+
+`submarine.py`: the *Aalscholver* (cormorant) is looking for the ocean, and has been lost in the village pond for a week. The crew hasn't noticed, because nobody has the heart to tell them, so the whole village plays the ocean. No hand work, so running it again is safe. It has 175 parts, none static, and with `screws:[180,204,228,258]` no part is left out at any level. After the bake: 408 meshes, 170,416 triangles, 6.7 MB.
+
+- **The submarine** is far too big for its pond: its yellow beak is stuck in one bank, with a plaster on it, and its tail hangs over the other. On top the captain searches the horizon, the lookout waves, somebody sunbathes, mops, fishes up a boot or eats an ice cream, the washing hangs on the aerial and a cormorant dries its wings on the periscope.
+- **In front** a sign says VIJVER (pond), crossed out, and OCEAAN; the painter is still at it. Somebody salts the pond, a cardboard whale swims past with a pair of legs under it, two people in tyres make waves with a sheet, and a frog holds up the ducks.
+- **On the right** a director with a megaphone (REGIE), a palm marked AFRIKA, a cow that takes the propeller for a brush, and somebody drying their hair behind it.
+- **Behind** a herring cart, an angler who has hooked the propeller, a gramophone with sea sounds (GOLVEN), a gull on duty, two ladies who wouldn't miss it, and a child who holds up the sun. Its other side is the moon, for the evening.
+- **On the left** a nurse for the beak, a tourist, and a snail that overtakes the ship.
+- **Inside** the sonar says KWAK, the chart hangs upside down (WAAR?), the watcher at the periscope has seen a MONSTER! (the cormorant), the depth gauge stands at 1 M, there's pea soup, and the engine is somebody on a bicycle. In the bilge a mouse sleeps with a magnet: that's why the compass spins.
+- **Under water** the diver of the wind turbine knocks on the hull. The sticklebacks have a navy of their own: a tin with a periscope (BLIK 7), a clog under sail and a ship in a bottle. A snail lets rooms, and under the hull lies the notice that would have saved a lot of trouble: no ships.
+- **In the soil** frogs make the foam and mice the waves, Mole & Son come to jack up the beak, a rabbit types out what the submarine says (BLUB), a hedgehog bottles sea air, a mole sells souvenirs (IK WAS OP ZEE), a class learns that a pond is no ocean, a snail brings the post, and two mice watch a goldfish.
+- **The last ones:** under the bed of the pond is the travel agency of the eels, who swim to the Sargasso Sea every year. It has a tram to the ocean (LIJN 7, 7 minutes) and a model that proves the submarine would fit (PAST WEL). Nobody has ever asked them. Underneath it all, eels follow the signs: OCEAAN, 82 KM.
+- **How it comes apart:** the crew and the village first, then the tower and the decks, the hull in panels round the rooms, the water, the banks with their burrows, the pond bed, and the eels.
+- **The look:** `look:'pond'`, a misty summer morning with poplars, a steeple and a mill. The palettes are the seasons: a red submarine in summer, yellow in autumn, blue-green among pink blossom, and dark blue in the snow.
+
+What it taught:
+
+- **A big calm shape carries a crowd.** The hull is one colour with one word on it, so forty small jokes round it stay readable, on a phone too.
+- **A tilted thing needs its own frame.** Everything on board is placed in one matrix (`U`, turned 7 degrees), with its own helpers for screws and proxies, so no line of the build script has to know about the angle.
+- **A cover needs height over every screw it hides.** The decks lie on small pads of the hull that lift the screws to one level; without them the curve buried half of the pad's edge and the ribs lost their screws.
+- **Low things under a floor** are easiest when they reach to 0.02 under it: a screw there counts as hidden, one a bit lower is neither free nor hidden.
+- **Water plants need a colour of their own.** With the willow's leaves in the same material, autumn turned the pond bed orange and blossom made it pink.
+- **Signs in low burrows** go behind an empty spot, not behind an animal, and no higher than two thirds: the rim hides the top from the start view.
+- **For the kit:** `dweller()` and `nook()` for burrows with a frame of their own, `cosy()` for roots and a shelf, `wallboard()` for a sign that catches the light, `eel()`, `fish()` for a stickleback, and `being()` with a sailor's hat and shirt.
 
 <!-- slot: classroom -->
 
