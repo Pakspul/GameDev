@@ -296,6 +296,14 @@ body.look-oldtown #bg{background:
   radial-gradient(circle at 24% 30%,#fffbe9 0 3.2%,rgba(255,240,200,.75) 5%,rgba(255,232,186,0) 34%),
   linear-gradient(180deg,#a9c9e0 0,#cfdde2 26%,#f3e2c6 52%,#f8dfb8 66%)}
 /* slot: classroom */
+/* the classroom (look:'school'): a light morning, the alphabet along the top and a map of every volcano on the wall */
+body.look-school #bg{background:
+  url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 420 300'><path d='M10 6H410V20H10z' fill='%238a6844'/><path d='M22 20H398V272H22z' fill='%23bfdde2'/><path d='M22 262H398V276H22z' fill='%238a6844'/><g fill='%23d8c38e'><path d='M52 58q34-22 78-10t44 34-28 34-14 34-22 30-14-30-30-32-26-28z'/><path d='M118 178q30-6 34 20t-22 52-20-30-6-34z'/><path d='M204 60q22-20 60-14t86 6 24 32-34 30-24 28-30-20-30-6-34-14-20-22z'/><path d='M212 122q34-10 52 8t-4 46-26 44-22-46-10-34z'/><path d='M322 190q30-14 46 6t-14 34-36-12z'/></g><g fill='%23d96f4a'><path d='M92 96l9-16 9 16zM134 222l9-16 9 16zM238 90l9-16 9 16zM328 92l9-16 9 16zM336 214l9-16 9 16z'/></g><path d='M210 0v8' stroke='%236f5436' stroke-width='4'/></svg>") 4% 15%/min(38vw,380px) auto no-repeat,
+  url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='520' height='520'><g fill='%23fffbe6' fill-opacity='.5'><path d='M70 40l96 28v150l-96 -28zM178 71l96 28v150l-96 -28zM286 102l96 28v150l-96 -28zM70 202l96 28v150l-96 -28zM178 233l96 28v150l-96 -28zM286 264l96 28v150l-96 -28z'/></g></svg>") 94% 11%/min(56vw,500px) auto no-repeat,
+  url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 900 90'><g font-family='Verdana,sans-serif' font-weight='700' font-size='34' text-anchor='middle'><g fill='%23fffaf0'><rect x='10' y='14' width='100' height='62' rx='5'/><rect x='140' y='14' width='100' height='62' rx='5'/><rect x='270' y='14' width='100' height='62' rx='5'/><rect x='400' y='14' width='100' height='62' rx='5'/><rect x='530' y='14' width='100' height='62' rx='5'/><rect x='660' y='14' width='100' height='62' rx='5'/><rect x='790' y='14' width='100' height='62' rx='5'/></g><g fill='%238fa79a'><text x='60' y='57'>A a</text><text x='190' y='57'>B b</text><text x='320' y='57'>C c</text><text x='450' y='57'>D d</text><text x='580' y='57'>E e</text><text x='710' y='57'>F f</text><text x='840' y='57'>G g</text></g></g></svg>") 50% 0/max(640px,60vw) auto repeat-x,
+  linear-gradient(transparent 0 56%,#fffaf0 56% 57%,rgba(86,120,104,.5) 57% 73%,#f4efe0 73% 75.4%,rgba(60,70,60,.35) 75.5% 75.9%,transparent 76%),
+  radial-gradient(70% 50% at 72% 26%,rgba(255,253,236,.8),transparent 70%),
+  linear-gradient(#dfe9dc 0%,#e9efe0 50%,#dde6d8 75.9%,#c3b89c 76.1%,#a99c7f 100%)}
 /* slot: balloon */
 /* slot: corvette */
 /* text that sits on a dark backdrop turns light there (the cards keep their dark ink) */

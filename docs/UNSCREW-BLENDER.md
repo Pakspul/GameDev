@@ -211,15 +211,28 @@ What the two rooms taught:
 
 ### The arcade cabinet
 
-`arcade.py` takes the place of the 3D view's arcade cabinet: an upright machine from the early eighties on a patterned carpet, with an original game, Nova Run, on its screen. No hand work yet, so running it again is safe. It has 42 parts, and with `screws:[63,81,99,105]` a level has 63, 81, about 99 and about 103 screws, with every part kept. It's one of the short levels between the big ones.
+`arcade.py` was remade on 29 December 2026. The first version was the cabinet on its own, with 42 parts; now it stands in a cut-out piece of the arcade. **The story:** a game costs one coin, so its characters have walked off the screen for a tea break. No hand work yet, so running it again is safe. It has 143 parts, and with `screws:[165,192,225,258]` no part is left out at any level. Nothing is static.
 
-- **The cabinet:** two sides cut to the classic outline (`SIDE`; every sloped panel is placed from it with `plane()`) with a coloured edge strip and painted art, a lit marquee, two speakers, a bezel, the screen, a control panel with a ball-top joystick and six buttons, an apron with start buttons, a coin door with two coin plates, two back doors with vents, and a neon star on top.
-- **Inside:** a wooden frame, a light box with two tubes, the picture tube with its copper coil, the game board with rows of chips on a bulkhead, a power supply, a transformer and a box full of coins.
-- **Around it:** a stool, a gumball machine, popcorn, a cup with a straw, and tokens lost on the carpet.
-- **How it comes apart:** the front is a chain of covers. The coin plates hide the coin door's screws, the door hides the front panel's, the glass the bezel's, the bezel the picture tube's, the joystick and the buttons the control panel's. The sides and the back hide the frame's screws, and with those off you can reach the electronics.
-- **The look:** `look:'arcade'`, a dim games hall where the marquee, the screen and the buttons glow.
+- **The cabinet** kept its outline (`SIDE`; every sloped panel is placed from it with `plane()`) and its own game, Nova Run. On the glass only the dotted outlines of the characters are left, with the trainee, who minds the shop, and a card: *Theepauze, zo terug* (tea break, back soon). The high score is OMA's (granny's).
+- **In front** a rope ladder comes down from the screen, with a 2 and a 4 from the score still on it. The coin that they earned is the tea table. Round it sit two invaders and Snelle Henk, who came over from the racing game in his pit stop overalls and knows all about breaks. The hero of the game has its feet in a tub. Two asteroids play rock, paper, scissors (STEEN, STEEN), and the explosion does yoga. It was the mice's coin: one hangs on the joystick, one jumps on the buttons, one stands on the stool with a megaphone (MIJN MUNT!).
+- **On the left** the queue (WACHTTIJD VANAF HIER: 2 KOPJES THEE). Granny is first in line, since 1982, and holds all the high scores. Behind her is a piece of the building with a neon sign and the rules of the house.
+- **On the right** a gumball machine with a duck in charge, an invader with a coin on a string and what it won with it, one in a deckchair, the nought of the score with its straw, and the bullets, who use the popcorn as a ball pit.
+- **At the back** the reason that the screen stands still: three sockets, SPEL, THEE and LICHT, and SPEL is empty. The engineer's sign says 1. UIT, 2. AAN (off, on). There's a green door (NIVEAU 2), the hall of fame, dust bunnies, and a poster: VERMIST, EINDBAAS, LAATST GEZIEN: NOOIT (missing: final boss, last seen: never).
+- **Inside** a mouse winds the stars past by hand, with the understudy asleep behind it. A frog says PIEUW into a microphone and a pig does BOEM. The score is kept on an abacus, a magpie sits on the takings, and two moths have booked a week in the light box.
+- **In the soil** the woodlice play pinball, and are the ball. There's a queue (VOLGENDE BAL), and first aid for who has been. Behind them somebody bathes in all the coins that ever rolled under a machine (NIET DUIKEN), and two trilobites play the first game there ever was. On the left the earthworm holds the earth wire.
+- **In the deepest room**, level 99, the final boss has been waiting with a cake. It knits. Its round of the floor has worn a track in it.
+- **Underneath** it says HIER ZITTEN GEEN SCHROEVEN (no screws here), between twenty screws.
+- **How it comes apart:** what stands on something hides a screw under it: people, then furniture, carpet, boards, soil. The front of the cabinet is still a chain of covers: the coin plates hide the coin door's screws, the door the front panel's, the glass the bezel's, the bezel those of the roll of stars, and the joystick and the buttons the control panel's. The sides and the back hide the frame's, the game board its bulkhead's.
+- **The look:** `look:'arcade'`, a dim games hall where the marquee, the screen and the neon glow. The palettes repaint the cabinet and the wall, the marquee, the carpet, the stool, the boards and the soil.
 
-What it taught: a screw facing down is dropped when the line straight out of it reaches the static ground, however far away. The speakers hung over the carpet and lost all their screws until their panel got steeper. And a gumball machine beside the cabinet, with a screw towards it, was a deadlock: each held the other.
+What it taught:
+
+- **An old model can go into a new world in its own units.** `cpart()`, `cdeco()`, `cscr()` and `canchor()` put everything that was there through one matrix. Only what depends on real sizes needs another look: a cover has to stay 0.125 thick and screws 0.52 apart after scaling, so at 0.9 the plates had to become thicker.
+- **A row of boxes isn't a pixel character.** Every box gets its own rounded edges, and it looks like a stack of planks. `sprite()` makes one body of all the pixels, so only the outline is rounded, and with fewer triangles.
+- **A ray has to leave from inside its cover.** The cover's near face must lie less than 0.012 from the screw. A floor that hung 0.018 above the carpet, or a rope's length of air between the ladder and who hangs on it, and the hidden screw is gone.
+- **One big thing in the middle needs a second one beside it.** Next to the jukebox the cabinet looked lonely, with everything else knee-high. The wall with the neon sign was enough.
+
+*For the kit:* `sprite()` and `alien()` (a pixel character with eyes, arms, legs or a seat), `louse()` and `rolled()` (the same woodlouse as a ball), `cup()` and `steam()`, all in `arcade.py`.
 
 ### The space shuttle
 
@@ -992,6 +1005,28 @@ What it taught:
 - **For the kit:** `dweller()` and `nook()` for burrows with a frame of their own, `cosy()` for roots and a shelf, `wallboard()` for a sign that catches the light, `eel()`, `fish()` for a stickleback, and `being()` with a sailor's hat and shirt.
 
 <!-- slot: classroom -->
+### The classroom
+
+`classroom.py` is a new model (29 December 2026), a room with a corridor on its left and a school yard behind it. **The story:** the papier-mâché volcano for the science fair turns out to work. No hand work yet, so running it again is safe. It has 157 parts, and with `screws:[168,192,225,258]` no part is left out at any level. Nothing is static.
+
+- **The volcano** (PROEF 7: VULKAAN) stands on four tables pushed together, higher than the walls. Where the paint didn't reach you see newspaper and tape. Pencils and a shoe fly along in the smoke, and a pigeon sits on top of it.
+- **In the volcano** live fire salamanders. Downstairs a stoker feeds the boiler (its gauge goes from DRUK to DRUK to DRUK: pressure, and busy), one lies in a bath of lava, and one on the sofa reads TE HUUR (to let). Upstairs is the kitchen, with a cauldron, baking soda and vinegar.
+- **The class:** the maker holds up HET WERKT!, the jury gives a 10, a 10 and BRAND! (fire), and the teacher on her desk a 10-. On the board stands *Wat kan er misgaan? 1. Niets* (what can go wrong? nothing). Two row a desk over the lava with rulers, one toasts marshmallows, one sleeps through it, one has had a hand up for an hour (may I go to the toilet?), and one sits under the table with the fire extinguisher (OP, empty). The boy with the potato battery had first prize until just now.
+- **In the corridor** the caretaker has just mopped, and the lava comes out of the door with a hamster in its ball. The tortoise that beat the hare, still with its laurels and its number 1, was sent for water because it's the fastest. The boy on the chair has written *Ik mag niet overdrijven* (I must not exaggerate) eight times.
+- **In the yard** the head counts the class and has one too many: the skeleton from the biology cupboard. Toddlers bake cakes of the lava that comes out of the window. The wall says ROOKVRIJ SCHOOLPLEIN (smoke-free). The school is called De Papegaai, and the parrot is out: VRIJ!
+- **In the soil** the ants have a school under the floor. The teacher calls the register: MIER, MIER, MIER. Their lunch is somebody's sandwich, and a sign forbids magnifying glasses. There's a library for bookworms, a lunchbox from 1997 with a mayor, and last year's volcano (PROEF 6, *niet doorvertellen*: tell nobody). In the deepest room it's parents' evening: 4000 children, 1 mother, and all the reports.
+- **Underneath** is what's underneath every school table: chewing gum, and a sign against it.
+- **How it comes apart:** pigeon, smoke and fountain, then the lava streams that hide the screws of the twelve panels, then the lodgers and their floor, the board, the tables, and the linoleum below them. The pools of lava, the raft and the people hide the floor's screws; the bricks and tiles outside hide those of the walls.
+- **The look:** `look:'school'`, a light morning with an alphabet, a window and a map of the world's volcanoes. The palettes repaint the volcano, the lava (orange, lime, pink, gold), the walls and the floor.
+
+What it taught:
+
+- **Something round in the middle of a room points at every wall.** The panels of the volcano waited for the map, the window and the wall, and those for the panels. What hangs on the walls now has its screws where the ray misses the cone, and a panel that faces the wall has its screws low or to the side.
+- **A cover on a curved surface can be wider than it looks.** The streams are narrow, and their edges run thin, so a hidden screw needs more than there is to see. The collision shape is a plain curved slab, at least 0.19 to each side and a bit into the panel under it.
+- **Two boxes in one collision shape shouldn't share a face.** The game counts the surfaces that a ray crosses and leaves out the second of two at the same distance, so the count is off by one. Let them overlap with faces that don't line up, or stack them.
+- **Lettering outgrows its sign.** `words(..., fit=w)` makes a line as much smaller as it takes to fit.
+
+*For the kit:* `words()` with `fit`, `salamander()` and `ant()` (both 0.5 high, with arms where you want them), and `skeleton()`, all in `classroom.py`.
 
 <!-- slot: balloon -->
 

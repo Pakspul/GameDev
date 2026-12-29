@@ -102,6 +102,7 @@ I18n.add({
     // slot: submarine
     "obj.submarine": "Submarine",
     // slot: classroom
+    "obj.classroom": "Classroom",
     // slot: balloon
     "box.pink": "Pink box",
     "box.purple": "Purple box",
@@ -285,6 +286,7 @@ I18n.add({
     // slot: submarine
     "obj.submarine": "Onderzeeër",
     // slot: classroom
+    "obj.classroom": "Klaslokaal",
     // slot: balloon
     "box.pink": "Roze doos",
     "box.purple": "Paarse doos",
