@@ -48,11 +48,12 @@ const REAL_MODELS=[
     {wall:'#4f9a94',wall_b:'#62aba4',hall:'#6f6aa6',hall_b:'#807bb6',siding:'#a85a4c',siding_b:'#994f42',seam:'#6f352d',sea:'#3f63b8',sea_b:'#7596dc',duvet:'#f0a63a',duvet_b:'#fff3dc',towel:'#ef6f6a',curtain:'#8c3f6a',chair:'#c9584a',pyjama:'#d96f94',drawer:'#8fc4b4',card:'#d2a878'},
     {wall:'#b27fb8',wall_b:'#c293c6',hall:'#4f8f86',hall_b:'#63a096',siding:'#d8a24a',siding_b:'#c9923c',seam:'#8f6424',sea:'#2f9a8c',sea_b:'#6cc4b2',duvet:'#4a78c4',duvet_b:'#eef2fb',towel:'#f27f4f',curtain:'#4a3f86',chair:'#4a78a8',pyjama:'#f0b03f',drawer:'#9a8ad0',floor:'#c99a6e',floor_b:'#bb8c60',floor_c:'#d6a97e'},
     {wall:'#e08a62',wall_b:'#ea9d76',hall:'#5a83b4',hall_b:'#6d94c2',siding:'#5f8a5c',siding_b:'#547c52',seam:'#36573a',sea:'#4657a8',sea_b:'#7a8ad2',duvet:'#3f9a7c',duvet_b:'#f6f1dc',towel:'#f5c542',curtain:'#3f6f8c',chair:'#8a5a9c',pyjama:'#5f8fd0',drawer:'#e8b04f',grass:'#6a7f4a',grass_b:'#7f945a'}]},
-  // The arcade cabinet of the 3D view, remade: its own game on the screen and real electronics inside
-  {name:'arcade',cat:'machines',file:'real/arcade.glb',screws:[63,81,99,105],view:{az:0.55,pol:1.15},look:'arcade',palettes:[null,
-    {side:'#c9333f',molding:'#fff1d6',art_a:'#ffb03c',art_c:'#27357d',art_d:'#4a1330',marquee:'#2f55d8',vinyl:'#2f7fd8',carpet:'#1b2747'},
-    {side:'#12958a',molding:'#ff8d4c',art_a:'#ffd15a',art_b:'#fff1c4',art_c:'#ff7a59',art_d:'#0b4750',marquee:'#8a3fd0',vinyl:'#ff8d4c',carpet:'#2e2050'},
-    {side:'#7c3cc4',molding:'#56e0cf',art_a:'#ff6fb0',art_b:'#ffd15a',art_c:'#36b8e0',art_d:'#33145e',marquee:'#e2378f',vinyl:'#37b9dc',carpet:'#14264a'}]},
+  // The arcade cabinet of the 3D view, remade twice: a game costs one coin, so the characters of Nova Run have left the screen for a tea break. Its
+  // palettes repaint the cabinet, the marquee, the carpet, the stool, the floorboards and the soil
+  {name:'arcade',cat:'machines',file:'real/arcade.glb',screws:[165,192,225,258],view:{az:-0.45,pol:1.12},look:'arcade',palettes:[null,
+    {side:'#c9333f',molding:'#fff1d6',art_a:'#ffb03c',art_c:'#27357d',art_d:'#4a1330',marquee:'#2f55d8',vinyl:'#2f7fd8',carpet:'#25365f',boards:'#a07c50',boards_b:'#8a6940',soil:'#5f5348',soil_b:'#4e443a',soil_c:'#726457'},
+    {side:'#12958a',molding:'#ff8d4c',art_a:'#ffd15a',art_b:'#fff1c4',art_c:'#ff7a59',art_d:'#0b4750',marquee:'#8a3fd0',vinyl:'#ff8d4c',carpet:'#3f2c6c',boards:'#b07a56',boards_b:'#986545',soil:'#46507a',soil_b:'#394266',soil_c:'#57628e'},
+    {side:'#7c3cc4',molding:'#56e0cf',art_a:'#ff6fb0',art_b:'#ffd15a',art_c:'#36b8e0',art_d:'#33145e',marquee:'#e2378f',vinyl:'#37b9dc',carpet:'#1e3564',boards:'#8a6f94',boards_b:'#765d80',soil:'#6c4358',soil_b:'#593549',soil_c:'#80566c'}]},
   // The space shuttle, instead of the 3D view's rocket: the whole launch stack in flight. Two astronauts in the cabin, a telescope
   // and a robot arm under the payload doors, fuel tanks under the foam. It flies, so it has screws all round, underneath too
   {name:'shuttle',cat:'space',file:'real/shuttle.glb',screws:[140,170,200,230],view:{az:0.6,pol:1.2},look:'orbit',palettes:[null,

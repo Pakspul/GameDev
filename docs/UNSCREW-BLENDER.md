@@ -201,15 +201,28 @@ What the two rooms taught:
 
 ### The arcade cabinet
 
-`arcade.py` takes the place of the 3D view's arcade cabinet: an upright machine from the early eighties on a patterned carpet, with an original game, Nova Run, on its screen. No hand work yet, so running it again is safe. It has 42 parts, and with `screws:[63,81,99,105]` a level has 63, 81, about 99 and about 103 screws, with every part kept. It's one of the short levels between the big ones.
+`arcade.py` was remade on 29 December 2026. The first version was the cabinet on its own, with 42 parts; now it stands in a cut-out piece of the arcade. **The story:** a game costs one coin, so its characters have walked off the screen for a tea break. No hand work yet, so running it again is safe. It has 143 parts, and with `screws:[165,192,225,258]` no part is left out at any level. Nothing is static.
 
-- **The cabinet:** two sides cut to the classic outline (`SIDE`; every sloped panel is placed from it with `plane()`) with a coloured edge strip and painted art, a lit marquee, two speakers, a bezel, the screen, a control panel with a ball-top joystick and six buttons, an apron with start buttons, a coin door with two coin plates, two back doors with vents, and a neon star on top.
-- **Inside:** a wooden frame, a light box with two tubes, the picture tube with its copper coil, the game board with rows of chips on a bulkhead, a power supply, a transformer and a box full of coins.
-- **Around it:** a stool, a gumball machine, popcorn, a cup with a straw, and tokens lost on the carpet.
-- **How it comes apart:** the front is a chain of covers. The coin plates hide the coin door's screws, the door hides the front panel's, the glass the bezel's, the bezel the picture tube's, the joystick and the buttons the control panel's. The sides and the back hide the frame's screws, and with those off you can reach the electronics.
-- **The look:** `look:'arcade'`, a dim games hall where the marquee, the screen and the buttons glow.
+- **The cabinet** kept its outline (`SIDE`; every sloped panel is placed from it with `plane()`) and its own game, Nova Run. On the glass only the dotted outlines of the characters are left, with the trainee, who minds the shop, and a card: *Theepauze, zo terug* (tea break, back soon). The high score is OMA's (granny's).
+- **In front** a rope ladder comes down from the screen, with a 2 and a 4 from the score still on it. The coin that they earned is the tea table. Round it sit two invaders and Snelle Henk, who came over from the racing game in his pit stop overalls and knows all about breaks. The hero of the game has its feet in a tub. Two asteroids play rock, paper, scissors (STEEN, STEEN), and the explosion does yoga. It was the mice's coin: one hangs on the joystick, one jumps on the buttons, one stands on the stool with a megaphone (MIJN MUNT!).
+- **On the left** the queue (WACHTTIJD VANAF HIER: 2 KOPJES THEE). Granny is first in line, since 1982, and holds all the high scores. Behind her is a piece of the building with a neon sign and the rules of the house.
+- **On the right** a gumball machine with a duck in charge, an invader with a coin on a string and what it won with it, one in a deckchair, the nought of the score with its straw, and the bullets, who use the popcorn as a ball pit.
+- **At the back** the reason that the screen stands still: three sockets, SPEL, THEE and LICHT, and SPEL is empty. The engineer's sign says 1. UIT, 2. AAN (off, on). There's a green door (NIVEAU 2), the hall of fame, dust bunnies, and a poster: VERMIST, EINDBAAS, LAATST GEZIEN: NOOIT (missing: final boss, last seen: never).
+- **Inside** a mouse winds the stars past by hand, with the understudy asleep behind it. A frog says PIEUW into a microphone and a pig does BOEM. The score is kept on an abacus, a magpie sits on the takings, and two moths have booked a week in the light box.
+- **In the soil** the woodlice play pinball, and are the ball. There's a queue (VOLGENDE BAL), and first aid for who has been. Behind them somebody bathes in all the coins that ever rolled under a machine (NIET DUIKEN), and two trilobites play the first game there ever was. On the left the earthworm holds the earth wire.
+- **In the deepest room**, level 99, the final boss has been waiting with a cake. It knits. Its round of the floor has worn a track in it.
+- **Underneath** it says HIER ZITTEN GEEN SCHROEVEN (no screws here), between twenty screws.
+- **How it comes apart:** what stands on something hides a screw under it: people, then furniture, carpet, boards, soil. The front of the cabinet is still a chain of covers: the coin plates hide the coin door's screws, the door the front panel's, the glass the bezel's, the bezel those of the roll of stars, and the joystick and the buttons the control panel's. The sides and the back hide the frame's, the game board its bulkhead's.
+- **The look:** `look:'arcade'`, a dim games hall where the marquee, the screen and the neon glow. The palettes repaint the cabinet and the wall, the marquee, the carpet, the stool, the boards and the soil.
 
-What it taught: a screw facing down is dropped when the line straight out of it reaches the static ground, however far away. The speakers hung over the carpet and lost all their screws until their panel got steeper. And a gumball machine beside the cabinet, with a screw towards it, was a deadlock: each held the other.
+What it taught:
+
+- **An old model can go into a new world in its own units.** `cpart()`, `cdeco()`, `cscr()` and `canchor()` put everything that was there through one matrix. Only what depends on real sizes needs another look: a cover has to stay 0.125 thick and screws 0.52 apart after scaling, so at 0.9 the plates had to become thicker.
+- **A row of boxes isn't a pixel character.** Every box gets its own rounded edges, and it looks like a stack of planks. `sprite()` makes one body of all the pixels, so only the outline is rounded, and with fewer triangles.
+- **A ray has to leave from inside its cover.** The cover's near face must lie less than 0.012 from the screw. A floor that hung 0.018 above the carpet, or a rope's length of air between the ladder and who hangs on it, and the hidden screw is gone.
+- **One big thing in the middle needs a second one beside it.** Next to the jukebox the cabinet looked lonely, with everything else knee-high. The wall with the neon sign was enough.
+
+*For the kit:* `sprite()` and `alien()` (a pixel character with eyes, arms, legs or a seat), `louse()` and `rolled()` (the same woodlouse as a ball), `cup()` and `steam()`, all in `arcade.py`.
 
 ### The space shuttle
 
