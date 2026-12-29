@@ -151,15 +151,29 @@ What it taught:
 
 ### The corvette
 
-`corvette.py` builds a small warship in space, an original design with a wide, flat bow like a hammerhead shark's head. It floats: there's no static ground, every one of its 110 parts comes off, and about a fifth of the screws face down. No hand work yet, so running it again is safe. With `screws:[170,200,230,260]` a level has about 170, 200, 230 and 245 screws from easy to expert, with every part kept.
+`corvette.py` was made again on 29 December 2026; the first one was a grey warship with 110 parts and nobody on board. **The story:** the *Kolibrie* (hummingbird), the fastest ship in the galaxy, is on holiday, with a caravan behind it. It has a ruby throat, a beak with a beach ball stuck on it, sleepy eyes and a forked tail, and it does 80, because that's what the caravan is allowed. No hand work yet, so running it again is safe. It has 189 parts, and with `screws:[189,213,237,261]` no part is left out at any level. It floats: nothing is static.
 
-- **The hull:** a long octagonal midship in three sections, each with a top plate, two side plates that wrap the chamfers, and a bottom plate. The seams sit 0.3 behind the bulkheads, so a plate covers a bulkhead's screws whole. Portholes, rails, navigation lights, hangar doors with hazard stripes, and the loading ramp underneath are decoration on the plates. Behind it, a wider engine block with four thrusters on its back wall, radiator fins on the sides, and a turret, a mast and a sensor dish on top. A turret on the belly and three landing pads underneath; two escape pods on the sides.
-- **The bow:** the hammer, a core on each side with plates above and below and a sensor pod (an eye) at each tip, and missile pods on expert. In its middle the bridge under a glass canopy: a console, two pilot seats, the captain's chair and a holo table. A neck with a corridor leads back to the midship.
-- **Inside, two decks of three rooms**, between the bulkheads. Upper deck: crew quarters (a bunk bed, lockers, a mess table with benches and a plant), the medbay (two beds with sheets, a scanner arch, a cabinet, a little med droid), engineering (a console wall, a work bench with a toolbox, spare parts). Lower deck: storage (a shelf rack, fuel barrels, crates), the cargo hold over the ramp (two containers and a loader), and the hangar with two fighters nose-out to the hangar doors. At the back the engine room: the reactor and two generators.
-- **How it comes apart:** turrets, pods, pads, fins and the mast hide screws of the plates. The plates hide the frame's screws: the bulkheads, the deck edges, the keel. Furniture hides its deck's screws and the deck or plate above blocks the furniture, so each deck empties from the top down, or from the side once the side plates are off (the fighters leave through the hangar doors). The bottom plates can go early, from below.
-- **The view** starts from the front and above (`view:{az:0.5, pol:0.85}`), so on a phone the ship runs up the screen rather than across it.
+- **The left wing is a beach:** STRAND, ZEE VOLGT (beach, sea to follow). The lifeguard peers over a sign that says GEEN ZEE (no sea), somebody paints a big back with sun cream and a roller, a child builds the ship out of sand, and somebody is buried so deep that his feet stick out under the wing.
+- **The right wing is a campsite:** a tent with four feet, a guitar, the washing-up, a cook who holds a fire extinguisher, and a queue for the only toilet (BEZET, taken).
+- **On the roof:** suitcases, a crocodile, and grandpa in his own armchair with his own standard lamp.
+- **Around it:** the Martians from the rover on a flying saucer, on safari (MENSENSAFARI, people safari), a policeman asleep behind his speed camera on an asteroid, somebody in a hurry who can't get past the caravan, and a snail with number 7 who can.
+- **The bridge:** the captain in a flowered shirt, a navigator behind a huge map, and a frog in the ship's throat (*een kikker in de keel*, being hoarse).
+- **Upstairs:** three children on the back seat ask ZIJN, WE ER, AL? (are we there yet) and the ship's robot has said NEE 7777 times. In the sickbay lie the ones who have been outside. One of them has cucumber on their eyes, the other is a lobster, and the doctor hasn't noticed.
+- **Downstairs:** the fighters stayed at home, so there's a paddling pool in the hangar with a pilot and the rubber duck, who has a snorkel. In front of it the hold: potatoes, toilet paper and peanut butter, because you never know whether they have those there.
+- **The engine room** is two floors high. The engine is TURBO 7: seven hummingbirds. They're on holiday too (DICHT T/M 31 AUGUSTUS, closed until 31 August), in deckchairs and in a bath, so only the pilot light is on (WAAKVLAM).
+- **Under the floor:** a stowaway from Mars in a sleeping bag, more potatoes, and beach balls in the bomb bay. In the wings a box of wing nuts (VLEUGELMOEREN) and a flatfish.
+- **The caravan, 't Nestje** (the little nest): grandma made meatballs for everybody, a Martian in a false nose and moustache drinks tea there and hopes nobody notices, and the dog sleeps on the chest of drawers. Socks in the top drawer, liquorice in the middle one (AFBLIJVEN, hands off), and **in the bottom drawer a campsite:** mice, tents, and a tiny Kolibrie with a tiny caravan. The sign says VOL (full).
+- **How it comes apart:** people and things hide the screws of what they stand on, the hull plates hide the bulkheads, and the bulkheads and floors keep the rooms closed. The upper floor goes before the lower one, and the bilge comes last. In the caravan the roof goes first, then the walls, then the dog, the chest and the drawers from the top down.
+- **The look:** `look:'milkyway'`, a dark sky with the Milky Way as a bright band from corner to corner and a small ringed planet. The palettes repaint the bird, the caravan and the grass: emerald with a ruby throat, coral, violet, and white with a red throat.
 
-Ideas for later: a shuttle in the cargo hold, a sloped bow, crew figures, more variants (a cargo or medical version with other rooms).
+What it taught:
+
+- **A plate is only a cover if its collision shape is as thick as you think.** Between two cuts a curved plate runs straight, so where the hull tapers the coarse shape was 0.03 further in, and the screw under it no longer counted as hidden. The plates near the tail have more cuts (`un=5`).
+- **Low things and the screw under them get in each other's way.** Something lower than half a unit has its own screw too close to the hidden one in the floor. Give it no hidden screw (`host` None), or put its own screw on a far corner.
+- **Drawers above each other are too close for screws in a column.** The knobs are staggered, and the top drawer is held by the chest itself.
+- **Two beds that face each other wait for each other.** Turn one round.
+
+*For the kit:* `curved()`, a hull plate from any surface `f(u, angle, lift)` with holes for windows and its own collision shape, and what lies on it: `rim()`, `pane()`, `scales()` (feathers or roof tiles) and `sheet_text()`; `half_at()`, how wide a hull is inside; `sitter()`, somebody on a seat; `sign_in_hands()`; `lying()`; `parasol()`; `trunk()`; and `walls()`, which dresses bulkheads with a wainscot and signs.
 
 ### The alien carrier
 
@@ -1029,6 +1043,31 @@ What it taught:
 *For the kit:* `words()` with `fit`, `salamander()` and `ant()` (both 0.5 high, with arms where you want them), and `skeleton()`, all in `classroom.py`.
 
 <!-- slot: balloon -->
+### The hot-air balloon
+
+`balloon.py` is a new model (29 December 2026), a slice of a village square with its church. **The story:** the *Leeuwerik* (skylark) got stuck on the church spire in the middle of the mayor's speech. It leaks, and only the hot air of that speech keeps it up, so nobody dares to interrupt him. The bell-ringer hands them tea. No hand work yet, so running it again is safe. It has 172 parts, and with `screws:[180,204,228,258]` no part is left out at any level. Nothing is static.
+
+- **The mayor** speaks into a horn marked GEBAKKEN LUCHT ("fried air", Dutch for hot air), and a hose takes it up to the balloon. The balloon's anchor has fished his hat off. The speech runs down the stand, across the square and over the edge: PAGINA 7 VAN 77. All of this is for a new bench (NIEUW BANKJE), with its ribbon still on. The village stands with aching feet, and only a cat sleeps on it.
+- **In the square** everybody waits: a couple asleep against each other, a knitter whose scarf has grown metres long, a child on somebody's shoulders, a boy in the linden with binoculars, a photographer with a cobweb between the legs of the camera, an ice cart that sells soup by now (IJS is crossed out, SOEP), a dog that ate pages 2 to 5, and the fire brigade with a jumping sheet, in which the rubber duck has landed. The painter from the canal houses paints the balloon while the girl with the pearl earring poses, and children build the church out of the ballast sand.
+- **In the basket** are the balloonists of 1783, a sheep and a duck. The third, a rooster, is why they're stuck: he's inside the envelope with flowers, next to the golden weathercock. Around him floats everything the mayor has said so far, as speech balloons (BLA, NOG ÉÉN DING, TOT SLOT (DEEL 7)).
+- **The tower:** at the bottom a boy hangs on the bell rope to end the speech, but the bell wears a knitted tea cosy. In between lives the bell-ringer, with a bed, a stove and a baker's peel long enough to reach the basket.
+- **The church** has an organist asleep on the keys, three pews of people who came in to sit down, a vicar with a crossword and a goldfish in the font. Under the roof live barn owls (*kerkuilen*, church owls) in nightcaps, with the balloons that children lost, and the notice the bats left: VERHUISD, TE VEEL LAWAAI (moved, too noisy).
+- **Behind the church** wait the couple the mayor was going to marry at eleven: a snail on the cake, a tandem that has grown over (NET NIET GETROUWD, just not married), and a gravestone that says *hier rust niemand bij dit lawaai* (nobody rests here with this noise).
+- **In the soil:** a church mouse on a heap of gold with the sign ARM (as poor as a church mouse), seven dormice (*zevenslapers*) who never slept so well, a hedgehog with a tea bag in the ground water under the village pump, and the mayor of the moles, who opens a matchbox bench and is done in one sentence: KLAAR.
+- **In the crypt** the bats have their balloon club (LES 1: OP = NEER, up is down). There's a skeleton in the cupboard, a mouse that tastes the altar wine, and a stone knight with his fingers in his ears. He lies on DE VORIGE SPREEKT NOG: under him the previous mayor is still speaking.
+- **Underneath** hang the balloons of the bats. For them that's up.
+- **How it comes apart:** the band round the balloon hides the screws of its sixteen panels, and the balloon comes off before the spire, the bells and the tower. The roof hides nothing but keeps everything under it waiting, then the floor of the owls, then the pews and the walls. The people hide the screws of the square, and the square those of the soil and the crypt.
+- **The look:** `look:'village'`, a spring day over the tulip fields, with other balloons far away that did not get stuck. The palettes repaint the balloon, the church and its roof, and the season: summer with red roof tiles, blossom, and a golden autumn.
+
+What it taught:
+
+- **A screw exactly under the ridge of a roof has two roofs over it,** and one under two covers is neither hidden nor free. Everything in the church and under its roof stands 0.04 off the middle.
+- **A leaning thing needs a look at every sideways screw.** The balloon leans 14 degrees, so a screw at the back of its ring looked down at the roof and waited for it, while the roof waited for the balloon. The game then drops parts all over the model, so look for one screw, not for ten.
+- **The start view belongs to the story.** From the right, the balloon hid the spire it was stuck on. From the left you see both, and the tea.
+- **Thin rooms need low things.** In a cellar of 0.9 a thing can't be higher than 0.74, or its screw has less than the 0.13 it needs.
+- **`Shape.tube()` twists** where a line turns past the vertical: a hose looks pinched there. `pipe()` in this script carries its frame along.
+
+*For the kit:* `body()` (somebody with a nod, a tilt, shut eyes and a mouth, standing or sitting, drawn on any part) with `nightcap()`, `brim()` and `cap()`; `pipe()`; `bubble()` for speech balloons; `hang()` for things under the foundation, drawn upside down; the lip round a burrow in `soils()`; `wall()` with church windows; and the small animals `mouse()`, `mole()`, `batty()` and `owl()`.
 
 ### Looking around a model
 

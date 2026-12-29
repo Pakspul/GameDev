@@ -104,6 +104,7 @@ I18n.add({
     // slot: classroom
     "obj.classroom": "Classroom",
     // slot: balloon
+    "obj.balloon": "Hot-air balloon",
     "box.pink": "Pink box",
     "box.purple": "Purple box",
     "box.lime": "Lime box",
@@ -288,6 +289,7 @@ I18n.add({
     // slot: classroom
     "obj.classroom": "Klaslokaal",
     // slot: balloon
+    "obj.balloon": "Luchtballon",
     "box.pink": "Roze doos",
     "box.purple": "Paarse doos",
     "box.lime": "Limoen doos",

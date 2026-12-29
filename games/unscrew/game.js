@@ -245,7 +245,9 @@ const LOOKS={studio:{env:0.45,hemi:0.2,sun:0.9,rim:0.15,sunC:'#fff4e6',rimC:'#db
   // slot: classroom
   school:{env:0.47,hemi:0.26,sun:1.05,rim:0.38,sunC:'#fff2d8',rimC:'#d6ecff',room:'#cfd0c4',ground:false,under:0.8},
   // slot: balloon
+  village:{env:0.47,hemi:0.27,sun:1.1,rim:0.4,sunC:'#fff0cc',rimC:'#cbe6ff',room:'#cdd3c6',ground:false,under:0.8},
   // slot: corvette
+  milkyway:{env:0.36,hemi:0.16,sun:1.3,rim:0.95,sunC:'#fff2de',rimC:'#b9a6ff',room:'#454a6a',ground:false,under:0.95,dark:true},
 };
 let LOOK=LOOKS.studio;
 // A photo studio as a scene, after three.js's RoomEnvironment (MIT): a grey room lit by glowing panels, warm on the sun's
