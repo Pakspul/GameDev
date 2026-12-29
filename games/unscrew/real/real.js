@@ -311,6 +311,12 @@ const REAL_MODELS=[
     {wall:'#a9c4e8',wall_b:'#5f7fc0',mount:'#7a4a5c',mount_b:'#663a4c',lava:'#e23a80',lava_b:'#ffb3d2',crust:'#c22f74',lino:'#e6d8c8',lino_b:'#d2c0ac',hall:'#cfc0e6',hall_b:'#7d68ac',brick:'#8a8f9c',brick_b:'#7a7f8c',brick_c:'#9ca1ad',door:'#f0b43c',trim:'#f6f1ea'},
     {wall:'#f0b7a4',wall_b:'#a84a58',mount:'#3f5f6a',mount_b:'#33505a',lava:'#f09a12',lava_b:'#ffe07a',crust:'#b9600c',lino:'#a9bcb4',lino_b:'#93a89f',hall:'#f1dfb0',hall_b:'#d99a3a',brick:'#e9e0d0',brick_b:'#d8cdb9',brick_c:'#f5eee2',door:'#3f8a72',trim:'#4f3d4a'}]},
   // slot: balloon
+  // The hot-air balloon: the Leeuwerik is stuck on the church spire and leaks, and only the hot air of the mayor's speech keeps it up. Its palettes
+  // repaint the balloon and the church, and change the season: spring, high summer, a golden autumn and a pale blossom morning.
+  {name:'balloon',cat:'vehicles',file:'real/balloon.glb',screws:[180,204,228,258],view:{az:-0.4,pol:1.12},look:'village',palettes:[null,
+    {bal:'#1f8f96',bal_b:'#ffd45e',band:'#7a2f3f',band_t:'#fbf0da',wall:'#fbf6ee',brick:'#c9a06b',brick_b:'#b58a56',spire:'#6d7fa0',slate:'#a8553f',slate_b:'#bd6a50',door:'#7a2f3f',leaf:'#4f9a5a',leaf_b:'#6db56a',grass:'#8fb552',paving:'#c4b6a4',paving_b:'#a89986',cloth:'#1f8f96',crypt:'#8fa3a5',crypt_b:'#768b8e',pew:'#7d5238'},
+    {bal:'#8658ad',bal_b:'#f9cbd8',band:'#e0a02f',band_t:'#4a2f63',wall:'#f7dfc0',brick:'#a8697a',brick_b:'#925667',spire:'#4f9a80',slate:'#6a5f86',slate_b:'#7d7299',door:'#5b3f7c',leaf:'#f0a8bf',leaf_b:'#fbd3de',grass:'#94c46a',paving:'#cfc2c4',paving_b:'#b3a4a8',cloth:'#8658ad',crypt:'#a39a86',crypt_b:'#8b8270',pew:'#b57a4c'},
+    {bal:'#3f8f56',bal_b:'#fbe3b0',band:'#c9502f',band_t:'#fff1cf',wall:'#ead9b8',brick:'#8b8f98',brick_b:'#797d87',spire:'#c08a4a',slate:'#5b4a44',slate_b:'#6d5a52',door:'#a8442f',leaf:'#e0912f',leaf_b:'#efb850',grass:'#a9ad55',paving:'#c0b199',paving_b:'#a5957c',cloth:'#c9502f',crypt:'#a88f86',crypt_b:'#91786f',pew:'#6f4a34'}]},
 ];
 
 // A model's bytes. The build gzips the .glb files (scripts/build.mjs) under the same name, to about a third; the source folder has
