@@ -239,7 +239,9 @@ const LOOKS={studio:{env:0.45,hemi:0.2,sun:0.9,rim:0.15,sunC:'#fff4e6',rimC:'#db
   // slot: treehouse
   treetops:{env:0.44,hemi:0.3,sun:1.12,rim:0.4,sunC:'#ffefc8',rimC:'#d8f0c4',room:'#c6cfb8',ground:false,under:0.8},
   // slot: submarine
+  pond:{env:0.47,hemi:0.26,sun:1.05,rim:0.42,sunC:'#ffecca',rimC:'#cfe8e4',room:'#ccd3c8',ground:false,under:0.82},
   // slot: house
+  oldtown:{env:0.46,hemi:0.25,sun:1.06,rim:0.44,sunC:'#ffe3b4',rimC:'#c9d8f0',room:'#d6cbbb',ground:false,under:0.82},
   // slot: classroom
   school:{env:0.47,hemi:0.26,sun:1.05,rim:0.38,sunC:'#fff2d8',rimC:'#d6ecff',room:'#cfd0c4',ground:false,under:0.8},
   // slot: balloon

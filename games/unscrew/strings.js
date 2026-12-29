@@ -100,6 +100,7 @@ I18n.add({
     // slot: treehouse
     "obj.treehouse": "Treehouse",
     // slot: submarine
+    "obj.submarine": "Submarine",
     // slot: classroom
     "obj.classroom": "Classroom",
     // slot: balloon
@@ -283,6 +284,7 @@ I18n.add({
     // slot: treehouse
     "obj.treehouse": "Boomhut",
     // slot: submarine
+    "obj.submarine": "Onderzeeër",
     // slot: classroom
     "obj.classroom": "Klaslokaal",
     // slot: balloon
