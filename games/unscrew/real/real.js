@@ -29,11 +29,12 @@ const REAL_MODELS=[
     {plaster:'#efc47c',timber:'#4d2e20',timber_b:'#6d4630',roof:'#6f5a50',roof_b:'#877062',roof_c:'#574640',shutter:'#a83a30',leaf:'#e08c34',leaf_b:'#f0b448',leaf_c:'#b9602a',bloom:'#f6c240',stone:'#c3ad8e',stone_b:'#a9926f',cobble:'#b59f84',cobble_b:'#9c866c',cobble_c:'#cab596',street:'#857058',towel:'#d9763a',towel_b:'#7d8f4e',towel_c:'#e9c05a',soil:'#75543f',soil_b:'#604332',soil_c:'#8f6b4e'},
     {plaster:'#fbf3ea',timber:'#5a5f86',timber_b:'#7a80a8',roof:'#3f8f96',roof_b:'#5cabae',roof_c:'#2f7280',shutter:'#d9627f',leaf:'#f4b2c4',leaf_b:'#fbd8e0',leaf_c:'#de8fa8',bloom:'#fff0b8',fruit:'#fff3f0',stone:'#d9d0cc',stone_b:'#bfb6b8',cobble:'#c4bcc0',cobble_b:'#aea6ae',cobble_c:'#d8d0d0',street:'#948c94',towel:'#8f7fd0',towel_b:'#f2a35e',towel_c:'#a6dba0',soil:'#a27a5a',soil_b:'#8a6448',soil_c:'#bb936f'},
     {plaster:'#d9a08a',timber:'#3d2c33',timber_b:'#5a444a',roof:'#eaf1f5',roof_b:'#f8fbfc',roof_c:'#cfdde6',shutter:'#2f5f8f',leaf:'#dbe8ec',leaf_b:'#f6fafb',leaf_c:'#aec6cc',bloom:'#d8403c',stone:'#aeb4bd',stone_b:'#969da8',cobble:'#dfe7ec',cobble_b:'#cbd6de',cobble_c:'#f2f6f8',street:'#a9b6c0',towel:'#c93f4a',towel_b:'#3f7fb8',towel_c:'#f0c060',soil:'#6d5a5c',soil_b:'#58484c',soil_c:'#87716f'},null]},
-  // The corvette: a hammerhead bow, two decks with a bridge, medbay, cargo hold and a hangar with fighters. It floats, screws all round
-  {name:'corvette',cat:'space',file:'real/corvette.glb',screws:[170,200,230,260],view:{az:0.5,pol:0.85},look:'space',palettes:[null,
-    {hull:'#e9e6df',hull_dark:'#a7a39a',accent:'#2f6fb5',frame:'#5b6470',fighter:'#dfe3e8',fighter_b:'#2f6fb5'},
-    {hull:'#d8c7a6',hull_dark:'#9c8664',accent:'#7a4a2c',frame:'#6b5a48',glow:'#ffb35c',fighter:'#e2d3b4',fighter_b:'#a5562e'},
-    {hull:'#7d848e',hull_dark:'#535a63',accent:'#ff8a1f',frame:'#3e444b',glow:'#ff7a3d',window:'#ffd9a8',fighter:'#8a9099',fighter_b:'#ff8a1f'}]},
+  // The corvette Kolibrie: the fastest ship in the galaxy, on holiday with a caravan behind it. A hummingbird with a beach on one wing and a
+  // campsite on the other; the engine is on holiday too. It floats, screws all round
+  {name:'corvette',cat:'space',file:'real/corvette.glb',screws:[189,213,237,261],view:{az:0.5,pol:0.95},look:'milkyway',palettes:[null,
+    {hull:'#e8643c',hull_b:'#f58a56',belly:'#fff1d6',throat:'#2b6fb0',feather:'#a83a52',feather_b:'#ffd05a',beak_m:'#4a2c3c',van:'#fff6e4',van_b:'#f2b04a',canvas:'#4fa8a0',tent_b:'#f3f7e6',curtain:'#3f8f9c',tent:'#7a5cb0',turf:'#a8b84a',turf_b:'#8c9c38',saucer_b:'#2f9a8c'},
+    {hull:'#6a5bd0',hull_b:'#8b7ee6',belly:'#f1eefc',throat:'#f0a030',feather:'#37357c',feather_b:'#ff7fa8',beak_m:'#2a2850',van:'#fdeef2',van_b:'#f08fae',canvas:'#6cc0d8',tent_b:'#fdf6ff',curtain:'#7a5cc0',tent:'#f0b23c',turf:'#58b08c',turf_b:'#469474',saucer_b:'#d8557a',sand:'#f2c39a',sand_b:'#dc9a78'},
+    {hull:'#ebe6da',hull_b:'#9fb4d0',belly:'#b9c6d6',throat:'#e0452f',feather:'#2c4f86',feather_b:'#e0452f',beak_m:'#e0a63c',van:'#f7f3e8',van_b:'#4c7fb4',canvas:'#e0a63c',tent_b:'#fff4d4',curtain:'#2c4f86',tent:'#3f9a62',turf:'#6fa858',turf_b:'#5a9046',saucer_b:'#e08a3c'}]},
   // The alien carrier: a big curved warship with crescent wings; inside a bridge, barracks, an armoury, hangar decks with
   // fighters, skimmers and dropships, and a crystal reactor. Bigger than the corvette, for more detail. It floats, screws all round
   {name:'carrier',cat:'space',file:'real/carrier.glb',screws:[170,200,230,260],view:{az:0.5,pol:0.9},look:'space',palettes:[null,
