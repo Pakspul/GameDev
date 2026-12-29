@@ -129,15 +129,25 @@ These come from the owl and from the checks in `finalize()`:
 
 ### The medieval house
 
-`house.py` builds a timber-framed house on a garden plot, with no hand work yet, so running it again is safe. It's the big puzzle of the collection: 223 parts and 457 screw slots. It used to have 300 parts and up to 500 screws, which was too many to be fun (each roof tile had two screws), so since 29 November 2026 the shutters, head beams and sill beams are part of their window or wall, the roof has one strip of tiles per row and half, and there are fewer apples and fence panels. With `screws:[180,200,225,250]` a level now has about 180 screws on easy, 200 on normal, 225 on hard and 250 on expert (a bit more on later levels, as more garden detail joins in). Nothing is hard about it: there are always lots of free screws.
+`house.py`: it's bath day, once a year. The whole street is queueing with towels, and the first one has been in for three hours. A remake (29 December 2026) of the first house, which had 223 parts. No hand work, so running it again is safe. It has 165 parts, none static, and with `screws:[180,204,228,258]` no part is left out at any level. After the bake: 426 meshes, 169,642 triangles, 7.3 MB.
 
-- **Outside:** a stone ground floor with the front door, two timber-framed storeys that jut out over the one below, and gables. Posts, window frames, shutters, flower boxes and the door hide the screws of the walls behind them.
-- **The roof:** a strip of pantiles per row and half hides the screws of the roof boards, then the ridge, the chimney and its cap.
-- **Inside, from the bottom:** a kitchen (hearth with a fire, a cauldron and a hood, a table with benches and bread, a dresser with plates, a barrel, a basket of apples) and a living room (armchair with a cushion, a rug, a round table with a candle, a chest, a spinning wheel); a bedroom (double bed with blanket and pillows, nightstand, wardrobe, chest, rug) and a bathroom (a wooden tub under a bucket shower, a washstand with a basin, a privy); a children's room (two beds, a toy chest, a rocking horse, a ball) and a study (desk with a book, chair, bookshelf, lectern); a loft under the roof (crates, barrels, grain sacks, a hay bale, an old trunk, drying herbs). Steep stairs turn on every floor, under a trapdoor.
-- **How it comes apart:** furniture stands on the floor boards and hides their screws, and the floor above blocks the furniture's screws, so every storey empties from the top down: tiles, roof boards, loft, attic floor, and so on. A pillow comes off before its blanket, the blanket before the bed.
-- **The garden:** a picket fence with a gate, flagstones, a well with a roof and a bucket, a vegetable bed with cabbages and pumpkins, an apple tree with a swing, a woodpile with a chopping block, a hen house and two hens, a wheelbarrow, a water butt, flower pots and stones.
+- **The house**, De Ooievaar (the stork), is crooked from the pavement to its sagging ridge. BADHUIS, ÉÉN KEER PER JAAR (once a year) says the sign. In the open bay a knight sits in the tub with his helmet on, a book and a giant duck, and the foam runs down the front. A stork has a foam bath on the chimney, a cat keeps dry on the ridge, and a child looks out of the dormer.
+- **The queue** goes round three sides: a doorman with a list, a baker, a nun, somebody who wears only a barrel, the king in disguise, a plague doctor with a swim ring, two sheep in bath caps, a musician. At the end, five people stand in a ring round the tree, each behind the other, under the sign EINDE VAN DE RIJ (end of the queue). A frog hands out numbers: 1347, and it's the turn of number 1.
+- **Round about** the dragon of the castle heats the water in a copper boiler, the knight's horse has a fine for parking (MAX 1 UUR), a stall sells soap, hens don't want to get wet, and somebody has given up and uses the rain barrel.
+- **Inside** the hall has a stove, a shoe rack and a pig in a footbath. Behind the bathroom door (BEZET, occupied) one knocks with a hammer, one stands with crossed legs and one has cobwebs. In the attic a child hides under the bed from a mother with a brush, and a ghost waits with a towel; the barrel of water is from 1346. In the cellar the night watch sleeps between the soap, next to a drain marked WAARHEEN? (where to?).
+- **In the soil** moles queue too (NOG 3 UUR), and there's a scrubber, a barber, stokers, herbal tea, a swimming lesson, a washday, and somebody who had their bath in May.
+- **The last ones:** under the cellar the shrews have a bathhouse of thimbles, with stamps for towels, a matchbox for a sauna and an attendant with a cotton bud. The sign on their desk: PLAATS VRIJ (places free). Underneath it all it says NIET DRINKEN (don't drink).
+- **How it comes apart:** the queue and the street, the ridge and the tiles, the roof boards, the attic, the bathroom, the hall, the pavement, the cellar, the banks with their burrows, and the shrews.
+- **The look:** `look:'oldtown'`, a morning between crooked gables. The palettes are the seasons: golden autumn, blossom with teal and lilac, snow with blue shutters, and the red roof from Blender. That one is last in the list because the hub's card draws the last one.
 
-`minCx` keeps details for the harder levels: apples, pumpkins, a rug, the herb pole, some crown clumps, and in the garden the bench, the water butt, a hen, the woodpile and chopping block, the wheelbarrow, flower pots, rocks and flagstones. The materials are palette keys, so the plaster, timber, shutters, roof and the tree can change colour per level.
+What it taught:
+
+- **Build straight, bend at the end.** `bend()` leans and sags every part named in `HOUSE`, its screws and its proxy with it, so nothing in the script has to know about the angle. Meshes are cut at the same heights first, or walls and beams bend apart. A new part of the house has to be added to `HOUSE`; what stands beside the house must not have a name that matches.
+- **Loose inner walls have to face the room.** A quad that faces the wrong way shades itself in dots. `INNER` lists the ones to turn.
+- **Split a big cover.** With one strip of tiles per row and side, the roof had two free screws in view and the hub's card needs four. Front and back halves gave more to do up there.
+- **Not every hidden screw should be compulsory.** Everything on a floor hides a screw there. With all of those forced, no screws were left for the underside; `loosen()` forces one in three.
+- **Lettering underneath** goes between the screw slots, a little below the ribs and as a `decal`, or it's dark and half covered.
+- **For the kit:** the bend with its cuts, gables whose cells are clipped by the roof line (`cap`), `loosen()`, and `decal` lettering underneath.
 
 ### The corvette
 
@@ -955,6 +965,31 @@ What it taught:
 - **For the kit:** a `squirrel` (a line in `R.KINDS` and `tail()`), `hut_roof()` for shingles on any slope, `wall()` with a gable or a sloping top, `rail()`, `sprout()` and `heap()`, and the slide, a `loft()` along a curve that is cut in two with the curve's own directions, so that the halves meet.
 
 <!-- slot: submarine -->
+### The submarine
+
+`submarine.py`: the *Aalscholver* (cormorant) is looking for the ocean, and has been lost in the village pond for a week. The crew hasn't noticed, because nobody has the heart to tell them, so the whole village plays the ocean. No hand work, so running it again is safe. It has 175 parts, none static, and with `screws:[180,204,228,258]` no part is left out at any level. After the bake: 408 meshes, 170,416 triangles, 6.7 MB.
+
+- **The submarine** is far too big for its pond: its yellow beak is stuck in one bank, with a plaster on it, and its tail hangs over the other. On top the captain searches the horizon, the lookout waves, somebody sunbathes, mops, fishes up a boot or eats an ice cream, the washing hangs on the aerial and a cormorant dries its wings on the periscope.
+- **In front** a sign says VIJVER (pond), crossed out, and OCEAAN; the painter is still at it. Somebody salts the pond, a cardboard whale swims past with a pair of legs under it, two people in tyres make waves with a sheet, and a frog holds up the ducks.
+- **On the right** a director with a megaphone (REGIE), a palm marked AFRIKA, a cow that takes the propeller for a brush, and somebody drying their hair behind it.
+- **Behind** a herring cart, an angler who has hooked the propeller, a gramophone with sea sounds (GOLVEN), a gull on duty, two ladies who wouldn't miss it, and a child who holds up the sun. Its other side is the moon, for the evening.
+- **On the left** a nurse for the beak, a tourist, and a snail that overtakes the ship.
+- **Inside** the sonar says KWAK, the chart hangs upside down (WAAR?), the watcher at the periscope has seen a MONSTER! (the cormorant), the depth gauge stands at 1 M, there's pea soup, and the engine is somebody on a bicycle. In the bilge a mouse sleeps with a magnet: that's why the compass spins.
+- **Under water** the diver of the wind turbine knocks on the hull. The sticklebacks have a navy of their own: a tin with a periscope (BLIK 7), a clog under sail and a ship in a bottle. A snail lets rooms, and under the hull lies the notice that would have saved a lot of trouble: no ships.
+- **In the soil** frogs make the foam and mice the waves, Mole & Son come to jack up the beak, a rabbit types out what the submarine says (BLUB), a hedgehog bottles sea air, a mole sells souvenirs (IK WAS OP ZEE), a class learns that a pond is no ocean, a snail brings the post, and two mice watch a goldfish.
+- **The last ones:** under the bed of the pond is the travel agency of the eels, who swim to the Sargasso Sea every year. It has a tram to the ocean (LIJN 7, 7 minutes) and a model that proves the submarine would fit (PAST WEL). Nobody has ever asked them. Underneath it all, eels follow the signs: OCEAAN, 82 KM.
+- **How it comes apart:** the crew and the village first, then the tower and the decks, the hull in panels round the rooms, the water, the banks with their burrows, the pond bed, and the eels.
+- **The look:** `look:'pond'`, a misty summer morning with poplars, a steeple and a mill. The palettes are the seasons: a red submarine in summer, yellow in autumn, blue-green among pink blossom, and dark blue in the snow.
+
+What it taught:
+
+- **A big calm shape carries a crowd.** The hull is one colour with one word on it, so forty small jokes round it stay readable, on a phone too.
+- **A tilted thing needs its own frame.** Everything on board is placed in one matrix (`U`, turned 7 degrees), with its own helpers for screws and proxies, so no line of the build script has to know about the angle.
+- **A cover needs height over every screw it hides.** The decks lie on small pads of the hull that lift the screws to one level; without them the curve buried half of the pad's edge and the ribs lost their screws.
+- **Low things under a floor** are easiest when they reach to 0.02 under it: a screw there counts as hidden, one a bit lower is neither free nor hidden.
+- **Water plants need a colour of their own.** With the willow's leaves in the same material, autumn turned the pond bed orange and blossom made it pink.
+- **Signs in low burrows** go behind an empty spot, not behind an animal, and no higher than two thirds: the rim hides the top from the start view.
+- **For the kit:** `dweller()` and `nook()` for burrows with a frame of their own, `cosy()` for roots and a shelf, `wallboard()` for a sign that catches the light, `eel()`, `fish()` for a stickleback, and `being()` with a sailor's hat and shirt.
 
 <!-- slot: classroom -->
 
@@ -978,11 +1013,11 @@ How to move around a model is under [Looking around a model](#looking-around-a-m
 
 ### The hub's card
 
-*Built 2026-12-05.* Unscrew's card in the hub is a still from the 3D view, because the house is what sells the game: `games/unscrew/cover.webp` (1080 × 540, 52 KB), the medieval house big on the right with a roof strip just lifting off, under two light gradients so the card's dark text stays readable (`.g-uns` in the hub's `index.html`; it shows the picture from `right 25%`, so a wide card crops the garden rather than the chimney).
+*Built 2026-12-05, new house 2026-12-29.* Unscrew's card in the hub is a still from the 3D view, because the house is what sells the game: `games/unscrew/cover.webp` (1080 × 540, 61 KB), the medieval house big on the right with a piece of its ridge just flying off, under two light gradients so the card's dark text stays readable (`.g-uns` in the hub's `index.html`; it shows the picture from `right 25%`, so a wide card crops the street rather than the chimney).
 
-`npm run unscrew:cover` (`scripts/unscrew-cover.mjs`) loads the real game in a headless browser and plays the house in free play (normal, salt `cover`, which gives Blender's own colours), with the HUD hidden and the game's `availRect()` pointed at the right 64% of a 540 × 270 page at 2×. The camera is turned a little from the start view, brought in to 0.62 of the game's fit and aimed 0.7 above the model's middle, so the garden's front runs off the bottom. It then taps four free screws on the roof, in four colours, 90 ms apart; the first strip they held lifts off. The page's clock is Playwright's (paused, stepped frame by frame) and Math.random is seeded (it turns the screws), so a run gives the same 36 candidates, 16 ms apart, into `test-results/unscrew-cover/` with a `sheet.html`; `--pick <n>` makes candidate n the cover (now 20).
+`npm run unscrew:cover` (`scripts/unscrew-cover.mjs`) loads the real game in a headless browser and plays the house in free play (normal, salt `cover`, which gives Blender's own colours), with the HUD hidden and the game's `availRect()` pointed at the right 64% of a 540 × 270 page at 2×. The camera is turned a little from the start view, brought in to 0.62 of the game's fit and aimed 0.7 above the model's middle, so the front of the street runs off the bottom. It then taps four free screws on the roof, in four colours, 90 ms apart; the first strip they held lifts off. The page's clock is Playwright's (paused, stepped frame by frame) and Math.random is seeded (it turns the screws), so a run gives the same 36 candidates, 16 ms apart, into `test-results/unscrew-cover/` with a `sheet.html`; `--pick <n>` makes candidate n the cover (now 24).
 
-**Rerun it** when the house, the screws or the studio light change, and look whether 20 is still the best. A change to `finalize()` or free play's settings moves the screws: then look through the sheet again.
+**Rerun it** when the house, the screws or the studio light change, and look whether 24 is still the best. A change to `finalize()` or free play's settings moves the screws: then look through the sheet again.
 
 ### Known limits and next steps
 

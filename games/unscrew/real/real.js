@@ -23,11 +23,12 @@ const REAL_MODELS=[
     {owl_main:'#efe9df',owl_dark:'#8c8378',owl_light:'#ffffff',owl_face:'#ffffff',owl_eye:'#ffd23f'},
     {owl_main:'#a3aab3',owl_dark:'#5f6873',owl_light:'#e3e7ec',owl_face:'#f2f4f7',owl_eye:'#ff9f1c'},
     {owl_main:'#c4b0e2',owl_dark:'#8a70bb',owl_light:'#f4edfc',owl_face:'#fcf9ff',owl_eye:'#8fd61f',owl_beak:'#ff9d5c'}]},
-  // The medieval house: three storeys and an attic, furnished room by room, in a garden. Hundreds of screws.
-  {name:'house',cat:'houses',file:'real/house.glb',screws:[180,200,225,250],palettes:[null,
-    {plaster:'#ecd3a0',timber:'#4b2f20',shutter:'#3f6ea8',roof:'#a34d37',roof_dark:'#7c3526'},
-    {plaster:'#f0cfc6',timber:'#5a3a2a',shutter:'#e9e1cf',frame:'#5a3a2a',roof:'#69707c',roof_dark:'#4c525c',brick:'#8b8f96'},
-    {plaster:'#d7e6ea',timber:'#3a2a22',shutter:'#b8463c',roof:'#c8744c',roof_dark:'#965232',leaves:'#d98a3a',leaves_light:'#e8b04a'}]},
+  // The medieval house: it's bath day at De Ooievaar, once a year. The whole street is queueing with towels, and the knight has been in for three hours.
+  // Its palettes repaint the house and the street's towels, and change the season: a golden autumn, blossom in spring, and snow (the queue is no shorter).
+  {name:'house',cat:'houses',file:'real/house.glb',screws:[180,204,228,258],view:{az:0.46,pol:1.12},look:'oldtown',palettes:[
+    {plaster:'#efc47c',timber:'#4d2e20',timber_b:'#6d4630',roof:'#6f5a50',roof_b:'#877062',roof_c:'#574640',shutter:'#a83a30',leaf:'#e08c34',leaf_b:'#f0b448',leaf_c:'#b9602a',bloom:'#f6c240',stone:'#c3ad8e',stone_b:'#a9926f',cobble:'#b59f84',cobble_b:'#9c866c',cobble_c:'#cab596',street:'#857058',towel:'#d9763a',towel_b:'#7d8f4e',towel_c:'#e9c05a',soil:'#75543f',soil_b:'#604332',soil_c:'#8f6b4e'},
+    {plaster:'#fbf3ea',timber:'#5a5f86',timber_b:'#7a80a8',roof:'#3f8f96',roof_b:'#5cabae',roof_c:'#2f7280',shutter:'#d9627f',leaf:'#f4b2c4',leaf_b:'#fbd8e0',leaf_c:'#de8fa8',bloom:'#fff0b8',fruit:'#fff3f0',stone:'#d9d0cc',stone_b:'#bfb6b8',cobble:'#c4bcc0',cobble_b:'#aea6ae',cobble_c:'#d8d0d0',street:'#948c94',towel:'#8f7fd0',towel_b:'#f2a35e',towel_c:'#a6dba0',soil:'#a27a5a',soil_b:'#8a6448',soil_c:'#bb936f'},
+    {plaster:'#d9a08a',timber:'#3d2c33',timber_b:'#5a444a',roof:'#eaf1f5',roof_b:'#f8fbfc',roof_c:'#cfdde6',shutter:'#2f5f8f',leaf:'#dbe8ec',leaf_b:'#f6fafb',leaf_c:'#aec6cc',bloom:'#d8403c',stone:'#aeb4bd',stone_b:'#969da8',cobble:'#dfe7ec',cobble_b:'#cbd6de',cobble_c:'#f2f6f8',street:'#a9b6c0',towel:'#c93f4a',towel_b:'#3f7fb8',towel_c:'#f0c060',soil:'#6d5a5c',soil_b:'#58484c',soil_c:'#87716f'},null]},
   // The corvette: a hammerhead bow, two decks with a bridge, medbay, cargo hold and a hangar with fighters. It floats, screws all round
   {name:'corvette',cat:'space',file:'real/corvette.glb',screws:[170,200,230,260],view:{az:0.5,pol:0.85},look:'space',palettes:[null,
     {hull:'#e9e6df',hull_dark:'#a7a39a',accent:'#2f6fb5',frame:'#5b6470',fighter:'#dfe3e8',fighter_b:'#2f6fb5'},
@@ -296,6 +297,12 @@ const REAL_MODELS=[
     {leaf:'#f2a3b8',leaf_b:'#fbc9d3',leaf_c:'#dc7f9c',grass:'#9cc873',grass_b:'#82b05c',hut:'#4f8fd0',hut_b:'#447fbb',hut2:'#f0c04a',hut2_b:'#dfad38',roof:'#f4ead8',roof_b:'#e2d4bc',roof2:'#7a5aa0',roof2_b:'#6a4c8e',slide:'#e2566a',slide_b:'#4f8fd0',awning:'#7a5aa0',cloth_b:'#4f8fd0',scooter:'#e2566a',bark:'#7a5a52',bark_b:'#634740'},
     {leaf:'#3f8f7a',leaf_b:'#63ad86',leaf_c:'#2f7568',grass:'#6fa57a',grass_b:'#5a8d66',hut:'#f0e6cf',hut_b:'#dccfb2',hut2:'#e27a3f',hut2_b:'#cf6b33',roof:'#b8433f',roof_b:'#a03835',roof2:'#2f5d7c',roof2_b:'#274f6a',slide:'#8a5aa6',slide_b:'#f0b43c',awning:'#b8433f',cloth_b:'#3f8f7a',scooter:'#f0b43c'}]},
   // slot: submarine
+  // The submarine: the Aalscholver 7 is looking for the ocean and has been lost in the village pond for a week. Nobody has the heart to tell the crew.
+  // Its palettes repaint the submarine and the crowd's things, and change the season: a misty summer, a golden autumn, blossom in spring, and snow (nobody will tell them in winter either).
+  {name:'submarine',cat:'vehicles',file:'real/submarine.glb',screws:[180,204,228,258],view:{az:-0.42,pol:1.08},look:'pond',palettes:[null,
+    {hull:'#f0b52f',hull_b:'#fbf4e2',keel:'#2f4b6b',deck:'#8f5f40',bill:'#e0703a',pond:'#4f7f8c',pond_b:'#9dbcba',deep:'#7aa6a8',grass:'#b0a24c',grass_b:'#8f8038',leaf:'#dd8d36',leaf_b:'#ecb04c',leaf_c:'#bb642a',reed:'#a58c46',lily:'#8f9a48',bloom:'#c9584a',soil:'#75543f',soil_b:'#604332',soil_c:'#8f6b4e',cart:'#a8443c',awn:'#a8443c',cloth:'#5f7fa0'},
+    {hull:'#23858c',hull_b:'#f6e2c6',keel:'#5a2f45',deck:'#d9b284',bill:'#f2a08a',pond:'#4aa3b8',pond_b:'#a2d8dc',deep:'#6cc2d0',grass:'#9ccd68',grass_b:'#7fb352',leaf:'#f0aabd',leaf_b:'#fad2db',leaf_c:'#d98aa2',reed:'#6fa85a',lily:'#5fb06a',bloom:'#fff0c4',soil:'#a27a5a',soil_b:'#8a6448',soil_c:'#bb936f',cart:'#e07a94',awn:'#e07a94',cloth:'#7a8fd0'},
+    {hull:'#3f568f',hull_b:'#f4dcd2',keel:'#8c2f3a',deck:'#a98a78',bill:'#f2c14e',pond:'#7fb0c8',pond_b:'#d2e8f0',deep:'#94c4d8',grass:'#dbe6ec',grass_b:'#bccdd8',leaf:'#d3e2e6',leaf_b:'#f2f7f8',leaf_c:'#a9c2c8',reed:'#b79f74',lily:'#c4dcdc',bloom:'#e8788a',soil:'#6d5a5c',soil_b:'#58484c',soil_c:'#87716f',cart:'#d0483c',awn:'#d0483c',cloth:'#4f8f86'}]},
   // slot: classroom
   // slot: balloon
 ];
