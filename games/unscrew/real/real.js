@@ -23,11 +23,12 @@ const REAL_MODELS=[
     {owl_main:'#efe9df',owl_dark:'#8c8378',owl_light:'#ffffff',owl_face:'#ffffff',owl_eye:'#ffd23f'},
     {owl_main:'#a3aab3',owl_dark:'#5f6873',owl_light:'#e3e7ec',owl_face:'#f2f4f7',owl_eye:'#ff9f1c'},
     {owl_main:'#c4b0e2',owl_dark:'#8a70bb',owl_light:'#f4edfc',owl_face:'#fcf9ff',owl_eye:'#8fd61f',owl_beak:'#ff9d5c'}]},
-  // The medieval house: three storeys and an attic, furnished room by room, in a garden. Hundreds of screws.
-  {name:'house',cat:'houses',file:'real/house.glb',screws:[180,200,225,250],palettes:[null,
-    {plaster:'#ecd3a0',timber:'#4b2f20',shutter:'#3f6ea8',roof:'#a34d37',roof_dark:'#7c3526'},
-    {plaster:'#f0cfc6',timber:'#5a3a2a',shutter:'#e9e1cf',frame:'#5a3a2a',roof:'#69707c',roof_dark:'#4c525c',brick:'#8b8f96'},
-    {plaster:'#d7e6ea',timber:'#3a2a22',shutter:'#b8463c',roof:'#c8744c',roof_dark:'#965232',leaves:'#d98a3a',leaves_light:'#e8b04a'}]},
+  // The medieval house: it's bath day at De Ooievaar, once a year. The whole street is queueing with towels, and the knight has been in for three hours.
+  // Its palettes repaint the house and the street's towels, and change the season: a golden autumn, blossom in spring, and snow (the queue is no shorter).
+  {name:'house',cat:'houses',file:'real/house.glb',screws:[180,204,228,258],view:{az:0.46,pol:1.12},look:'oldtown',palettes:[
+    {plaster:'#efc47c',timber:'#4d2e20',timber_b:'#6d4630',roof:'#6f5a50',roof_b:'#877062',roof_c:'#574640',shutter:'#a83a30',leaf:'#e08c34',leaf_b:'#f0b448',leaf_c:'#b9602a',bloom:'#f6c240',stone:'#c3ad8e',stone_b:'#a9926f',cobble:'#b59f84',cobble_b:'#9c866c',cobble_c:'#cab596',street:'#857058',towel:'#d9763a',towel_b:'#7d8f4e',towel_c:'#e9c05a',soil:'#75543f',soil_b:'#604332',soil_c:'#8f6b4e'},
+    {plaster:'#fbf3ea',timber:'#5a5f86',timber_b:'#7a80a8',roof:'#3f8f96',roof_b:'#5cabae',roof_c:'#2f7280',shutter:'#d9627f',leaf:'#f4b2c4',leaf_b:'#fbd8e0',leaf_c:'#de8fa8',bloom:'#fff0b8',fruit:'#fff3f0',stone:'#d9d0cc',stone_b:'#bfb6b8',cobble:'#c4bcc0',cobble_b:'#aea6ae',cobble_c:'#d8d0d0',street:'#948c94',towel:'#8f7fd0',towel_b:'#f2a35e',towel_c:'#a6dba0',soil:'#a27a5a',soil_b:'#8a6448',soil_c:'#bb936f'},
+    {plaster:'#d9a08a',timber:'#3d2c33',timber_b:'#5a444a',roof:'#eaf1f5',roof_b:'#f8fbfc',roof_c:'#cfdde6',shutter:'#2f5f8f',leaf:'#dbe8ec',leaf_b:'#f6fafb',leaf_c:'#aec6cc',bloom:'#d8403c',stone:'#aeb4bd',stone_b:'#969da8',cobble:'#dfe7ec',cobble_b:'#cbd6de',cobble_c:'#f2f6f8',street:'#a9b6c0',towel:'#c93f4a',towel_b:'#3f7fb8',towel_c:'#f0c060',soil:'#6d5a5c',soil_b:'#58484c',soil_c:'#87716f'},null]},
   // The corvette: a hammerhead bow, two decks with a bridge, medbay, cargo hold and a hangar with fighters. It floats, screws all round
   {name:'corvette',cat:'space',file:'real/corvette.glb',screws:[170,200,230,260],view:{az:0.5,pol:0.85},look:'space',palettes:[null,
     {hull:'#e9e6df',hull_dark:'#a7a39a',accent:'#2f6fb5',frame:'#5b6470',fighter:'#dfe3e8',fighter_b:'#2f6fb5'},
